@@ -10,8 +10,9 @@
 //! - the harder push of copper powered rails in the old minecart behaviour (`PoweredRailPushMixin`),
 //! - `config/copper_rails.properties`, reread within about 2 seconds of a change, and the `/copperrails` command.
 //!
-//! Its recipes, loot tables and tags become a datapack: `tools/mod-datapack.sh copper_rails-1.1.0.jar <world>`.
-//! Not ported: the `copperrails.cornerCap` Java system property, which stays at its default of 0.5.
+//! Its recipes, loot tables and tags come with the modpack build, as Fabric loads them from the jar. It logs the
+//! original's lines at the original's moments. Not ported: the `copperrails.cornerCap` Java system property, which stays
+//! at its default of 0.5.
 
 mod settings;
 mod speed;
@@ -20,7 +21,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::SystemTime;
 
-use calcite_mod_api::{ArgType, CommandContext, CommandResult, Ctx, Mod, Registrar, Text, config};
+use calcite_mod_api::{ArgType, CommandContext, CommandResult, Ctx, LogLevel, Mod, Registrar, Text, config};
 
 pub use settings::{MAX_SPEED, MIN_SPEED, Settings, java_fixed};
 pub use speed::{CORNER_CAP, FastCarts};
@@ -32,6 +33,8 @@ pub const COPPER_ACTIVATOR_RAIL: &str = "copper_rails:copper_activator_rail";
 
 /// Ticks between checks of the settings file: the original checks at most every 2 seconds.
 const RELOAD_TICKS: u64 = 40;
+/// The minecart class the original looks for in 26.4 before it says it hooks minecart physics.
+const MINECART_CLASS: &str = "net/minecraft/world/entity/vehicle/minecart/AbstractMinecart.class";
 
 pub struct CopperRails {
     settings: Arc<Settings>,
@@ -70,9 +73,10 @@ impl CopperRails {
         self.notes.extend(notes);
     }
 
+    /// The original logs through its own logger, which adds nothing to the line, so neither does this.
     fn log_notes(&mut self, ctx: &Ctx<'_, CopperRails>) {
-        for (warning, line) in std::mem::take(&mut self.notes) {
-            if warning { ctx.warn(&line) } else { ctx.info(&line) }
+        for (level, line) in std::mem::take(&mut self.notes) {
+            ctx.log(level, &line);
         }
     }
 
@@ -93,7 +97,7 @@ impl CopperRails {
                 settings.corner_momentum()
             );
             self.log_notes(ctx);
-            ctx.info(&line);
+            ctx.log(LogLevel::Info, &line);
         }
     }
 
@@ -135,22 +139,26 @@ impl Mod for CopperRails {
     }
 
     fn init(&mut self, registrar: &mut Registrar<Self>) {
+        // `CopperRails.onInitialize`: the settings, then the same lines, while the server starts.
         self.load();
+        for (level, line) in std::mem::take(&mut self.notes) {
+            registrar.log(level, line);
+        }
+        registrar.log(LogLevel::Info, format!("[Copper Rails] Hooking minecart physics in {MINECART_CLASS}"));
+        registrar.log(
+            LogLevel::Info,
+            format!(
+                "[Copper Rails] Copper rail speed {}x, copper powered rail speed {}x (change in game with /copperrails)",
+                settings::java_double(self.settings.rail()),
+                settings::java_double(self.settings.powered())
+            ),
+        );
         registrar.block_behaves_like(COPPER_POWERED_RAIL, "minecraft:powered_rail");
         registrar.block_behaves_like(COPPER_ACTIVATOR_RAIL, "minecraft:activator_rail");
         let (settings, fast) = (Arc::clone(&self.settings), Arc::clone(&self.fast));
         registrar.minecart_max_speed(move |cart| speed::boosted(&settings, &fast, cart));
         let settings = Arc::clone(&self.settings);
         registrar.powered_rail_push(move |rail, push| speed::push(&settings, rail, push));
-        registrar.on_server_started(|rails: &mut CopperRails, ctx: &mut Ctx<CopperRails>| {
-            rails.log_notes(ctx);
-            ctx.info("[Copper Rails] Hooking minecart physics through Calcite's minecart speed hooks");
-            ctx.info(&format!(
-                "[Copper Rails] Copper rail speed {}x, copper powered rail speed {}x (change in game with /copperrails)",
-                settings::java_double(rails.settings.rail()),
-                settings::java_double(rails.settings.powered())
-            ));
-        });
         registrar.on_end_server_tick(CopperRails::maybe_reload);
         registrar.command("copperrails", |node| {
             node.requires_level(2)

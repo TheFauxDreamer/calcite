@@ -154,11 +154,27 @@ pub struct Registrar<M> {
     pub(crate) status_fields: Vec<(String, serde_json::Value)>,
     pub(crate) unsigned_chat: bool,
     pub(crate) content: content::Content,
+    pub(crate) startup_log: Vec<(LogLevel, String)>,
 }
 
 impl<M: 'static> Registrar<M> {
     fn new() -> Registrar<M> {
-        Registrar { listeners: Listeners::default(), commands: Vec::new(), executors: Vec::new(), saved: None, status_fields: Vec::new(), unsigned_chat: false, content: content::Content::default() }
+        Registrar {
+            listeners: Listeners::default(),
+            commands: Vec::new(),
+            executors: Vec::new(),
+            saved: None,
+            status_fields: Vec::new(),
+            unsigned_chat: false,
+            content: content::Content::default(),
+            startup_log: Vec::new(),
+        }
+    }
+
+    /// Logs a line while the mod loads, as a Fabric mod logs from `onInitialize`: the line is printed as written, as a
+    /// Fabric mod's own logger adds no name to it, once `init` returns and before the world loads.
+    pub fn log(&mut self, level: LogLevel, message: impl Into<String>) {
+        self.startup_log.push((level, message.into()));
     }
 
     /// `ServerLifecycleEvents.SERVER_STARTED`: the world is loaded and the server is about to tick. Saved data is loaded

@@ -5,6 +5,8 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::SystemTime;
 
+use calcite_mod_api::LogLevel;
+
 pub const FILE: &str = "copper_rails.properties";
 pub const MIN_SPEED: f64 = 0.25;
 pub const MAX_SPEED: f64 = 3.5;
@@ -63,8 +65,8 @@ fn clamp(speed: f64) -> f64 {
     speed.clamp(MIN_SPEED, MAX_SPEED)
 }
 
-/// A line for the server log, with whether it is a warning or an error.
-pub type Note = (bool, String);
+/// A line for the server log, at the level the original logs it.
+pub type Note = (LogLevel, String);
 
 /// `CopperRailsConfig.load`: reads the file, or writes it with the current settings when it does not exist. Returns
 /// the file's modification time, and what to log.
@@ -72,7 +74,7 @@ pub fn load(settings: &Settings, path: &Path) -> (Option<SystemTime>, Vec<Note>)
     let text = match fs::read_to_string(path) {
         Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return save(settings, path),
-        Err(error) => return (None, vec![(true, format!("[Copper Rails] Could not read {}, using defaults: {error}", path.display()))]),
+        Err(error) => return (None, vec![(LogLevel::Error, format!("[Copper Rails] Could not read {}, using defaults\n{error}", path.display()))]),
     };
     let mut notes = Vec::new();
     let property = |key: &str| properties(&text).find(|(found, _)| *found == key).map(|(_, value)| value);
@@ -89,7 +91,7 @@ fn parse_speed(value: Option<&str>, notes: &mut Vec<Note>) -> f64 {
     match value.trim().parse::<f64>() {
         Ok(speed) if !speed.is_nan() => clamp(speed),
         _ => {
-            notes.push((true, format!("[Copper Rails] '{value}' is not a number, using {}", java_double(DEFAULT_SPEED))));
+            notes.push((LogLevel::Warn, format!("[Copper Rails] '{value}' is not a number, using {}", java_double(DEFAULT_SPEED))));
             DEFAULT_SPEED
         }
     }
@@ -117,7 +119,7 @@ pub fn save(settings: &Settings, path: &Path) -> (Option<SystemTime>, Vec<Note>)
     let written = path.parent().map_or(Ok(()), fs::create_dir_all).and_then(|()| fs::write(path, text));
     match written {
         Ok(()) => (modified(path), Vec::new()),
-        Err(error) => (None, vec![(true, format!("[Copper Rails] Could not save {}: {error}", path.display()))]),
+        Err(error) => (None, vec![(LogLevel::Error, format!("[Copper Rails] Could not save {}\n{error}", path.display()))]),
     }
 }
 
@@ -195,7 +197,7 @@ mod tests {
         assert_eq!(settings.rail(), MAX_SPEED);
         assert_eq!(settings.powered(), DEFAULT_SPEED);
         assert!(!settings.corner_momentum());
-        assert_eq!(notes, vec![(true, "[Copper Rails] 'fast' is not a number, using 2.0".to_owned())]);
+        assert_eq!(notes, vec![(LogLevel::Warn, "[Copper Rails] 'fast' is not a number, using 2.0".to_owned())]);
         fs::remove_dir_all(dir).unwrap();
     }
 }

@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use calcite_loot::Escaped;
-use calcite_mod_api::CommandSpec;
+use calcite_mod_api::{CommandSpec, LogLevel};
 use calcite_mod_api::host::{Kind, Loaded, valid_id};
 
 use crate::log;
@@ -70,9 +70,16 @@ pub fn install(properties: &mut crate::properties::ServerProperties) {
             wanted
         })
         .map(|(id, construct)| {
-            let loaded = construct();
+            let mut loaded = construct();
             if loaded.id() != id {
                 log::warn(&format!("The mod listed as {id} calls itself {}", loaded.id()));
+            }
+            for (level, line) in loaded.take_startup_log() {
+                match level {
+                    LogLevel::Info => log::info_from(log::MAIN_THREAD, &line),
+                    LogLevel::Warn => log::warn_from(log::MAIN_THREAD, &line),
+                    LogLevel::Error => log::error_from(log::MAIN_THREAD, &line),
+                }
             }
             loaded
         })

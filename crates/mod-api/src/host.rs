@@ -113,6 +113,9 @@ pub trait Loaded: Send {
     /// What it registered about modded content.
     fn content(&self) -> &crate::content::Content;
 
+    /// The lines it logged from `init`, for the server to print; empty after the first call.
+    fn take_startup_log(&mut self) -> Vec<(crate::LogLevel, String)>;
+
     /// Runs the tasks due by tick `now`.
     fn run_due(&mut self, server: &mut dyn Server, now: u64);
 
@@ -141,6 +144,7 @@ pub(crate) struct LoadedMod<M> {
     status_fields: Vec<(String, serde_json::Value)>,
     unsigned_chat: bool,
     content: crate::content::Content,
+    startup_log: Vec<(crate::LogLevel, String)>,
 }
 
 impl<M: Mod> LoadedMod<M> {
@@ -156,6 +160,7 @@ impl<M: Mod> LoadedMod<M> {
             status_fields: registrar.status_fields,
             unsigned_chat: registrar.unsigned_chat,
             content: registrar.content,
+            startup_log: registrar.startup_log,
         }
     }
 }
@@ -285,6 +290,10 @@ impl<M: Mod> Loaded for LoadedMod<M> {
 
     fn content(&self) -> &crate::content::Content {
         &self.content
+    }
+
+    fn take_startup_log(&mut self) -> Vec<(crate::LogLevel, String)> {
+        std::mem::take(&mut self.startup_log)
     }
 
     fn run_due(&mut self, server: &mut dyn Server, now: u64) {

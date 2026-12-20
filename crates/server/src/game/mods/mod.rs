@@ -530,7 +530,38 @@ pub(in crate::game) fn state_string(state: BlockState) -> String {
 
 /// A chat component as the game keeps it, from the JSON form mods build.
 pub(in crate::game) fn text_tag(text: &Text) -> Tag {
-    json_tag(&Value::Object(text.json().clone()))
+    component_tag(&Value::Object(text.json().clone()))
+}
+
+/// A chat component as vanilla's codec writes it (`ComponentSerialization`): plain text with no style and no siblings
+/// is a bare string, here and in siblings, arguments and hover text, and compounds keep Java's key order.
+fn component_tag(value: &Value) -> Tag {
+    let Value::Object(fields) = value else {
+        return json_tag(value);
+    };
+    let live: Vec<(&String, &Value)> = fields.iter().filter(|(_, field)| !field.is_null()).collect();
+    if let [(key, Value::String(text))] = live[..]
+        && key == "text"
+    {
+        return Tag::String(text.clone());
+    }
+    let mut compound = Compound::new();
+    for (key, field) in live {
+        let tag = match (key.as_str(), field) {
+            ("extra" | "with", Value::Array(items)) => Tag::List(items.iter().map(component_tag).collect()),
+            ("separator", _) => component_tag(field),
+            ("hover_event", Value::Object(hover)) => {
+                let mut event = Compound::new();
+                for (part, value) in hover.iter().filter(|(_, value)| !value.is_null()) {
+                    event.insert(part.clone(), if part == "value" || part == "name" { component_tag(value) } else { json_tag(value) });
+                }
+                Tag::Compound(event.into_java_order())
+            }
+            _ => json_tag(field),
+        };
+        compound.insert(key.clone(), tag);
+    }
+    Tag::Compound(compound.into_java_order())
 }
 
 fn json_tag(value: &Value) -> Tag {
