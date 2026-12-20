@@ -60,6 +60,11 @@ pub fn rail_below(level: &Level, [x, y, z]: Vec3) -> [i32; 3] {
 }
 
 pub fn max_speed(entity: &Entity, around: &CartAround) -> f64 {
+    crate::game::mods::minecart_max_speed(behavior_max_speed(entity, around), entity, around.world, around.level)
+}
+
+/// `NewMinecartBehavior.getMaxSpeed`, before the mods' hooks.
+fn behavior_max_speed(entity: &Entity, around: &CartAround) -> f64 {
     f64::from(around.max_minecart_speed) * if entity.in_water() { WATER_SPEED } else { 1.0 } / TICKS_PER_SECOND
 }
 
@@ -73,7 +78,8 @@ fn note_hopper_stop(entity: &mut Entity) {
 }
 
 fn cart_max_speed(entity: &Entity, around: &CartAround) -> f64 {
-    super::tick::scaled_speed(entity, max_speed(entity, around))
+    let base = super::tick::scaled_speed(entity, behavior_max_speed(entity, around));
+    crate::game::mods::minecart_max_speed(base, entity, around.world, around.level)
 }
 
 pub fn tick(entity: &mut Entity, around: &CartAround, effects: &mut Vec<Effect>) {
@@ -111,7 +117,7 @@ fn move_along_track(entity: &mut Entity, around: &CartAround, old: &mut Vec3, ef
         if on_rails {
             entity.body.reset_fall();
             *old = entity.body.position;
-            if rail.block().name() == ACTIVATOR_RAIL {
+            if crate::game::mods::block_like(rail.block()).name() == ACTIVATOR_RAIL {
                 activate(entity, crate::world::interaction::is_true(rail, POWERED), around, effects);
             }
             let shape = RailShape::of(rail);

@@ -684,6 +684,45 @@ impl Server for GameView<'_> {
     }
 }
 
+
+/// The vanilla block a modded one stands in for, where a mod's Mixin widened `state.is(Blocks.X)`; the block itself
+/// otherwise.
+pub(in crate::game) fn block_like(block: calcite_data::Block) -> calcite_data::Block {
+    host::content::block_like(block)
+}
+
+/// A minecart's top speed, blocks per tick, after the mods' hooks: `base` is what the game would use.
+pub(in crate::game) fn minecart_max_speed(base: f64, entity: &super::entities::Entity, world: &crate::world::World, level: usize) -> f64 {
+    let hooks = host::content::minecart_speed_hooks();
+    if hooks.is_empty() {
+        return base;
+    }
+    let place = &world.levels[level];
+    let id = calcite_mod_api::LevelId::new(place.name.clone());
+    let blocks = |pos: calcite_mod_api::BlockPos| {
+        let at = [pos.x, pos.y, pos.z];
+        if world.is_loaded(level, at) { state_string(place.block(at)) } else { "minecraft:air".to_owned() }
+    };
+    let mut speed = base;
+    for hook in hooks {
+        let query = calcite_mod_api::MinecartSpeed::new(entity.uuid, &id, (entity.body.position, entity.body.delta), place.game_time(), speed, &blocks);
+        if let Some(answer) = hook.call(|hook| hook(&query)).filter(|answer| answer.is_finite() && *answer >= 0.0) {
+            speed = answer;
+        }
+    }
+    speed
+}
+
+/// The push a powered rail gives a moving cart in the old minecart behaviour, after the mods' hooks.
+pub(in crate::game) fn powered_rail_push(rail: BlockState, push: f64) -> f64 {
+    let hooks = host::content::rail_push_hooks();
+    if hooks.is_empty() {
+        return push;
+    }
+    let state = state_string(rail);
+    hooks.iter().fold(push, |push, hook| hook.call(|hook| hook(&state, push)).filter(|answer| answer.is_finite()).unwrap_or(push))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

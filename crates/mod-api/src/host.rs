@@ -110,6 +110,9 @@ pub trait Loaded: Send {
     /// Whether it lets players send unsigned chat.
     fn allows_unsigned_chat(&self) -> bool;
 
+    /// What it registered about modded content.
+    fn content(&self) -> &crate::content::Content;
+
     /// Runs the tasks due by tick `now`.
     fn run_due(&mut self, server: &mut dyn Server, now: u64);
 
@@ -137,6 +140,7 @@ pub(crate) struct LoadedMod<M> {
     tasks: Vec<Task<M>>,
     status_fields: Vec<(String, serde_json::Value)>,
     unsigned_chat: bool,
+    content: crate::content::Content,
 }
 
 impl<M: Mod> LoadedMod<M> {
@@ -151,6 +155,7 @@ impl<M: Mod> LoadedMod<M> {
             tasks: Vec::new(),
             status_fields: registrar.status_fields,
             unsigned_chat: registrar.unsigned_chat,
+            content: registrar.content,
         }
     }
 }
@@ -276,6 +281,10 @@ impl<M: Mod> Loaded for LoadedMod<M> {
 
     fn allows_unsigned_chat(&self) -> bool {
         self.unsigned_chat
+    }
+
+    fn content(&self) -> &crate::content::Content {
+        &self.content
     }
 
     fn run_due(&mut self, server: &mut dyn Server, now: u64) {

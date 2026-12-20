@@ -72,6 +72,9 @@ none.
 | `LOGGER.info(...)` | `ctx.info(...)` / `ctx.warn(...)` |
 | Server list "safe" flags, ping data | `registrar.status_field(name, value)` |
 | Turning off `enforce-secure-profile` | `registrar.allow_unsigned_chat()` |
+| Mixin making `state.is(Blocks.POWERED_RAIL)` true for a modded block | `registrar.block_behaves_like("mod:block", "minecraft:powered_rail")` |
+| Mixin into `AbstractMinecart.getMaxSpeed` / `MinecartBehavior.getMaxSpeed` | `registrar.minecart_max_speed(\|cart\| ...)` |
+| `@ModifyConstant` on the `0.06` powered-rail push in `OldMinecartBehavior.moveAlongTrack` | `registrar.powered_rail_push(\|rail, push\| ...)` |
 
 Players and blocks cross the API as plain values: `PlayerId` is the UUID, `LevelId` is the dimension's identifier,
 blocks and items are their identifiers such as `minecraft:oak_log[axis=y]`.
@@ -91,6 +94,19 @@ blocks and items are their identifiers such as `minecraft:oak_log[axis=y]`.
 - A mod that panics logs the error and the server goes on. Its other callbacks keep running.
 - Custom payloads from client mods reach `on_payload` in play only, not during configuration. The server announces the
   mods' channels with `minecraft:register` when a player joins, which Fabric clients read to decide what they may send.
+
+## Mods that add blocks and items
+
+A mod that adds content needs a modpack build of the server, which takes the mod's blocks and items from a Fabric server
+running it: see [MODDED-CONTENT.md](MODDED-CONTENT.md). The build already gives a modded block the vanilla behaviour of
+the class it extends. The port adds what the mod's Mixins and code change:
+
+- `block_behaves_like` for vanilla code that asks for a vanilla block by name. Only the checks a mod's Mixin widened
+  need it; the block's own behaviour already follows its vanilla class.
+- Hooks that run inside the game's tick, such as `minecart_max_speed`, get no `Ctx` and do not borrow the mod: they are
+  `Fn + Send + Sync`. State they share with the mod's commands goes in an `Arc`, with atomics or a `Mutex`. A hook that
+  panics is logged once and ignored from then on.
+- The mod's data folder becomes a datapack with `tools/mod-datapack.sh`.
 
 ## Testing a port
 

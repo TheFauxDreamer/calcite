@@ -5,6 +5,7 @@
 //! its slot while one of its callbacks runs, so an event that the callback itself causes reaches the other mods but not
 //! the one that is busy.
 
+pub mod content;
 pub mod permissions;
 
 use std::any::Any;
@@ -79,8 +80,10 @@ pub fn install(properties: &mut crate::properties::ServerProperties) {
     install_mods(chosen);
     let mut unsigned = Vec::new();
     let mut fields = Vec::new();
+    let mut contents = Vec::new();
     if let Some(host) = lock().as_ref() {
         for loaded in host.slots.iter().flatten() {
+            contents.push((loaded.id(), loaded.content().clone()));
             if loaded.allows_unsigned_chat() {
                 unsigned.push(loaded.id());
             }
@@ -98,6 +101,7 @@ pub fn install(properties: &mut crate::properties::ServerProperties) {
         properties.enforce_secure_profile = false;
     }
     let _ = STATUS_FIELDS.set(fields);
+    content::install(&contents);
 }
 
 /// Which of the compiled-in mods to load: `config/calcite-mods.toml` can turn mods off, and the `CALCITE_MODS`

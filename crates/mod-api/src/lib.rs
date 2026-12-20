@@ -31,6 +31,7 @@
 
 mod command;
 pub mod config;
+pub mod content;
 pub mod events;
 pub mod host;
 mod server;
@@ -43,6 +44,7 @@ use std::ops::{Deref, DerefMut};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
+pub use content::{MinecartSpeed, block_name, block_property};
 pub use command::{ArgType, ArgValue, CommandContext, CommandError, CommandResult, CommandSource, CommandSpec, Node, Requirement, argument, literal};
 pub use events::{AttackBlock, AttackEntity, BlockBreak, ChatDelivery, ChatMessage, EntityInfo, OutgoingChat, Payload, UseBlock, UseEntity, UseItem};
 pub use server::Server;
@@ -151,11 +153,12 @@ pub struct Registrar<M> {
     pub(crate) saved: Option<Box<dyn SavedField<M>>>,
     pub(crate) status_fields: Vec<(String, serde_json::Value)>,
     pub(crate) unsigned_chat: bool,
+    pub(crate) content: content::Content,
 }
 
 impl<M: 'static> Registrar<M> {
     fn new() -> Registrar<M> {
-        Registrar { listeners: Listeners::default(), commands: Vec::new(), executors: Vec::new(), saved: None, status_fields: Vec::new(), unsigned_chat: false }
+        Registrar { listeners: Listeners::default(), commands: Vec::new(), executors: Vec::new(), saved: None, status_fields: Vec::new(), unsigned_chat: false, content: content::Content::default() }
     }
 
     /// `ServerLifecycleEvents.SERVER_STARTED`: the world is loaded and the server is about to tick. Saved data is loaded
@@ -259,6 +262,27 @@ impl<M: 'static> Registrar<M> {
     /// does: the setting reads as `false` while the server runs. The file is not changed.
     pub fn allow_unsigned_chat(&mut self) {
         self.unsigned_chat = true;
+    }
+
+    /// A modded block that vanilla code should take for a vanilla one, as a Mixin wrapping `state.is(Blocks.X)` does:
+    /// Copper Rails makes minecarts treat `copper_rails:copper_powered_rail` as `minecraft:powered_rail`. Only checks
+    /// that name the vanilla block go through this; the modded block's own behaviour already comes from the vanilla class
+    /// it extends. Unknown names are logged and ignored.
+    pub fn block_behaves_like(&mut self, block: impl Into<String>, vanilla: impl Into<String>) {
+        self.content.behaves_like.push((block.into(), vanilla.into()));
+    }
+
+    /// A Mixin into `AbstractMinecart.getMaxSpeed` and the minecart behaviours' `getMaxSpeed`: answers a cart's top
+    /// speed, blocks per tick, from the speed the game would use. It runs inside the minecart's tick, so it cannot reach
+    /// the server; see [`content`].
+    pub fn minecart_max_speed(&mut self, hook: impl Fn(&MinecartSpeed<'_>) -> f64 + Send + Sync + 'static) {
+        self.content.minecart_speed.push(std::sync::Arc::new(hook));
+    }
+
+    /// A Mixin changing the `0.06` push a powered rail gives a moving cart in `OldMinecartBehavior.moveAlongTrack`:
+    /// answers the push from the rail's state and the game's push.
+    pub fn powered_rail_push(&mut self, hook: impl Fn(&str, f64) -> f64 + Send + Sync + 'static) {
+        self.content.rail_push.push(std::sync::Arc::new(hook));
     }
 
     /// `ServerPlayNetworking.registerGlobalReceiver`: bytes a client mod sent on a custom payload channel, such as

@@ -101,7 +101,7 @@ pub fn tick(entity: &mut Entity, around: &CartAround, effects: &mut Vec<Effect>)
     }
     if on_rails {
         move_along_track(entity, around, pos, effects);
-        if rail.block().name() == ACTIVATOR_RAIL {
+        if crate::game::mods::block_like(rail.block()).name() == ACTIVATOR_RAIL {
             let before = effects.len();
             activate(entity, crate::world::interaction::is_true(rail, POWERED), around, effects);
             if effects[before..].iter().any(|effect| matches!(effect, Effect::CartCommand(_))) {
@@ -109,7 +109,7 @@ pub fn tick(entity: &mut Entity, around: &CartAround, effects: &mut Vec<Effect>)
             }
         }
     } else {
-        come_off_track(entity, around, max_speed(entity), effects);
+        come_off_track(entity, around, max_speed(entity, around), effects);
     }
     self::resume(entity, around.world, around.level, resume, effects);
     None
@@ -137,7 +137,7 @@ fn move_along_track(entity: &mut Entity, around: &CartAround, pos: [i32; 3], eff
     entity.body.reset_fall();
     let track = Track { level, pos, in_water: entity.in_water(), ridden: !entity.passengers.is_empty(), rider: Rider { intent: around.rider } };
     let position = entity.body.position;
-    let aligned = align(&track, position, entity.body.delta, max_speed(entity));
+    let aligned = align(&track, position, entity.body.delta, max_speed(entity, around));
     entity.body.delta = aligned.delta;
     entity.body.set_position(aligned.start);
     move_cart(entity, around, aligned.step, effects);
@@ -209,8 +209,9 @@ pub fn land(entity: &mut Entity, (world, level): (&World, usize), tnt_explodes: 
     hit_ground(entity, world, level, block, effects);
 }
 
-fn max_speed(entity: &Entity) -> f64 {
-    scaled_speed(entity, if entity.in_water() { WATER_SPEED } else { LAND_SPEED })
+fn max_speed(entity: &Entity, around: &CartAround) -> f64 {
+    let base = scaled_speed(entity, if entity.in_water() { WATER_SPEED } else { LAND_SPEED });
+    crate::game::mods::minecart_max_speed(base, entity, around.world, around.level)
 }
 
 pub(super) fn scaled_speed(entity: &Entity, base: f64) -> f64 {

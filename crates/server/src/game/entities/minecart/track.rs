@@ -86,7 +86,7 @@ pub fn horizontal_length([x, _, z]: [f64; 3]) -> f64 {
 }
 
 pub fn powered_rail(state: calcite_data::BlockState) -> Option<bool> {
-    (state.block().name() == POWERED_RAIL).then(|| crate::world::interaction::is_true(state, POWERED))
+    (crate::game::mods::block_like(state.block()).name() == POWERED_RAIL).then(|| crate::world::interaction::is_true(state, POWERED))
 }
 
 pub struct Rider {
@@ -200,7 +200,8 @@ pub fn turn_at_border(delta: [f64; 3], pos: [i32; 3], [x, _, z]: [f64; 3]) -> [f
 pub fn boost(level: &Level, pos: [i32; 3], shape: RailShape, delta: [f64; 3]) -> [f64; 3] {
     let speed = horizontal_length(delta);
     if speed > POWER_THRESHOLD {
-        return [delta[0] + delta[0] / speed * POWER_BOOST, delta[1], delta[2] + delta[2] / speed * POWER_BOOST];
+        let push = crate::game::mods::powered_rail_push(level.block(pos), POWER_BOOST);
+        return [delta[0] + delta[0] / speed * push, delta[1], delta[2] + delta[2] / speed * push];
     }
     let conductor = |offset: [i32; 3]| {
         let at = [pos[0] + offset[0], pos[1], pos[2] + offset[2]];

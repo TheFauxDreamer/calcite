@@ -59,3 +59,18 @@ pub(in crate::game) fn command_tree(vanilla: &'static [u8], _: u8, _: (u128, &st
 /// A block a player broke, for `PlayerBlockBreakEvents.AFTER`.
 #[inline(always)]
 pub(in crate::game) fn block_broken(_: u128, _: usize, _: [i32; 3], _: calcite_data::BlockState) {}
+
+#[inline(always)]
+pub(in crate::game) fn block_like(block: calcite_data::Block) -> calcite_data::Block {
+    block
+}
+
+#[inline(always)]
+pub(in crate::game) fn minecart_max_speed(base: f64, _: &super::entities::Entity, _: &crate::world::World, _: usize) -> f64 {
+    base
+}
+
+#[inline(always)]
+pub(in crate::game) fn powered_rail_push(_: calcite_data::BlockState, push: f64) -> f64 {
+    push
+}
