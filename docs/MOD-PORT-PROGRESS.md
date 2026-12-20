@@ -2,18 +2,22 @@
 
 As of 2026-12-20. Branch `mod-api` at `19116a3`, pushed to `origin`.
 
-The mod API (Phase 1, milestones 1 to 5) is built, tested and pushed. Milestone 6, porting your real mods, is waiting on
-the mods folder from your 26.4 Fabric server. One mod is ported (No Chat Reports, server side), one is ruled out
-(LambDynamicLights, client-only), and nothing else has been sorted yet.
+The mod API (Phase 1, milestones 1 to 5) is built, tested and pushed. The server's full mod list is sorted: 20 jars, in
+`/Users/paul/Desktop/mods`. Four of the mods add blocks, items or mobs, and all four are kept. That makes modded-content
+support (Phase 3) the gate for switching the server to Calcite. Its pilot, Copper Rails, is under way.
 
-**To resume:** copy the server's `mods` and `config` folders to this Mac, then follow [Resuming](#resuming).
+**To resume:** follow [Resuming](#resuming).
 
 ## Where things are
 
 | What | Where |
 |---|---|
-| The plan | `~/.claude/plans/so-rewriting-mods-in-structured-peach-of-6540ea7e-7047-4a19-ad18-7ddb28c9e357.md` |
+| Phase 1 plan (mod API) | `~/.claude/plans/so-rewriting-mods-in-structured-peach-of-6540ea7e-7047-4a19-ad18-7ddb28c9e357.md` |
+| Current plan: record the list, then the Copper Rails pilot | `~/.claude/plans/how-doable-is-implementing-sequential-puffin-of-c58201cf-2077-470d-b076-f98044fbc3b9.md` |
+| Modded-content findings | `docs/MODDED-CONTENT.md` |
+| Distant Horizons server plan, for later | `docs/DH-SERVER-PLAN.md` |
 | Porting guide, Fabric to Calcite table, list of ported mods | `docs/PORTING.md` |
+| The server's mods | `/Users/paul/Desktop/mods` |
 | Mod API crate | `crates/mod-api` |
 | Mods compiled into the build, in load order | `crates/mods/src/lib.rs` |
 | Ported mods | `mods/<name>/` |
@@ -30,8 +34,8 @@ the mods folder from your 26.4 Fabric server. One mod is ported (No Chat Reports
 | 3 | Commands, saved data, `permissions.toml`; `mods/homes` | Done, `d673115` |
 | 4 | Cancellable breaks, placements and uses; `mods/claims` | Done, `d673115` |
 | 5 | Chat events and mod channels | Done, `d673115` |
-| 6 | Port your real mods | Started: No Chat Reports done; the rest waits on the mod list |
-| Phase 3 | Mods that add blocks, items, entities or dimensions | No plan yet |
+| 6 | Port your real mods | List sorted 2026-12-20; No Chat Reports done |
+| Phase 3 | Mods that add blocks, items, entities or dimensions | Pilot started: Copper Rails |
 
 Checked on 2026-12-20: `cargo test --release -p calcite-server --features mods --test mods` passes (1 test, 3.4 s).
 
@@ -41,12 +45,28 @@ no mods loaded. The only difference is the macOS network thread name in `chat`, 
 
 ## Mods list
 
-| Mod | Side | Group | Status | Notes |
+The server's 20 jars, sorted with `tools/triage-mods.sh` and each jar's entrypoints on 2026-12-20, plus two mods that
+are not in the folder.
+
+| Mod | Version | Group | Status | Notes |
 |---|---|---|---|---|
-| [No Chat Reports](https://github.com/Aizistral-Studios/No-Chat-Reports) | both | Server logic | Ported, `mods/no_chat_reports` | Reads the original `config/NoChatReports/NCR-Common.json`. `demandOnClient` is not supported: it needs payloads during the configuration phase |
-| [Distant Horizons](https://modrinth.com/mod/distanthorizons) 3.4.1 | both | Server logic + world data | Planned, to build after the list is sorted | The server side sends LODs beyond view distance and updates distant changes. The plan covers serving LODs for the existing world, rebuilt on chunk save, with no generation of unvisited terrain. Plan: `~/.claude/plans/how-doable-is-implementing-sequential-puffin-of-c58201cf-2077-470d-b076-f98044fbc3b9.md` |
-| LambDynamicLights | client | Client-only | Not needed | Players keep it on their own client |
-| *The rest of the 26.4 server list* | | | Not sorted | |
+| [Copper Rails](https://modrinth.com/mod/copper-rails) | 1.1.0 | Adds content | **Pilot now** | 4 rail blocks, minecart speed Mixins, a command, `config/copper_rails.properties` |
+| [Friends & Foes](https://modrinth.com/mod/friends-and-foes) | 5.0.8 | Adds content | Own plan after the pilot | 32 blocks, 60 items, 17 mobs. About 20 times the pilot |
+| Friends & Foes: Beekeeper Hut | 3.0.5 | Adds content (F&F add-on) | With F&F | A structure, plus two structure processors written in Java |
+| Friends & Foes: Flowery Mooblooms | 3.0.4 | Adds content (F&F add-on) | With F&F | Moobloom variant data and textures for F&F's moobloom |
+| [Clumps](https://modrinth.com/mod/clumps) | 26.4.1 | Server logic | After the pilot | Merges XP orbs. One Mixin on `ExperienceOrb`, so it needs a hook in Calcite's XP-orb code |
+| [Chunky](https://modrinth.com/mod/chunky) | 1.5.120 | Server logic | After the pilot | Pre-generation commands. Needs a chunk-generation call in the mod API; Calcite has no pre-generator |
+| [Xaero's Minimap](https://modrinth.com/mod/xaeros-minimap) | 26.6.4 | Client, with a server half | Server half after the pilot | The server half sends a map ID per world and a tracker for far-away players. The client works without it |
+| [Xaero's World Map](https://modrinth.com/mod/xaeros-world-map) | 1.47.5 | Client, with a server half | Server half after the pilot | As Minimap |
+| [Shulker Box Tooltip](https://modrinth.com/mod/shulkerboxtooltip) | 5.4.4 | Client, with a server half | Server half after the pilot | The server half sends ender chest contents for previews. Shulker previews work without it |
+| [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) | 2.6.28 | Server logic | After the switch | A UDP voice relay with per-player encryption, proximity and groups. The largest server-logic port |
+| [No Chat Reports](https://github.com/Aizistral-Studios/No-Chat-Reports) | | Server logic | Ported, `mods/no_chat_reports` | Not in the folder, but on the server. Reads the original `config/NoChatReports/NCR-Common.json`. `demandOnClient` is not supported: it needs payloads during the configuration phase |
+| [Distant Horizons](https://modrinth.com/mod/distanthorizons) | 3.4.1 | Client-only for now | Server half planned for later | Works on Calcite as a client mod. The server-side plan is in `docs/DH-SERVER-PLAN.md` |
+| C2ME, Lithium, FerriteCore, Krypton, ScalableLux | | Performance | Not needed | Calcite replaces them |
+| Fabric API, Cloth Config, YACL | | Libraries | Not needed | |
+| spark | 1.10.201 | JVM profiler | Not needed | Profiles the JVM; Calcite has `/perf` and `/jfr` |
+| Disable Player Reporting | 1.2 | Client-only | Ignore | No Chat Reports covers it |
+| LambDynamicLights | | Client-only | Not needed | Players keep it on their own client |
 
 Each mod goes into one of four groups:
 
@@ -55,11 +75,17 @@ Each mod goes into one of four groups:
 - **Server logic:** commands, protection, chat, economy, teleports. It ports onto the mod API, sometimes with a new event.
 - **Adds content:** blocks, items, entities or dimensions. It needs Phase 3.
 
-Libraries (Fabric API, Cloth Config, Architectury, YACL and similar) need no port. Drop them unless a ported mod needs
-their config files.
-
 `~/Library/Application Support/minecraft/mods` on this Mac is an old 1.20.1 client setup, not the server's mods. Do not
-use it for the real list.
+use it.
+
+## Work order
+
+1. Copper Rails pilot: modded blocks, Fabric registry sync, and "behaves like" lookups.
+2. Friends & Foes plan, built on what the pilot taught, then Beekeeper Hut and Flowery Mooblooms.
+3. Small ports: Clumps, Chunky, Xaero's server half, Shulker Box Tooltip's server half.
+4. Switch the server to Calcite.
+5. Simple Voice Chat.
+6. Distant Horizons server half, if wanted.
 
 ## What the API covers
 
@@ -86,7 +112,7 @@ Not covered yet. Add each one when a ported mod needs it:
 - reading or changing inventories (only `give` exists)
 - spawning or changing entities
 - a chest-menu GUI helper, the equivalent of `sgui`
-- custom payloads during the configuration phase, which client-mod handshakes such as NCR's `demandOnClient` use
+- custom payloads during the configuration phase, which Fabric registry sync and NCR's `demandOnClient` use
 - registering blocks, items or entities (Phase 3)
 
 ## Assessment of the plan
@@ -101,14 +127,14 @@ The approach holds up for server-logic mods:
 
 Risks, most serious first:
 
-1. **Mods that add content.** If any mod you can't do without adds blocks, items, entities or dimensions, Phase 3 is the
-   critical path and it has no plan yet. Phase 3 is much bigger than Phase 1:
-   - extract the modded registries on Fabric
-   - send the same registry sync that Fabric sends
-   - rewrite each block's and entity's behaviour in Rust
-   - stay under the cap of about 65,000 block states
+1. **Mods that add content.** This is now confirmed: Friends & Foes and Copper Rails are kept, so Phase 3 is the
+   critical path. Phase 3 needs:
+   - the modded registries extracted on Fabric
+   - the same registry sync that Fabric sends
+   - each block's and entity's behaviour rewritten in Rust
+   - block states kept under the cap of about 65,000
 
-   Until it exists, modded blocks load as air. Only ever point Calcite at a copy of the world.
+   Until it exists, modded blocks load as air and modded mobs vanish. Only ever point Calcite at a copy of the world.
 2. **Server mods built on Mixin.** Each Mixin needs an event that does the same job. Some will need new hooks in
    Calcite's files, and each hook adds to the cost of every rebase.
 3. **Upstream drift.** `upstream/main` is 4 commits (25 files) ahead of `main`, as of the last fetch on 2026-12-20. Two
@@ -124,45 +150,25 @@ Risks, most serious first:
 
 ## Open decisions
 
-The previous session asked three questions about milestone 6, and they are still unanswered:
-
-1. **How far a porting tool should go.** A fully automatic jar-to-Calcite converter is not possible for mods with code,
-   because their compiled Java and Mixin patches target vanilla classes that Calcite doesn't have. Data-only mods convert
-   completely. 26.4 ships with Mojang's readable names, so mapping calls automatically is practical. The options:
+1. **How far a porting tool should go.** Still open. A fully automatic jar-to-Calcite converter is not possible for
+   mods with code, because their compiled Java and Mixin patches target vanilla classes that Calcite doesn't have.
+   Data-only mods convert completely. 26.4 ships with Mojang's readable names, so mapping calls automatically is
+   practical. The options:
    - **Assistant and skeleton (recommended):** turns data into a datapack. It writes a report that maps each Fabric
      event, vanilla call and Mixin to Calcite or marks it as a gap. It also generates a mod crate with events and
      commands wired up. The logic is then ported by hand from the decompiled source.
    - **Report only:** sorts the mods and lists what each needs, with no generated code.
    - **Also translate method bodies:** everything above, plus Java-to-Rust translation of simple methods. It is much
      more work, and the results are uneven.
-2. **Which jars to test the tool on:** your 26.4 server mods (preferred), 26.4 samples from Modrinth, or the 1.20.1
-   jars on this Mac. The 1.20.1 jars can test only sorting and datapack conversion.
-3. **Whether the bigger mods add content.** The triage step below answers this.
+2. **Which jars to test the tool on.** Answered by the list: the 20 jars in `/Users/paul/Desktop/mods`.
+3. **Whether the bigger mods add content.** Answered: yes, and all four content mods are kept (2026-12-20).
 
 ## Resuming
 
-1. **Copy the server's mods** to a folder outside the repo, for example `~/calcite-mods-input/mods/`. Also copy its
-   `config/`, because ports read the original config files.
-2. **Sort them:**
-
-   ```sh
-   tools/triage-mods.sh ~/calcite-mods-input/mods | column -t -s "$(printf '\t')"
-   ```
-
-   It prints one line per jar: id, version, `env`, Mixin configs, classes, data files, and the number of blocks, items
-   and entities named in the mod's English lang file. Read each line like this:
-   - `env=client`: client-only.
-   - `classes=0` and `data>0`: data-only, so it becomes a datapack.
-   - `blocks`, `items` or `entities` above 0: adds content, so it needs Phase 3.
-   - `env=*` with none of the above: server logic, or a client mod that doesn't declare its side. Check the mod page and
-     its Mixins.
-
-   The script doesn't look inside nested jars (`META-INF/jars/`). That's how Fabric API shows `classes=0`. Fill in the
-   mods table above with the results.
-3. **Decide on Phase 3.** If a mod you can't do without adds content, plan Phase 3 before porting anything else.
-4. **Answer the open decisions** above.
-5. **Rebase before the first port.** Bring `mod-api` up to date with upstream, then run the end-to-end test and the
-   nine parity groups:
+1. **Read the current plan** (see [Where things are](#where-things-are)) and `docs/MODDED-CONTENT.md`, and carry on
+   with the Copper Rails pilot from the first unfinished step.
+2. **Rebase before the pilot's server changes.** Bring `mod-api` up to date with upstream, then run the end-to-end test
+   and the nine parity groups:
 
    ```sh
    git fetch upstream
@@ -170,12 +176,19 @@ The previous session asked three questions about milestone 6, and they are still
    git switch mod-api && git rebase main
    ```
 
-6. **Port the server-logic mods, smallest first.** For each mod:
+3. **For each server-logic port:**
    - create `mods/<name>` and add it to `crates/mods`
    - write unit tests with `FakeServer`
    - extend `crates/server/tests/mods.rs`
    - add a row to "Ported so far" in `docs/PORTING.md`
    - update the mods table in this file
 
-To restart with Claude Code: "Read `docs/MOD-PORT-PROGRESS.md` and the plan. The server's mods are in `<path>`. Sort them
-and fill in the mods table."
+To sort a new jar: `tools/triage-mods.sh <folder> | column -t -s "$(printf '\t')"`.
+
+- `env=client`: client-only.
+- `classes=0` and `data>0`: data-only.
+- `blocks`, `items` or `entities` above 0: adds content.
+- `env=*`: check the entrypoints. A `server` entrypoint or a `main` one usually means server logic.
+
+To restart with Claude Code: "Read `docs/MOD-PORT-PROGRESS.md`, the current plan and `docs/MODDED-CONTENT.md`, and
+continue the Copper Rails pilot."
