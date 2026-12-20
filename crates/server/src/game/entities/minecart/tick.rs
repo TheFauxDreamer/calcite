@@ -209,9 +209,11 @@ pub fn land(entity: &mut Entity, (world, level): (&World, usize), tnt_explodes: 
     hit_ground(entity, world, level, block, effects);
 }
 
+/// `AbstractMinecart.getMaxSpeed` as each cart overrides it: a furnace cart scales what the base method gives, and the
+/// mods' hooks wrap the base method, as a Mixin on it does.
 fn max_speed(entity: &Entity, around: &CartAround) -> f64 {
-    let base = scaled_speed(entity, if entity.in_water() { WATER_SPEED } else { LAND_SPEED });
-    crate::game::mods::minecart_max_speed(base, entity, around.world, around.level)
+    let base = crate::game::mods::minecart_max_speed(if entity.in_water() { WATER_SPEED } else { LAND_SPEED }, entity, around.world, around.level);
+    scaled_speed(entity, base)
 }
 
 pub(super) fn scaled_speed(entity: &Entity, base: f64) -> f64 {
@@ -256,8 +258,11 @@ fn furnace_slowdown(push: &mut [f64; 3], in_water: bool, delta: [f64; 3]) -> [f6
         return [delta[0] * FURNACE_COASTING, delta[1] * 0.0, delta[2] * FURNACE_COASTING];
     }
     if horizontal(*push) > PUSH_CHECK && horizontal(delta) > MOVEMENT_CHECK {
-        let along = push.iter().zip(delta).map(|(a, b)| a * b).sum::<f64>() / length_squared(delta);
-        let projected = delta.map(|axis| axis * along);
+        // Vec3.projectedOn: scaled by the dot product, then by the reciprocal of the squared length, which rounds
+        // differently from one division.
+        let dot = push.iter().zip(delta).map(|(a, b)| a * b).sum::<f64>();
+        let reciprocal = 1.0 / length_squared(delta);
+        let projected = delta.map(|axis| axis * dot).map(|axis| axis * reciprocal);
         let length = length_squared(projected).sqrt();
         let unit = if length < f64::from(1.0e-5_f32) { [0.0; 3] } else { projected.map(|axis| axis / length) };
         let size = length_squared(*push).sqrt();

@@ -77,9 +77,10 @@ fn note_hopper_stop(entity: &mut Entity) {
     }
 }
 
+/// `AbstractMinecart.getMaxSpeed`: a furnace cart scales the behaviour's speed, which the mods' hooks wrap, as a Mixin
+/// on the base method does.
 fn cart_max_speed(entity: &Entity, around: &CartAround) -> f64 {
-    let base = super::tick::scaled_speed(entity, behavior_max_speed(entity, around));
-    crate::game::mods::minecart_max_speed(base, entity, around.world, around.level)
+    super::tick::scaled_speed(entity, max_speed(entity, around))
 }
 
 pub fn tick(entity: &mut Entity, around: &CartAround, effects: &mut Vec<Effect>) {
