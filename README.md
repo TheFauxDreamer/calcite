@@ -18,6 +18,19 @@
 
 Calcite runs your world the same way the vanilla server does, down to the bugs that farms and redstone builds rely on, while using much less memory and CPU. Point it at an existing world and it carries on where vanilla left off.
 
+## About this fork
+
+This fork tests server-side mods for Calcite. It is not part of [Calcite](https://github.com/tinuxongit/calcite) and its author does not support it, so please report problems with the mods here, not upstream.
+
+The `mod-api` branch adds a Rust mod API shaped like Fabric API: events, commands, saved data and permissions. Fabric mod jars do not run on it. Mods are rewritten in Rust and compiled into the server. [docs/PORTING.md](docs/PORTING.md) explains how and lists the mods ported so far. The mods are behind the `mods` feature, and builds without it, including those on the downloads page, are plain Calcite:
+
+```sh
+tools/vanilla.sh
+cargo build --release -p calcite-server --features mods
+```
+
+This is an experiment. Try it on a copy of your world: blocks added by Fabric mods load as air.
+
 ## Running
 
 Grab the latest build from the [downloads page](https://calcite.commonpowered.com/downloads.html). The [docs](https://calcite.commonpowered.com/docs.html) show how to start it on Linux and Windows, and cover moving a world over, settings, hosting panels and updating.
