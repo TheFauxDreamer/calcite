@@ -241,7 +241,8 @@ fn run_once(group: &Group, inputs: &Inputs, reference: Reference) -> Outcome {
 }
 
 fn run_group(group: &Group, inputs: &Inputs) -> Vec<String> {
-    let reference = if Tape::wanted() { Reference::Taped } else { Reference::Live };
+    // A Fabric group's reference is the modpack's own Fabric server, never a tape of vanilla.
+    let reference = if Tape::wanted() && !super::fabric::GROUPS.contains(&group.name) { Reference::Taped } else { Reference::Live };
     let outcome = run_once(group, inputs, reference);
     if outcome.failures.is_empty() || !outcome.replayed || outcome.overran {
         return outcome.failures;

@@ -69,7 +69,9 @@ none.
 | `ServerPlayNetworking.send` | `ctx.send_payload(id, "mod:channel", &bytes)` |
 | `ServerPlayNetworking.registerGlobalReceiver` | `registrar.on_payload("mod:channel", \|m, ctx, payload\| ...)` |
 | `Text.literal("x").formatted(Formatting.GOLD)` | `Text::literal("x").color(Color::Gold)` |
-| `LOGGER.info(...)` | `ctx.info(...)` / `ctx.warn(...)` |
+| `LOGGER.info(...)` | `ctx.info(...)` / `ctx.warn(...)`, which mark the line with the mod id |
+| `LOGGER.info(...)` in `onInitialize`, as the original words it | `registrar.log(LogLevel::Info, line)`, printed as written while the server starts |
+| `LOGGER.info(...)` later, as the original words it | `ctx.log(LogLevel::Info, &line)`, printed as written |
 | Server list "safe" flags, ping data | `registrar.status_field(name, value)` |
 | Turning off `enforce-secure-profile` | `registrar.allow_unsigned_chat()` |
 | Mixin making `state.is(Blocks.POWERED_RAIL)` true for a modded block | `registrar.block_behaves_like("mod:block", "minecraft:powered_rail")` |
@@ -106,7 +108,8 @@ the class it extends. The port adds what the mod's Mixins and code change:
 - Hooks that run inside the game's tick, such as `minecart_max_speed`, get no `Ctx` and do not borrow the mod: they are
   `Fn + Send + Sync`. State they share with the mod's commands goes in an `Arc`, with atomics or a `Mutex`. A hook that
   panics is logged once and ignored from then on.
-- The mod's data folder becomes a datapack with `tools/mod-datapack.sh`.
+- The mod's data needs nothing from the port: a modpack build carries the data packs Fabric API makes from the mods'
+  jars, as Fabric loads them, and the mods' English text for the console.
 
 ## Testing a port
 
@@ -128,4 +131,4 @@ cargo test --release -p calcite-server --features mods --test mods
 | Reference: homes | `mods/homes` | commands, permission nodes, saved data, teleport |
 | Reference: chunk claims | `mods/claims` | every cancellable interaction event |
 | [No Chat Reports](https://github.com/Aizistral-Studios/No-Chat-Reports) (server side) | `mods/no_chat_reports` | reads the original `config/NoChatReports/NCR-Common.json`; `demandOnClient` is not supported yet |
-| [Copper Rails](https://modrinth.com/mod/copper-rails) 1.1.0 | `mods/copper_rails` | needs a modpack build and its datapack (`tools/mod-datapack.sh`); reads the original `config/copper_rails.properties`; carts match Fabric tick for tick |
+| [Copper Rails](https://modrinth.com/mod/copper-rails) 1.1.0 | `mods/copper_rails` | needs a modpack build; reads the original `config/copper_rails.properties`; the `copper-rails` parity group matches the Fabric server packet for packet |

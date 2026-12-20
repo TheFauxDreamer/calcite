@@ -1,7 +1,9 @@
 # Modded content on Calcite
 
 How Calcite runs mods that add blocks and items, and the facts that rest on, taken from decompiled jars on 2026-12-20. The jars are Copper Rails 1.1.0 and
-Fabric API 0.169.4+26.4.1 (`fabric-registry-sync-v0` 8.1.14, `fabric-networking-api-v1` 6.4.10). All of them target
+Fabric API 0.169.4+26.4.1 (`fabric-registry-sync-v0` 8.1.14, `fabric-networking-api-v1` 6.4.10,
+`fabric-resource-loader-v1` 3.1.8, `fabric-mod-protocol-api-v1` 1.0.6, `fabric-data-attachment-api-v1` 2.2.53,
+`fabric-recipe-api-v1` 10.0.25). All of them target
 Minecraft 26.4, the version Calcite reproduces: Clumps requires exactly `26.4`, and Fabric API requires `~26.4`.
 
 ## Building for a modpack
@@ -27,8 +29,9 @@ Calcite takes both from that server, so it loads the mods' blocks from the world
 
    The build stops with a message naming `tools/modpack-extract.sh` when the extracted data is missing, or older than
    an extractor's source after an upstream change.
-3. **Datapacks:** a mod's recipes, loot tables and tags come from its jar on Fabric. Give each content mod's jar to
-   `tools/mod-datapack.sh <jar> <world>`. Tags matter: minecarts only ride blocks in `#rails`, for instance.
+3. **Data is built in.** On Fabric a mod's recipes, loot tables and tags come from its jar, as a hidden data pack per
+   mod. The extraction exports those packs, and a modpack build carries them, so a world needs no setup: see "Fabric
+   API's mod packs" below.
 4. **Players** need the same mods on their client as on the Fabric server. The server sends Fabric's registry sync, so
    their numbering follows the server's; a client without Fabric API is turned away with Fabric's own message.
 
@@ -143,8 +146,8 @@ the registry's entries, vanilla ones included, as `id → raw id`. If no registr
 3. **The task:** sends one `fabric:registry/sync` packet and waits for the client's `fabric:registry/sync/complete`.
    Then vanilla's tasks run: known packs, registry data, tags, and so on. Tags carry raw ids, so they must follow the
    remap.
-4. **Common packets** (optional): `c:version` and `c:register` run only if the client registered those channels. They
-   negotiate play-phase channels. A server that skips them is still accepted.
+4. **The rest of Fabric's configuration** runs only for a client that registered each channel, as a real Fabric client
+   does: see "The whole configuration handshake" below.
 
 ### `fabric:registry/sync` payload layout
 
@@ -187,6 +190,58 @@ diff of 0.
   id and appends each block's possible states in order. Calcite's state ids must therefore come from the same block
   order. A `blocks.json` dumped on the Fabric server, which lists blocks in registry order, gives that.
 
+## The whole configuration handshake
+
+What a Fabric server sends a Fabric client with Fabric API, checked packet by packet against the pilot's Fabric server
+(see "Checking against Fabric"). Each task goes only to a client that registered its channel (`canSend`).
+
+1. `minecraft:register` with the server's configuration channels, in its own order, then the ping. For the pilot:
+   `c:version`, `fabric:recipe_sync/supported_serializers`, `fabric:accepted_attachments_v1`, `c:register`,
+   `fabric:custom_ingredient_sync`, `fabric:mod_protocol/response/v1`, `fabric:registry/sync/complete`.
+2. The client's `minecraft:register`. A real client lists `fabric:registry/sync`, `c:version`, `c:register`,
+   `fabric:custom_ingredient_sync`, `fabric:mod_protocol/request/v1`, `fabric:accepted_attachments_v1` and
+   `fabric:extended_block_particle_option_sync`.
+3. Early tasks (`BEFORE_CONFIGURE`; the mod protocol phase runs before registry sync):
+   - `fabric:mod_protocol/request/v1`, answered on `fabric:mod_protocol/response/v1`. The body lists the mods' declared
+     protocols and a disconnect flag; the pilot's is `00 01` (none, true).
+   - `fabric:registry/sync`, answered on `fabric:registry/sync/complete`.
+4. Vanilla's `startConfiguration`: brand, server links, enabled features. The tasks Fabric added on `CONFIGURE` are now
+   queued ahead of vanilla's, and run in this order:
+   - `fabric:accepted_attachments_v1`, empty, answered with the client's accepted attachments;
+   - `c:version`, the versions `[1]` as a VarInt array, answered with the client's;
+   - `c:register`: version 1, `play`, and the server's play channels (none for the pilot), answered with the client's;
+   - `fabric:custom_ingredient_sync`: protocol 1, answered with the custom ingredients the client knows.
+5. Vanilla's tasks: known packs, then registry data, tags and the rest.
+
+The extraction writes what this needs from the live server: `fabric/configuration_channels.txt`,
+`fabric/play_channels.txt` and `fabric/mod_protocol_request.bin`. `crates/server/src/connection/fabric.rs` runs the
+steps.
+
+## Fabric API's mod packs (`fabric-resource-loader-v1` 3.1.8)
+
+On Fabric, each mod with a `data/` folder becomes a built-in data pack (`ModNioPackResources`, `ModResourcePackCreator`):
+
+- **Id and text:** the mod id. Its title is `pack.name.fabricMod` with the mod's name, its description the mod id, and
+  `/datapack list` shows it as `[copper_rails (Fabric mod)]`, without vanilla's gray.
+- **Known pack:** `vanilla:<mod id>:<mod version>`, which the server lists to clients with `minecraft:core`.
+- **Selection:** required, at the top, and hidden. Hidden packs follow vanilla: whenever the selection is rebuilt they
+  are taken out and put back right after `vanilla`, in id order, and only while `vanilla` is selected. `level.dat`
+  then lists `vanilla, copper_rails, fabric-convention-tags-v2`.
+- **`/datapack`:** hidden packs are left out of the suggestions, and enabling or disabling one fails with `Cannot enable
+  or disable Fabric internal pack "<id>".`
+- **New worlds:** the default for `initial-enabled-packs` lists the mod packs after `vanilla`.
+- **Fabric API's own packs:** `fabric-convention-tags-v2` is one, with 554 files of `c:` tags. Clients get those tags.
+
+The extraction exports each mod pack from the live server to `packs/<id>/data/`, with `packs/index.tsv`, and stops on a
+pack that differs from the shape above. A modpack build carries the files (`calcite_data::mod_packs`).
+
+Fabric also adds every mod's `assets/<namespace>/lang/en_us.json` to the server's language (`LanguageMixin`), so the
+console names modded items. The extraction writes those to `language/en_us.json`.
+
+At startup a Fabric server writes `data/fabric/registry_entries.dat` into the world: the modded entries of the
+registries it checks saves against. It depends only on the mods, so the extraction keeps the Fabric server's copy and a
+modpack build writes the same bytes. The world's `level.dat` records the brand `fabric`, which marks it modded.
+
 ## What this means for Calcite
 
 - **Block behaviour comes from extraction.** Calcite's extractors already walk a block's superclass chain to the nearest
@@ -204,9 +259,11 @@ diff of 0.
   - `crates/server/src/game/entities/minecart/tick.rs:104`, `ACTIVATOR_RAIL` (old behaviour)
   - `crates/server/src/game/entities/minecart/new_track.rs:114`, `ACTIVATOR_RAIL` (new behaviour)
 - **Speed hooks:**
-  - `max_speed` in `crates/server/src/game/entities/minecart/tick.rs:212` (old behaviour) and in
-    `crates/server/src/game/entities/minecart/new_track.rs:62` (new behaviour)
-  - the old behaviour's push uses `POWER_BOOST` (`track.rs:19`)
+  - `max_speed` in `crates/server/src/game/entities/minecart/tick.rs` (old behaviour) and in
+    `crates/server/src/game/entities/minecart/new_track.rs` (new behaviour)
+  - the hooks wrap the base `getMaxSpeed`, as the Mixin does, and a furnace cart scales the result afterwards: on
+    Fabric `MinecartFurnace.getMaxSpeed` is `super.getMaxSpeed(level) * 0.5` around the mixed-in method
+  - the old behaviour's push uses `POWER_BOOST` (`track.rs`)
 - **Registry sync goes in configuration:**
   - `crates/server/src/game/configuration.rs` holds vanilla's task queue (`Task`, `ConfigurationListener`).
     `SynchronizeRegistries` is the first task, and its known-packs packet is in `RegistrySync::start`
@@ -230,7 +287,8 @@ Copper Rails, built with the pilot modpack (Fabric API + Copper Rails, `.modpack
 - **Speeds:** the same frozen-tick race on both servers, a cart on vanilla powered rails beside one on copper powered
   rails, checked at 40, 60, 80 and 100 ticks: Calcite's positions equal the Fabric server's to the last digit, including
   the copper cart running off the end of the track.
-- **Data:** the datapack from `tools/mod-datapack.sh` loads, with its loot tables and `#rails` tags.
+- **Data:** a datapack made from the jar loaded, with its loot tables and `#rails` tags. The mod packs are now built in
+  instead (below).
 - **Tests:** `crates/server/tests/mods.rs` covers the sync, the refusal, the blocks, `/copperrails` and the race when
   built with a modpack that has Copper Rails, and skips that test otherwise.
 
@@ -244,3 +302,53 @@ What the pilot taught, for the next content mod:
 - Commands the Fabric server registers end up in its extracted command tree, so that one extractor runs on the plain
   game.
 
+## Checking against Fabric
+
+The network parity harness can use the modpack's own Fabric server as its reference, in place of vanilla. A group listed
+in `crates/server/tests/network_parity/fabric.rs` starts `.modpacks/<name>/server` with its mods, and our server with
+only the mods the Fabric server has (`CALCITE_MODS`). The client then speaks Fabric's handshake as a real Fabric client
+and compares the configuration packets as well as everything in play, the console, `level.dat` and the world's files:
+
+```sh
+PARITY_ONLY=copper-rails CALCITE_MODPACK=$PWD/.modpacks/pilot CARGO_TARGET_DIR=$PWD/target/modpack \
+  cargo test --release -p calcite-server --features mods --test network_parity network_matches_vanilla
+```
+
+`PARITY_CONFIGURATION_LOG=<folder>` writes each side's configuration packets in full, and `PARITY_DUMP=<folder>` the
+whole transcripts of a failing session. On a build without copper rails, the group is left out.
+
+The `copper-rails` group (`crates/server/tests/network_parity/copper_rails.rs`) runs, tick by tick with the game
+frozen: plain and powered copper track, starts from rest, the end of copper track, a vanilla curve and a copper curve
+with corner momentum and without, braking on unpowered copper powered rail, a slope, a copper activator rail ejecting a
+rider, priming TNT and stopping a hopper cart, a copper detector rail under a chest cart and a comparator, speeds of 3.5
+and 0.5 from `/copperrails`, a furnace cart and a loaded chest cart, and a player riding down powered copper track.
+
+## Seamless pass (2026-12-20)
+
+What the copper rails needed beyond the pilot so that nothing tells a player, or the world, that the server is not the
+Fabric one. The `copper-rails` group passes against Fabric with every packet equal.
+
+- **Data built in:** the mod packs, as Fabric loads them, including Fabric API's `c:` convention tags, which clients
+  get in their tags packet. Recipes, loot tables, the recipe advancement and the `#rails` tag work without setup, and
+  `tools/mod-datapack.sh` is gone.
+- **The whole configuration handshake**, so a real Fabric client sees the same packets in the same order.
+- **World files:** `level.dat` lists the mod packs and records the brand `fabric` and `WasModded`, and
+  `data/fabric/registry_entries.dat` is written as Fabric writes it.
+- **Console:** the mods' English text, Fabric's pack wording, and Copper Rails' own lines at the moments the original
+  logs them, without a prefix (`Registrar::log` while loading, `Ctx::log` after).
+- **Mod text** is encoded as vanilla's codec encodes components: plain text as a bare string, compounds in Java's key
+  order.
+- **A furnace cart** gets the copper speed before its own halving, as on Fabric.
+- **A bug in Calcite's furnace cart**, there before this work: its push was projected with one division where vanilla
+  scales twice, which rounds differently once carts go faster than vanilla's top speed.
+
+Differences that remain, none of which a player can see:
+
+- The brand shown on the debug screen is `Calcite`, by Calcite's design (`client-brand` in `crates/server/data/server.toml`).
+- The tags packet lists registries and tags sorted by name. Vanilla's order follows Java identity hashes and changes
+  from run to run; the contents are equal.
+- When a client knows only some of the server's packs, Fabric still trusts the ones it knows; Calcite then sends all
+  registry data in full, as vanilla does. A client with the same mods knows them all.
+- Copper Rails marks a cart as fast by its UUID, where the original keys a `WeakHashMap` by the cart object, so a mark
+  outlives a chunk reload within its 20 ticks. The original rereads its settings within 2 seconds of wall time; the port
+  checks every 40 ticks.

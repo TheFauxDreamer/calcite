@@ -26,7 +26,8 @@ match the Fabric server's to the last digit. Next is the Friends & Foes plan.
 | Host inside the server | `crates/server/src/mods/`, `crates/server/src/game/mods/` |
 | End-to-end test | `crates/server/tests/mods.rs` |
 | Jar triage script | `tools/triage-mods.sh` |
-| Modpack extraction, mod datapacks | `tools/modpack-extract.sh`, `tools/mod-datapack.sh` |
+| Modpack extraction | `tools/modpack-extract.sh` |
+| Parity against the modpack's Fabric server | `crates/server/tests/network_parity/fabric.rs`, group `copper-rails` |
 
 ## Milestones
 
@@ -38,7 +39,7 @@ match the Fabric server's to the last digit. Next is the Friends & Foes plan.
 | 4 | Cancellable breaks, placements and uses; `mods/claims` | Done, `d673115` |
 | 5 | Chat events and mod channels | Done, `d673115` |
 | 6 | Port your real mods | List sorted 2026-12-20; No Chat Reports done |
-| Phase 3 | Mods that add blocks, items, entities or dimensions | Pilot done: Copper Rails. Friends & Foes needs its own plan |
+| Phase 3 | Mods that add blocks, items, entities or dimensions | Copper Rails done and checked against Fabric packet for packet. Friends & Foes needs its own plan |
 
 Checked on 2026-12-20: `cargo test --release -p calcite-server --features mods --test mods` passes (1 test, 3.4 s).
 
@@ -53,7 +54,7 @@ are not in the folder.
 
 | Mod | Version | Group | Status | Notes |
 |---|---|---|---|---|
-| [Copper Rails](https://modrinth.com/mod/copper-rails) | 1.1.0 | Adds content | Ported, `mods/copper_rails` | Needs a modpack build and its datapack (`tools/mod-datapack.sh`). Speeds match Fabric tick for tick |
+| [Copper Rails](https://modrinth.com/mod/copper-rails) | 1.1.0 | Adds content | Ported, `mods/copper_rails` | Needs a modpack build, nothing else. Matches the Fabric server packet for packet (`copper-rails` parity group) |
 | [Friends & Foes](https://modrinth.com/mod/friends-and-foes) | 5.0.8 | Adds content | Own plan after the pilot | 32 blocks, 60 items, 17 mobs. About 20 times the pilot |
 | Friends & Foes: Beekeeper Hut | 3.0.5 | Adds content (F&F add-on) | With F&F | A structure, plus two structure processors written in Java |
 | Friends & Foes: Flowery Mooblooms | 3.0.4 | Adds content (F&F add-on) | With F&F | Moobloom variant data and textures for F&F's moobloom |

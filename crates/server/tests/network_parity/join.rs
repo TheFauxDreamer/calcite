@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use calcite_bot::{Client, Event};
 use calcite_data::PROTOCOL_VERSION;
 use calcite_data::packets::configuration::clientbound as configuration_out;
+use calcite_data::packets::configuration::serverbound as configuration_in;
 use calcite_data::packets::login::clientbound as login_out;
 use calcite_data::packets::play::clientbound as play_out;
 use calcite_protocol::configuration::{self, ClientInformation};
@@ -532,6 +533,130 @@ fn timing(session: &str, label: &str, last: Duration, gap: Duration) {
     }
 }
 
+/// The configuration channels a Fabric client with Fabric API registers, so the server runs every task it would.
+const FABRIC_CLIENT_CHANNELS: [&str; 7] = [
+    "fabric:registry/sync",
+    "c:version",
+    "c:register",
+    "fabric:custom_ingredient_sync",
+    "fabric:mod_protocol/request/v1",
+    "fabric:accepted_attachments_v1",
+    "fabric:extended_block_particle_option_sync",
+];
+/// Play channels it registers through `c:register`.
+const FABRIC_CLIENT_PLAY_CHANNELS: [&str; 2] = ["fabric:attachment_sync_v1", "fabric:recipe_sync"];
+/// Custom ingredients Fabric API knows.
+const FABRIC_INGREDIENTS: [&str; 5] = ["fabric:any", "fabric:all", "fabric:difference", "fabric:components", "fabric:custom_data"];
+const BRAND_CHANNEL: &str = "minecraft:brand";
+
+/// How a Fabric client with the same mods answers a configuration payload from the modpack's Fabric server or a
+/// modpack build. Vanilla never sends these.
+fn fabric_answer(channel: &str) -> Option<(&'static str, Vec<u8>)> {
+    let strings = |out: &mut Vec<u8>, values: &[&str]| {
+        calcite_protocol::write_varint(out, values.len() as i32);
+        for value in values {
+            calcite_protocol::write_utf(out, value, 32767).expect("short");
+        }
+    };
+    let mut data = Vec::new();
+    let channel = match channel {
+        "minecraft:register" => {
+            data = FABRIC_CLIENT_CHANNELS.join("\0").into_bytes();
+            "minecraft:register"
+        }
+        "fabric:mod_protocol/request/v1" => {
+            data = vec![0, 0];
+            "fabric:mod_protocol/response/v1"
+        }
+        "fabric:registry/sync" => "fabric:registry/sync/complete",
+        "c:version" => {
+            data = vec![1, 1];
+            "c:version"
+        }
+        "c:register" => {
+            data.push(1);
+            calcite_protocol::write_utf(&mut data, "play", 32767).expect("short");
+            strings(&mut data, &FABRIC_CLIENT_PLAY_CHANNELS);
+            "c:register"
+        }
+        "fabric:custom_ingredient_sync" => {
+            data.push(1);
+            strings(&mut data, &FABRIC_INGREDIENTS);
+            "fabric:custom_ingredient_sync"
+        }
+        "fabric:accepted_attachments_v1" => {
+            data.push(0);
+            "fabric:accepted_attachments_v1"
+        }
+        _ => return None,
+    };
+    Some((channel, data))
+}
+/// Configuration packets longer than this are noted by length and hash, not in full.
+const NOTED_IN_FULL: usize = 1024;
+
+fn configuration_payload(channel: &str, data: &[u8]) -> Vec<u8> {
+    let mut packet = Vec::new();
+    calcite_protocol::write_varint(&mut packet, configuration_in::CUSTOM_PAYLOAD);
+    calcite_protocol::write_utf(&mut packet, channel, 32767).expect("the channel encodes");
+    packet.extend_from_slice(data);
+    packet
+}
+
+fn configuration_note(packet: &[u8]) -> String {
+    let mut reader = Reader::new(packet);
+    // The brand players see: Calcite's own by design (client-brand in server.toml), Fabric's on the other side.
+    if reader.varint().ok() == Some(configuration_out::CUSTOM_PAYLOAD) && reader.utf(32767).is_ok_and(|channel| channel == BRAND_CHANNEL) {
+        return format!("configuration {BRAND_CHANNEL}");
+    }
+    let sorted;
+    let packet = if packet.first() == Some(&(configuration_out::UPDATE_TAGS as u8)) {
+        sorted = sorted_tags(packet);
+        &sorted[..]
+    } else {
+        packet
+    };
+    if packet.len() <= NOTED_IN_FULL {
+        return format!("configuration {}", hex(packet));
+    }
+    let mut hasher = std::hash::DefaultHasher::new();
+    std::hash::Hash::hash(packet, &mut hasher);
+    format!("configuration packet {:#04x}, {} bytes, hash {:016x}", packet[0], packet.len(), std::hash::Hasher::finish(&hasher))
+}
+
+/// The tags packet with its registries and their tags sorted by name, each tag's entries kept in order: vanilla orders
+/// registries by identity hash, which changes from run to run, and Calcite sorts them.
+fn sorted_tags(packet: &[u8]) -> Vec<u8> {
+    let mut reader = Reader::new(&packet[1..]);
+    let mut registries: Vec<(String, Vec<(String, Vec<i32>)>)> = Vec::new();
+    for _ in 0..reader.varint().expect("registry count") {
+        let registry = reader.utf(32767).expect("registry");
+        let mut tags = Vec::new();
+        for _ in 0..reader.varint().expect("tag count") {
+            let tag = reader.utf(32767).expect("tag");
+            let entries = (0..reader.varint().expect("entry count")).map(|_| reader.varint().expect("entry")).collect();
+            tags.push((tag, entries));
+        }
+        tags.sort();
+        registries.push((registry, tags));
+    }
+    registries.sort();
+    let mut out = vec![packet[0]];
+    calcite_protocol::write_varint(&mut out, registries.len() as i32);
+    for (registry, tags) in registries {
+        calcite_protocol::write_utf(&mut out, &registry, 32767).expect("short");
+        calcite_protocol::write_varint(&mut out, tags.len() as i32);
+        for (tag, entries) in tags {
+            calcite_protocol::write_utf(&mut out, &tag, 32767).expect("short");
+            calcite_protocol::write_varint(&mut out, entries.len() as i32);
+            for entry in entries {
+                calcite_protocol::write_varint(&mut out, entry);
+            }
+        }
+    }
+    out
+}
+
 pub fn information() -> ClientInformation {
     ClientInformation {
         language: "en_us".to_owned(),
@@ -643,31 +768,49 @@ fn join_with((address, services): Target, name: &str, mut transcript: Transcript
                 }
                 _ => transcript.note(format!("login {}", hex(&packet))),
             },
-            State::Configuration => match id {
-                configuration_out::KEEP_ALIVE => {
-                    let challenge = reader.i64().expect("challenge");
-                    client
-                        .send(&configuration::keep_alive_reply(challenge))
-                        .expect("keep-alive answered");
+            State::Configuration => {
+                if id != configuration_out::KEEP_ALIVE && super::fabric::marked(address) {
+                    transcript.note(configuration_note(&packet));
+                    super::fabric::log_configuration(address, &packet);
                 }
-                configuration_out::SELECT_KNOWN_PACKS => {
-                    let mut reply = packet.clone();
-                    reply[0] =
-                        calcite_data::packets::configuration::serverbound::SELECT_KNOWN_PACKS as u8;
-                    client.send(&reply).expect("known packs sent");
+                match id {
+                    configuration_out::PING => {
+                        let mut reply = vec![configuration_in::PONG as u8];
+                        reply.extend_from_slice(&reader.i32().expect("ping id").to_be_bytes());
+                        client.send(&reply).expect("ping answered");
+                    }
+                    // Fabric's registry sync, from the modpack's Fabric server or a modpack build: answered as a Fabric
+                    // client with the same mods answers it. Vanilla never sends these.
+                    configuration_out::CUSTOM_PAYLOAD => {
+                        if let Some((channel, data)) = fabric_answer(&reader.utf(32767).expect("channel")) {
+                            client.send(&configuration_payload(channel, &data)).expect("Fabric's configuration answered");
+                        }
+                    }
+                    configuration_out::KEEP_ALIVE => {
+                        let challenge = reader.i64().expect("challenge");
+                        client
+                            .send(&configuration::keep_alive_reply(challenge))
+                            .expect("keep-alive answered");
+                    }
+                    configuration_out::SELECT_KNOWN_PACKS => {
+                        let mut reply = packet.clone();
+                        reply[0] =
+                            calcite_data::packets::configuration::serverbound::SELECT_KNOWN_PACKS as u8;
+                        client.send(&reply).expect("known packs sent");
+                    }
+                    configuration_out::FINISH_CONFIGURATION => {
+                        client
+                            .send(&configuration::finish_configuration_reply())
+                            .expect("configuration finished");
+                        state = State::Play;
+                        meaningful = Instant::now();
+                    }
+                    configuration_out::DISCONNECT => {
+                        transcript.note(format!("disconnect {}", hex(&packet)));
+                    }
+                    _ => {}
                 }
-                configuration_out::FINISH_CONFIGURATION => {
-                    client
-                        .send(&configuration::finish_configuration_reply())
-                        .expect("configuration finished");
-                    state = State::Play;
-                    meaningful = Instant::now();
-                }
-                configuration_out::DISCONNECT => {
-                    transcript.note(format!("disconnect {}", hex(&packet)));
-                }
-                _ => {}
-            },
+            }
             State::Play => {
                 logged_in |= id == play_out::LOGIN;
                 if play_packet(&mut client, id, &packet, reader, &mut transcript) {

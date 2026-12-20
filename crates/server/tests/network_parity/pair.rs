@@ -19,7 +19,7 @@ use super::services::{MockServices, MojangKey};
 use super::network_threads::record_probes;
 use super::tape::Tape;
 use super::{
-    MANIFEST_DIR, broken_stats, chunks, configuration_tasks, connection_ids, console, custom_trials, datapacks, demo, ender_eyes, hardcore, entity_files, explorer_maps, far_structures, intention, locate, light, maps, nether_anchor, noise, portal_rules, players, regions, returning, saved, trial_spawners,
+    MANIFEST_DIR, broken_stats, fabric, chunks, configuration_tasks, connection_ids, console, custom_trials, datapacks, demo, ender_eyes, hardcore, entity_files, explorer_maps, far_structures, intention, locate, light, maps, nether_anchor, noise, portal_rules, players, regions, returning, saved, trial_spawners,
     crossing, portal_entities, portal_spawns, portals, registry_tags, reloading, send_frames, server_settings, services, speed, startup_properties, text_filter, tick_kick, travel,
     status_request, upgraded_world, wild_mobs, world, worldgen_pack,
 };
@@ -319,10 +319,16 @@ impl Side {
                 let options = if std::env::var_os(GOAL_TRACE_VARIABLE).is_some() { "=goals" } else { "" };
                 jvm_args.push(format!("-javaagent:{}{options}", seeded_entities_agent(MANIFEST_DIR).display()));
             }
-            vanilla_server_with(MANIFEST_DIR, &dir, &jvm_args, demo::arguments(name))
+            match fabric::reference(name) {
+                Some(server) => fabric::server(&server, &dir, &jvm_args),
+                None => vanilla_server_with(MANIFEST_DIR, &dir, &jvm_args, demo::arguments(name)),
+            }
         } else {
             let mut command = ours(&dir, demo::arguments(name));
             command.env(DISCOVERY_VARIABLE, &services.discovery_url);
+            if let Some(mods) = fabric::mods(name) {
+                command.env(fabric::MODS_VARIABLE, mods);
+            }
             if seeded {
                 command.env(SEEDED_VARIABLE, "1");
             }
@@ -483,6 +489,9 @@ impl Pair {
         let speed = if replaying && reference != Reference::TapedSlowly { clock::replay_speed() } else { 1 };
         let ours = Side::start(name, setup, false, speed);
         clock::speed_up(ours.address, speed);
+        if fabric::reference(name).is_some() {
+            fabric::mark([vanilla.address, ours.address]);
+        }
         if wild_mobs::exact_pitches(name) {
             EXACT_SERVERS.lock().expect("no exact server lookup panicked").extend([vanilla.address, ours.address]);
         }

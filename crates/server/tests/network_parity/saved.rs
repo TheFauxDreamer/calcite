@@ -8,7 +8,7 @@ use serde_json::Value;
 use calcite_nbt::{Accounter, Tag, read_named};
 
 const FOLDERS: [(&str, bool); 4] = [("players/data", false), ("players/stats", false), ("players/advancements", false), ("data/minecraft/maps", true)];
-const SAVED_DATA: [&str; 14] = [
+const SAVED_DATA: [&str; 15] = [
     "data/minecraft/scheduled_events.dat",
     "data/minecraft/game_rules.dat",
     "data/minecraft/scoreboard.dat",
@@ -23,6 +23,8 @@ const SAVED_DATA: [&str; 14] = [
     "dimensions/minecraft/overworld/data/minecraft/world_border.dat",
     "dimensions/minecraft/the_nether/data/minecraft/world_border.dat",
     "dimensions/minecraft/the_end/data/minecraft/world_border.dat",
+    // Fabric API's list of the modded registry entries a world uses: only a Fabric server and a modpack build write it.
+    "data/fabric/registry_entries.dat",
 ];
 const RAIDS_DATA: [&str; 3] = [
     "dimensions/minecraft/overworld/data/minecraft/raids.dat",

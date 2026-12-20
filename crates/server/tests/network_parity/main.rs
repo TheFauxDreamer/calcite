@@ -90,6 +90,8 @@ mod ice_crystals;
 mod pours;
 mod frostbites;
 mod copper_golems;
+mod copper_rails;
+mod fabric;
 mod angry_loads;
 mod piglin_brutes;
 mod piglin_guards;
@@ -1097,6 +1099,15 @@ const GROUPS: &[Group] = &[
         run: |pair| {
             let (vanilla, ours) = pair.addresses();
             minecarts::compare(vanilla, ours)
+        },
+    },
+    Group {
+        name: copper_rails::GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            copper_rails::compare(fabric, ours)
         },
     },
     Group {
@@ -5914,7 +5925,7 @@ fn status_request() -> Vec<u8> {
 
 fn selected_groups() -> Vec<&'static Group> {
     let Ok(only) = env::var(ONLY_VARIABLE) else {
-        return GROUPS.iter().collect();
+        return GROUPS.iter().filter(|group| fabric::runnable(group.name)).collect();
     };
     only.split(',')
         .map(|name| {
