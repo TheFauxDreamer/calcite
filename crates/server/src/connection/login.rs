@@ -157,8 +157,15 @@ impl Connection<'_> {
     fn start_configuration(&mut self) -> Flow {
         self.phase = Phase::Configuration;
         let state = self.state;
-        for packet in &state.sync.start {
-            self.send(packet);
+        if let Some(opening) = super::fabric::opening() {
+            self.fabric = Some(super::fabric::Handshake::default());
+            for packet in opening {
+                self.send(packet);
+            }
+        } else {
+            for packet in &state.sync.start {
+                self.send(packet);
+            }
         }
         self.notify(Event::ConfigurationStarted {
             id: self.id,

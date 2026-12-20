@@ -1,5 +1,6 @@
 mod authenticator;
 mod configuration;
+mod fabric;
 mod handshake;
 mod login;
 mod play;
@@ -73,6 +74,8 @@ struct Connection<'a> {
     pending: Option<PendingEncryption>,
     cipher: Option<Cipher>,
     owner: bool,
+    /// Fabric's registry sync, while it runs: only in a modpack build.
+    fabric: Option<fabric::Handshake>,
 }
 
 struct OpenConnection<'a>(&'a AtomicUsize);
@@ -109,6 +112,7 @@ pub async fn run(
         pending: None,
         cipher: None,
         owner: false,
+        fabric: None,
     };
     let reason = connection.serve(stream, &outbox).await;
     outbox.close();

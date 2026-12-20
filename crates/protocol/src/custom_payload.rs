@@ -23,6 +23,14 @@ pub fn keep_channels(channels: Vec<String>) {
     let _ = KEPT.set(channels);
 }
 
+/// Channels whose payloads are kept during configuration, where Fabric's registry sync runs.
+static KEPT_CONFIGURATION: OnceLock<Vec<String>> = OnceLock::new();
+
+/// Keeps the payloads of these channels during configuration, as [`Payload::Kept`]. Set once, before players join.
+pub fn keep_configuration_channels(channels: Vec<String>) {
+    let _ = KEPT_CONFIGURATION.set(channels);
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Payload {
     Brand(String),
@@ -32,6 +40,10 @@ pub enum Payload {
 }
 
 pub(crate) fn read(reader: &mut Reader) -> Result<Payload, DecodeError> {
+    read_keeping(reader, KEPT.get())
+}
+
+fn read_keeping(reader: &mut Reader, kept: Option<&Vec<String>>) -> Result<Payload, DecodeError> {
     let channel = reader.identifier()?;
     match channel.as_str() {
         BRAND_CHANNEL => Ok(Payload::Brand(reader.utf(MAX_STRING)?)),
@@ -43,7 +55,7 @@ pub(crate) fn read(reader: &mut Reader) -> Result<Payload, DecodeError> {
             if data.len() > MAX_DISCARDED_PAYLOAD {
                 return Err(DecodeError::TooLarge);
             }
-            if KEPT.get().is_some_and(|kept| kept.contains(&channel)) {
+            if kept.is_some_and(|kept| kept.contains(&channel)) {
                 return Ok(Payload::Kept { channel, data: data.to_vec() });
             }
             Ok(Payload::Discarded)
@@ -51,12 +63,9 @@ pub(crate) fn read(reader: &mut Reader) -> Result<Payload, DecodeError> {
     }
 }
 
-/// A payload during configuration, where the game has no mods to hand one to.
+/// A payload during configuration, where only the channels of Fabric's handshake are kept.
 pub(crate) fn read_configuration(reader: &mut Reader) -> Result<Payload, DecodeError> {
-    read(reader).map(|payload| match payload {
-        Payload::Kept { .. } => Payload::Discarded,
-        payload => payload,
-    })
+    read_keeping(reader, KEPT_CONFIGURATION.get())
 }
 
 fn read_map<T>(

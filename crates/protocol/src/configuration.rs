@@ -173,6 +173,22 @@ pub fn brand(brand: &str) -> Result<Vec<u8>, EncodeError> {
     Ok(out)
 }
 
+/// A custom payload on `channel`, as Fabric's configuration-phase networking sends one.
+pub fn custom_payload(channel: &str, data: &[u8]) -> Result<Vec<u8>, EncodeError> {
+    let mut out = Vec::with_capacity(channel.len() + data.len() + 8);
+    write_varint(&mut out, clientbound::CUSTOM_PAYLOAD);
+    write_utf(&mut out, channel, MAX_STRING)?;
+    out.extend_from_slice(data);
+    Ok(out)
+}
+
+pub fn ping(id: i32) -> Vec<u8> {
+    let mut out = Vec::with_capacity(6);
+    write_varint(&mut out, clientbound::PING);
+    out.extend_from_slice(&id.to_be_bytes());
+    out
+}
+
 pub fn update_enabled_features(features: &[&str]) -> Result<Vec<u8>, EncodeError> {
     let mut out = Vec::new();
     write_varint(&mut out, clientbound::UPDATE_ENABLED_FEATURES);
