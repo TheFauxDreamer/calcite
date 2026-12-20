@@ -44,6 +44,7 @@ no mods loaded. The only difference is the macOS network thread name in `chat`, 
 | Mod | Side | Group | Status | Notes |
 |---|---|---|---|---|
 | [No Chat Reports](https://github.com/Aizistral-Studios/No-Chat-Reports) | both | Server logic | Ported, `mods/no_chat_reports` | Reads the original `config/NoChatReports/NCR-Common.json`. `demandOnClient` is not supported: it needs payloads during the configuration phase |
+| [Distant Horizons](https://modrinth.com/mod/distanthorizons) 3.4.1 | both | Server logic + world data | Planned, to build after the list is sorted | The server side sends LODs beyond view distance and updates distant changes. The plan covers serving LODs for the existing world, rebuilt on chunk save, with no generation of unvisited terrain. Plan: `~/.claude/plans/how-doable-is-implementing-sequential-puffin-of-c58201cf-2077-470d-b076-f98044fbc3b9.md` |
 | LambDynamicLights | client | Client-only | Not needed | Players keep it on their own client |
 | *The rest of the 26.4 server list* | | | Not sorted | |
 
