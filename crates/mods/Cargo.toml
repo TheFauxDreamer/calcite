@@ -11,6 +11,7 @@ calcite-mod-welcome = { path = "../../mods/welcome" }
 calcite-mod-homes = { path = "../../mods/homes" }
 calcite-mod-claims = { path = "../../mods/claims" }
 calcite-mod-no-chat-reports = { path = "../../mods/no_chat_reports" }
+calcite-mod-copper-rails = { path = "../../mods/copper_rails" }
 
 [lints]
 workspace = true

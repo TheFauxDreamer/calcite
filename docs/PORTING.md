@@ -128,3 +128,4 @@ cargo test --release -p calcite-server --features mods --test mods
 | Reference: homes | `mods/homes` | commands, permission nodes, saved data, teleport |
 | Reference: chunk claims | `mods/claims` | every cancellable interaction event |
 | [No Chat Reports](https://github.com/Aizistral-Studios/No-Chat-Reports) (server side) | `mods/no_chat_reports` | reads the original `config/NoChatReports/NCR-Common.json`; `demandOnClient` is not supported yet |
+| [Copper Rails](https://modrinth.com/mod/copper-rails) 1.1.0 | `mods/copper_rails` | needs a modpack build and its datapack (`tools/mod-datapack.sh`); reads the original `config/copper_rails.properties`; carts match Fabric tick for tick |

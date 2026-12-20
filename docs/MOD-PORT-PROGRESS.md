@@ -3,8 +3,9 @@
 As of 2026-12-20. Branch `mod-api` at `19116a3`, pushed to `origin`.
 
 The mod API (Phase 1, milestones 1 to 5) is built, tested and pushed. The server's full mod list is sorted: 20 jars, in
-`/Users/paul/Desktop/mods`. Four of the mods add blocks, items or mobs, and all four are kept. That makes modded-content
-support (Phase 3) the gate for switching the server to Calcite. Its pilot, Copper Rails, is under way.
+`/Users/paul/Desktop/mods`. Four of the mods add blocks, items or mobs, and all four are kept, so modded-content support
+(Phase 3) gates the switch to Calcite. Its pilot is done: Copper Rails runs on a modpack build, and a cart's positions
+match the Fabric server's to the last digit. Next is the Friends & Foes plan.
 
 **To resume:** follow [Resuming](#resuming).
 
@@ -13,8 +14,9 @@ support (Phase 3) the gate for switching the server to Calcite. Its pilot, Coppe
 | What | Where |
 |---|---|
 | Phase 1 plan (mod API) | `~/.claude/plans/so-rewriting-mods-in-structured-peach-of-6540ea7e-7047-4a19-ad18-7ddb28c9e357.md` |
-| Current plan: record the list, then the Copper Rails pilot | `~/.claude/plans/how-doable-is-implementing-sequential-puffin-of-c58201cf-2077-470d-b076-f98044fbc3b9.md` |
-| Modded-content findings | `docs/MODDED-CONTENT.md` |
+| Copper Rails pilot plan (done) | `~/.claude/plans/how-doable-is-implementing-sequential-puffin-of-c58201cf-2077-470d-b076-f98044fbc3b9.md` |
+| Modded content: how to build for a modpack, findings, pilot results | `docs/MODDED-CONTENT.md` |
+| The pilot's modpack (Fabric API + Copper Rails), extracted | `.modpacks/pilot` (not in git) |
 | Distant Horizons server plan, for later | `docs/DH-SERVER-PLAN.md` |
 | Porting guide, Fabric to Calcite table, list of ported mods | `docs/PORTING.md` |
 | The server's mods | `/Users/paul/Desktop/mods` |
@@ -24,6 +26,7 @@ support (Phase 3) the gate for switching the server to Calcite. Its pilot, Coppe
 | Host inside the server | `crates/server/src/mods/`, `crates/server/src/game/mods/` |
 | End-to-end test | `crates/server/tests/mods.rs` |
 | Jar triage script | `tools/triage-mods.sh` |
+| Modpack extraction, mod datapacks | `tools/modpack-extract.sh`, `tools/mod-datapack.sh` |
 
 ## Milestones
 
@@ -35,7 +38,7 @@ support (Phase 3) the gate for switching the server to Calcite. Its pilot, Coppe
 | 4 | Cancellable breaks, placements and uses; `mods/claims` | Done, `d673115` |
 | 5 | Chat events and mod channels | Done, `d673115` |
 | 6 | Port your real mods | List sorted 2026-12-20; No Chat Reports done |
-| Phase 3 | Mods that add blocks, items, entities or dimensions | Pilot started: Copper Rails |
+| Phase 3 | Mods that add blocks, items, entities or dimensions | Pilot done: Copper Rails. Friends & Foes needs its own plan |
 
 Checked on 2026-12-20: `cargo test --release -p calcite-server --features mods --test mods` passes (1 test, 3.4 s).
 
@@ -50,7 +53,7 @@ are not in the folder.
 
 | Mod | Version | Group | Status | Notes |
 |---|---|---|---|---|
-| [Copper Rails](https://modrinth.com/mod/copper-rails) | 1.1.0 | Adds content | **Pilot now** | 4 rail blocks, minecart speed Mixins, a command, `config/copper_rails.properties` |
+| [Copper Rails](https://modrinth.com/mod/copper-rails) | 1.1.0 | Adds content | Ported, `mods/copper_rails` | Needs a modpack build and its datapack (`tools/mod-datapack.sh`). Speeds match Fabric tick for tick |
 | [Friends & Foes](https://modrinth.com/mod/friends-and-foes) | 5.0.8 | Adds content | Own plan after the pilot | 32 blocks, 60 items, 17 mobs. About 20 times the pilot |
 | Friends & Foes: Beekeeper Hut | 3.0.5 | Adds content (F&F add-on) | With F&F | A structure, plus two structure processors written in Java |
 | Friends & Foes: Flowery Mooblooms | 3.0.4 | Adds content (F&F add-on) | With F&F | Moobloom variant data and textures for F&F's moobloom |
@@ -80,8 +83,10 @@ use it.
 
 ## Work order
 
-1. Copper Rails pilot: modded blocks, Fabric registry sync, and "behaves like" lookups.
-2. Friends & Foes plan, built on what the pilot taught, then Beekeeper Hut and Flowery Mooblooms.
+1. ~~Copper Rails pilot: modded blocks, Fabric registry sync, and "behaves like" lookups.~~ Done 2026-12-20.
+2. Friends & Foes plan, built on what the pilot taught, then Beekeeper Hut and Flowery Mooblooms. It adds 17 mobs, so it
+   needs entity support in modpack builds, and it adds a data-driven registry (moobloom variants) that clients expect
+   to receive during configuration.
 3. Small ports: Clumps, Chunky, Xaero's server half, Shulker Box Tooltip's server half.
 4. Switch the server to Calcite.
 5. Simple Voice Chat.
@@ -94,6 +99,8 @@ use it.
   - block break before and after, attack block, use block, use item, use entity, attack entity
   - chat: allow, after, and how outgoing chat is delivered
   - custom payloads in play
+- **Modded content:** a modded block standing in for a vanilla one (`block_behaves_like`), and hooks inside the game's
+  tick: minecart top speed and powered-rail push.
 - **Commands:** Brigadier-style trees, vanilla argument types, op levels and permission nodes.
 - **Storage:** saved data per mod, config files, a scheduler, fields in the server list ping.
 - **Server facade:**
@@ -112,8 +119,9 @@ Not covered yet. Add each one when a ported mod needs it:
 - reading or changing inventories (only `give` exists)
 - spawning or changing entities
 - a chest-menu GUI helper, the equivalent of `sgui`
-- custom payloads during the configuration phase, which Fabric registry sync and NCR's `demandOnClient` use
-- registering blocks, items or entities (Phase 3)
+- custom payloads during the configuration phase for mods (the server's own Fabric registry sync uses them), which NCR's
+  `demandOnClient` needs
+- behaviour of modded blocks beyond their vanilla class, block entities, and modded entities (Friends & Foes)
 
 ## Assessment of the plan
 
@@ -127,14 +135,11 @@ The approach holds up for server-logic mods:
 
 Risks, most serious first:
 
-1. **Mods that add content.** This is now confirmed: Friends & Foes and Copper Rails are kept, so Phase 3 is the
-   critical path. Phase 3 needs:
-   - the modded registries extracted on Fabric
-   - the same registry sync that Fabric sends
-   - each block's and entity's behaviour rewritten in Rust
-   - block states kept under the cap of about 65,000
-
-   Until it exists, modded blocks load as air and modded mobs vanish. Only ever point Calcite at a copy of the world.
+1. **Mods that add content.** Friends & Foes and Copper Rails are kept, so Phase 3 is the critical path. The pilot built
+   the extraction on Fabric and Fabric's registry sync, and block states stay well under the cap of about 65,000. Still
+   to come: modded entities with their AI, custom registries, and block behaviour beyond the vanilla class. A build
+   without the modpack loads modded blocks as air and drops modded mobs, so only ever point Calcite at a copy of the
+   world.
 2. **Server mods built on Mixin.** Each Mixin needs an event that does the same job. Some will need new hooks in
    Calcite's files, and each hook adds to the cost of every rebase.
 3. **Upstream drift.** `upstream/main` is 4 commits (25 files) ahead of `main`, as of the last fetch on 2026-12-20. Two
@@ -165,8 +170,8 @@ Risks, most serious first:
 
 ## Resuming
 
-1. **Read the current plan** (see [Where things are](#where-things-are)) and `docs/MODDED-CONTENT.md`, and carry on
-   with the Copper Rails pilot from the first unfinished step.
+1. **Read `docs/MODDED-CONTENT.md`** and plan Friends & Foes: what its 17 mobs, 32 blocks and custom registries need
+   from a modpack build and the mod API.
 2. **Rebase before the pilot's server changes.** Bring `mod-api` up to date with upstream, then run the end-to-end test
    and the nine parity groups:
 
@@ -190,5 +195,5 @@ To sort a new jar: `tools/triage-mods.sh <folder> | column -t -s "$(printf '\t')
 - `blocks`, `items` or `entities` above 0: adds content.
 - `env=*`: check the entrypoints. A `server` entrypoint or a `main` one usually means server logic.
 
-To restart with Claude Code: "Read `docs/MOD-PORT-PROGRESS.md`, the current plan and `docs/MODDED-CONTENT.md`, and
-continue the Copper Rails pilot."
+To restart with Claude Code: "Read `docs/MOD-PORT-PROGRESS.md` and `docs/MODDED-CONTENT.md`, and plan the Friends &
+Foes port."

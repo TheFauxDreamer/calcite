@@ -216,3 +216,31 @@ diff of 0.
     pong.
   - `crates/server/src/connection/configuration.rs` drops pongs today, and `custom_payload::read_configuration` drops
     every kept channel.
+
+## Pilot results (2026-12-20)
+
+Copper Rails, built with the pilot modpack (Fabric API + Copper Rails, `.modpacks/pilot`):
+
+- **Extraction:** all 28 extractors ran inside the Fabric server. The reports put the four rails at block raw ids
+  1311-1314 and item raw ids 1686-1689, after vanilla's.
+- **World round trip:** rails placed by the Fabric server load in Calcite; Calcite saves them; the Fabric server loads
+  them back.
+- **Registry sync:** Fabric API's own `RegistrySyncPayload.CODEC` decodes the payload Calcite sends to the Fabric
+  server's raw ids for all 3005 block and item entries. A client without Fabric API gets Fabric's refusal.
+- **Speeds:** the same frozen-tick race on both servers, a cart on vanilla powered rails beside one on copper powered
+  rails, checked at 40, 60, 80 and 100 ticks: Calcite's positions equal the Fabric server's to the last digit, including
+  the copper cart running off the end of the track.
+- **Data:** the datapack from `tools/mod-datapack.sh` loads, with its loot tables and `#rails` tags.
+- **Tests:** `crates/server/tests/mods.rs` covers the sync, the refusal, the blocks, `/copperrails` and the race when
+  built with a modpack that has Copper Rails, and skips that test otherwise.
+
+What the pilot taught, for the next content mod:
+
+- Copper Rails needed no Rust for its blocks: their behaviour came from the vanilla classes they extend. Only Mixins and
+  the mod's own code needed porting.
+- Vanilla code that names a block is where modded blocks fall through. Copper Rails needed `block_behaves_like` in
+  three minecart checks; a mod with more Mixins needs more of these.
+- A mod's data is part of its behaviour: without the `#rails` tag from its jar, carts would not ride copper rails at all.
+- Commands the Fabric server registers end up in its extracted command tree, so that one extractor runs on the plain
+  game.
+
