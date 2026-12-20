@@ -550,16 +550,6 @@ fn copper_rails_on_a_modpack_build() {
         ),
     )
     .unwrap();
-    // Copper Rails' data puts its rails in #rails, which minecarts require of a rail. On a server it comes from the jar
-    // as a datapack (tools/mod-datapack.sh); here, just the tags.
-    let pack = dir.join("world/datapacks/copper_rails");
-    let rails = r#"{"replace":false,"values":["copper_rails:copper_rail","copper_rails:copper_powered_rail","copper_rails:copper_detector_rail","copper_rails:copper_activator_rail"]}"#;
-    for registry in ["block", "item"] {
-        fs::create_dir_all(pack.join(format!("data/minecraft/tags/{registry}"))).unwrap();
-        fs::write(pack.join(format!("data/minecraft/tags/{registry}/rails.json")), rails).unwrap();
-    }
-    let format = calcite_data::DATA_PACK_FORMAT[0];
-    fs::write(pack.join("pack.mcmeta"), format!(r#"{{"pack":{{"description":"Copper Rails tags","min_format":{format},"max_format":{format}}}}}"#)).unwrap();
     let mut server = Server::start(&dir, port);
 
     // A client that cannot take Fabric's registry sync is turned away as Fabric API turns it away.
@@ -579,6 +569,17 @@ fn copper_rails_on_a_modpack_build() {
     let names: Vec<&str> = synced.iter().map(|(name, _)| name.as_str()).collect();
     assert_eq!(names, ["minecraft:block", "minecraft:item"]);
     assert!(synced[0].1.iter().any(|(entry, _)| entry == "copper_rails:copper_powered_rail"));
+
+    // The mods' data is built in, a pack per mod right after vanilla, as Fabric API loads it from the jars: no datapack
+    // to install. Copper Rails' pack puts its rails in #rails, which minecarts require of a rail.
+    server.console("datapack list enabled");
+    let enabled = server.wait_for_line("data pack(s) enabled", ANSWER);
+    assert!(enabled.contains("There are 3 data pack(s) enabled: [vanilla (built-in)], [copper_rails ("), "{enabled}");
+    assert!(enabled.contains("[fabric-convention-tags-v2 ("), "{enabled}");
+    server.console("datapack disable copper_rails");
+    server.wait_for_line("Cannot enable or disable Fabric internal pack", ANSWER);
+    server.console("loot spawn 0 -59 0 loot copper_rails:blocks/copper_rail");
+    server.wait_for_line("Dropped 1", ANSWER);
 
     // The blocks exist, and an operator can see and change the speeds.
     server.console("forceload add 0 0 80 16");
@@ -609,7 +610,17 @@ fn copper_rails_on_a_modpack_build() {
     server.wait_for_line("Summoned new Minecart", ANSWER);
     server.console("tick step 40");
     server.wait_for_line("Stepping", ANSWER);
-    thread::sleep(Duration::from_secs(3));
+    // The steps take two seconds or more on a busy machine: wait until the faster cart stops moving.
+    let mut last = None;
+    loop {
+        thread::sleep(Duration::from_millis(500));
+        server.console("data get entity @e[tag=copper,limit=1] Pos");
+        let now = entity_position(&server.wait_for_line("has the following entity data", ANSWER));
+        if last == Some(now) {
+            break;
+        }
+        last = Some(now);
+    }
     server.console("data get entity @e[tag=vanilla,limit=1] Pos");
     let vanilla = entity_position(&server.wait_for_line("has the following entity data", ANSWER));
     server.console("data get entity @e[tag=copper,limit=1] Pos");

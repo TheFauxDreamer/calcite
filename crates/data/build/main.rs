@@ -33,6 +33,7 @@ mod interactions;
 mod item_components;
 mod light;
 mod map_rules;
+mod mod_packs;
 mod network;
 mod physics;
 mod random_ticks;
@@ -147,6 +148,7 @@ fn generate(manifest_dir: &Path, root: &Path, vanilla: &Vanilla, out_dir: &Path)
             }
         }),
         Box::new(|out| crafting_data::generate(&registries, out_dir, out)),
+        Box::new(mod_packs::generate),
     ];
     let parts: Vec<String> = thread::scope(|scope| {
         let running: Vec<_> = steps

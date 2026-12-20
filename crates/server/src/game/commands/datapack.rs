@@ -50,8 +50,9 @@ pub const SUGGESTERS: &[(&str, Suggester)] = &[
     ("datapack disable name", suggest_selected),
 ];
 
+/// Fabric API's `DataPackCommandMixin` leaves its hidden mod packs out of both suggestions.
 fn suggest_selected(game: &Game, _: &Ctx, mut builder: Builder) -> Suggestions<Message> {
-    let ids: Vec<String> = game.packs.repository.selected_ids().iter().map(|id| escape_if_required(id)).collect();
+    let ids: Vec<String> = game.packs.repository.selected().into_iter().filter(|pack| !pack.hidden()).map(|pack| escape_if_required(&pack.id)).collect();
     suggest_matching(ids.iter().map(String::as_str), &mut builder);
     builder.build()
 }
@@ -60,7 +61,7 @@ fn suggest_unselected(game: &Game, _: &Ctx, mut builder: Builder) -> Suggestions
     let repository = &game.packs.repository;
     let ids: Vec<String> = repository
         .available()
-        .filter(|pack| pack.features.is_subset_of(game.packs.features) && !repository.is_selected(&pack.id))
+        .filter(|pack| pack.features.is_subset_of(game.packs.features) && !repository.is_selected(&pack.id) && !pack.hidden())
         .map(|pack| escape_if_required(&pack.id))
         .collect();
     suggest_matching(ids.iter().map(String::as_str), &mut builder);
@@ -73,6 +74,9 @@ fn pack(game: &Game, context: &Ctx, name: &str, enabling: bool) -> Result<Pack, 
     let Some(pack) = repository.pack(id) else {
         return Err(failure("commands.datapack.unknown", vec![Tag::String(id.to_owned())]));
     };
+    if pack.hidden() {
+        return Err(failure("commands.datapack.fabric.internal", vec![Tag::String(id.to_owned())]));
+    }
     let enabled = repository.is_selected(id);
     if enabling && enabled {
         return Err(failure("commands.datapack.enable.failed", vec![Tag::String(id.to_owned())]));

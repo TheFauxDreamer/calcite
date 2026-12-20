@@ -97,7 +97,10 @@ pub use maps::{MapDecorationKind, NO_MAP_COLOR, banner_decoration, banner_dye, d
 pub use loot_kinds::{ContainerKind, FloatProvider};
 pub use snapshot::Snapshot;
 pub use network::{RegistryTags, SynchronizedRegistry, Tag};
-pub use pack_files::{FeaturePack, GameFiles, GameJar, PackFile, Stored, feature_packs, install_game_files, vanilla_pack_files, vanilla_structure, vanilla_structure_names};
+pub use pack_files::{
+    FeaturePack, GameFiles, GameJar, ModFile, ModPack, PackFile, Stored, feature_packs, fabric_channels, fabric_registry_entries, install_game_files, mod_packs, modpack_build, mod_translations, vanilla_pack_files, vanilla_structure,
+    vanilla_structure_names,
+};
 pub use random_ticks::{BonemealRule, PrecipitationRule, RandomTickRule, TreeGrower, tree_grower, tree_growers};
 pub use recipes::{
     BrewingRecipe, CookingKind, CookingRecipe, CraftedStack, CraftingRule, Ingredient, RecipeData, RecipeDefinition, SmithingRecipe, SmithingResult, StackTest, StonecutterRecipe,

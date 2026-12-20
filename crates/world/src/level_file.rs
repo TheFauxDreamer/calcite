@@ -11,6 +11,8 @@ use calcite_nbt::{Compound, Tag, write_named};
 use crate::level_data::{DATA_VERSION, DIFFICULTIES, LEVEL_FORMAT_VERSION, LevelData};
 
 const FILE: &str = "level.dat";
+/// The server brand that leaves a world unmodded (`ModCheck.identify`).
+const VANILLA_BRAND: &str = "vanilla";
 const TEMPORARY: &str = "level.dat_saving";
 const BACKUP: &str = "level.dat_old";
 #[cfg(unix)]
@@ -38,7 +40,9 @@ impl LevelData {
             brands.push(brand.to_owned());
         }
         data.insert("ServerBrands".to_owned(), strings(brands.iter().map(String::as_str)));
-        data.insert("WasModded".to_owned(), Tag::Byte(i8::from(self.was_modded)));
+        // PrimaryLevelData.setModdedInfo: a brand other than vanilla's marks the world modded for good.
+        let modded = self.was_modded || save.brand.is_some_and(|brand| brand != VANILLA_BRAND);
+        data.insert("WasModded".to_owned(), Tag::Byte(i8::from(modded)));
         if !self.removed_features.is_empty() {
             let hashes: Vec<i32> = self.removed_features.iter().map(|name| string_hash(name)).collect();
             let ordered = hash_map_order(&hashes).into_iter().map(|index| self.removed_features[index].as_str());

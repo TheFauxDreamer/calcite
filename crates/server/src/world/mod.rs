@@ -12,6 +12,7 @@ pub mod loot_world;
 pub mod follow_ups;
 mod campfire;
 pub mod candles;
+pub mod fabric_registry_entries;
 pub mod filefix;
 pub mod session_lock;
 pub mod saved_reads;

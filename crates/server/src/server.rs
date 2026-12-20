@@ -161,6 +161,7 @@ pub async fn run(mut properties: ServerProperties, config: &Config, options: &Op
     }
     let setup = (config.play.chunk_loader_threads, distances, performance);
     crate::world::upgrader::run_if_asked(&world_dir, origin.settings(), options);
+    crate::world::fabric_registry_entries::write(&world_dir);
     let mut world = match World::load(&world_dir, origin, setup, crate::game::generation_hooks(), &wake) {
         Ok(world) => world,
         Err(error) => {

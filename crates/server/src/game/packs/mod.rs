@@ -17,7 +17,7 @@ mod world_registries;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use calcite_data::PackFile;
+use calcite_data::{ModPack, PackFile};
 use calcite_nbt::Tag;
 
 use super::text::Text;
@@ -39,6 +39,9 @@ pub enum PackSource {
     BuiltIn,
     Feature,
     World,
+    /// A pack Fabric API makes from a mod's data (`ModResourcePackCreator.RESOURCE_PACK_SOURCE`), built into a modpack
+    /// build. Fabric hides these from `/datapack` and enables each right after vanilla.
+    Mod,
 }
 
 impl PackSource {
@@ -47,6 +50,7 @@ impl PackSource {
             PackSource::BuiltIn => "pack.source.builtin",
             PackSource::Feature => "pack.source.feature",
             PackSource::World => "pack.source.world",
+            PackSource::Mod => "pack.source.fabricmod",
         }
     }
 
@@ -73,6 +77,7 @@ impl Position {
 #[derive(Debug, Clone)]
 pub enum Contents {
     BuiltIn(&'static [PackFile]),
+    Mod(&'static ModPack),
     Folder { root: PathBuf, overlays: Vec<String> },
     Zip { file: PathBuf, overlays: Vec<String> },
 }
@@ -90,6 +95,12 @@ pub struct Pack {
 }
 
 impl Pack {
+    /// Fabric API's hidden packs (`FabricPack.fabric$isHidden`): its mod packs, which follow vanilla in and out and
+    /// cannot be enabled or disabled by hand.
+    pub fn hidden(&self) -> bool {
+        self.source == PackSource::Mod
+    }
+
     pub fn listed(&self) -> String {
         if self.compatible {
             return self.id.clone();
@@ -104,9 +115,9 @@ impl Pack {
                 Tag::String(self.id.clone()),
                 Text::translatable(self.source.decoration(), Vec::new()).into_tag(),
             ],
-        )
-        .color("gray")
-        .into_tag();
+        );
+        // Fabric's mod pack source decorates without vanilla's gray.
+        let decorated = if self.source == PackSource::Mod { decorated } else { decorated.color("gray") }.into_tag();
         let hover = Text::empty()
             .append(self.title.clone())
             .append(Tag::String("\n".to_owned()))
@@ -167,6 +178,21 @@ impl PackRepository {
 
     pub fn set_selected(&mut self, ids: &[String]) {
         self.selected = ids.iter().filter(|id| self.available.contains_key(*id)).cloned().collect();
+        self.place_hidden();
+    }
+
+    /// Fabric API's `ModPackResourcesUtil.refreshAutoEnabledPacks`, run whenever the selection is rebuilt: hidden packs
+    /// are taken out, then all of them go right after vanilla, in id order, if vanilla is selected. Without hidden packs
+    /// the selection is unchanged.
+    fn place_hidden(&mut self) {
+        let hidden: Vec<String> = self.available.values().filter(|pack| pack.hidden()).map(|pack| pack.id.clone()).collect();
+        if hidden.is_empty() {
+            return;
+        }
+        self.selected.retain(|id| !hidden.contains(id));
+        if let Some(vanilla) = self.selected.iter().position(|id| *id == PACKS.vanilla_id) {
+            self.selected.splice(vanilla + 1..vanilla + 1, hidden);
+        }
     }
 
     pub fn available(&self) -> impl Iterator<Item = &Pack> {
@@ -199,5 +225,54 @@ impl PackRepository {
 
     pub fn disabled_ids(&self) -> Vec<String> {
         self.available.keys().filter(|id| !self.is_selected(id)).cloned().collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pack(id: &str, source: PackSource) -> Pack {
+        Pack {
+            id: id.to_owned(),
+            title: Tag::String(id.to_owned()),
+            description: Tag::String(String::new()),
+            source,
+            compatible: true,
+            features: Features::default(),
+            position: Position::Top,
+            contents: Contents::BuiltIn(&[]),
+        }
+    }
+
+    fn repository(packs: &[(&str, PackSource)]) -> PackRepository {
+        let mut repository = PackRepository::new(Path::new("world"), DirectoryValidator::read(Path::new(".")));
+        repository.available = packs.iter().map(|(id, source)| ((*id).to_owned(), pack(id, *source))).collect();
+        repository
+    }
+
+    fn ids(names: &[&str]) -> Vec<String> {
+        names.iter().map(|name| (*name).to_owned()).collect()
+    }
+
+    #[test]
+    fn mod_packs_follow_vanilla_in_id_order() {
+        let mut repository = repository(&[
+            ("vanilla", PackSource::BuiltIn),
+            ("fabric-convention-tags-v2", PackSource::Mod),
+            ("copper_rails", PackSource::Mod),
+            ("file/extra", PackSource::World),
+        ]);
+        repository.set_selected(&ids(&["file/extra", "fabric-convention-tags-v2", "vanilla"]));
+        assert_eq!(repository.selected_ids(), ids(&["file/extra", "vanilla", "copper_rails", "fabric-convention-tags-v2"]));
+        repository.set_selected(&ids(&["file/extra"]));
+        assert_eq!(repository.selected_ids(), ids(&["file/extra"]), "without vanilla, no mod pack");
+    }
+
+    #[test]
+    fn without_mod_packs_the_selection_is_kept() {
+        let mut repository = repository(&[("vanilla", PackSource::BuiltIn), ("file/extra", PackSource::World)]);
+        repository.set_selected(&ids(&["file/extra", "vanilla"]));
+        assert_eq!(repository.selected_ids(), ids(&["file/extra", "vanilla"]));
     }
 }

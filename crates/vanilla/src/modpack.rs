@@ -2,7 +2,8 @@
 //!
 //! With `CALCITE_MODPACK` naming a directory, the generated data comes from a Fabric server running that modpack:
 //! `tools/modpack-extract.sh` runs vanilla's reports and Calcite's extractors there and writes
-//! `<dir>/reports/` and `<dir>/extracted/`. Without the variable nothing here changes the build.
+//! `<dir>/reports/` and `<dir>/extracted/`, and exports the mods' data packs to `<dir>/packs/` and their English text to
+//! `<dir>/language/`. Without the variable nothing here changes the build.
 
 use std::env;
 use std::fs;
@@ -22,6 +23,9 @@ pub(crate) fn watch() {
     if let Some(dir) = modpack_dir() {
         println!("cargo::rerun-if-changed={}", dir.join("extracted").display());
         println!("cargo::rerun-if-changed={}", dir.join("reports").display());
+        println!("cargo::rerun-if-changed={}", dir.join("packs").display());
+        println!("cargo::rerun-if-changed={}", dir.join("language").display());
+        println!("cargo::rerun-if-changed={}", dir.join("fabric").display());
     }
 }
 

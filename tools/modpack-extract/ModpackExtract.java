@@ -1,6 +1,7 @@
 package calcite.extract;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.lang.reflect.InvocationTargetException;
@@ -10,13 +11,19 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 import javax.tools.JavaCompiler;
 import javax.tools.StandardJavaFileManager;
 import javax.tools.ToolProvider;
 
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.core.HolderLookup;
@@ -28,7 +35,21 @@ import net.minecraft.data.info.BlockListReport;
 import net.minecraft.data.info.PacketReport;
 import net.minecraft.data.info.RegistryComponentsReport;
 import net.minecraft.data.info.RegistryDumpReport;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.dedicated.DedicatedServer;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.repository.KnownPack;
+import net.minecraft.server.packs.repository.Pack;
+import net.minecraft.server.packs.repository.PackCompatibility;
+import net.minecraft.server.packs.repository.PackSource;
+import io.netty.buffer.Unpooled;
+import net.minecraft.locale.Language;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.world.level.storage.LevelResource;
 
 /**
  * Runs once on a Fabric server that has a modpack installed, then stops it. It writes the vanilla reports Calcite's
@@ -50,6 +71,10 @@ public final class ModpackExtract implements ModInitializer {
             String status;
             try {
                 reports(server, pack);
+                modPacks(server, pack);
+                modTranslations(pack);
+                registryEntries(server, pack);
+                channels(pack);
                 extract(pack, System.getProperty("calcite.extract.classpath", ""));
                 status = "ok\n";
             } catch (Throwable failure) {
@@ -80,6 +105,186 @@ public final class ModpackExtract implements ModInitializer {
             new BiomeParametersDumpReport(output, registries));
         for (DataProvider provider : providers) {
             provider.run(CachedOutput.NO_CACHE).join();
+        }
+    }
+
+    /**
+     * The data packs Fabric API makes from the mods' {@code data/} folders, written to {@code packs/} for the build to
+     * put into Calcite: {@code packs/index.tsv} lists each pack as id, mod name, mod version and description, and
+     * {@code packs/<id>/data/} holds its files. Fabric names each pack after its mod, titles it {@code Fabric Mod
+     * "<name>"}, describes it with the mod id, hides it from {@code /datapack} and enables it right after vanilla. Calcite
+     * rebuilds those parts itself, so this stops on any pack that differs from them.
+     */
+    private static void modPacks(MinecraftServer server, Path pack) throws IOException {
+        Path root = pack.resolve("packs");
+        deleteTree(root);
+        Files.createDirectories(root);
+        Map<String, String> lines = new HashMap<>();
+        for (Pack available : server.getPackRepository().getAvailablePacks()) {
+            PackSource source = available.getPackSource();
+            if (source == PackSource.BUILT_IN || source == PackSource.FEATURE || source == PackSource.WORLD) {
+                continue;
+            }
+            String id = available.getId();
+            Component decorated = source.decorate(Component.literal(id));
+            Component expected = Component.translatable("pack.nameAndSource", Component.literal(id), Component.translatable("pack.source.fabricmod"));
+            if (!decorated.equals(expected)) {
+                throw new IllegalStateException("pack " + id + " is not a Fabric mod pack: " + decorated);
+            }
+            if (!(available.getTitle().getContents() instanceof TranslatableContents title)
+                || !title.getKey().equals("pack.name.fabricMod") || title.getArgs().length != 1 || !(title.getArgs()[0] instanceof String name)) {
+                throw new IllegalStateException("pack " + id + " has an unexpected title: " + available.getTitle());
+            }
+            String description = available.getDescription().getString();
+            if (!available.getDescription().equals(Component.literal(description))) {
+                throw new IllegalStateException("pack " + id + " has an unexpected description: " + available.getDescription());
+            }
+            KnownPack known = available.location().knownPackInfo().orElseThrow(() -> new IllegalStateException("pack " + id + " is not a known pack"));
+            if (!known.namespace().equals("vanilla") || !known.id().equals(id)) {
+                throw new IllegalStateException("pack " + id + " is known as " + known);
+            }
+            // Required packs come back on every rebuild of the selection, at the top; Fabric then moves its hidden packs
+            // right after vanilla, which is where Calcite puts them.
+            check(id, "required", available.isRequired());
+            check(id, "hidden", hidden(available));
+            check(id, "not fixed in place", !available.isFixedPosition());
+            check(id, "placed at the top", available.getDefaultPosition() == Pack.Position.TOP);
+            check(id, "compatible", available.getCompatibility() == PackCompatibility.COMPATIBLE);
+            check(id, "without features", available.getRequestedFeatures().isEmpty());
+            for (String field : List.of(id, name, known.version(), description)) {
+                if (field.contains("\t") || field.contains("\n")) {
+                    throw new IllegalStateException("pack " + id + " has a tab or line break in " + field);
+                }
+            }
+            List<PackResources> opened;
+            try (Stream<PackResources> resources = available.open()) {
+                opened = resources.toList();
+            }
+            if (opened.size() != 1) {
+                throw new IllegalStateException("pack " + id + " has overlays");
+            }
+            PackResources resources = opened.get(0);
+            Path data = root.resolve(id).resolve("data");
+            for (String namespace : resources.getNamespaces(PackType.SERVER_DATA).stream().sorted().toList()) {
+                List<IOException> failures = new ArrayList<>();
+                resources.listResources(PackType.SERVER_DATA, namespace, "", (location, contents) -> {
+                    Path file = data.resolve(location.getNamespace()).resolve(location.getPath());
+                    try (InputStream in = contents.get()) {
+                        Files.createDirectories(file.getParent());
+                        Files.copy(in, file, StandardCopyOption.REPLACE_EXISTING);
+                    } catch (IOException failure) {
+                        failures.add(failure);
+                    }
+                });
+                if (!failures.isEmpty()) {
+                    throw failures.get(0);
+                }
+            }
+            resources.close();
+            lines.put(id, String.join("\t", id, name, known.version(), description) + "\n");
+        }
+        // In the order Fabric lists them in the default for initial-enabled-packs, which Calcite's default follows.
+        StringBuilder index = new StringBuilder();
+        for (String id : ((DedicatedServer) server).getProperties().initialDataPackConfiguration.getEnabled()) {
+            String line = lines.remove(id);
+            if (line != null) {
+                index.append(line);
+            }
+        }
+        if (!lines.isEmpty()) {
+            throw new IllegalStateException("mod packs missing from initial-enabled-packs: " + lines.keySet());
+        }
+        Files.writeString(root.resolve("index.tsv"), index.toString());
+    }
+
+    /**
+     * The mods' English text, which Fabric API adds to the server's language over vanilla's ({@code LanguageMixin}), so
+     * the console shows names, not keys. Written to {@code language/en_us.json} as {@code [key, text]} pairs in the
+     * order Fabric applies them, the later winning, each as vanilla's {@code Language.loadFromJson} reads it.
+     */
+    private static void modTranslations(Path pack) throws Exception {
+        Collection<?> files = (Collection<?>) Class.forName("net.fabricmc.fabric.impl.resource.ServerLanguageUtil").getMethod("getModLanguageFiles").invoke(null);
+        JsonArray pairs = new JsonArray();
+        for (Object file : files) {
+            try (InputStream in = Files.newInputStream((Path) file)) {
+                Language.loadFromJson(in, (key, text) -> {
+                    JsonArray pair = new JsonArray();
+                    pair.add(key);
+                    pair.add(text);
+                    pairs.add(pair);
+                });
+            }
+        }
+        Path out = pack.resolve("language/en_us.json");
+        Files.createDirectories(out.getParent());
+        Files.writeString(out, new GsonBuilder().disableHtmlEscaping().create().toJson(pairs));
+    }
+
+    /**
+     * Fabric API's {@code data/fabric/registry_entries.dat}, which it writes into every world at startup: the modded
+     * entries of the registries it checks saves against. It depends only on the mods, so Calcite writes these bytes.
+     */
+    private static void registryEntries(MinecraftServer server, Path pack) throws IOException {
+        Path written = server.getWorldPath(LevelResource.DATA).resolve("fabric/registry_entries.dat");
+        Path out = pack.resolve("fabric/registry_entries.dat");
+        Files.createDirectories(out.getParent());
+        Files.deleteIfExists(out);
+        if (Files.exists(written)) {
+            Files.copy(written, out);
+        }
+    }
+
+    /**
+     * The custom payload channels the Fabric server receives on, in its own order, as Fabric API's networking lists them
+     * to clients: {@code fabric/configuration_channels.txt} in the configuration phase, {@code fabric/play_channels.txt}
+     * in play.
+     */
+    private static void channels(Path pack) throws Exception {
+        for (String phase : List.of("Configuration", "Play")) {
+            Class<?> networking = Class.forName("net.fabricmc.fabric.api.networking.v1.Server" + phase + "Networking");
+            Collection<?> receivers = (Collection<?>) networking.getMethod("getGlobalReceivers").invoke(null);
+            StringBuilder lines = new StringBuilder();
+            for (Object channel : receivers) {
+                lines.append(channel).append('\n');
+            }
+            Files.writeString(pack.resolve("fabric/" + phase.toLowerCase(java.util.Locale.ROOT) + "_channels.txt"), lines.toString());
+        }
+        // The body of fabric:mod_protocol/request/v1 as ModProtocolManager.SyncConfigurationTask sends it.
+        Class<?> manager = Class.forName("net.fabricmc.fabric.impl.modprotocol.ModProtocolManager");
+        Class<?> request = Class.forName("net.fabricmc.fabric.impl.modprotocol.payload.ClientboundModProtocolRequestPayload");
+        Object payload = request.getConstructor(List.class, boolean.class).newInstance(manager.getField("SYNCED_PROTOCOLS").get(null), true);
+        @SuppressWarnings("unchecked")
+        StreamCodec<FriendlyByteBuf, Object> codec = (StreamCodec<FriendlyByteBuf, Object>) request.getField("PACKET_CODEC").get(null);
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        codec.encode(buffer, payload);
+        byte[] body = new byte[buffer.readableBytes()];
+        buffer.readBytes(body);
+        Files.write(pack.resolve("fabric/mod_protocol_request.bin"), body);
+    }
+
+    private static void check(String id, String what, boolean holds) {
+        if (!holds) {
+            throw new IllegalStateException("pack " + id + " is not " + what + ", unlike Fabric's mod packs");
+        }
+    }
+
+    /** Fabric API's {@code FabricPack.fabric$isHidden}: its mod packs are hidden and follow vanilla in and out. */
+    private static boolean hidden(Pack pack) {
+        try {
+            return (boolean) pack.getClass().getMethod("fabric$isHidden").invoke(pack);
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException("Fabric API's resource loader is missing", failure);
+        }
+    }
+
+    private static void deleteTree(Path root) throws IOException {
+        if (!Files.exists(root)) {
+            return;
+        }
+        try (Stream<Path> paths = Files.walk(root)) {
+            for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                Files.delete(path);
+            }
         }
     }
 

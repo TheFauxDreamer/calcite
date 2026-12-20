@@ -1,7 +1,7 @@
 use calcite_protocol::configuration::Serverbound;
 use calcite_protocol::custom_payload::Payload;
 
-use super::fabric::Step;
+use super::fabric::Out;
 use super::login::unexpected_query;
 use super::{Connection, Flow, Phase};
 use crate::messages::Event;
@@ -12,24 +12,26 @@ impl Connection<'_> {
             Ok(packet) => packet,
             Err(error) => return self.fail(&error.java_message()),
         };
-        if let Some(handshake) = &mut self.fabric {
-            match handshake.receive(&packet) {
-                Step::Pass => {}
-                Step::Handled => return Flow::Continue,
-                Step::Send(reply) => {
-                    self.send(reply);
-                    return Flow::Continue;
-                }
-                Step::Release => {
-                    self.fabric = None;
-                    let state = self.state;
-                    for packet in &state.sync.start {
-                        self.send(packet);
+        if let Some(handshake) = &mut self.fabric
+            && let Some(outs) = handshake.receive(&packet)
+        {
+            let state = self.state;
+            for out in outs {
+                match out {
+                    Out::Send(reply) => self.send(reply),
+                    Out::Start => {
+                        for packet in state.sync.opening() {
+                            self.send(packet);
+                        }
                     }
-                    return Flow::Continue;
+                    Out::Finish => {
+                        self.fabric = None;
+                        self.send(state.sync.known_packs());
+                    }
+                    Out::Refuse(reason) => return self.disconnect(&reason),
                 }
-                Step::Refuse(reason) => return self.disconnect(&reason),
             }
+            return Flow::Continue;
         }
         match packet {
             Serverbound::CookieResponse => self.disconnect(&unexpected_query()),

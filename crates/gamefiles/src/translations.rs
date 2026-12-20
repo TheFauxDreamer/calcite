@@ -24,6 +24,10 @@ pub fn read(language: &str, deprecated: &str) -> Result<Vec<(&'static str, &'sta
             }
         }
     }
+    // Fabric API's LanguageMixin: the mods' text goes on top, after the deprecations, already read as vanilla reads it.
+    for (key, text) in calcite_data::mod_translations() {
+        translations.insert((*key).to_owned(), (*text).to_owned());
+    }
     Ok(translations.into_iter().map(|(key, text)| (&*key.leak(), &*text.leak())).collect())
 }
 

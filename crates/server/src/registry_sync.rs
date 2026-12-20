@@ -33,6 +33,18 @@ impl RegistrySync {
     }
 }
 
+impl RegistrySync {
+    /// The packets vanilla's configuration starts with, ahead of its first task: brand, links and enabled features.
+    pub fn opening(&self) -> &[Vec<u8>] {
+        &self.start[..self.start.len() - 1]
+    }
+
+    /// Vanilla's first configuration task, the known packs, which `start` ends with.
+    pub fn known_packs(&self) -> &[u8] {
+        self.start.last().expect("the start ends with the known packs")
+    }
+}
+
 fn encoded(world: &[LoadedRegistry], known: &HashSet<calcite_registries::KnownPack>) -> Result<Vec<Vec<u8>>, EncodeError> {
     pack_registries(world, known).iter().map(|registry| configuration::registry_data(registry.name, &registry.entries)).collect()
 }

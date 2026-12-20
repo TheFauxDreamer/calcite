@@ -227,9 +227,29 @@ pub enum OutOfRange {
     First,
 }
 
+/// Fabric API enables its mod packs in new worlds: the default for `initial-enabled-packs` lists them after vanilla, in
+/// Fabric's order. A build without a modpack has none.
+fn enable_mod_packs(properties: &mut BTreeMap<String, Rule>) {
+    if let Some(Rule::Text { default }) = properties.get_mut(INITIAL_ENABLED_PACKS) {
+        for pack in calcite_data::mod_packs() {
+            default.push(',');
+            default.push_str(pack.id);
+        }
+    }
+}
+
+const INITIAL_ENABLED_PACKS: &str = "initial-enabled-packs";
+const FABRIC_BRAND: &str = "fabric";
+
 impl Config {
     pub fn load() -> Result<Config, String> {
-        let config: Config = toml::from_str(BUILT_IN).map_err(|error| error.to_string())?;
+        let mut config: Config = toml::from_str(BUILT_IN).map_err(|error| error.to_string())?;
+        enable_mod_packs(&mut config.properties);
+        // A modpack build stands in for a Fabric server, whose brand (Fabric Loader's getServerModName) is what
+        // level.dat records. Players still see client-brand.
+        if calcite_data::modpack_build() {
+            config.configuration.brand = FABRIC_BRAND.to_owned();
+        }
         config.validate()?;
         Ok(config)
     }

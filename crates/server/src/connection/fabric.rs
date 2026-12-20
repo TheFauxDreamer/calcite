@@ -1,18 +1,24 @@
-//! Fabric's registry sync, for a modpack build of the server (`CALCITE_MODPACK`, see `crates/vanilla`).
+//! Fabric API's configuration handshake, for a modpack build of the server (`CALCITE_MODPACK`, see `crates/vanilla`).
 //!
 //! A Fabric client numbers the blocks and items its mods add in the order it registered them. Fabric API's server
 //! tells it the server's numbers before vanilla's configuration starts, and turns away clients that cannot take them.
 //! This does the same whenever the build has entries outside the vanilla namespaces in a registry Fabric syncs, with
 //! the numbers the modded Fabric server had when the build's data was extracted. A vanilla build never starts it.
 //!
-//! The steps, as `ServerConfigurationNetworkAddon` and `RegistrySyncManager` take them (docs/MODDED-CONTENT.md):
+//! The steps, as `ServerConfigurationNetworkAddon` and the tasks Fabric API's modules add take them
+//! (docs/MODDED-CONTENT.md). Each task goes only to a client that registered its channel, as Fabric's `canSend`:
 //! 1. the server sends `minecraft:register` with the channels it receives, then a ping with Fabric's id;
 //! 2. a Fabric client answers with its own `minecraft:register`; a vanilla client only answers the ping, and is
 //!    disconnected with Fabric's message;
-//! 3. the server sends `fabric:registry/sync`, and the client answers `fabric:registry/sync/complete` once it has
-//!    renumbered its registries;
-//! 4. vanilla's configuration starts, with the packets held back until then.
+//! 3. the early tasks (`BEFORE_CONFIGURE`): the mod protocol request, then `fabric:registry/sync`, which the client
+//!    answers once it has renumbered its registries;
+//! 4. vanilla's configuration starts: brand, links and enabled features;
+//! 5. the tasks added on `CONFIGURE`, ahead of vanilla's, in the order the Fabric server runs them: the accepted
+//!    attachments request, `c:version`, `c:register` with the server's play channels, and the custom ingredient
+//!    protocol;
+//! 6. vanilla's first task, the known packs, and the rest of vanilla's configuration.
 
+use std::collections::VecDeque;
 use std::sync::LazyLock;
 
 use calcite_nbt::{Compound, Tag};
@@ -23,6 +29,18 @@ use calcite_protocol::{Component, write_utf, write_varint};
 const REGISTER: &str = "minecraft:register";
 const SYNC: &str = "fabric:registry/sync";
 const COMPLETE: &str = "fabric:registry/sync/complete";
+const MOD_PROTOCOL_REQUEST: &str = "fabric:mod_protocol/request/v1";
+const MOD_PROTOCOL_RESPONSE: &str = "fabric:mod_protocol/response/v1";
+const COMMON_VERSION: &str = "c:version";
+const COMMON_REGISTER: &str = "c:register";
+const CUSTOM_INGREDIENT: &str = "fabric:custom_ingredient_sync";
+const ACCEPTED_ATTACHMENTS: &str = "fabric:accepted_attachments_v1";
+/// The common packet versions Fabric API supports (`CommonPacketsImpl.SUPPORTED_COMMON_PACKET_VERSIONS`); the only
+/// one, 1, is the one a client and the server agree on.
+const COMMON_VERSIONS: [i32; 1] = [1];
+const PLAY_PROTOCOL: &str = "play";
+/// `CustomIngredientSync.PROTOCOL_VERSION_1`.
+const CUSTOM_INGREDIENT_PROTOCOL: i32 = 1;
 /// The ping id Fabric API's server sends after its channel registration.
 const PING_ID: i32 = 16_430_876;
 /// Namespaces whose entries do not make a registry modded (`MappedRegistryMixin.VANILLA_NAMESPACES`).
@@ -65,36 +83,51 @@ const SYNCED: [&str; 30] = [
     "minecraft:debug_subscription",
 ];
 
+/// A configuration task: a packet on a channel the client must have registered, done when the client answers on
+/// `answer`.
+struct Task {
+    channel: &'static str,
+    /// Another channel the client must have registered too.
+    also: Option<&'static str>,
+    packet: Vec<u8>,
+    answer: &'static str,
+}
+
 struct Plan {
     opening: [Vec<u8>; 2],
-    sync: Vec<u8>,
+    /// `BEFORE_CONFIGURE`: the mod protocol request, then the registry sync.
+    early: Vec<Task>,
+    /// `CONFIGURE`, in the order the Fabric server runs them.
+    late: Vec<Task>,
     /// The mods' namespaces, sorted, for the refusal.
     namespaces: Vec<String>,
 }
 
 static PLAN: LazyLock<Option<Plan>> = LazyLock::new(|| {
     let plan = plan()?;
-    custom_payload::keep_configuration_channels(vec![REGISTER.to_owned(), COMPLETE.to_owned()]);
+    let answers = plan.early.iter().chain(&plan.late).map(|task| task.answer.to_owned());
+    custom_payload::keep_configuration_channels(std::iter::once(REGISTER.to_owned()).chain(answers).collect());
     Some(plan)
 });
 
 /// Where a connection is in the handshake.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub(super) struct Handshake {
-    syncing: bool,
     brand: Option<String>,
+    /// The channels the client registered, once it answered.
+    registered: Option<Vec<String>>,
+    current: Option<&'static Task>,
+    queue: VecDeque<&'static Task>,
+    started: bool,
 }
 
-/// What the connection does with a configuration packet while the handshake runs.
-pub(super) enum Step {
-    /// Handle it as usual.
-    Pass,
-    /// It was the handshake's; nothing else to do.
-    Handled,
-    /// Send this packet.
+/// What the connection does for a packet the handshake took.
+pub(super) enum Out {
     Send(&'static [u8]),
-    /// The handshake is done: send the held-back packets and go on as usual.
-    Release,
+    /// Vanilla's configuration starts: the packets ahead of its first task, the brand, links and enabled features.
+    Start,
+    /// The handshake is done: vanilla's first task, the known packs, and on as usual.
+    Finish,
     /// Disconnect the client with this reason.
     Refuse(Component),
 }
@@ -105,34 +138,61 @@ pub(super) fn opening() -> Option<&'static [Vec<u8>; 2]> {
 }
 
 impl Handshake {
-    pub(super) fn receive(&mut self, packet: &Serverbound) -> Step {
+    /// What to do for a configuration packet, or `None` when it is not the handshake's and goes on as usual.
+    pub(super) fn receive(&mut self, packet: &Serverbound) -> Option<Vec<Out>> {
         let Some(plan) = PLAN.as_ref() else {
-            return Step::Release;
+            return Some(vec![Out::Start, Out::Finish]);
         };
         match packet {
             Serverbound::CustomPayload(Payload::Brand(brand)) => {
                 self.brand = Some(brand.clone());
-                Step::Pass
+                None
             }
             Serverbound::CustomPayload(Payload::Kept { channel, data }) if channel == REGISTER => {
-                if self.syncing {
-                    return Step::Handled;
+                if self.registered.is_some() {
+                    return Some(Vec::new());
                 }
-                if channels(data).any(|registered| registered == SYNC) {
-                    self.syncing = true;
-                    Step::Send(&plan.sync)
-                } else {
-                    Step::Refuse(refusal(self.brand.as_deref(), &plan.namespaces))
+                let registered: Vec<String> = channels(data).map(str::to_owned).collect();
+                if !registered.iter().any(|channel| channel == SYNC) {
+                    return Some(vec![Out::Refuse(refusal(self.brand.as_deref(), &plan.namespaces))]);
                 }
+                self.queue = plan.early.iter().filter(|task| sendable(&registered, task)).collect();
+                self.registered = Some(registered);
+                Some(self.next(plan))
             }
-            Serverbound::CustomPayload(Payload::Kept { channel, .. }) if channel == COMPLETE => {
-                if self.syncing { Step::Release } else { Step::Handled }
+            Serverbound::CustomPayload(Payload::Kept { channel, .. }) => {
+                if self.current.is_some_and(|task| task.answer == channel) {
+                    return Some(self.next(plan));
+                }
+                Some(Vec::new())
             }
-            Serverbound::CustomPayload(Payload::Kept { .. }) => Step::Handled,
-            Serverbound::Pong if !self.syncing => Step::Refuse(refusal(self.brand.as_deref(), &plan.namespaces)),
-            _ => Step::Pass,
+            Serverbound::Pong if self.registered.is_none() => Some(vec![Out::Refuse(refusal(self.brand.as_deref(), &plan.namespaces))]),
+            _ => None,
         }
     }
+
+    /// Starts the next task. After the early ones vanilla's configuration starts and the late ones follow; after those
+    /// the handshake is done.
+    fn next(&mut self, plan: &'static Plan) -> Vec<Out> {
+        let mut out = Vec::new();
+        if self.queue.is_empty() && !self.started {
+            self.started = true;
+            out.push(Out::Start);
+            let registered = self.registered.as_deref().unwrap_or_default();
+            self.queue = plan.late.iter().filter(|task| sendable(registered, task)).collect();
+        }
+        self.current = self.queue.pop_front();
+        match self.current {
+            Some(task) => out.push(Out::Send(&task.packet)),
+            None => out.push(Out::Finish),
+        }
+        out
+    }
+}
+
+/// `ServerConfigurationNetworking.canSend`: the client registered the task's channels.
+fn sendable(registered: &[String], task: &Task) -> bool {
+    std::iter::once(task.channel).chain(task.also).all(|channel| registered.iter().any(|known| known == channel))
 }
 
 /// The channel names in a `minecraft:register` payload: identifiers separated by zero bytes.
@@ -161,14 +221,37 @@ fn plan() -> Option<Plan> {
         .collect();
     namespaces.sort();
     namespaces.dedup();
-    let mut register = Vec::new();
-    register.extend_from_slice(COMPLETE.as_bytes());
+    let (configuration_channels, play_channels, mod_protocol_request) = calcite_data::fabric_channels();
     let opening = [
-        configuration::custom_payload(REGISTER, &register).expect("the channel name is short"),
+        configuration::custom_payload(REGISTER, configuration_channels.join("\0").as_bytes()).expect("the channel name is short"),
         configuration::ping(PING_ID),
     ];
-    let sync = configuration::custom_payload(SYNC, &sync_payload(&synced)).expect("registry names are short");
-    Some(Plan { opening, sync, namespaces })
+    let payload = |channel: &str, data: &[u8]| configuration::custom_payload(channel, data).expect("channel names are short");
+    let early = vec![
+        Task { channel: MOD_PROTOCOL_REQUEST, also: None, packet: payload(MOD_PROTOCOL_REQUEST, mod_protocol_request), answer: MOD_PROTOCOL_RESPONSE },
+        Task { channel: SYNC, also: None, packet: payload(SYNC, &sync_payload(&synced)), answer: COMPLETE },
+    ];
+    let mut versions = Vec::new();
+    write_varint(&mut versions, COMMON_VERSIONS.len() as i32);
+    for version in COMMON_VERSIONS {
+        write_varint(&mut versions, version);
+    }
+    let mut register = Vec::new();
+    write_varint(&mut register, COMMON_VERSIONS[0]);
+    utf(&mut register, PLAY_PROTOCOL);
+    write_varint(&mut register, play_channels.len() as i32);
+    for channel in play_channels {
+        utf(&mut register, channel);
+    }
+    let mut ingredients = Vec::new();
+    write_varint(&mut ingredients, CUSTOM_INGREDIENT_PROTOCOL);
+    let late = vec![
+        Task { channel: ACCEPTED_ATTACHMENTS, also: None, packet: payload(ACCEPTED_ATTACHMENTS, &[]), answer: ACCEPTED_ATTACHMENTS },
+        Task { channel: COMMON_VERSION, also: None, packet: payload(COMMON_VERSION, &versions), answer: COMMON_VERSION },
+        Task { channel: COMMON_VERSION, also: Some(COMMON_REGISTER), packet: payload(COMMON_REGISTER, &register), answer: COMMON_REGISTER },
+        Task { channel: CUSTOM_INGREDIENT, also: None, packet: payload(CUSTOM_INGREDIENT, &ingredients), answer: CUSTOM_INGREDIENT },
+    ];
+    Some(Plan { opening, early, late, namespaces })
 }
 
 fn vanilla(entry: &str) -> bool {
@@ -341,6 +424,68 @@ mod tests {
         if calcite_data::registry("minecraft:block").unwrap().entries.iter().all(|entry| vanilla(entry)) {
             assert!(opening().is_none());
         }
+    }
+
+    fn register(channels: &[&str]) -> Serverbound {
+        Serverbound::CustomPayload(Payload::Kept { channel: REGISTER.to_owned(), data: channels.join("\0").into_bytes() })
+    }
+
+    fn answer(channel: &str) -> Serverbound {
+        Serverbound::CustomPayload(Payload::Kept { channel: channel.to_owned(), data: Vec::new() })
+    }
+
+    /// What the handshake sends, as channel names, `start` and `finish`.
+    fn shown(outs: Option<Vec<Out>>) -> Vec<String> {
+        outs.expect("the handshake took the packet")
+            .into_iter()
+            .map(|out| match out {
+                Out::Send(packet) => {
+                    let mut reader = calcite_protocol::Reader::new(packet);
+                    reader.varint().unwrap();
+                    reader.utf(MAX_UTF).unwrap()
+                }
+                Out::Start => "start".to_owned(),
+                Out::Finish => "finish".to_owned(),
+                Out::Refuse(_) => "refuse".to_owned(),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_fabric_client_gets_every_task_in_the_fabric_servers_order() {
+        if opening().is_none() {
+            return;
+        }
+        let mut handshake = Handshake::default();
+        let client = [SYNC, COMMON_VERSION, COMMON_REGISTER, CUSTOM_INGREDIENT, MOD_PROTOCOL_REQUEST, ACCEPTED_ATTACHMENTS];
+        assert_eq!(shown(handshake.receive(&register(&client))), [MOD_PROTOCOL_REQUEST]);
+        assert_eq!(shown(handshake.receive(&answer(MOD_PROTOCOL_RESPONSE))), [SYNC]);
+        assert_eq!(shown(handshake.receive(&answer(COMPLETE))), ["start", ACCEPTED_ATTACHMENTS]);
+        assert_eq!(shown(handshake.receive(&answer(ACCEPTED_ATTACHMENTS))), [COMMON_VERSION]);
+        assert_eq!(shown(handshake.receive(&answer(COMMON_VERSION))), [COMMON_REGISTER]);
+        assert_eq!(shown(handshake.receive(&answer(COMMON_REGISTER))), [CUSTOM_INGREDIENT]);
+        assert_eq!(shown(handshake.receive(&answer(CUSTOM_INGREDIENT))), ["finish"]);
+        assert!(handshake.receive(&Serverbound::Pong).is_none(), "a late pong goes on as usual");
+    }
+
+    #[test]
+    fn a_client_that_takes_only_the_sync_gets_only_the_sync() {
+        if opening().is_none() {
+            return;
+        }
+        let mut handshake = Handshake::default();
+        assert_eq!(shown(handshake.receive(&register(&[SYNC]))), [SYNC]);
+        assert_eq!(shown(handshake.receive(&answer(COMMON_VERSION))), Vec::<String>::new(), "not its task");
+        assert_eq!(shown(handshake.receive(&answer(COMPLETE))), ["start", "finish"]);
+    }
+
+    #[test]
+    fn a_vanilla_client_is_refused() {
+        if opening().is_none() {
+            return;
+        }
+        assert_eq!(shown(Handshake::default().receive(&Serverbound::Pong)), ["refuse"]);
+        assert_eq!(shown(Handshake::default().receive(&register(&[COMMON_VERSION]))), ["refuse"]);
     }
 
     #[test]

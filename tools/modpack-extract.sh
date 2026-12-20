@@ -7,7 +7,9 @@
 #   1. lets the build list the extractors it runs (crates/vanilla/src/modpack.rs writes them to <modpack dir>/jobs/),
 #   2. sets up a throwaway Fabric server in <modpack dir>/server with the jars and tools/modpack-extract,
 #   3. runs it once: vanilla's reports and Calcite's extractors run against the modded game, into
-#      <modpack dir>/reports and <modpack dir>/extracted, and the server stops.
+#      <modpack dir>/reports and <modpack dir>/extracted, and the server stops. It also exports what Fabric API loads
+#      from the jars: the mods' data packs (<modpack dir>/packs), their English text (<modpack dir>/language), and what
+#      its configuration handshake and world files need (<modpack dir>/fabric).
 # Then build with CALCITE_MODPACK=<modpack dir>. Running the server accepts Mojang's EULA for it, as Calcite's own
 # benchmark and parity tools do.
 set -euo pipefail

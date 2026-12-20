@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use calcite_data::PackFile;
+use calcite_data::{ModFile, PackFile};
 use calcite_data::identifier::{valid_namespace, valid_path};
 use calcite_java::{hash_map_order, string_hash};
 
@@ -38,6 +38,7 @@ impl fmt::Display for ResourceId {
 enum Source {
     File(PathBuf),
     Embedded(&'static PackFile),
+    Mod(&'static ModFile),
     Zipped(Rc<ZipArchive>, usize),
 }
 
@@ -52,6 +53,7 @@ impl Resource {
         match &self.source {
             Source::File(file) => fs::read(file),
             Source::Embedded(file) => file.bytes(),
+            Source::Mod(file) => Ok(file.bytes.to_vec()),
             Source::Zipped(archive, index) => archive.read(&archive.entries()[*index]).map_err(std::io::Error::other),
         }
     }
@@ -60,6 +62,7 @@ impl Resource {
         match &self.source {
             Source::File(file) => fs::read(file).map(|bytes| Cow::Owned(String::from_utf8_lossy(&bytes).into_owned())),
             Source::Embedded(file) => file.text().map(Cow::Owned),
+            Source::Mod(file) => Ok(String::from_utf8_lossy(file.bytes)),
             Source::Zipped(archive, index) => archive
                 .read(&archive.entries()[*index])
                 .map(|bytes| Cow::Owned(String::from_utf8_lossy(&bytes).into_owned()))
@@ -70,6 +73,7 @@ impl Resource {
 
 enum PackFiles {
     Embedded(&'static [PackFile]),
+    Mod(&'static [ModFile]),
     Folders(Vec<PathBuf>),
     Zipped { file: PathBuf, archive: Option<Rc<ZipArchive>>, prefixes: Vec<String> },
 }
@@ -90,7 +94,7 @@ struct Layer {
 impl OpenPack {
     fn metadata(&self) -> Option<String> {
         match &self.files {
-            PackFiles::Embedded(_) => None,
+            PackFiles::Embedded(_) | PackFiles::Mod(_) => None,
             PackFiles::Folders(roots) => {
                 let root = roots.last()?;
                 fs::read(root.join(&PACKS.metadata_file)).ok().map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
@@ -106,6 +110,15 @@ impl OpenPack {
     fn namespaces(&self) -> Vec<String> {
         match &self.files {
             PackFiles::Embedded(files) => {
+                let mut namespaces: Vec<String> = Vec::new();
+                for file in *files {
+                    if namespaces.last().is_none_or(|last| last != file.namespace) {
+                        namespaces.push(file.namespace.to_owned());
+                    }
+                }
+                namespaces
+            }
+            PackFiles::Mod(files) => {
                 let mut namespaces: Vec<String> = Vec::new();
                 for file in *files {
                     if namespaces.last().is_none_or(|last| last != file.namespace) {
@@ -133,6 +146,7 @@ impl Resources {
                 id: pack.id.clone(),
                 files: match &pack.contents {
                     Contents::BuiltIn(files) => PackFiles::Embedded(files),
+                    Contents::Mod(pack) => PackFiles::Mod(pack.files),
                     Contents::Folder { root, overlays } => PackFiles::Folders(
                         overlays
                             .iter()
@@ -229,6 +243,7 @@ impl Resources {
         let pack = &self.packs[index];
         let roots = match &pack.files {
             PackFiles::Embedded(files) => return embedded(&pack.id, files, namespace, folder, suffix),
+            PackFiles::Mod(files) => return mod_files(&pack.id, files, namespace, folder, suffix),
             PackFiles::Zipped { archive: None, .. } => return Vec::new(),
             PackFiles::Zipped { archive: Some(archive), prefixes, .. } => {
                 return zipped(&pack.id, archive, prefixes, (namespace, folder, suffix), thread);
@@ -282,6 +297,23 @@ fn embedded(pack: &str, files: &'static [PackFile], namespace: &str, folder: &st
                 source: Source::Embedded(file),
             };
             (id, resource)
+        })
+        .collect()
+}
+
+fn mod_files(pack: &str, files: &'static [ModFile], namespace: &str, folder: &str, suffix: &str) -> Vec<(ResourceId, Resource)> {
+    let inside = format!("{folder}/");
+    let first = files.partition_point(|file| (file.namespace, file.path) < (namespace, inside.as_str()));
+    files[first..]
+        .iter()
+        .take_while(|file| file.namespace == namespace && file.path.starts_with(&inside))
+        .filter(|file| file.path.ends_with(suffix))
+        .map(|file| {
+            let id = ResourceId {
+                path: file.path.to_owned(),
+                namespace: namespace.to_owned(),
+            };
+            (id, Resource { pack: pack.to_owned(), source: Source::Mod(file) })
         })
         .collect()
 }

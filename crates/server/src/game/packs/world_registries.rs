@@ -8,7 +8,7 @@ use calcite_registries::{File, KnownPack, LoadedRegistry, Source, WORLD_REGISTRI
 use super::config::PACKS;
 use super::registry_load::RegistryErrors;
 use super::tags::{build_tags_reporting, read_tags, required_elements, tags_dir};
-use super::{Pack, PackSource, Resources};
+use super::{Contents, Pack, PackSource, Resources};
 use crate::log;
 
 pub struct KnownPackNames {
@@ -16,11 +16,20 @@ pub struct KnownPackNames {
     pub core: String,
 }
 
+/// Fabric API's mod packs are known packs in the namespace `vanilla`, under the mod's id and version.
+const MOD_KNOWN_PACK_NAMESPACE: &str = "vanilla";
+
 pub fn known_pack(pack: &Pack, names: &KnownPackNames) -> Option<KnownPack> {
     let id = match pack.source {
         PackSource::BuiltIn => names.core.clone(),
         PackSource::Feature => pack.id.clone(),
         PackSource::World => return None,
+        PackSource::Mod => {
+            let Contents::Mod(contents) = pack.contents else {
+                return None;
+            };
+            return Some(KnownPack { namespace: MOD_KNOWN_PACK_NAMESPACE.to_owned(), id: pack.id.clone(), version: contents.version.to_owned() });
+        }
     };
     Some(KnownPack { namespace: names.namespace.clone(), id, version: VERSION_ID.to_owned() })
 }
