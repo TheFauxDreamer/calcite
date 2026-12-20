@@ -81,6 +81,8 @@ fn status_reply(properties: &ServerProperties, snapshot: &StatusSnapshot) -> Opt
         json.push_str(",\"contact\":");
         push_string(&mut json, &properties.status_contact_details, false);
     }
+    #[cfg(feature = "mods")]
+    crate::mods::push_status_fields(&mut json);
     json.push('}');
     status::status_response(&json).and_then(|body| frame(&body)).ok()
 }

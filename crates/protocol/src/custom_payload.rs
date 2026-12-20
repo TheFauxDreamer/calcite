@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::OnceLock;
 
 use calcite_java::{grown_capacity, hash_map_order_in, identifier_hash};
 
@@ -13,22 +14,49 @@ const MAX_PROPERTY_LENGTH: usize = 128;
 
 pub type ModProperties = Vec<(String, String)>;
 
+/// Channels whose payloads reach the game rather than being dropped, because a server-side mod listens on them.
+static KEPT: OnceLock<Vec<String>> = OnceLock::new();
+
+/// Keeps the payloads of these channels in play, as [`Payload::Kept`]. Set once, before players join; without it
+/// every unknown channel is dropped, as vanilla does.
+pub fn keep_channels(channels: Vec<String>) {
+    let _ = KEPT.set(channels);
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Payload {
     Brand(String),
     ModList(Vec<(String, ModProperties)>),
     Discarded,
+    Kept { channel: String, data: Vec<u8> },
 }
 
 pub(crate) fn read(reader: &mut Reader) -> Result<Payload, DecodeError> {
-    match reader.identifier()?.as_str() {
+    let channel = reader.identifier()?;
+    match channel.as_str() {
         BRAND_CHANNEL => Ok(Payload::Brand(reader.utf(MAX_STRING)?)),
         MOD_LIST_CHANNEL => Ok(Payload::ModList(read_map(reader, MAX_MOD_ENTRIES, |reader| {
             read_map(reader, MAX_MOD_PROPERTIES, |reader| reader.utf(MAX_PROPERTY_LENGTH))
         })?)),
-        _ if reader.rest().len() > MAX_DISCARDED_PAYLOAD => Err(DecodeError::TooLarge),
-        _ => Ok(Payload::Discarded),
+        _ => {
+            let data = reader.rest();
+            if data.len() > MAX_DISCARDED_PAYLOAD {
+                return Err(DecodeError::TooLarge);
+            }
+            if KEPT.get().is_some_and(|kept| kept.contains(&channel)) {
+                return Ok(Payload::Kept { channel, data: data.to_vec() });
+            }
+            Ok(Payload::Discarded)
+        }
     }
+}
+
+/// A payload during configuration, where the game has no mods to hand one to.
+pub(crate) fn read_configuration(reader: &mut Reader) -> Result<Payload, DecodeError> {
+    read(reader).map(|payload| match payload {
+        Payload::Kept { .. } => Payload::Discarded,
+        payload => payload,
+    })
 }
 
 fn read_map<T>(

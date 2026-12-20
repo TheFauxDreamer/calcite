@@ -22,6 +22,8 @@ mod log;
 mod log_file;
 mod management;
 mod messages;
+#[cfg(feature = "mods")]
+mod mods;
 mod nbt_strings;
 mod network;
 mod options;

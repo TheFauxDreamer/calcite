@@ -123,6 +123,9 @@ impl Game {
                 }
             }
             Event::Play { id, packet } => {
+                if self.mods_refuse(id, &packet) {
+                    return;
+                }
                 self.sync_vehicle_movement(id);
                 let obstacles = self.disk_obstacles(id);
                 let colliders = match &packet {

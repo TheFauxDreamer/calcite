@@ -80,6 +80,8 @@ pub(in crate::game) mod packet_report;
 mod menu;
 mod mining;
 mod movement;
+#[cfg(feature = "mods")]
+mod mods;
 mod permissions;
 mod pickup;
 mod player_facts;

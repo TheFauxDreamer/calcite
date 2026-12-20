@@ -121,6 +121,7 @@ impl Game {
     }
 
     fn leave(&mut self, id: ConnectionId, mut player: PlayListener, commands: &Outbox, removed_first: bool) {
+        self.mods_left(&player);
         self.joined.retain(|&other| other != id);
         self.filter_left(id);
         self.rebind_kill_credits(player.uuid());

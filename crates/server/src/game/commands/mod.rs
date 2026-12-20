@@ -49,6 +49,8 @@ mod loot;
 mod message;
 mod message_text;
 mod messaging;
+#[cfg(feature = "mods")]
+pub(in crate::game) mod mod_commands;
 pub(in crate::game) mod nbt_path;
 pub(crate) use nbt_path::stored::{check_loot_path, copy_custom_data, stored_number};
 mod operators;
@@ -386,6 +388,8 @@ impl Commands {
             .collect();
         let mut commands = Commands { tree, handlers, suggesters };
         experiment_rules::add(&mut commands);
+        #[cfg(feature = "mods")]
+        mod_commands::add(&mut commands);
         Ok(commands)
     }
 

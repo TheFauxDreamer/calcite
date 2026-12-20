@@ -1,0 +1,114 @@
+# Porting a Fabric mod to Calcite
+
+Calcite runs no Java, so a Fabric mod has to be rewritten in Rust against `calcite-mod-api` (`crates/mod-api`). The API
+copies Fabric API's events and their meaning, so a mod built on Fabric API mostly ports line by line. A mod built on
+Mixin needs an event here that does the same job, or a new one.
+
+Only server-side mods port. Client-only mods, such as LambDynamicLights, need no port: players install them on their
+own client and they work on any server, Calcite included. Mods that only add data, such as recipes or loot tables, become
+datapacks. Performance mods are not needed.
+
+## Adding a mod to the build
+
+1. Create `mods/<name>/` as a library crate that depends on `calcite-mod-api` (copy `mods/welcome/Cargo.toml`).
+2. Write a struct that implements `Mod`: `id()` names it, `init()` registers its events and commands.
+3. Add the crate to `crates/mods/Cargo.toml` and list it in `crates/mods/src/lib.rs`. Mods run in the order listed.
+4. Build the server with the feature: `cargo build --release -p calcite-server --features mods`.
+
+Without `--features mods` the server is upstream Calcite: every hook compiles to nothing.
+
+Every listed mod loads unless `config/calcite-mods.toml` turns it off, for example to leave out the reference mods:
+
+```toml
+disabled = ["welcome", "homes", "claims"]
+```
+
+The `CALCITE_MODS` environment variable, a comma-separated list of ids, names the only mods to load; set it empty to load
+none.
+
+## Fabric to Calcite
+
+| Fabric | Calcite |
+|---|---|
+| `ModInitializer.onInitialize` | `Mod::init(&mut self, registrar)` |
+| `ServerLifecycleEvents.SERVER_STARTED` | `registrar.on_server_started` |
+| `ServerLifecycleEvents.SERVER_STOPPING` | `registrar.on_server_stopping` |
+| `ServerTickEvents.START_SERVER_TICK` / `END_SERVER_TICK` | `on_start_server_tick` / `on_end_server_tick` |
+| `ServerPlayConnectionEvents.JOIN` / `DISCONNECT` | `on_join` / `on_disconnect` |
+| `PlayerBlockBreakEvents.BEFORE` / `AFTER` | `on_before_block_break` (return `false` to refuse) / `on_after_block_break` |
+| `AttackBlockCallback` | `on_attack_block` |
+| `UseBlockCallback` | `on_use_block` |
+| `UseItemCallback` | `on_use_item` |
+| `UseEntityCallback` | `on_use_entity` |
+| `AttackEntityCallback` | `on_attack_entity` |
+| `ActionResult.PASS` / `SUCCESS` / `CONSUME` / `FAIL` | `ActionResult::Pass` / `Success` / `Consume` / `Fail` |
+| `ServerMessageEvents.ALLOW_CHAT_MESSAGE` / `CHAT_MESSAGE` | `on_allow_chat_message` / `on_chat_message` |
+| Mixin into `sendPlayerChatMessage` (No Chat Reports, chat formatters) | `on_send_chat_message`, answering `ChatDelivery` |
+| `CommandRegistrationCallback.EVENT.register(...)` | `registrar.command("name", \|node\| ...)` |
+| `literal("x")`, `argument("y", type)`, `.then`, `.executes` | the same names on `Node`; `.literal(name, build)` and `.argument(name, type, build)` nest |
+| `.requires(source -> source.hasPermissionLevel(2))` | `.requires_level(2)` |
+| `.requires(Permissions.require("mod.node", 2))` | `.requires_permission("mod.node", 2)` |
+| `Permissions.check(player, "mod.node", 2)` | `ctx.has_permission(player, "mod.node", 2)` |
+| `StringArgumentType.word()` / `string()` / `greedyString()` | `ArgType::Word` / `QuotedString` / `GreedyString` |
+| `IntegerArgumentType`, `DoubleArgumentType`, `BoolArgumentType` | `ArgType::Integer`, `Double`, `Bool` |
+| `EntityArgument.player()` / `players()` | `ArgType::Player` / `Players`, read with `context.player` / `players` |
+| `BlockPosArgument`, `Vec3Argument`, `MessageArgument` | `ArgType::BlockPos`, `Vec3`, `Message` |
+| `source.getPlayerOrThrow()` | `context.player_source()?` |
+| `source.sendFeedback(() -> text, broadcastToOps)` | `context.reply(text)` / `context.reply_to_ops(text)` |
+| `throw new SimpleCommandExceptionType(...)` | `return Err(CommandError::new(text))` |
+| `PersistentState` / `getOrCreate` | `registrar.saved_data(\|m\| &mut m.field)`, kept in `<world>/data/calcite_mods/<id>.json` |
+| A config file in `config/` | `calcite_mod_api::config::load_or_create("<mod>/<file>.json")` |
+| `player.sendMessage(text, false)` / `(text, true)` | `ctx.send_message(id, &text)` / `ctx.send_action_bar(id, &text)` |
+| `server.getPlayerManager().broadcast(text, false)` | `ctx.broadcast(&text)` |
+| `player.teleport(world, x, y, z, yaw, pitch)` | `ctx.teleport(id, &level, [x, y, z], Some([yaw, pitch]))` |
+| `player.giveItemStack(stack)` | `ctx.give(id, &ItemSpec::new("minecraft:diamond", 1))` |
+| `player.networkHandler.disconnect(text)` | `ctx.kick(id, &text)` |
+| `server.getCommandManager().executeWithPrefix(source, cmd)` | `ctx.run_command(cmd)` |
+| `world.getBlockState(pos)` / `setBlockState` | `ctx.block(&level, pos)` / `ctx.set_block(&level, pos, "minecraft:stone")` |
+| `server.execute(...)` later, or a tick counter | `ctx.schedule(ticks, \|m, ctx\| ...)` |
+| `ServerPlayNetworking.send` | `ctx.send_payload(id, "mod:channel", &bytes)` |
+| `ServerPlayNetworking.registerGlobalReceiver` | `registrar.on_payload("mod:channel", \|m, ctx, payload\| ...)` |
+| `Text.literal("x").formatted(Formatting.GOLD)` | `Text::literal("x").color(Color::Gold)` |
+| `LOGGER.info(...)` | `ctx.info(...)` / `ctx.warn(...)` |
+| Server list "safe" flags, ping data | `registrar.status_field(name, value)` |
+| Turning off `enforce-secure-profile` | `registrar.allow_unsigned_chat()` |
+
+Players and blocks cross the API as plain values: `PlayerId` is the UUID, `LevelId` is the dimension's identifier,
+blocks and items are their identifiers such as `minecraft:oak_log[axis=y]`.
+
+## Where Calcite differs from Fabric
+
+- State lives in the mod's own struct. Every callback gets `&mut self`, so there is no need for statics or
+  `Rc<RefCell>`.
+- `PlayerBlockBreakEvents.BEFORE` runs when the player starts hitting the block and again when they finish, so a refused
+  block never shows cracks. Fabric runs it once, at the end.
+- Refusing a use or a break puts the client back in step: the blocks are sent again with their block entities, and so is
+  the inventory, in case the client predicted placing an item.
+- `ALLOW_CHAT_MESSAGE` can refuse a message but not change it, because chat is signed. To format chat, refuse it and
+  `broadcast` your own text, or answer `on_send_chat_message` with `ChatDelivery::System`.
+- `run_command` called inside a command runs once that command finishes, as vanilla nests commands. `teleport` always
+  runs at once.
+- A mod that panics logs the error and the server goes on. Its other callbacks keep running.
+- Custom payloads from client mods reach `on_payload` in play only, not during configuration. The server announces the
+  mods' channels with `minecraft:register` when a player joins, which Fabric clients read to decide what they may send.
+
+## Testing a port
+
+`calcite_mod_api::testing::FakeServer` records what a mod asks of the server. `server.run(&mut *loaded, player,
+"home base")` runs a command line through the mod's command tree. See the tests in `mods/homes` and `mods/claims`.
+
+The server test `crates/server/tests/mods.rs` starts the real server with every mod and plays through them with scripted
+players:
+
+```sh
+cargo test --release -p calcite-server --features mods --test mods
+```
+
+## Ported so far
+
+| Mod | Crate | Notes |
+|---|---|---|
+| Reference: welcome message | `mods/welcome` | `JOIN` and saved data |
+| Reference: homes | `mods/homes` | commands, permission nodes, saved data, teleport |
+| Reference: chunk claims | `mods/claims` | every cancellable interaction event |
+| [No Chat Reports](https://github.com/Aizistral-Studios/No-Chat-Reports) (server side) | `mods/no_chat_reports` | reads the original `config/NoChatReports/NCR-Common.json`; `demandOnClient` is not supported yet |

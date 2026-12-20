@@ -105,6 +105,7 @@ impl Game {
     }
 
     pub(super) fn save_saved_data(&mut self, levels: bool) {
+        self.mods_save();
         let folder = self.shared.world.dir.join(SAVED_DATA_FOLDER);
         let now = self.shared.millis(Moment::now()) as i64;
         let scoreboard = self.scoreboard_file.save_if_dirty(&folder, &mut self.scoreboard);

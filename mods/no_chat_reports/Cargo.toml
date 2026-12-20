@@ -1,0 +1,16 @@
+[package]
+name = "calcite-mod-no-chat-reports"
+description = "Port of No Chat Reports' server side: chat goes out unsigned or as system messages, so it cannot be reported"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+calcite-mod-api.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

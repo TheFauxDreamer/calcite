@@ -1,0 +1,175 @@
+//! The mods' commands in the server's command tree: nodes added after vanilla's, which one executor routes to the mod
+//! that registered them.
+
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
+use calcite_brigadier::arguments::StringKind;
+use calcite_brigadier::{Flags, Kind, SyntaxError};
+use calcite_mod_api::{ArgType, ArgValue, CommandContext, CommandSpec, PlayerId, Requirement};
+use calcite_nbt::Tag;
+
+use super::arguments::{Parser, boolean, double, entity, integer, message, position, string};
+use super::coordinates::CoordinateType;
+use super::message::{CommandError, Message, failure};
+use super::source::{Names, Source};
+use super::target::Target;
+use super::{Commands, Ctx};
+use crate::game::Game;
+use crate::game::mods::{tag_text, text_tag};
+use crate::log;
+use crate::mods as host;
+
+const ROOT: usize = 0;
+const UNKNOWN_COMMAND: &str = "command.unknown.command";
+
+#[derive(Debug, Clone)]
+struct Route {
+    slot: usize,
+    handler: Option<usize>,
+    permission: Option<(String, u8)>,
+}
+
+static ROUTES: OnceLock<HashMap<usize, Route>> = OnceLock::new();
+
+/// The mods' top-level commands that made it into the tree, for the tree clients get.
+static ADDED: OnceLock<Vec<&'static CommandSpec>> = OnceLock::new();
+
+pub(in crate::game) fn added() -> &'static [&'static CommandSpec] {
+    ADDED.get().map_or(&[], Vec::as_slice)
+}
+
+pub(super) fn add(commands: &mut Commands) {
+    let mut routes = HashMap::new();
+    let mut added = Vec::new();
+    for (slot, spec) in host::commands() {
+        if commands.tree.child(ROOT, &spec.name).is_some() || added.iter().any(|known: &&CommandSpec| known.name == spec.name) {
+            let owner = host::mod_id(*slot).unwrap_or("?");
+            log::warn(&format!("Not adding /{} from the mod {owner}: a command with that name already exists", spec.name));
+            continue;
+        }
+        add_node(commands, ROOT, *slot, spec, &mut routes);
+        added.push(spec);
+    }
+    let _ = ROUTES.set(routes);
+    let _ = ADDED.set(added);
+}
+
+fn add_node(commands: &mut Commands, parent: usize, slot: usize, spec: &CommandSpec, routes: &mut HashMap<usize, Route>) {
+    let kind = match &spec.argument {
+        None => Kind::Literal(spec.name.clone()),
+        Some(argument) => Kind::Argument { name: spec.name.as_str().into(), parser: parser(argument) },
+    };
+    let (level, permission) = match &spec.requirement {
+        None => (0, None),
+        Some(Requirement::Level(level)) => (*level, None),
+        Some(Requirement::Permission { node, default_level }) => (0, Some((node.clone(), *default_level))),
+    };
+    let flags = Flags { level, executable: spec.handler.is_some(), fork: false, modifier: false };
+    let id = commands.tree.add(parent, kind, flags);
+    commands.grow(id + 1);
+    if spec.handler.is_some() {
+        commands.set_executor(id, execute);
+    }
+    routes.insert(id, Route { slot, handler: spec.handler, permission });
+    for child in &spec.children {
+        add_node(commands, id, slot, child, routes);
+    }
+}
+
+fn parser(argument: &ArgType) -> Parser {
+    match argument {
+        ArgType::Bool => Parser::Bool,
+        ArgType::Integer { min, max } => Parser::Integer { min: min.unwrap_or(i32::MIN), max: max.unwrap_or(i32::MAX) },
+        ArgType::Double { min, max } => Parser::Double { min: min.unwrap_or(-f64::MAX), max: max.unwrap_or(f64::MAX) },
+        ArgType::Word => Parser::String(StringKind::Word),
+        ArgType::QuotedString => Parser::String(StringKind::Phrase),
+        ArgType::GreedyString => Parser::String(StringKind::Greedy),
+        ArgType::Player => Parser::Entity { single: true, players_only: true },
+        ArgType::Players => Parser::Entity { single: false, players_only: true },
+        ArgType::BlockPos => Parser::Coordinates(CoordinateType::BlockPos),
+        ArgType::Vec3 => Parser::Coordinates(CoordinateType::Vec3),
+        ArgType::Message => Parser::Message,
+    }
+}
+
+fn execute(game: &mut Game, context: &Ctx) -> Result<i32, CommandError> {
+    let routes = ROUTES.get().ok_or_else(unknown)?;
+    let node = context.command.ok_or_else(unknown)?;
+    let route = routes.get(&node).ok_or_else(unknown)?;
+    let handler = route.handler.ok_or_else(unknown)?;
+    let source = &context.source;
+    let player = match source.entity {
+        Some(Target::Player(id)) => game.player(id).map(|player| (player.uuid(), player.profile.name.clone())),
+        _ => None,
+    };
+    for parsed in context.nodes.iter() {
+        let Some((permission, default_level)) = routes.get(&parsed.node).and_then(|route| route.permission.as_ref()) else {
+            continue;
+        };
+        let allowed = match &player {
+            Some((uuid, name)) => game.mods_permitted(*uuid, name, permission, *default_level),
+            None => source.permission >= *default_level,
+        };
+        if !allowed {
+            return Err(unknown());
+        }
+    }
+    let mut arguments = Vec::new();
+    for parsed in context.nodes.iter() {
+        let Kind::Argument { name, parser } = &super::COMMANDS.tree.node(parsed.node).kind else {
+            continue;
+        };
+        arguments.push((name.to_string(), argument(game, context, name, parser)?));
+    }
+    let api_source = calcite_mod_api::CommandSource {
+        player: player.as_ref().map(|(uuid, _)| PlayerId(*uuid)),
+        name: match (&player, &source.names) {
+            (Some((_, name)), _) => name.clone(),
+            (None, Names::Fixed(fixed)) => fixed.0.clone(),
+            (None, Names::Entity) => "@".to_owned(),
+        },
+        level: game.mods_level_name(source.level),
+        position: source.position,
+        rotation: source.rotation,
+        op_level: source.permission,
+    };
+    let mut call = CommandContext::new(api_source, context.input.to_string(), arguments);
+    let outcome = host::with_mod(route.slot, "running a command", |loaded| loaded.execute(&mut game.mods_view(), handler, &mut call));
+    for (text, to_ops) in call.take_feedback() {
+        game.send_success(source, || text_tag(&text), to_ops);
+    }
+    match outcome {
+        Some(Ok(result)) => Ok(result),
+        Some(Err(error)) => Err(SyntaxError::new(Message::plain(text_tag(&error.0)))),
+        None => Err(failure("command.failed", Vec::new())),
+    }
+}
+
+fn argument(game: &mut Game, context: &Ctx, name: &str, parser: &Parser) -> Result<ArgValue, CommandError> {
+    let source: &Source = &context.source;
+    Ok(match parser {
+        Parser::Bool => ArgValue::Bool(boolean(context, name)),
+        Parser::Integer { .. } => ArgValue::Integer(integer(context, name)),
+        Parser::Double { .. } => ArgValue::Double(double(context, name)),
+        Parser::String(_) => ArgValue::String(string(context, name).to_owned()),
+        Parser::Entity { .. } => {
+            let found = game.get_players(entity(context, name), source)?;
+            ArgValue::Players(found.into_iter().filter_map(|id| game.player(id)).map(|player| PlayerId(player.uuid())).collect())
+        }
+        Parser::Coordinates(CoordinateType::BlockPos) => {
+            let [x, y, z] = position(context, name).block_pos(source);
+            ArgValue::BlockPos(calcite_mod_api::BlockPos::new(x, y, z))
+        }
+        Parser::Coordinates(_) => ArgValue::Vec3(position(context, name).position(source)),
+        Parser::Message => {
+            let resolved: Tag = game.resolve_message(message(context, name), source)?;
+            ArgValue::Message(tag_text(&resolved))
+        }
+        _ => return Err(unknown()),
+    })
+}
+
+fn unknown() -> CommandError {
+    failure(UNKNOWN_COMMAND, Vec::new())
+}

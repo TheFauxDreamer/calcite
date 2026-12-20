@@ -129,6 +129,8 @@ pub async fn run(mut properties: ServerProperties, config: &Config, options: &Op
             return ExitCode::SUCCESS;
         }
     };
+    #[cfg(feature = "mods")]
+    crate::mods::install(&mut properties);
     let spawned = server_thread::spawn(startup_packs, (properties.function_permission_level, LOAD_FAILED), config.crash_report.clone(), |_| {});
     let ServerThread { handle: server_thread, resources: resources_loaded, start, ready: loaded, announce, finished: game_finished } = match spawned {
         Ok(server_thread) => server_thread,

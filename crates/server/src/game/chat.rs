@@ -170,6 +170,9 @@ impl Game {
     }
 
     pub(super) fn send_chat_message(&mut self, id: ConnectionId, message: &PlayerChatMessage, binding: &ChatTypeBinding, filtered: bool) {
+        if self.mods_deliver_chat(id, message, binding, filtered) {
+            return;
+        }
         let Some(peer) = self.peers.get_mut(&id) else {
             return;
         };

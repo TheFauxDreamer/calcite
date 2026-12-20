@@ -488,6 +488,58 @@ dependencies = [
 ]
 
 [[package]]
+name = "calcite-mod-api"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "calcite-mod-claims"
+version = "0.1.0"
+dependencies = [
+ "calcite-mod-api",
+ "serde",
+]
+
+[[package]]
+name = "calcite-mod-homes"
+version = "0.1.0"
+dependencies = [
+ "calcite-mod-api",
+ "serde",
+]
+
+[[package]]
+name = "calcite-mod-no-chat-reports"
+version = "0.1.0"
+dependencies = [
+ "calcite-mod-api",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "calcite-mod-welcome"
+version = "0.1.0"
+dependencies = [
+ "calcite-mod-api",
+ "serde",
+]
+
+[[package]]
+name = "calcite-mods"
+version = "0.1.0"
+dependencies = [
+ "calcite-mod-api",
+ "calcite-mod-claims",
+ "calcite-mod-homes",
+ "calcite-mod-no-chat-reports",
+ "calcite-mod-welcome",
+]
+
+[[package]]
 name = "calcite-nbt"
 version = "0.1.0"
 dependencies = [
@@ -623,6 +675,8 @@ dependencies = [
  "calcite-loot",
  "calcite-mark",
  "calcite-math",
+ "calcite-mod-api",
+ "calcite-mods",
  "calcite-nbt",
  "calcite-parity",
  "calcite-pathfinding",

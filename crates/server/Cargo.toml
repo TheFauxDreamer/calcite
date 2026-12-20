@@ -57,9 +57,12 @@ hmac.workspace = true
 pbkdf2.workspace = true
 flate2.workspace = true
 fancy-regex.workspace = true
+calcite-mod-api = { workspace = true, optional = true }
+calcite-mods = { workspace = true, optional = true }
 
 [features]
 gui = ["dep:eframe", "dep:winit"]
+mods = ["dep:calcite-mod-api", "dep:calcite-mods"]
 
 [target.'cfg(unix)'.dependencies]
 rustix.workspace = true

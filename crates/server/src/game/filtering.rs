@@ -154,7 +154,11 @@ impl Game {
         match task {
             Chained::Chat(message) => {
                 if let Some(name) = self.player(id).map(|player| player.display_name(&self.scoreboard)) {
-                    self.broadcast_chat_message(&message.filter(mask), &ChatTypeBinding::bind(CHAT, name), Some(id));
+                    let content = message.content.clone();
+                    if self.mods_allow_chat(id, &content) {
+                        self.broadcast_chat_message(&message.filter(mask), &ChatTypeBinding::bind(CHAT, name), Some(id));
+                        self.mods_chat_sent(id, &content);
+                    }
                     self.detect_spam(id, Spam::Chat);
                 }
             }

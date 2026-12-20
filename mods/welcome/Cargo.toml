@@ -1,0 +1,13 @@
+[package]
+name = "calcite-mod-welcome"
+description = "Reference mod: greets players when they join and counts how often they came back"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+calcite-mod-api.workspace = true
+serde.workspace = true
+
+[lints]
+workspace = true

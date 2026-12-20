@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/*", "mods/*"]
 
 [workspace.package]
 version = "0.1.0"
@@ -40,6 +40,8 @@ calcite-console = { path = "crates/console" }
 calcite-reparse = { path = "crates/reparse" }
 calcite-allocator = { path = "crates/allocator" }
 calcite-mark = { path = "crates/mark" }
+calcite-mod-api = { path = "crates/mod-api" }
+calcite-mods = { path = "crates/mods" }
 core-math = "1.4"
 libm = "0.2.16"
 md-5 = "0.10"

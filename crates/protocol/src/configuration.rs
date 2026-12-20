@@ -69,7 +69,7 @@ impl Serverbound {
                 cookie::read_response(reader)?;
                 Ok(Serverbound::CookieResponse)
             }
-            serverbound::CUSTOM_PAYLOAD => Ok(Serverbound::CustomPayload(custom_payload::read(reader)?)),
+            serverbound::CUSTOM_PAYLOAD => Ok(Serverbound::CustomPayload(custom_payload::read_configuration(reader)?)),
             serverbound::FINISH_CONFIGURATION => Ok(Serverbound::FinishConfiguration),
             serverbound::KEEP_ALIVE => Ok(Serverbound::KeepAlive(reader.i64()?)),
             serverbound::PONG => {

@@ -1,0 +1,16 @@
+[package]
+name = "calcite-mods"
+description = "The mods compiled into this build of the server"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+calcite-mod-api.workspace = true
+calcite-mod-welcome = { path = "../../mods/welcome" }
+calcite-mod-homes = { path = "../../mods/homes" }
+calcite-mod-claims = { path = "../../mods/claims" }
+calcite-mod-no-chat-reports = { path = "../../mods/no_chat_reports" }
+
+[lints]
+workspace = true

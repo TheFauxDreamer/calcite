@@ -1,0 +1,13 @@
+[package]
+name = "calcite-mod-homes"
+description = "Reference port of a homes mod: /sethome, /home, /delhome and /homes"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+calcite-mod-api.workspace = true
+serde.workspace = true
+
+[lints]
+workspace = true

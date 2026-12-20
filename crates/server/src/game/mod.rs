@@ -163,6 +163,8 @@ mod tick_rate;
 mod profile_report;
 mod profiler;
 mod metrics;
+#[cfg_attr(not(feature = "mods"), path = "mods/off.rs")]
+mod mods;
 mod tick_times;
 mod usage;
 mod tracking;
@@ -395,6 +397,7 @@ impl Game {
             if let Some(error) = self.shared.icon_error.take() {
                 log::error(&error);
             }
+            self.mods_started();
             self.tick_loop();
         }));
         let mut relayed = None;
@@ -415,7 +418,10 @@ impl Game {
             self.stop_after_worker_crash(&trace);
             return Stop::Failed;
         }
-        if let Err(panic) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.stop())) {
+        if let Err(panic) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.mods_stopping();
+            self.stop()
+        })) {
             log::error(&format!("Exception stopping the server\n{}", Crash::of(panic.as_ref()).trace()));
             self.exit_headless();
             return Stop::Failed;
@@ -448,7 +454,9 @@ impl Game {
             self.profiler.pop();
             self.shared.world.update_light();
             let tick_started = Moment::now();
+            self.mods_tick_start();
             self.tick();
+            self.mods_tick_end();
             self.tick_headless();
             self.debug.tick_time.tick_method_ran(tick_started);
             self.profiler.pop();
@@ -563,6 +571,7 @@ impl Game {
         self.load_pearls(&mut saved);
         self.load_parent_vehicle(id, &mut saved);
         entities::report_problems(SPAWN_LOGGER, &tree);
+        self.mods_joined(id);
     }
 
     fn send_system_chat(&self, id: ConnectionId, chat: &SystemChat) {

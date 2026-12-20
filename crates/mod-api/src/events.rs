@@ -1,0 +1,128 @@
+//! The data each event carries. Registering for an event happens on [`Registrar`](crate::Registrar); its methods are named
+//! after the Fabric API event they match.
+
+use crate::types::{BlockPos, Direction, Hand, LevelId, PlayerInfo};
+
+/// `PlayerBlockBreakEvents`: a player breaking a block.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BlockBreak {
+    pub player: PlayerInfo,
+    pub level: LevelId,
+    pub pos: BlockPos,
+    /// The block state, as [`Server::block`](crate::Server::block) prints it.
+    pub state: String,
+}
+
+/// `AttackBlockCallback`: a player starting to hit a block.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AttackBlock {
+    pub player: PlayerInfo,
+    pub level: LevelId,
+    pub pos: BlockPos,
+    pub face: Direction,
+    pub state: String,
+}
+
+/// `UseBlockCallback`: a player right-clicking a block, which places the held block or uses the clicked one.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UseBlock {
+    pub player: PlayerInfo,
+    pub level: LevelId,
+    pub hand: Hand,
+    /// The block that was clicked.
+    pub pos: BlockPos,
+    pub face: Direction,
+    /// Where on the block, in world coordinates.
+    pub hit: [f64; 3],
+    pub state: String,
+    /// The identifier of the item in that hand, or `minecraft:air`.
+    pub item: String,
+}
+
+impl UseBlock {
+    /// The position a block placed by this click goes to, unless the clicked block is replaceable.
+    pub fn placed_pos(&self) -> BlockPos {
+        self.pos.offset(self.face)
+    }
+}
+
+/// `UseItemCallback`: a player right-clicking with an item without aiming at a block.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UseItem {
+    pub player: PlayerInfo,
+    pub level: LevelId,
+    pub hand: Hand,
+    pub item: String,
+}
+
+/// An entity a player interacted with.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EntityInfo {
+    /// The entity's network id for this session.
+    pub network_id: i32,
+    /// Its type, such as `minecraft:villager`, or `minecraft:player`.
+    pub kind: String,
+    pub position: [f64; 3],
+    /// Set when the entity is a player.
+    pub player: Option<PlayerInfo>,
+}
+
+/// `UseEntityCallback`: a player right-clicking an entity.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UseEntity {
+    pub player: PlayerInfo,
+    pub level: LevelId,
+    pub hand: Hand,
+    pub entity: EntityInfo,
+    /// Where on the entity, relative to its position.
+    pub location: [f64; 3],
+}
+
+/// `AttackEntityCallback`: a player hitting an entity.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AttackEntity {
+    pub player: PlayerInfo,
+    pub level: LevelId,
+    pub entity: EntityInfo,
+}
+
+/// `ServerMessageEvents`: a chat message a player sent.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChatMessage {
+    pub player: PlayerInfo,
+    /// What they typed, unformatted.
+    pub content: String,
+}
+
+/// A signed chat message about to go to one player: player chat, `/say`, `/me`, `/msg` and `/teammsg` all pass here.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OutgoingChat {
+    /// Who sent it, when a player did.
+    pub sender: Option<PlayerInfo>,
+    pub recipient: PlayerInfo,
+    /// What the sender typed.
+    pub content: String,
+    /// The line as vanilla shows it, with the chat type's decoration, such as `<Steve> hello`.
+    pub decorated: crate::Text,
+}
+
+/// How a signed chat message goes to one player, as a mod answers [`OutgoingChat`].
+#[derive(Debug, Clone, PartialEq)]
+pub enum ChatDelivery {
+    /// As vanilla sends it, signature and all.
+    Signed,
+    /// Without its signature, so it cannot be reported. The client still shows it as chat from the sender, decorated
+    /// the same way.
+    Unsigned,
+    /// As this system text instead: no sender, no signature, and the client's chat settings treat it like a server
+    /// message.
+    System(crate::Text),
+}
+
+/// A custom payload a client sent, for `ServerPlayNetworking.registerGlobalReceiver`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Payload {
+    pub player: PlayerInfo,
+    pub channel: String,
+    pub data: Vec<u8>,
+}
