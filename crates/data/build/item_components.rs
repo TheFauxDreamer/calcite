@@ -23,10 +23,9 @@ pub fn generate(
     let mut ranges = Vec::new();
     for (index, (name, id)) in items.iter().enumerate() {
         assert_eq!(*id as usize, index, "item ids are contiguous");
-        let path = name
-            .strip_prefix("minecraft:")
-            .unwrap_or_else(|| panic!("{name} is not in the minecraft namespace"));
-        let file = read_json(&dir.join(format!("{path}.json")));
+        // Items from mods, in a modpack build, are reported under their own namespace.
+        let (namespace, path) = name.split_once(':').unwrap_or_else(|| panic!("{name} has no namespace"));
+        let file = read_json(&reports.join(namespace).join("components/item").join(format!("{path}.json")));
         let components = file
             .get("components")
             .unwrap_or_else(|| panic!("{name} has no components report"));

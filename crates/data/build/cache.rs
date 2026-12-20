@@ -37,6 +37,9 @@ pub struct Cache {
 
 impl Cache {
     pub fn open(root: &Path, vanilla: &Vanilla) -> Option<Cache> {
+        if calcite_vanilla::modpack_dir().is_some() {
+            return None;
+        }
         let home = std::env::var_os("HOME")?;
         let dir = PathBuf::from(home).join(".cache/calcite-data");
         let mut sources: Vec<PathBuf> = SOURCES.iter().map(|source| root.join(source)).collect();

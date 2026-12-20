@@ -5,6 +5,9 @@ use std::process::Command;
 use calcite_vanilla::Vanilla;
 
 pub fn run(manifest_dir: &Path, vanilla: &Vanilla, source: &str, out_dir: &Path, args: &[&Path]) {
+    if vanilla.from_modpack(&[(manifest_dir.join(source), args.iter().map(|arg| arg.to_path_buf()).collect())]) {
+        return;
+    }
     let classpath = env::join_paths(vanilla.classpath()).expect("classpath entries contain a separator");
     let status = Command::new(vanilla.java())
         .arg("-cp")

@@ -14,6 +14,13 @@ pub struct Extraction {
 }
 
 pub fn run(manifest_dir: &Path, vanilla: &Vanilla, out_dir: &Path, extractions: &[&Extraction]) {
+    let jobs: Vec<_> = extractions
+        .iter()
+        .map(|extraction| (manifest_dir.join(extraction.source), extraction.outputs.iter().map(|output| out_dir.join(output)).collect()))
+        .collect();
+    if vanilla.from_modpack(&jobs) {
+        return;
+    }
     let classpath =
         env::join_paths(vanilla.classpath()).expect("classpath entries contain a separator");
     let launcher = manifest_dir.join(LAUNCHER);

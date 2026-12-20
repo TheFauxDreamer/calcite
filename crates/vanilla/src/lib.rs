@@ -1,6 +1,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+mod modpack;
+
+pub use modpack::{VARIABLE as MODPACK_VARIABLE, modpack_dir};
+
 pub struct Vanilla {
     pub version: String,
     pub server_url: String,
@@ -61,6 +65,7 @@ impl Vanilla {
         let vanilla = Vanilla::locate(start);
         println!("cargo::rerun-if-changed={}", vanilla.repository().join("vanilla.toml").display());
         println!("cargo::rerun-if-changed={}", vanilla.game_jar().display());
+        modpack::watch();
         vanilla
     }
 
@@ -73,7 +78,7 @@ impl Vanilla {
     }
 
     pub fn reports(&self) -> PathBuf {
-        self.dir.join("generated/reports")
+        modpack::reports(self.dir.join("generated/reports"))
     }
 
     pub fn resources(&self) -> PathBuf {

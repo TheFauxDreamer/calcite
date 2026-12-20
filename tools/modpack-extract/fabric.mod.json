@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "calcite_modpack_extract",
+  "version": "1.0.0",
+  "name": "Calcite modpack extract",
+  "description": "Writes the reports and extracted data a modpack build of Calcite needs, then stops the server. Used by tools/modpack-extract.sh.",
+  "environment": "server",
+  "entrypoints": {
+    "main": ["calcite.extract.ModpackExtract"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "fabric-lifecycle-events-v1": "*"
+  }
+}

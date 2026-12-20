@@ -13,16 +13,18 @@ fn main() {
     let out_dir = PathBuf::from(env::var("OUT_DIR").expect("cargo sets OUT_DIR"));
     let vanilla = Vanilla::for_build_script(&manifest_dir);
     let extracted = out_dir.join("pathfinding_blocks.txt");
-    let classpath = env::join_paths(vanilla.classpath()).expect("classpath entries contain a separator");
-    let status = Command::new(vanilla.java())
-        .arg("-cp")
-        .arg(classpath)
-        .arg(manifest_dir.join(EXTRACTOR))
-        .arg(&extracted)
-        .current_dir(&out_dir)
-        .status()
-        .unwrap_or_else(|error| panic!("cannot start java for {EXTRACTOR}: {error}"));
-    assert!(status.success(), "{EXTRACTOR} failed with {status}");
+    if !vanilla.from_modpack(&[(manifest_dir.join(EXTRACTOR), vec![extracted.clone()])]) {
+        let classpath = env::join_paths(vanilla.classpath()).expect("classpath entries contain a separator");
+        let status = Command::new(vanilla.java())
+            .arg("-cp")
+            .arg(classpath)
+            .arg(manifest_dir.join(EXTRACTOR))
+            .arg(&extracted)
+            .current_dir(&out_dir)
+            .status()
+            .unwrap_or_else(|error| panic!("cannot start java for {EXTRACTOR}: {error}"));
+        assert!(status.success(), "{EXTRACTOR} failed with {status}");
+    }
     println!("cargo::rerun-if-changed={}", manifest_dir.join(EXTRACTOR).display());
     let text = fs::read_to_string(&extracted).expect("the extractor wrote its output");
     let mut facts: Vec<u16> = Vec::new();
