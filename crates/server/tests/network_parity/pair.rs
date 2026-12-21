@@ -21,7 +21,7 @@ use super::tape::Tape;
 use super::{
     MANIFEST_DIR, broken_stats, fabric, shulker_box_tooltip, chunks, configuration_tasks, connection_ids, console, custom_trials, datapacks, demo, ender_eyes, hardcore, entity_files, explorer_maps, far_structures, intention, locate, light, maps, nether_anchor, noise, portal_rules, players, regions, returning, saved, trial_spawners,
     crossing, portal_entities, portal_spawns, portals, registry_tags, reloading, send_frames, server_settings, services, speed, startup_properties, text_filter, tick_kick, travel,
-    status_request, upgraded_world, wild_mobs, world, worldgen_pack,
+    status_request, upgraded_world, wild_mobs, world, worldgen_pack, xaero,
 };
 
 const STARTUP_LIMIT: Duration = Duration::from_secs(180);
@@ -192,7 +192,9 @@ pub fn settings(group: &str) -> String {
     format!("{}|{:?}|{managed}|{filtered}", view_distance(group), group_setting(group).map(|(_, properties, files)| (properties, files)))
 }
 type GroupSetting = (&'static str, &'static str, &'static [(&'static str, &'static str)]);
-const GROUP_SETTINGS: [GroupSetting; 20] = [
+const GROUP_SETTINGS: [GroupSetting; 22] = [
+    (xaero::GROUP, "", xaero::FILES),
+    (xaero::TRACKING_GROUP, "", xaero::TRACKING_FILES),
     (shulker_box_tooltip::PASSIVE_GROUP, "", shulker_box_tooltip::PASSIVE_FILES),
     (shulker_box_tooltip::NONE_GROUP, "", shulker_box_tooltip::NONE_FILES),
     (shulker_box_tooltip::OFF_GROUP, "", shulker_box_tooltip::OFF_FILES),

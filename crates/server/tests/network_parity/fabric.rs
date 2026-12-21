@@ -8,20 +8,40 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
 
-use super::{MANIFEST_DIR, clumps, copper_rails, shulker_box_tooltip};
+use super::{MANIFEST_DIR, clumps, copper_rails, shulker_box_tooltip, xaero};
 
 /// Groups that run against the modpack's Fabric server, each with the jar its mod comes in.
-const FABRIC_GROUPS: [(&str, &str); 6] = [
+const FABRIC_GROUPS: [(&str, &str); 8] = [
     (copper_rails::GROUP, "copper_rails-"),
     (clumps::GROUP, "Clumps-"),
     (shulker_box_tooltip::GROUP, "shulkerboxtooltip-"),
     (shulker_box_tooltip::PASSIVE_GROUP, "shulkerboxtooltip-"),
     (shulker_box_tooltip::NONE_GROUP, "shulkerboxtooltip-"),
     (shulker_box_tooltip::OFF_GROUP, "shulkerboxtooltip-"),
+    (xaero::GROUP, "xaerominimap-"),
+    (xaero::TRACKING_GROUP, "xaerominimap-"),
 ];
-pub const GROUPS: [&str; 6] = [FABRIC_GROUPS[0].0, FABRIC_GROUPS[1].0, FABRIC_GROUPS[2].0, FABRIC_GROUPS[3].0, FABRIC_GROUPS[4].0, FABRIC_GROUPS[5].0];
+pub const GROUPS: [&str; 8] = [
+    FABRIC_GROUPS[0].0,
+    FABRIC_GROUPS[1].0,
+    FABRIC_GROUPS[2].0,
+    FABRIC_GROUPS[3].0,
+    FABRIC_GROUPS[4].0,
+    FABRIC_GROUPS[5].0,
+    FABRIC_GROUPS[6].0,
+    FABRIC_GROUPS[7].0,
+];
 /// Each ported mod, by the start of the jar's file name and the port's id.
-const PORTS: [(&str, &str); 3] = [("copper_rails-", "copper_rails"), ("shulkerboxtooltip-", "shulkerboxtooltip"), ("Clumps-", "clumps")];
+/// XaeroLib comes nested in both of Xaero's map mods.
+const PORTS: [(&str, &str); 7] = [
+    ("copper_rails-", "copper_rails"),
+    ("shulkerboxtooltip-", "shulkerboxtooltip"),
+    ("Clumps-", "clumps"),
+    ("xaerominimap-", "xaerolib"),
+    ("xaeroworldmap-", "xaerolib"),
+    ("xaerominimap-", "xaerominimap"),
+    ("xaeroworldmap-", "xaeroworldmap"),
+];
 /// What the Fabric server needs from its folder, linked from the modpack's.
 const LINKED: [&str; 6] = ["fabric-server-launch.jar", "server.jar", "libraries", "versions", ".fabric", "mods"];
 const HEAP: &str = "-Xmx2G";
@@ -60,7 +80,12 @@ pub fn mods(group: &str) -> Option<String> {
         return None;
     }
     let jars = jars();
-    let ports: Vec<&str> = PORTS.iter().filter(|(jar, _)| jars.iter().any(|name| name.starts_with(jar))).map(|(_, id)| *id).collect();
+    let mut ports: Vec<&str> = Vec::new();
+    for (_, id) in PORTS.iter().filter(|(jar, _)| jars.iter().any(|name| name.starts_with(jar))) {
+        if !ports.contains(id) {
+            ports.push(id);
+        }
+    }
     Some(ports.join(","))
 }
 

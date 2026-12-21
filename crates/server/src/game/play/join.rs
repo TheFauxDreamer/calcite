@@ -72,13 +72,14 @@ pub struct Newcomer {
 
 /// `PlayerList.placeNewPlayer`. The login and difficulty packets go to `early`, everything after them to `commands`: a
 /// modded server tells the client which channels its mods use between the two (Fabric API's
-/// `ServerPlayNetworkAddon.onClientReady`).
+/// `ServerPlayNetworkAddon.onClientReady`). The level info and what follows it go to `levelled`, after what mods send
+/// at the start of `sendLevelInfo`.
 pub fn place_new_player(
     joining: Joining,
     newcomer: Newcomer,
     present: Present,
     now: u64,
-    (early, commands): (&Outbox, &Outbox),
+    (early, commands, levelled): (&Outbox, &Outbox, &Outbox),
     shared: &mut Shared,
 ) -> Placed {
     let Joining {
@@ -232,14 +233,14 @@ pub fn place_new_player(
     };
     let own_info = play::player_info_add(&[own_entry]).expect("player names are short");
     send(commands, own_info.clone());
-    send_level_info(commands, shared, spawn.level);
+    send_level_info(levelled, shared, spawn.level);
     let distance = view_distance(information.view_distance, properties.view_distance);
     let mut chunks = ChunkView::new(&shared.settings.play);
     let center = chunk_of(spawn.position);
     let ignored = game_mode == SPECTATOR && !shared.world.rules.boolean(SPECTATORS_GENERATE_CHUNKS);
     let chunk_map = &mut shared.world.levels[spawn.level].chunk_map;
     chunk_map.add_player(entity_id as PlayerId, center, ignored);
-    chunks.update(&shared.world, spawn.level, (center, distance), true, commands);
+    chunks.update(&shared.world, spawn.level, (center, distance), true, levelled);
     let menus = Menus::new(&inventory, &shared.world.levels[spawn.level]);
     let mut body = Body::load(spawn.position, [spawn.yaw, spawn.pitch], spawn.saved.as_ref());
     body.delta = [0.0; 3];

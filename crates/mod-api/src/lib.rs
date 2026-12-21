@@ -96,6 +96,10 @@ pub(crate) struct Listeners<M> {
     pub(crate) payloads: Vec<(String, Callback<M, Payload, ()>)>,
     pub(crate) ender_chest_changed: Vec<Callback<M, PlayerId, ()>>,
     pub(crate) change_level: Vec<Callback<M, PlayerInfo, ()>>,
+    pub(crate) send_level_info: Vec<Callback<M, PlayerInfo, ()>>,
+    pub(crate) placed: Vec<Callback<M, PlayerInfo, ()>>,
+    pub(crate) player_tick: Vec<Callback<M, PlayerInfo, ()>>,
+    pub(crate) op_changed: Vec<Callback<M, PlayerId, ()>>,
 }
 
 impl<M> Default for Listeners<M> {
@@ -120,6 +124,10 @@ impl<M> Default for Listeners<M> {
             payloads: Vec::new(),
             ender_chest_changed: Vec::new(),
             change_level: Vec::new(),
+            send_level_info: Vec::new(),
+            placed: Vec::new(),
+            player_tick: Vec::new(),
+            op_changed: Vec::new(),
         }
     }
 }
@@ -324,6 +332,29 @@ impl<M: 'static> Registrar<M> {
     /// a teleport or a respawn.
     pub fn on_player_change_level(&mut self, callback: impl FnMut(&mut M, &mut Ctx<'_, M>, &PlayerInfo) + Send + 'static) {
         self.listeners.change_level.push(Box::new(callback));
+    }
+
+    /// The start of `PlayerList.sendLevelInfo`, where mods inject to greet a player in a level: the server is about to send
+    /// the world border, time, spawn and weather of the level the player joined, respawned or travelled into.
+    pub fn on_send_level_info(&mut self, callback: impl FnMut(&mut M, &mut Ctx<'_, M>, &PlayerInfo) + Send + 'static) {
+        self.listeners.send_level_info.push(Box::new(callback));
+    }
+
+    /// The end of `PlayerList.placeNewPlayer`, where mods inject to greet a player once the whole join is sent: after
+    /// [`on_join`](Self::on_join), the level info, the effects and the inventory.
+    pub fn on_player_placed(&mut self, callback: impl FnMut(&mut M, &mut Ctx<'_, M>, &PlayerInfo) + Send + 'static) {
+        self.listeners.placed.push(Box::new(callback));
+    }
+
+    /// The start of `Player.tick` for each player in the game, once a tick, where mods inject per-player work.
+    pub fn on_player_tick(&mut self, callback: impl FnMut(&mut M, &mut Ctx<'_, M>, &PlayerInfo) + Send + 'static) {
+        self.listeners.player_tick.push(Box::new(callback));
+    }
+
+    /// The start of `PlayerList.op` and `PlayerList.deop` for a player in the game: their operator level is about to
+    /// change, by a command or the management server.
+    pub fn on_op_change(&mut self, callback: impl FnMut(&mut M, &mut Ctx<'_, M>, &PlayerId) + Send + 'static) {
+        self.listeners.op_changed.push(Box::new(callback));
     }
 
     /// `ServerPlayNetworking.registerGlobalReceiver`: bytes a client mod sent on a custom payload channel, such as

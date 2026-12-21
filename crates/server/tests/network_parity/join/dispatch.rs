@@ -39,6 +39,9 @@ pub fn play_packet(
     transcript: &mut Transcript,
 ) -> bool {
     transcript.record_play(packet);
+    if id == play_out::CUSTOM_PAYLOAD && transcript.repeats_payload(packet) {
+        return false;
+    }
     if id == play_out::LIGHT_UPDATE && transcript.fold_same_step_light(Reader::new(packet)) {
         return false;
     }

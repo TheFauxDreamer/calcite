@@ -48,6 +48,8 @@ pub struct FakeServer {
     /// Ender chests, as [`Server::ender_chest`] answers them; a player not listed has an empty one.
     pub ender_chests: HashMap<PlayerId, calcite_nbt::Tag>,
     pub tick: u64,
+    /// What [`Server::world_dir`] answers; `./world` when empty.
+    pub world_dir: std::path::PathBuf,
 }
 
 impl FakeServer {
@@ -268,5 +270,9 @@ impl Server for FakeServer {
     fn ender_chest(&self, player: PlayerId) -> Option<calcite_nbt::Tag> {
         self.player(player)?;
         Some(self.ender_chests.get(&player).cloned().unwrap_or(calcite_nbt::Tag::List(Vec::new())))
+    }
+
+    fn world_dir(&self) -> std::path::PathBuf {
+        if self.world_dir.as_os_str().is_empty() { std::path::PathBuf::from("./world") } else { self.world_dir.clone() }
     }
 }

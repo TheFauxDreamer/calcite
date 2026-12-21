@@ -316,6 +316,11 @@ server-side mods, for checking them together.
 A group that needs seeded entity randomness on the reference (`wild_mobs::SEEDED_SCENES`) works against Fabric too: the
 harness hands the seeding agent's jar to Fabric's loader with `fabric.systemLibraries`, so the game's classes see it.
 
+A mod that sends on a wall clock, such as Xaero's player tracker every quarter second, makes no two runs alike. A
+transcript's `folded_payloads` names such channels: a payload the same as the last on its channel is left out, and the
+step's payloads on those channels go after its other packets. Moving players by teleport then gives every resend the
+same bytes on both servers (`xaero-tracking`).
+
 ## Checking against Fabric
 
 The network parity harness can use the modpack's own Fabric server as its reference, in place of vanilla. A group listed

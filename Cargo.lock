@@ -553,6 +553,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "calcite-mod-xaero"
+version = "0.1.0"
+dependencies = [
+ "calcite-java",
+ "calcite-mod-api",
+]
+
+[[package]]
 name = "calcite-mods"
 version = "0.1.0"
 dependencies = [
@@ -564,6 +572,7 @@ dependencies = [
  "calcite-mod-no-chat-reports",
  "calcite-mod-shulker-box-tooltip",
  "calcite-mod-welcome",
+ "calcite-mod-xaero",
 ]
 
 [[package]]

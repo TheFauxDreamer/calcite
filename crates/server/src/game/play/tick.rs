@@ -121,12 +121,16 @@ impl PlayListener {
         }
     }
 
-    pub fn begin_tick(&mut self, commands: &Outbox, shared: &mut Shared, dormitory: Option<&mut Dormitory>) {
+    /// The connection tick up to `Player.tick`: whether that runs this tick, which it does not for a spectator touching
+    /// an unloaded chunk.
+    pub fn begin_tick(&mut self, commands: &Outbox, shared: &mut Shared) -> bool {
         self.send_block_ack(commands);
         self.movement.begin_tick();
-        if self.spectating_unloaded(shared, commands) {
-            return;
-        }
+        !self.spectating_unloaded(shared, commands)
+    }
+
+    /// The start of `Player.tick`, after mods have had its head.
+    pub fn begin_player_tick(&mut self, commands: &Outbox, shared: &mut Shared, dormitory: Option<&mut Dormitory>) {
         self.timers.tick_sleep(self.is_sleeping());
         self.tick_bed(dormitory, commands, shared);
         self.swinging.tick();

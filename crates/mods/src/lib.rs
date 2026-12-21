@@ -19,5 +19,8 @@ pub fn all() -> Vec<(&'static str, Constructor)> {
         ("copper_rails", || load(calcite_mod_copper_rails::CopperRails::default())),
         ("shulkerboxtooltip", || load(calcite_mod_shulker_box_tooltip::ShulkerBoxTooltip::default())),
         ("clumps", || load(calcite_mod_clumps::Clumps)),
+        ("xaerolib", || load(calcite_mod_xaero::XaeroLib::default())),
+        ("xaerominimap", || load(calcite_mod_xaero::MapMod::minimap())),
+        ("xaeroworldmap", || load(calcite_mod_xaero::MapMod::world_map())),
     ]
 }

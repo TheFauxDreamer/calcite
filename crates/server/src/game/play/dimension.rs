@@ -86,10 +86,14 @@ impl PlayListener {
         }
     }
 
-    /// The rest of a teleport into another dimension, after its triggers.
-    pub fn finish_dimension_change(&mut self, transition: &Transition, commands: &Outbox, shared: &mut Shared) {
+    /// What a teleport into another dimension sends after its triggers and before the level info.
+    pub fn before_dimension_level_info(&mut self, commands: &Outbox) {
         self.stop_using_item();
         send(commands, self.abilities.packet());
+    }
+
+    /// The rest of a teleport into another dimension, from the level info on.
+    pub fn finish_dimension_change(&mut self, transition: &Transition, commands: &Outbox, shared: &mut Shared) {
         send_level_info(commands, shared, self.level);
         let content = self.inventory_content_packet(shared);
         send(commands, content);

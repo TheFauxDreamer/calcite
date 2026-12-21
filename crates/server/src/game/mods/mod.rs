@@ -217,6 +217,49 @@ impl Game {
         });
     }
 
+    /// A player-sized event with nothing but the player to hand over.
+    fn mods_player_notice(&mut self, id: ConnectionId, kind: Kind, doing: &str, notice: fn(&PlayerInfo) -> Notice<'_>) {
+        if !host::listens(kind) {
+            return;
+        }
+        let Some(info) = self.mod_player(id) else {
+            return;
+        };
+        let mut view = self.mods_view();
+        host::each::<()>(kind, doing, |loaded| {
+            loaded.notify(&mut view, &notice(&info));
+            None
+        });
+    }
+
+    /// The start of `PlayerList.sendLevelInfo`: the player is about to get the level's border, time, spawn and weather.
+    pub(in crate::game) fn mods_send_level_info(&mut self, id: ConnectionId) {
+        self.mods_player_notice(id, Kind::SendLevelInfo, "greeting a player in a level", |info| Notice::SendLevelInfo(info));
+    }
+
+    /// The end of `PlayerList.placeNewPlayer`: the whole join has been sent.
+    pub(in crate::game) fn mods_placed(&mut self, id: ConnectionId) {
+        self.mods_player_notice(id, Kind::Placed, "greeting a placed player", |info| Notice::Placed(info));
+    }
+
+    /// The start of `Player.tick`, from the player's connection tick.
+    pub(in crate::game) fn mods_player_tick(&mut self, id: ConnectionId) {
+        self.mods_player_notice(id, Kind::PlayerTick, "ticking a player", |info| Notice::PlayerTick(info));
+    }
+
+    /// The start of `PlayerList.op` or `PlayerList.deop` for a player who is in the game.
+    pub(in crate::game) fn mods_op_changed(&mut self, uuid: u128) {
+        if !host::listens(Kind::OpChanged) || self.mod_connection(PlayerId(uuid)).is_none() {
+            return;
+        }
+        let id = PlayerId(uuid);
+        let mut view = self.mods_view();
+        host::each::<()>(Kind::OpChanged, "seeing an operator change", |loaded| {
+            loaded.notify(&mut view, &Notice::OpChanged(&id));
+            None
+        });
+    }
+
     /// `ServerPlayConnectionEvents.DISCONNECT`. The player has already left the game's list of players.
     pub(in crate::game) fn mods_left(&mut self, player: &PlayListener) {
         forget_unregistered(player);
@@ -773,6 +816,10 @@ impl Server for GameView<'_> {
         let items = self.game.player(connection)?.ender_items();
         let slots = items.iter().enumerate().filter_map(|(slot, stack)| Some(calcite_items::ItemStack::encode_slotted(slot as u8, stack.as_ref()?)));
         Some(Tag::List(slots.collect()))
+    }
+
+    fn world_dir(&self) -> std::path::PathBuf {
+        self.game.shared.world.dir.clone()
     }
 }
 

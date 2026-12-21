@@ -32,6 +32,7 @@ fn op(game: &mut Game, context: &Ctx) -> Result<i32, CommandError> {
         if game.shared.players.is_op(target.id) {
             continue;
         }
+        game.mods_op_changed(target.id);
         game.shared.players.op(&target, level);
         if let Some(id) = game.player_by_uuid(target.id) {
             game.send_player_permission_level(id);
@@ -56,6 +57,7 @@ fn deop(game: &mut Game, context: &Ctx) -> Result<i32, CommandError> {
         if !game.shared.players.is_op(target.id) {
             continue;
         }
+        game.mods_op_changed(target.id);
         if game.shared.players.deop(target.id)
             && let Some(id) = game.player_by_uuid(target.id)
         {

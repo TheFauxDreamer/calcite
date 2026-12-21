@@ -100,6 +100,9 @@ pub struct Transcript {
     pub attributes_last: bool,
     pub stepping: Stepping,
     pub time_syncs: u64,
+    /// Payload channels on which a payload the same as the last one is left out: mods that resend on a wall clock.
+    pub folded_payloads: Vec<&'static str>,
+    last_payloads: Vec<(String, Vec<u8>)>,
 }
 
 pub trait Replies {
@@ -123,6 +126,57 @@ pub struct Session {
 }
 
 impl Transcript {
+    /// Moves the step's payloads on folded channels after its other packets, in their order: sent on a wall clock, they
+    /// land between the step's other packets wherever the clock falls.
+    fn move_folded_payloads_last(&mut self) {
+        if self.folded_payloads.is_empty() {
+            return;
+        }
+        let prefixes: Vec<String> = self
+            .folded_payloads
+            .iter()
+            .map(|channel| {
+                let mut prefix = Vec::new();
+                calcite_protocol::write_varint(&mut prefix, calcite_data::packets::play::clientbound::CUSTOM_PAYLOAD);
+                calcite_protocol::write_utf(&mut prefix, channel, 32767).expect("short channel");
+                hex(&prefix)
+            })
+            .collect();
+        let start = self.current_step().map_or(0, |step| step + 1);
+        let (payloads, rest): (Vec<String>, Vec<String>) = self.packets.drain(start..).partition(|entry| prefixes.iter().any(|prefix| entry.starts_with(prefix.as_str())));
+        self.packets.extend(rest);
+        self.packets.extend(payloads);
+    }
+
+    /// Whether a clientbound custom payload, given whole, repeats the last one on a channel whose repeats are folded.
+    pub fn repeats_payload(&mut self, packet: &[u8]) -> bool {
+        if self.folded_payloads.is_empty() {
+            return false;
+        }
+        let mut reader = Reader::new(packet);
+        if reader.varint().is_err() {
+            return false;
+        }
+        let Ok(channel) = reader.utf(32767) else {
+            return false;
+        };
+        if !self.folded_payloads.contains(&channel.as_str()) {
+            return false;
+        }
+        let data = reader.rest().to_vec();
+        match self.last_payloads.iter_mut().find(|(known, _)| *known == channel) {
+            Some((_, last)) if *last == data => true,
+            Some((_, last)) => {
+                *last = data;
+                false
+            }
+            None => {
+                self.last_payloads.push((channel, data));
+                false
+            }
+        }
+    }
+
     pub fn drops(&self) -> super::drops::Drops {
         match (self.exact_items, self.scattered_drops) {
             (true, _) => super::drops::Drops::Exact,
@@ -216,6 +270,9 @@ impl Transcript {
         }
         if note.starts_with("step ") {
             self.hatched_heads.clear();
+        }
+        if note.starts_with("step ") {
+            self.move_folded_payloads_last();
         }
         if self.attributes_last && note.starts_with("step ") {
             let start = self.current_step().map_or(0, |step| step + 1);
@@ -388,7 +445,8 @@ impl Session {
         true
     }
 
-    pub fn into_transcript(self) -> Transcript {
+    pub fn into_transcript(mut self) -> Transcript {
+        self.transcript.move_folded_payloads_last();
         self.transcript
     }
 

@@ -75,6 +75,11 @@ none.
 | Mixin on `PlayerEnderChestContainer.setChanged` | `registrar.on_ender_chest_changed(\|m, ctx, player\| ...)` |
 | `ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL` | `registrar.on_player_change_level(\|m, ctx, player\| ...)` |
 | Mixins on `ExperienceOrb` (merging, `tryMergeToExisting`, `playerTouch`, saved data) | `registrar.experience_orb_rules(rules)`, a `content::ExperienceOrbRules` with an extra NBT slot per orb |
+| Mixin at the head of `PlayerList.sendLevelInfo` | `registrar.on_send_level_info(\|m, ctx, player\| ...)`: on joining, respawning and changing dimension, before the border, time, spawn and weather |
+| Mixin at the tail of `PlayerList.placeNewPlayer` | `registrar.on_player_placed(\|m, ctx, player\| ...)`: after the whole join, where `on_join` is Fabric's earlier `JOIN` |
+| Mixin at the head of `Player.tick` | `registrar.on_player_tick(\|m, ctx, player\| ...)`, from the player's connection tick, as vanilla's `doTick` |
+| Mixins at the head of `PlayerList.op` / `deop` | `registrar.on_op_change(\|m, ctx, player\| ...)`, for a player in the game, by command or the management server |
+| `server.getWorldPath(LevelResource.ROOT)` | `ctx.world_dir()` |
 | `Text.literal("x").formatted(Formatting.GOLD)` | `Text::literal("x").color(Color::Gold)` |
 | `LOGGER.info(...)` | `ctx.info(...)` / `ctx.warn(...)`, which mark the line with the mod id |
 | `LOGGER.info(...)` in `onInitialize`, as the original words it | `registrar.log(LogLevel::Info, line)`, printed as written while the server starts |
@@ -144,3 +149,4 @@ cargo test --release -p calcite-server --features mods --test mods
 | [Copper Rails](https://modrinth.com/mod/copper-rails) 1.1.0 | `mods/copper_rails` | needs a modpack build; reads the original `config/copper_rails.properties`; the `copper-rails` parity group matches the Fabric server packet for packet |
 | [ShulkerBoxTooltip](https://modrinth.com/mod/shulkerboxtooltip) 5.4.4 (server side) | `mods/shulker_box_tooltip` | reads and rewrites the original `config/shulkerboxtooltip.json5`; the `shulker-box-tooltip` parity groups match the Fabric server packet for packet, with each `enderChestSyncType` and with `clientIntegration` off |
 | [Clumps](https://modrinth.com/mod/clumps) 26.4.1 | `mods/clumps` | the `clumps` parity group matches the Fabric server, orb movement aside (see below) |
+| [Xaero's Minimap](https://modrinth.com/mod/xaeros-minimap) 26.6.4 and [World Map](https://modrinth.com/mod/xaeros-world-map) 1.47.5 (server side), with XaeroLib 1.8.12 | `mods/xaero`: three mods, `xaerolib`, `xaerominimap`, `xaeroworldmap` | needs a modpack build for the status effects; reads and writes the original `config/xaero/` configs, server profiles and `xaeromap.txt`; the `xaero` and `xaero-tracking` parity groups match the Fabric server. Differs where the crate's docs say: profile creation needs operator level 2 and a plain file name |

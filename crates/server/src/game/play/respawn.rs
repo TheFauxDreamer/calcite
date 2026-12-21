@@ -126,6 +126,11 @@ impl PlayListener {
             send(commands, packet);
         }
         send(commands, self.carried.post_effects_packet());
+    }
+
+    /// The level info and operator level that end `PlayerList.respawn`'s packets, sent once mods have had the start of
+    /// `sendLevelInfo`.
+    pub fn send_respawn_level_info(&self, commands: &Outbox, shared: &Shared) {
         send_level_info(commands, shared, self.level);
         send_permission_level(commands, self.entity_id, shared.players.op_level(self.profile.id), (self.profile.id, &self.profile.name));
     }

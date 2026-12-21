@@ -522,6 +522,7 @@ impl Game {
         let problems = joining.spawn.saved.as_ref().map(|saved| saved.problems.clone()).unwrap_or_default();
         let attached = joining.spawn.saved.as_ref().map(|saved| saved.attached.clone()).unwrap_or_default();
         let late = crate::outbox::Outbox::new();
+        let levelled = crate::outbox::Outbox::new();
         let placed = play::place_new_player(
             joining,
             play::Newcomer { connection: id, address, entity_id, transferred },
@@ -530,7 +531,7 @@ impl Game {
                 scoreboard: &self.scoreboard,
             },
             now,
-            (&commands, &late),
+            (&commands, &late, &levelled),
             &mut self.shared,
         );
         drop(others);
@@ -546,6 +547,10 @@ impl Game {
         // Fabric API's onClientReady, between the difficulty and the rest of placeNewPlayer.
         self.mods_joined(id);
         for command in late.take() {
+            let _ = commands.send(command);
+        }
+        self.mods_send_level_info(id);
+        for command in levelled.take() {
             let _ = commands.send(command);
         }
         self.filter_joined(id);
@@ -578,6 +583,8 @@ impl Game {
         self.load_pearls(&mut saved);
         self.load_parent_vehicle(id, &mut saved);
         entities::report_problems(SPAWN_LOGGER, &tree);
+        // The end of placeNewPlayer, where mods inject to greet the player.
+        self.mods_placed(id);
     }
 
     fn send_system_chat(&self, id: ConnectionId, chat: &SystemChat) {

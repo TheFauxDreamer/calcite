@@ -51,6 +51,7 @@ impl Game {
             let mut others = Vec::new();
             let mut suggestions = None;
             let mut playing = false;
+            let mut player_ticks = false;
             let mut followups = Vec::new();
             let reason = match &mut peer.listener {
                 Listener::Login(_) => self.tick_login(id),
@@ -63,13 +64,20 @@ impl Game {
                     reason
                 }
                 Listener::Play(player) => {
-                    let mut dormitory = sleeper.take().map(|(level, mates)| Dormitory::new(&mut self.sleep_status[level], mates));
-                    player.begin_tick(&peer.commands, &mut self.shared, dormitory.as_mut());
+                    player_ticks = player.begin_tick(&peer.commands, &mut self.shared);
                     playing = true;
                     None
                 }
                 Listener::Gone => None,
             };
+            if player_ticks {
+                // The head of Player.tick, where mods inject per-player work.
+                self.mods_player_tick(id);
+                if let Some(Peer { listener: Listener::Play(player), commands, .. }) = self.peers.get_mut(&id) {
+                    let mut dormitory = sleeper.take().map(|(level, mates)| Dormitory::new(&mut self.sleep_status[level], mates));
+                    player.begin_player_tick(commands, &mut self.shared, dormitory.as_mut());
+                }
+            }
             if playing {
                 let Some(mut prepared) = self.prepare_player_tick(id) else {
                     continue;

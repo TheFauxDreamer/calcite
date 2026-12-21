@@ -52,6 +52,10 @@ impl Game {
         if respawned.is_none() {
             return;
         }
+        self.mods_send_level_info(id);
+        if let Some(Peer { listener: Listener::Play(player), commands, .. }) = self.peers.get(&id) {
+            player.send_respawn_level_info(commands, &self.shared);
+        }
         self.broadcast_from(id, &others);
         self.move_chunk_tickets(id);
         let Some(Peer {

@@ -14,6 +14,7 @@ calcite-mod-no-chat-reports = { path = "../../mods/no_chat_reports" }
 calcite-mod-copper-rails = { path = "../../mods/copper_rails" }
 calcite-mod-shulker-box-tooltip = { path = "../../mods/shulker_box_tooltip" }
 calcite-mod-clumps = { path = "../../mods/clumps" }
+calcite-mod-xaero = { path = "../../mods/xaero" }
 
 [lints]
 workspace = true

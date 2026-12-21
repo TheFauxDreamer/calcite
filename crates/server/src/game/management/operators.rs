@@ -27,6 +27,9 @@ impl Game {
             "operators/set" => self.operators_set(call),
             "operators/clear" => {
                 call.log("Clear operator list");
+                for op in self.shared.players.op_entries() {
+                    self.mods_op_changed(op.user.id);
+                }
                 self.shared.players.clear_ops();
                 Ok(self.operators_json())
             }
@@ -53,12 +56,14 @@ impl Game {
     fn make_op(&mut self, call: &Call, op: &Op) {
         call.log(&format!("Op '{}'", name_and_id(&op.user)));
         let level = op.level.unwrap_or(self.shared.properties.op_permission_level);
+        self.mods_op_changed(op.user.id);
         self.shared.players.op_with(&op.user, level, op.bypasses);
         self.refresh_permission_level(op.user.id);
     }
 
     fn remove_op(&mut self, call: &Call, user: &Profile) {
         call.log(&format!("Deop '{}'", name_and_id(user)));
+        self.mods_op_changed(user.id);
         if self.shared.players.deop(user.id) {
             self.refresh_permission_level(user.id);
         }

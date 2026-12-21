@@ -1,0 +1,13 @@
+[package]
+name = "calcite-mod-xaero"
+description = "Port of the server side of Xaero's Minimap and Xaero's World Map, with the XaeroLib they share"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+calcite-mod-api.workspace = true
+calcite-java.workspace = true
+
+[lints]
+workspace = true

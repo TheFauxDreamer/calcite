@@ -516,6 +516,7 @@ mod spears;
 mod pvp;
 mod pvp_weapons;
 mod wild_mobs;
+mod xaero;
 mod wind;
 mod team;
 mod tellraw;
@@ -1163,6 +1164,26 @@ const GROUPS: &[Group] = &[
             let mut failures = shulker_box_tooltip::compare_settings(fabric, ours, shulker_box_tooltip::OFF_GROUP);
             failures.extend(fabric::compare_files(pair, &[shulker_box_tooltip::CONFIG]));
             failures
+        },
+    },
+    Group {
+        name: xaero::GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = xaero::compare(fabric, ours);
+            failures.extend(fabric::compare_files(pair, xaero::CONFIGS));
+            failures
+        },
+    },
+    Group {
+        name: xaero::TRACKING_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            xaero::compare_tracking(fabric, ours)
         },
     },
     Group {

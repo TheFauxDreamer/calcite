@@ -76,4 +76,8 @@ pub trait Server {
     /// The player's ender chest as vanilla stores it (`PlayerEnderChestContainer.storeAsSlots`): a list with each filled
     /// slot's item and a `Slot` byte. `None` when the player is not in the game.
     fn ender_chest(&self, player: PlayerId) -> Option<calcite_nbt::Tag>;
+
+    /// The world's folder, as `MinecraftServer.getWorldPath(LevelResource.ROOT)` gives it: `level-name` under the
+    /// server's folder, such as `./world`.
+    fn world_dir(&self) -> std::path::PathBuf;
 }

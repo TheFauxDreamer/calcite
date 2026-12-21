@@ -38,6 +38,14 @@ impl Game {
     #[inline(always)]
     pub(in crate::game) fn mods_changed_level(&mut self, _: ConnectionId) {}
 
+    pub(in crate::game) fn mods_send_level_info(&mut self, _: ConnectionId) {}
+
+    pub(in crate::game) fn mods_placed(&mut self, _: ConnectionId) {}
+
+    pub(in crate::game) fn mods_player_tick(&mut self, _: ConnectionId) {}
+
+    pub(in crate::game) fn mods_op_changed(&mut self, _: u128) {}
+
     #[inline(always)]
     pub(in crate::game) fn mods_refuse(&mut self, _: ConnectionId, _: &Serverbound) -> bool {
         false

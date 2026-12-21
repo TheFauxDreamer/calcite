@@ -20,6 +20,10 @@ pub enum Notice<'e> {
     Payload(&'e Payload),
     EnderChestChanged(&'e PlayerId),
     ChangeLevel(&'e PlayerInfo),
+    SendLevelInfo(&'e PlayerInfo),
+    Placed(&'e PlayerInfo),
+    PlayerTick(&'e PlayerInfo),
+    OpChanged(&'e PlayerId),
 }
 
 /// The events a mod can veto with `false`.
@@ -59,10 +63,14 @@ pub enum Kind {
     Payload,
     EnderChestChanged,
     ChangeLevel,
+    SendLevelInfo,
+    Placed,
+    PlayerTick,
+    OpChanged,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 19] = [
+    pub const ALL: [Kind; 23] = [
         Kind::ServerStarted,
         Kind::ServerStopping,
         Kind::StartTick,
@@ -82,6 +90,10 @@ impl Kind {
         Kind::Payload,
         Kind::EnderChestChanged,
         Kind::ChangeLevel,
+        Kind::SendLevelInfo,
+        Kind::Placed,
+        Kind::PlayerTick,
+        Kind::OpChanged,
     ];
 }
 
@@ -226,6 +238,10 @@ impl<M: Mod> Loaded for LoadedMod<M> {
             Kind::Payload => !listeners.payloads.is_empty(),
             Kind::EnderChestChanged => !listeners.ender_chest_changed.is_empty(),
             Kind::ChangeLevel => !listeners.change_level.is_empty(),
+            Kind::SendLevelInfo => !listeners.send_level_info.is_empty(),
+            Kind::Placed => !listeners.placed.is_empty(),
+            Kind::PlayerTick => !listeners.player_tick.is_empty(),
+            Kind::OpChanged => !listeners.op_changed.is_empty(),
         }
     }
 
@@ -256,6 +272,10 @@ impl<M: Mod> Loaded for LoadedMod<M> {
             }
             Notice::EnderChestChanged(player) => each!(self, server, ender_chest_changed, |callback, state, ctx| callback(state, &mut ctx, player)),
             Notice::ChangeLevel(player) => each!(self, server, change_level, |callback, state, ctx| callback(state, &mut ctx, player)),
+            Notice::SendLevelInfo(player) => each!(self, server, send_level_info, |callback, state, ctx| callback(state, &mut ctx, player)),
+            Notice::Placed(player) => each!(self, server, placed, |callback, state, ctx| callback(state, &mut ctx, player)),
+            Notice::PlayerTick(player) => each!(self, server, player_tick, |callback, state, ctx| callback(state, &mut ctx, player)),
+            Notice::OpChanged(player) => each!(self, server, op_changed, |callback, state, ctx| callback(state, &mut ctx, player)),
         }
     }
 
@@ -406,6 +426,10 @@ mod tests {
         fn unregister_channel(&mut self, _: PlayerId, _: &str) {}
         fn ender_chest(&self, _: PlayerId) -> Option<calcite_nbt::Tag> {
             None
+        }
+
+        fn world_dir(&self) -> std::path::PathBuf {
+            std::path::PathBuf::from("./world")
         }
     }
 
