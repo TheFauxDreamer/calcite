@@ -1,0 +1,84 @@
+# Friends & Foes on Calcite: plan
+
+As of 2026-12-22. Friends & Foes 5.0.8 with Beekeeper Hut 3.0.5 and Flowery Mooblooms 3.0.4, as on the server.
+
+## The scale
+
+The mod's server side is about 25,000 lines of Java across 338 classes. A third of that is per-mob animation tables
+that the server also steps. For comparison, the Copper Rails pilot was 12 classes.
+
+| Kind | What |
+|---|---|
+| Mobs (12 entity types) | barnacle, crab, glare, iceologer and its ice chunk, illusioner, mauler, moobloom, penguin, rascal, tuff golem, wildfire |
+| Blocks (28), items (50) | copper buttons that oxidise, crab and penguin eggs, beehives for every wood, totems, the wildfire crown, spawn eggs |
+| Registries | an entity data serializer (`entity_pose`), beehive POI types, the beekeeper profession and trades, effects `reach`, `glide` and `penguins_glide` with six potions, three advancement criteria, a mob category, the `moobloom_variants` data registry |
+| AI | brains with 9 activities, 21 memories and 7 sensors |
+| World | four structures (citadel, iceologer cabin, illusioner shack and training grounds) and the Beekeeper Hut, each with entity and processor rules in Java |
+| Mixins on vanilla (44) | bees pollinate mooblooms, blazes, chickens, rabbits, zombie horse traps, lightning rods, carved pumpkins, mannequins, raids and patrols (illusioners and iceologers join), villager hostiles and goals, tempt goals, totems on players, snowballs, boats, the stronghold library, natural spawning, structure entity placement |
+
+## Where the code has to live
+
+The ports so far are mods against `calcite-mod-api`. That works for server logic, not for mobs:
+
+- `calcite-server` is a binary crate, so a mod crate cannot reach its internals.
+- A Calcite mob is a variant of `MobKind`, built on the server's own navigation, goal selectors, brains, physics and
+  combat (about 50,000 lines for the vanilla mobs). An F&F mob needs all of that.
+
+Wrapping all of that in the mod API would roughly double the work and keep changing as upstream does. The plan therefore
+puts F&F's content inside the server crate, kept apart:
+
+- `crates/server/src/game/modded/friendsandfoes/`, compiled only with the `mods` feature, holds the mobs, blocks,
+  effects, structure processors and Mixin equivalents.
+- Shared files get hook points only: one `MobKind::Modded` variant that dispatches to the module, and calls at the
+  sites the Mixins change. This breaks the "one-line hooks" rule more often than the ports so far did, so merges with
+  upstream will cost more.
+- Server logic with no game internals (config, commands) can still go in `mods/friendsandfoes` against the API.
+
+## What the modpack build already does
+
+`.modpacks/fnf` (Fabric API with the three jars) extracts cleanly. The build then stops, on purpose, wherever F&F
+needs code that is not ported yet:
+
+1. `friendsandfoes:reach` overrides `shouldApplyEffectTickThisTick`, and the other effects override more.
+2. The entity data layouts: the extractor cannot instantiate F&F's entities (`InstantiationException` on the abstract
+   `Monster`), so it learns nothing of their synched data.
+3. `friendsandfoes:crab_egg` takes `onPlace` from `CrabEggBlock`, and other blocks have code of their own too.
+
+The build now reads registries outside the `minecraft` namespace, such as Fabric API's `tracked_data_handler`. These
+come with F&F's serializer. The registry sync, data packs, recipes, loot tables, tags, structures and English text
+already come over as they did for Copper Rails.
+
+## Milestones
+
+Each mob is checked against the modpack's Fabric server with its own parity group, as the small ports were.
+
+1. **The build passes.**
+   - Entity data layouts from the live Fabric server.
+   - The custom serializer and Fabric's tracked data sync.
+   - The three effects.
+   - Blocks with code of their own.
+   - A Fabric client with F&F joins, sees F&F's blocks and items, and can craft and place them.
+2. **Worldgen.** The structures and the Beekeeper Hut generate as on Fabric (processors and entity placement), and so
+   do natural spawns with the custom mob category. The world's files must match Fabric's chunk for chunk.
+3. **Passive mobs.** Moobloom with variants, and bees pollinating it, then crab, penguin, glare, rascal, tuff golem and
+   barnacle. Each comes with its brain, eggs, drops and interactions.
+4. **Hostile mobs.**
+   - Mauler, wildfire (shield, barrage, summoned blazes), iceologer (ice chunk) and illusioner.
+   - Raids and patrols, with F&F's raider types.
+5. **The other Mixins.**
+   - The beekeeper villager, POIs and trades.
+   - Totems.
+   - Zombie horse traps.
+   - Lightning rods and copper buttons.
+   - Mannequins, the stronghold library, tempt goals.
+6. **Together.** F&F joins `.modpacks/serverside`, and every group passes with the whole server's mods.
+
+## Risks
+
+- **Size.** This is many times the work of all the small ports together. The mobs are the bulk, and each is checked
+  movement packet by movement packet.
+- **Upstream merges.** F&F's code sits in the server crate, and its hooks sit in files upstream changes often.
+- **Randomness.** Mobs draw from the world's random sources. Parity needs the same draws in the same order, as Calcite
+  already does for vanilla mobs.
+- **Licence.** Friends & Foes and both add-ons are CC-BY-NC-ND-4.0, which forbids sharing adapted versions. The port
+  is for Paul's server only: keep it off public branches.

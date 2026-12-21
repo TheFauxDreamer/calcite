@@ -8,7 +8,8 @@ The mod API (Phase 1, milestones 1 to 5) is built and tested. The server's full 
 (Phase 3) gates the switch to Calcite. Its pilot is done: Copper Rails runs on a modpack build, and a cart's positions
 match the Fabric server's to the last digit. Every server-side mod that adds no mobs is ported: Copper Rails, Clumps,
 Chunky, Xaero's two maps, Shulker Box Tooltip and No Chat Reports. All nine Fabric parity groups pass on
-`.modpacks/serverside`, which loads them together as the real server does. Next is the Friends & Foes plan.
+`.modpacks/serverside`, which loads them together as the real server does. Next is Friends & Foes: its plan is
+[FRIENDS-AND-FOES-PLAN.md](FRIENDS-AND-FOES-PLAN.md).
 
 **To resume:** follow [Resuming](#resuming).
 
@@ -58,7 +59,7 @@ are not in the folder.
 | Mod | Version | Group | Status | Notes |
 |---|---|---|---|---|
 | [Copper Rails](https://modrinth.com/mod/copper-rails) | 1.1.0 | Adds content | Ported, `mods/copper_rails` | Needs a modpack build, nothing else. Matches the Fabric server packet for packet (`copper-rails` parity group) |
-| [Friends & Foes](https://modrinth.com/mod/friends-and-foes) | 5.0.8 | Adds content | Own plan after the pilot | 32 blocks, 60 items, 17 mobs. About 20 times the pilot |
+| [Friends & Foes](https://modrinth.com/mod/friends-and-foes) | 5.0.8 | Adds content | Planned, `docs/FRIENDS-AND-FOES-PLAN.md` | 12 entity types, 28 blocks, 50 items, 44 Mixins on vanilla. Its modpack `.modpacks/fnf` extracts; the build stops where code is not ported yet |
 | Friends & Foes: Beekeeper Hut | 3.0.5 | Adds content (F&F add-on) | With F&F | A structure, plus two structure processors written in Java |
 | Friends & Foes: Flowery Mooblooms | 3.0.4 | Adds content (F&F add-on) | With F&F | Moobloom variant data and textures for F&F's moobloom |
 | [Clumps](https://modrinth.com/mod/clumps) | 26.4.1 | Server logic | Ported, `mods/clumps` | Orbs clump whatever their value and are taken whole, Mending first. Matches the Fabric server; orb movement packets already differ from vanilla in Calcite itself |

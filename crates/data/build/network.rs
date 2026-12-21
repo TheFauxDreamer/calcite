@@ -44,7 +44,7 @@ pub fn generate(
     .unwrap();
     for name in &synchronized {
         let path = registry_path(name);
-        let entries = datapack_entries(&data.join(path), name);
+        let entries = datapack_entries(&data.join(&path), name);
         writeln!(
             out,
             "SynchronizedRegistry {{ name: {name:?}, entries: &{entries:?} }},"
@@ -65,9 +65,13 @@ pub fn generate(
     }
 }
 
-fn registry_path(name: &str) -> &str {
-    name.strip_prefix("minecraft:")
-        .unwrap_or_else(|| panic!("{name} is not in the minecraft namespace"))
+/// `Registries.elementsDirPath`: a `minecraft` registry's folder is its path, another's is `<namespace>/<path>`.
+fn registry_path(name: &str) -> String {
+    match name.split_once(':') {
+        Some(("minecraft", path)) => path.to_owned(),
+        Some((namespace, path)) => format!("{namespace}/{path}"),
+        None => panic!("{name} is not a registry identifier"),
+    }
 }
 
 fn json_files(dir: &Path, prefix: &str, found: &mut Vec<String>) {
