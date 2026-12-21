@@ -251,6 +251,49 @@ impl ActionResult {
     }
 }
 
+/// A level's world border, as `WorldBorder` reports it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WorldBorder {
+    /// The center's x and z.
+    pub center: [f64; 2],
+    /// The side, in blocks.
+    pub size: f64,
+}
+
+/// Where players respawn by default (`LevelData.RespawnData`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Spawn {
+    pub level: LevelId,
+    pub pos: BlockPos,
+    pub yaw: f32,
+    pub pitch: f32,
+}
+
+/// `BossEvent.BossBarColor`, in vanilla's order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BossBarColor {
+    Pink,
+    Blue,
+    Red,
+    Green,
+    Yellow,
+    Purple,
+    White,
+}
+
+/// A boss bar a mod shows, as a Fabric mod's own `ServerBossEvent`: never saved, gone with the server. The overlay is
+/// always `PROGRESS`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BossBar {
+    pub name: crate::Text,
+    pub progress: f32,
+    pub color: BossBarColor,
+    pub visible: bool,
+    pub darken_screen: bool,
+    pub play_music: bool,
+    pub create_fog: bool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LogLevel {
     Info,

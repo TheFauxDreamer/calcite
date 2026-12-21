@@ -80,6 +80,15 @@ none.
 | Mixin at the head of `Player.tick` | `registrar.on_player_tick(\|m, ctx, player\| ...)`, from the player's connection tick, as vanilla's `doTick` |
 | Mixins at the head of `PlayerList.op` / `deop` | `registrar.on_op_change(\|m, ctx, player\| ...)`, for a player in the game, by command or the management server |
 | `server.getWorldPath(LevelResource.ROOT)` | `ctx.world_dir()` |
+| `DimensionType.getStorageFolder(level, root)` | `ctx.level_dir(&level)`, the folder holding `region/` |
+| A `TicketType` of the mod's own and `ServerChunkCache.getChunkFutureMainThread(x, z, FULL, true)` | `ctx.load_chunk(&level, x, z)`, answering a request id; `registrar.on_chunk_loaded(\|m, ctx, loaded\| ...)` once it is full, and the server then removes the ticket |
+| `ChunkHolder.getLatestStatus() == FULL` | `ctx.chunk_loaded(&level, x, z)` |
+| `level.getWorldBorder()` centre and size | `ctx.world_border(&level)` |
+| `level.getRespawnData()` | `ctx.spawn()` |
+| `server.getMaxWorldSize()`, `SharedConstants.getCurrentVersion().dataVersion()` | `ctx.max_world_size()`, `ctx.data_version()` |
+| `ServerBossEvent`: `setVisible`, `addPlayer` / `removePlayer`, `setName`, `setProgress`, `removeAllPlayers` | `ctx.show_boss_bar(id, &bar, &viewers)`, applied in that order, and `ctx.remove_boss_bar(id)` |
+| `.suggests((context, builder) -> ...)` on an argument | `.suggests(\|request\| Suggested { start, texts })`; clients ask the server (`minecraft:ask_server`) |
+| `DimensionArgument.dimension()` | `ArgType::Dimension`, read as a string: like Fabric, it does not check that the level exists |
 | `Text.literal("x").formatted(Formatting.GOLD)` | `Text::literal("x").color(Color::Gold)` |
 | `LOGGER.info(...)` | `ctx.info(...)` / `ctx.warn(...)`, which mark the line with the mod id |
 | `LOGGER.info(...)` in `onInitialize`, as the original words it | `registrar.log(LogLevel::Info, line)`, printed as written while the server starts |
@@ -150,3 +159,4 @@ cargo test --release -p calcite-server --features mods --test mods
 | [ShulkerBoxTooltip](https://modrinth.com/mod/shulkerboxtooltip) 5.4.4 (server side) | `mods/shulker_box_tooltip` | reads and rewrites the original `config/shulkerboxtooltip.json5`; the `shulker-box-tooltip` parity groups match the Fabric server packet for packet, with each `enderChestSyncType` and with `clientIntegration` off |
 | [Clumps](https://modrinth.com/mod/clumps) 26.4.1 | `mods/clumps` | the `clumps` parity group matches the Fabric server, orb movement aside (see below) |
 | [Xaero's Minimap](https://modrinth.com/mod/xaeros-minimap) 26.6.4 and [World Map](https://modrinth.com/mod/xaeros-world-map) 1.47.5 (server side), with XaeroLib 1.8.12 | `mods/xaero`: three mods, `xaerolib`, `xaerominimap`, `xaeroworldmap` | needs a modpack build for the status effects; reads and writes the original `config/xaero/` configs, server profiles and `xaeromap.txt`; the `xaero` and `xaero-tracking` parity groups match the Fabric server. Differs where the crate's docs say: profile creation needs operator level 2 and a plain file name |
+| [Chunky](https://modrinth.com/mod/chunky) 1.5.120 | `mods/chunky` | every `/chunky` command, in Chunky's 28 languages; reads and writes the original `config/chunky/` (config, tasks, `tasks.log`); chunks load through the server's chunk system with a ticket of their own. The `chunky` parity group matches the Fabric server, the generated chunks and the `debug map` images included. Not ported: ChunkyBorder's `border` commands (a separate mod) and the Java API other mods call |

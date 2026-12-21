@@ -5,6 +5,7 @@
 //! calls in the game's own files need no `cfg` of their own.
 
 pub(in crate::game) mod tree;
+mod boss_bars;
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -258,6 +259,47 @@ impl Game {
             loaded.notify(&mut view, &Notice::OpChanged(&id));
             None
         });
+    }
+
+    /// Hands the mods the chunks they asked for that are full by now, after removing their tickets.
+    pub(in crate::game) fn mods_chunks_loaded(&mut self) {
+        let done: Vec<ChunkRequest> = {
+            let mut requests = chunk_requests();
+            if requests.0.is_empty() {
+                return;
+            }
+            let world = &self.shared.world;
+            let (done, waiting): (Vec<ChunkRequest>, Vec<ChunkRequest>) = std::mem::take(&mut requests.0).into_iter().partition(|request| world.levels[request.level].chunk_map.is_full(request.pos));
+            requests.0 = waiting;
+            if !done.is_empty() {
+                requests.2 = true;
+            }
+            done
+        };
+        for request in done {
+            self.shared.world.levels[request.level].chunk_map.remove_ticket_with_radius(request.pos, crate::world::chunk_map::KINDS.mod_loading, 0);
+            let event = calcite_mod_api::ChunkLoaded { request: request.id, level: self.mods_level_name(request.level), x: request.pos.0, z: request.pos.1 };
+            let mut view = self.mods_view();
+            host::each::<()>(Kind::ChunkLoaded, "seeing a chunk load", |loaded| {
+                loaded.notify(&mut view, &Notice::ChunkLoaded(&event));
+                None
+            });
+        }
+    }
+
+    /// While the server is paused for being empty, the chunk system still unloads and saves what mods loaded, as
+    /// Chunky's `MinecraftServerMixin` keeps it doing.
+    pub(in crate::game) fn mods_chunk_housekeeping(&mut self, now: u64) {
+        if !std::mem::take(&mut chunk_requests().2) {
+            return;
+        }
+        for level in 0..self.shared.world.levels.len() {
+            self.shared.world.tick_chunk_map(level, false);
+            if !self.no_save {
+                self.shared.world.process_unloads(level);
+                self.shared.world.save_chunks_eagerly(level, now);
+            }
+        }
     }
 
     /// `ServerPlayConnectionEvents.DISCONNECT`. The player has already left the game's list of players.
@@ -821,6 +863,68 @@ impl Server for GameView<'_> {
     fn world_dir(&self) -> std::path::PathBuf {
         self.game.shared.world.dir.clone()
     }
+
+    fn load_chunk(&mut self, level: &LevelId, x: i32, z: i32) -> Option<u64> {
+        let index = self.game.shared.world.level_index(level.as_str())?;
+        self.game.shared.world.levels[index].chunk_map.add_ticket_with_radius((x, z), crate::world::chunk_map::KINDS.mod_loading, 0);
+        let mut requests = chunk_requests();
+        let id = requests.1;
+        requests.1 += 1;
+        requests.0.push(ChunkRequest { id, level: index, pos: (x, z) });
+        Some(id)
+    }
+
+    fn chunk_loaded(&self, level: &LevelId, x: i32, z: i32) -> bool {
+        let world = &self.game.shared.world;
+        world.level_index(level.as_str()).is_some_and(|index| world.levels[index].chunk_map.is_full((x, z)))
+    }
+
+    fn level_dir(&self, level: &LevelId) -> Option<std::path::PathBuf> {
+        let world = &self.game.shared.world;
+        world.level_index(level.as_str())?;
+        Some(calcite_world::dimension_folder(&world.dir, level.as_str()))
+    }
+
+    fn world_border(&self, level: &LevelId) -> Option<calcite_mod_api::WorldBorder> {
+        let world = &self.game.shared.world;
+        let border = &world.levels[world.level_index(level.as_str())?].border;
+        let (x, z) = border.center();
+        Some(calcite_mod_api::WorldBorder { center: [x, z], size: border.size() })
+    }
+
+    fn spawn(&self) -> calcite_mod_api::Spawn {
+        let spawn = &self.game.shared.world.respawn_data;
+        calcite_mod_api::Spawn { level: LevelId(spawn.dimension.clone()), pos: BlockPos::new(spawn.x, spawn.y, spawn.z), yaw: spawn.yaw, pitch: spawn.pitch }
+    }
+
+    fn max_world_size(&self) -> i32 {
+        self.game.shared.properties.max_world_size
+    }
+
+    fn data_version(&self) -> i32 {
+        calcite_data::WORLD_VERSION
+    }
+
+    fn show_boss_bar(&mut self, id: u128, bar: &calcite_mod_api::BossBar, viewers: &[(PlayerId, bool)]) {
+        let connections: Vec<(Option<ConnectionId>, bool)> = viewers.iter().map(|(player, add)| (self.game.mod_connection(*player), *add)).collect();
+        let mut out = Vec::new();
+        boss_bars::show(id, bar, &connections, &mut out);
+        for (connection, packet) in out {
+            if let Some(peer) = self.game.peers.get(&connection) {
+                send(&peer.commands, packet);
+            }
+        }
+    }
+
+    fn remove_boss_bar(&mut self, id: u128) {
+        let mut out = Vec::new();
+        boss_bars::remove(id, &mut out);
+        for (connection, packet) in out {
+            if let Some(peer) = self.game.peers.get(&connection) {
+                send(&peer.commands, packet);
+            }
+        }
+    }
 }
 
 /// Channels in the order a Java `HashSet<Identifier>` iterates them, which is how Fabric API lists them.
@@ -837,6 +941,21 @@ fn java_set_order(channels: &[String]) -> Vec<&str> {
 
 /// Channels unregistered for single players (`ServerPlayNetworking.unregisterReceiver`), until they leave.
 static UNREGISTERED: std::sync::Mutex<Vec<(PlayerId, String)>> = std::sync::Mutex::new(Vec::new());
+
+/// A chunk a mod asked for, which holds its ticket until it is full.
+struct ChunkRequest {
+    id: u64,
+    level: usize,
+    pos: (i32, i32),
+}
+
+/// The mods' chunk requests, the next request id, and whether chunks finished loading since the chunk system last ran
+/// while the server was paused.
+static CHUNK_REQUESTS: std::sync::Mutex<(Vec<ChunkRequest>, u64, bool)> = std::sync::Mutex::new((Vec::new(), 1, false));
+
+fn chunk_requests() -> std::sync::MutexGuard<'static, (Vec<ChunkRequest>, u64, bool)> {
+    CHUNK_REQUESTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
 
 fn unregistered(player: PlayerId, channel: &str) -> bool {
     UNREGISTERED.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().any(|(known, name)| *known == player && name == channel)

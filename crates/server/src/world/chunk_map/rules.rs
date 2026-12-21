@@ -7,6 +7,8 @@ use super::status::{ChunkStatus, Pyramid};
 
 const BUILT_IN: &str = include_str!("../../../data/chunks.toml");
 pub(super) const TICKET_TYPES: &str = "minecraft:ticket_type";
+/// Ticket types vanilla does not have: the one mods load chunks with.
+const CALCITE_TICKET_TYPES: [&str; 1] = ["calcite:mod_loading"];
 
 #[derive(Deserialize)]
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
@@ -103,6 +105,9 @@ pub struct Kinds {
     pub unknown: TicketKind,
     pub ender_pearl: TicketKind,
     pub dragon: TicketKind,
+    /// A mod's chunk load (`calcite:mod_loading`).
+    #[cfg_attr(not(feature = "mods"), allow(dead_code))]
+    pub mod_loading: TicketKind,
 }
 
 pub static KINDS: LazyLock<Kinds> = LazyLock::new(|| Kinds {
@@ -115,6 +120,7 @@ pub static KINDS: LazyLock<Kinds> = LazyLock::new(|| Kinds {
     unknown: RULES.ticket_kind("minecraft:unknown"),
     ender_pearl: RULES.ticket_kind("minecraft:ender_pearl"),
     dragon: RULES.ticket_kind("minecraft:dragon"),
+    mod_loading: RULES.ticket_kind("calcite:mod_loading"),
 });
 
 pub static RULES: LazyLock<ChunkRules> =
@@ -147,7 +153,12 @@ impl ChunkRules {
             }
             tickets.push((name, *kind));
         }
-        if let Some(unknown) = file.tickets.keys().find(|name| registry.id_of(name).is_none()) {
+        // Calcite's own ticket types come after vanilla's, which they leave numbered as they are.
+        for name in CALCITE_TICKET_TYPES {
+            let kind = file.tickets.get(name).ok_or_else(|| format!("ticket type {name} is missing"))?;
+            tickets.push((name, *kind));
+        }
+        if let Some(unknown) = file.tickets.keys().find(|name| registry.id_of(name).is_none() && !CALCITE_TICKET_TYPES.contains(&name.as_str())) {
             return Err(format!("{unknown} is not a ticket type"));
         }
         let mut generation = BTreeMap::new();

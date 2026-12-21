@@ -71,6 +71,11 @@ timeout = 1
 loads = true
 expires-unloaded = true
 
+# Not vanilla's: the ticket a mod loads a chunk with, as a Fabric mod makes its own TicketType (Chunky's is
+# new TicketType(0, FLAG_LOADING)). It never expires and is never saved; the server removes it once the chunk is full.
+[tickets."calcite:mod_loading"]
+loads = true
+
 # What each chunk status step needs around the chunk besides the chunk itself at the status before
 # it: every chunk within radius at the given status or later (ChunkPyramid). Generation is the
 # step that creates the status; loading is the step a chunk takes when it was saved at that status

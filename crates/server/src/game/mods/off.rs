@@ -46,6 +46,10 @@ impl Game {
 
     pub(in crate::game) fn mods_op_changed(&mut self, _: u128) {}
 
+    pub(in crate::game) fn mods_chunks_loaded(&mut self) {}
+
+    pub(in crate::game) fn mods_chunk_housekeeping(&mut self, _: u64) {}
+
     #[inline(always)]
     pub(in crate::game) fn mods_refuse(&mut self, _: ConnectionId, _: &Serverbound) -> bool {
         false

@@ -15,6 +15,7 @@ calcite-mod-copper-rails = { path = "../../mods/copper_rails" }
 calcite-mod-shulker-box-tooltip = { path = "../../mods/shulker_box_tooltip" }
 calcite-mod-clumps = { path = "../../mods/clumps" }
 calcite-mod-xaero = { path = "../../mods/xaero" }
+calcite-mod-chunky = { path = "../../mods/chunky" }
 
 [lints]
 workspace = true

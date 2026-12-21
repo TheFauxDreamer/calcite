@@ -90,6 +90,7 @@ mod ice_crystals;
 mod pours;
 mod frostbites;
 mod copper_golems;
+mod chunky;
 mod clumps;
 mod copper_rails;
 mod fabric;
@@ -1174,6 +1175,18 @@ const GROUPS: &[Group] = &[
             let (fabric, ours) = pair.addresses();
             let mut failures = xaero::compare(fabric, ours);
             failures.extend(fabric::compare_files(pair, xaero::CONFIGS));
+            failures
+        },
+    },
+    Group {
+        name: chunky::GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = chunky::compare(fabric, ours);
+            failures.extend(fabric::compare_files(pair, &[chunky::CONFIG]));
+            failures.extend(chunky::compare_maps(&pair.vanilla.dir, &pair.ours.dir));
             failures
         },
     },

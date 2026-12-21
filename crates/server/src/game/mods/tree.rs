@@ -20,7 +20,11 @@ const TYPE_ARGUMENT: u8 = 2;
 const TYPE_MASK: u8 = 3;
 const EXECUTABLE: u8 = 4;
 const REDIRECT: u8 = 8;
+const CUSTOM_SUGGESTIONS: u8 = 16;
 const RESTRICTED: u8 = 32;
+/// The suggestion type of a node whose completions the server works out, from the registry of suggestion types.
+const ASK_SERVER: &str = "minecraft:ask_server";
+const SUGGESTION_TYPES: &str = "minecraft:command_suggestion_type";
 const MIN: u8 = 1;
 const MAX: u8 = 2;
 const SINGLE_RESULT: u8 = 1;
@@ -120,6 +124,9 @@ fn encode(spec: &CommandSpec, children: &[i32]) -> Option<Vec<u8>> {
     if spec.handler.is_some() {
         flags |= EXECUTABLE;
     }
+    if spec.suggests.is_some() {
+        flags |= CUSTOM_SUGGESTIONS;
+    }
     if restricted(spec.requirement.as_ref()) {
         flags |= RESTRICTED;
     }
@@ -131,6 +138,10 @@ fn encode(spec: &CommandSpec, children: &[i32]) -> Option<Vec<u8>> {
     write_utf(&mut out, &spec.name, MAX_NAME).ok()?;
     if let Some(argument) = &spec.argument {
         write_argument(&mut out, argument)?;
+        if spec.suggests.is_some() {
+            let id = calcite_data::entry_id(SUGGESTION_TYPES, ASK_SERVER).and_then(|id| i32::try_from(id).ok())?;
+            write_varint(&mut out, id);
+        }
     }
     Some(out)
 }
@@ -156,6 +167,7 @@ pub(in crate::game) fn argument_type(argument: &ArgType) -> &'static str {
         ArgType::BlockPos => "minecraft:block_pos",
         ArgType::Vec3 => "minecraft:vec3",
         ArgType::Message => "minecraft:message",
+        ArgType::Dimension => "minecraft:dimension",
     }
 }
 
@@ -190,7 +202,7 @@ mod tests {
     use super::*;
 
     fn literal(name: &str, handler: Option<usize>, children: Vec<CommandSpec>) -> CommandSpec {
-        CommandSpec { name: name.to_owned(), argument: None, requirement: None, handler, children }
+        CommandSpec { name: name.to_owned(), argument: None, requirement: None, handler, suggests: None, children }
     }
 
     #[test]
@@ -218,7 +230,7 @@ mod tests {
         let home = literal(
             "home",
             Some(0),
-            vec![CommandSpec { name: "name".to_owned(), argument: Some(ArgType::Word), requirement: None, handler: Some(1), children: Vec::new() }],
+            vec![CommandSpec { name: "name".to_owned(), argument: Some(ArgType::Word), requirement: None, handler: Some(1), suggests: None, children: Vec::new() }],
         );
         let secret = CommandSpec { requirement: Some(Requirement::Level(2)), ..literal("secret", Some(2), Vec::new()) };
         let viewer = Viewer { level: 0, permitted: &|_, _| false };

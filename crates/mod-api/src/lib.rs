@@ -49,11 +49,14 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 pub use content::{ExperienceOrbRules, MinecartSpeed, Orb, block_name, block_property};
-pub use command::{ArgType, ArgValue, CommandContext, CommandError, CommandResult, CommandSource, CommandSpec, Node, Requirement, argument, literal};
-pub use events::{AttackBlock, AttackEntity, BlockBreak, ChatDelivery, ChatMessage, EntityInfo, OutgoingChat, Payload, UseBlock, UseEntity, UseItem};
+pub use command::{
+    ArgType, ArgValue, CommandContext, CommandError, CommandResult, CommandSource, CommandSpec, Node, Requirement, SuggestionProvider, SuggestionRequest, Suggested, argument,
+    literal,
+};
+pub use events::{AttackBlock, AttackEntity, BlockBreak, ChatDelivery, ChatMessage, ChunkLoaded, EntityInfo, OutgoingChat, Payload, UseBlock, UseEntity, UseItem};
 pub use server::Server;
 pub use text::{Color, Text};
-pub use types::{ActionResult, BlockPos, Direction, GameMode, Hand, ItemSpec, LevelId, LogLevel, PlayerId, PlayerInfo, TitleTimes};
+pub use types::{ActionResult, BlockPos, BossBar, BossBarColor, Direction, GameMode, Hand, ItemSpec, LevelId, LogLevel, PlayerId, PlayerInfo, Spawn, TitleTimes, WorldBorder};
 
 /// A server-side mod: Fabric's `ModInitializer`.
 pub trait Mod: Send + Sized + 'static {
@@ -100,6 +103,7 @@ pub(crate) struct Listeners<M> {
     pub(crate) placed: Vec<Callback<M, PlayerInfo, ()>>,
     pub(crate) player_tick: Vec<Callback<M, PlayerInfo, ()>>,
     pub(crate) op_changed: Vec<Callback<M, PlayerId, ()>>,
+    pub(crate) chunk_loaded: Vec<Callback<M, ChunkLoaded, ()>>,
 }
 
 impl<M> Default for Listeners<M> {
@@ -128,6 +132,7 @@ impl<M> Default for Listeners<M> {
             placed: Vec::new(),
             player_tick: Vec::new(),
             op_changed: Vec::new(),
+            chunk_loaded: Vec::new(),
         }
     }
 }
@@ -355,6 +360,12 @@ impl<M: 'static> Registrar<M> {
     /// change, by a command or the management server.
     pub fn on_op_change(&mut self, callback: impl FnMut(&mut M, &mut Ctx<'_, M>, &PlayerId) + Send + 'static) {
         self.listeners.op_changed.push(Box::new(callback));
+    }
+
+    /// A chunk asked for with [`Server::load_chunk`] reached full status: the moment the future of
+    /// `ServerChunkCache.getChunkFutureMainThread` completes on the server thread.
+    pub fn on_chunk_loaded(&mut self, callback: impl FnMut(&mut M, &mut Ctx<'_, M>, &ChunkLoaded) + Send + 'static) {
+        self.listeners.chunk_loaded.push(Box::new(callback));
     }
 
     /// `ServerPlayNetworking.registerGlobalReceiver`: bytes a client mod sent on a custom payload channel, such as

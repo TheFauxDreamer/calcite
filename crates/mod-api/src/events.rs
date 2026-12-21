@@ -126,3 +126,14 @@ pub struct Payload {
     pub channel: String,
     pub data: Vec<u8>,
 }
+
+/// A chunk a mod asked for with [`Server::load_chunk`](crate::Server::load_chunk) is loaded at full status. The server
+/// has removed the mod's ticket, so the chunk unloads as vanilla would, unless something else keeps it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChunkLoaded {
+    /// What `load_chunk` answered.
+    pub request: u64,
+    pub level: crate::LevelId,
+    pub x: i32,
+    pub z: i32,
+}

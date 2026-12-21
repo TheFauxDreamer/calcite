@@ -182,6 +182,8 @@ impl Game {
                 builder.suggest(literal);
                 builder.build()
             }
+            #[cfg(feature = "mods")]
+            Kind::Argument { .. } if let Some(suggestions) = super::mod_commands::suggest(self, node, &builder) => suggestions,
             Kind::Argument { parser, .. } => match COMMANDS.suggester(node) {
                 Some(suggester) => suggester(self, context, builder),
                 None if command_nodes().get(node).is_some_and(|node| node.suggests) => Suggestions::empty(),

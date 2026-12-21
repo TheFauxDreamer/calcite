@@ -22,5 +22,6 @@ pub fn all() -> Vec<(&'static str, Constructor)> {
         ("xaerolib", || load(calcite_mod_xaero::XaeroLib::default())),
         ("xaerominimap", || load(calcite_mod_xaero::MapMod::minimap())),
         ("xaeroworldmap", || load(calcite_mod_xaero::MapMod::world_map())),
+        ("chunky", || load(calcite_mod_chunky::Chunky::default())),
     ]
 }

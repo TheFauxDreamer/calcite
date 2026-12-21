@@ -497,6 +497,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "calcite-mod-chunky"
+version = "0.1.0"
+dependencies = [
+ "calcite-anvil",
+ "calcite-java",
+ "calcite-mod-api",
+ "crc32fast",
+ "flate2",
+ "serde_json",
+]
+
+[[package]]
 name = "calcite-mod-claims"
 version = "0.1.0"
 dependencies = [
@@ -565,6 +577,7 @@ name = "calcite-mods"
 version = "0.1.0"
 dependencies = [
  "calcite-mod-api",
+ "calcite-mod-chunky",
  "calcite-mod-claims",
  "calcite-mod-clumps",
  "calcite-mod-copper-rails",

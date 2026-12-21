@@ -25,6 +25,7 @@ impl Game {
         self.shared.world.update_chunk_maps();
         self.mark_ready_chunks();
         self.note_all_entity_visibility();
+        self.mods_chunks_loaded();
         true
     }
 

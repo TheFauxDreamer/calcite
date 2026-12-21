@@ -32,6 +32,45 @@ pub enum ArgType {
     Vec3,
     /// `minecraft:message`: the rest of the line, where operators may use selectors.
     Message,
+    /// `minecraft:dimension`: an identifier, such as `minecraft:the_nether`. As with `DimensionArgument`, whether such a
+    /// level exists is for the mod to check.
+    Dimension,
+}
+
+/// What a client asks to complete at an argument with its own suggestions (`SuggestionsBuilder`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SuggestionRequest {
+    /// The command line, without the slash, up to the cursor.
+    pub input: String,
+    /// Where the argument being completed starts in `input`.
+    pub start: usize,
+    /// The dimensions the server has, in its order.
+    pub levels: Vec<LevelId>,
+    /// The players in the game, in the order they joined.
+    pub players: Vec<String>,
+}
+
+/// The completions for a request: where they start in the input (`SuggestionsBuilder.createOffset`) and the texts.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Suggested {
+    pub start: usize,
+    pub texts: Vec<String>,
+}
+
+/// A node's own suggestions, as `.suggests(provider)` gives them: clients ask the server (`minecraft:ask_server`).
+#[derive(Clone)]
+pub struct SuggestionProvider(pub std::sync::Arc<dyn Fn(&SuggestionRequest) -> Suggested + Send + Sync>);
+
+impl std::fmt::Debug for SuggestionProvider {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("SuggestionProvider")
+    }
+}
+
+impl PartialEq for SuggestionProvider {
+    fn eq(&self, other: &SuggestionProvider) -> bool {
+        std::sync::Arc::ptr_eq(&self.0, &other.0)
+    }
 }
 
 /// Who may see and run a node.
@@ -51,17 +90,18 @@ pub struct Node<M> {
     pub(crate) argument: Option<ArgType>,
     pub(crate) requirement: Option<Requirement>,
     pub(crate) executor: Option<Executor<M>>,
+    pub(crate) suggests: Option<SuggestionProvider>,
     pub(crate) children: Vec<Node<M>>,
 }
 
 /// A fixed word, such as the command's name.
 pub fn literal<M>(name: impl Into<String>) -> Node<M> {
-    Node { name: name.into(), argument: None, requirement: None, executor: None, children: Vec::new() }
+    Node { name: name.into(), argument: None, requirement: None, executor: None, suggests: None, children: Vec::new() }
 }
 
 /// A value the player types.
 pub fn argument<M>(name: impl Into<String>, kind: ArgType) -> Node<M> {
-    Node { name: name.into(), argument: Some(kind), requirement: None, executor: None, children: Vec::new() }
+    Node { name: name.into(), argument: Some(kind), requirement: None, executor: None, suggests: None, children: Vec::new() }
 }
 
 impl<M> Node<M> {
@@ -84,6 +124,12 @@ impl<M> Node<M> {
     /// Makes the command runnable when it ends at this node.
     pub fn executes(mut self, executor: impl FnMut(&mut M, &mut Ctx<'_, M>, &mut CommandContext) -> CommandResult + Send + 'static) -> Node<M> {
         self.executor = Some(Box::new(executor));
+        self
+    }
+
+    /// `.suggests(provider)` on an argument: completions the server works out, instead of the argument type's own.
+    pub fn suggests(mut self, provider: impl Fn(&SuggestionRequest) -> Suggested + Send + Sync + 'static) -> Node<M> {
+        self.suggests = Some(SuggestionProvider(std::sync::Arc::new(provider)));
         self
     }
 
@@ -110,6 +156,7 @@ pub struct CommandSpec {
     pub argument: Option<ArgType>,
     pub requirement: Option<Requirement>,
     pub handler: Option<usize>,
+    pub suggests: Option<SuggestionProvider>,
     pub children: Vec<CommandSpec>,
 }
 
@@ -123,6 +170,7 @@ pub(crate) fn split<M>(node: Node<M>, executors: &mut Vec<Executor<M>>) -> Comma
         argument: node.argument,
         requirement: node.requirement,
         handler,
+        suggests: node.suggests,
         children: node.children.into_iter().map(|child| split(child, executors)).collect(),
     }
 }

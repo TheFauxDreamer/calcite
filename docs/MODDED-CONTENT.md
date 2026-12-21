@@ -321,6 +321,11 @@ transcript's `folded_payloads` names such channels: a payload the same as the la
 step's payloads on those channels go after its other packets. Moving players by teleport then gives every resend the
 same bytes on both servers (`xaero-tracking`).
 
+Scenarios in one group reconnect the same player between them, and a mod's state carries over. Chunky keeps a pending
+`/chunky confirm` by player name but answers the `ServerPlayer` that asked: after a rejoin, the action runs and its
+answers go to the closed connection. The port remembers the player's session for the same result (`chunky`). Files a
+mod writes in a format with free choices, such as Chunky's `debug map` PNGs, are compared by what they decode to.
+
 ## Checking against Fabric
 
 The network parity harness can use the modpack's own Fabric server as its reference, in place of vanilla. A group listed

@@ -50,6 +50,8 @@ pub struct FakeServer {
     pub tick: u64,
     /// What [`Server::world_dir`] answers; `./world` when empty.
     pub world_dir: std::path::PathBuf,
+    /// Chunks asked for with [`Server::load_chunk`], by request: deliver them with [`FakeServer::finish_chunks`].
+    pub chunk_requests: Vec<(u64, LevelId, i32, i32)>,
 }
 
 impl FakeServer {
@@ -81,6 +83,13 @@ impl FakeServer {
     pub fn join(&mut self, loaded: &mut dyn Loaded, id: PlayerId) {
         let info = self.player(id).expect("the player was added");
         loaded.notify(self, &Notice::Join(&info));
+    }
+
+    /// Tells the mod every chunk it asked for has loaded.
+    pub fn finish_chunks(&mut self, loaded: &mut dyn Loaded) {
+        for (request, level, x, z) in std::mem::take(&mut self.chunk_requests) {
+            loaded.notify(self, &Notice::ChunkLoaded(&crate::ChunkLoaded { request, level, x, z }));
+        }
     }
 
     /// Delivers bytes a player's client sent on a custom payload channel.
@@ -275,4 +284,38 @@ impl Server for FakeServer {
     fn world_dir(&self) -> std::path::PathBuf {
         if self.world_dir.as_os_str().is_empty() { std::path::PathBuf::from("./world") } else { self.world_dir.clone() }
     }
+
+    fn load_chunk(&mut self, level: &LevelId, x: i32, z: i32) -> Option<u64> {
+        let request = self.chunk_requests.len() as u64 + 1;
+        self.chunk_requests.push((request, level.clone(), x, z));
+        Some(request)
+    }
+
+    fn chunk_loaded(&self, _: &LevelId, _: i32, _: i32) -> bool {
+        false
+    }
+
+    fn level_dir(&self, _: &LevelId) -> Option<std::path::PathBuf> {
+        None
+    }
+
+    fn world_border(&self, _: &LevelId) -> Option<crate::WorldBorder> {
+        Some(crate::WorldBorder { center: [0.0, 0.0], size: 59_999_968.0 })
+    }
+
+    fn spawn(&self) -> crate::Spawn {
+        crate::Spawn { level: LevelId::overworld(), pos: crate::BlockPos::new(0, 64, 0), yaw: 0.0, pitch: 0.0 }
+    }
+
+    fn max_world_size(&self) -> i32 {
+        29_999_984
+    }
+
+    fn data_version(&self) -> i32 {
+        0
+    }
+
+    fn show_boss_bar(&mut self, _: u128, _: &crate::BossBar, _: &[(PlayerId, bool)]) {}
+
+    fn remove_boss_bar(&mut self, _: u128) {}
 }

@@ -16,6 +16,7 @@ impl Game {
         let now = self.shared.millis(started);
         self.send_low_disk_warnings();
         if self.paused_while_empty() {
+            self.mods_chunk_housekeeping(now);
             self.tick_connections(now);
             self.handle_console_inputs();
             return;
@@ -84,6 +85,7 @@ impl Game {
         if self.open.load(Ordering::Relaxed) == 0 {
             self.shared.session_id = None;
         }
+        self.mods_chunks_loaded();
         self.refresh_status();
         self.tick_autosave();
         self.tick_times.record(self.tick_count, started.elapsed().as_nanos() as u64);

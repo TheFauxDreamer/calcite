@@ -59,7 +59,7 @@ are not in the folder.
 | Friends & Foes: Beekeeper Hut | 3.0.5 | Adds content (F&F add-on) | With F&F | A structure, plus two structure processors written in Java |
 | Friends & Foes: Flowery Mooblooms | 3.0.4 | Adds content (F&F add-on) | With F&F | Moobloom variant data and textures for F&F's moobloom |
 | [Clumps](https://modrinth.com/mod/clumps) | 26.4.1 | Server logic | Ported, `mods/clumps` | Orbs clump whatever their value and are taken whole, Mending first. Matches the Fabric server; orb movement packets already differ from vanilla in Calcite itself |
-| [Chunky](https://modrinth.com/mod/chunky) | 1.5.120 | Server logic | After the pilot | Pre-generation commands. Needs a chunk-generation call in the mod API; Calcite has no pre-generator |
+| [Chunky](https://modrinth.com/mod/chunky) | 1.5.120 | Server logic | Ported, `mods/chunky` | Pre-generation and trimming, every command, the progress boss bar, saved tasks that continue after a restart, and `debug map`. Matches the Fabric server, generated chunks included. ChunkyBorder's `border` commands belong to a separate mod |
 | [Xaero's Minimap](https://modrinth.com/mod/xaeros-minimap) | 26.6.4 | Client, with a server half | Server half ported, `mods/xaero` (with XaeroLib) | Config channels and server profiles that operators edit from the client, the rules (cave mode, radar), the world's map id, and players tracked on each other's maps when `everyone_tracks_everyone` is on. Matches the Fabric server packet for packet. Profile creation is limited to editors with plain-file-name ids, where the original lets any client create one anywhere |
 | [Xaero's World Map](https://modrinth.com/mod/xaeros-world-map) | 1.47.5 | Client, with a server half | Server half ported, `mods/xaero` | As Minimap, without the radar rule; it leaves tracking to the minimap for clients that have both |
 | [Shulker Box Tooltip](https://modrinth.com/mod/shulkerboxtooltip) | 5.4.4 | Client, with a server half | Server half ported, `mods/shulker_box_tooltip` | The handshake, ender chest previews (ACTIVE, PASSIVE, NONE) and the original config file. Matches the Fabric server packet for packet |
@@ -88,7 +88,7 @@ use it.
 2. Friends & Foes plan, built on what the pilot taught, then Beekeeper Hut and Flowery Mooblooms. It adds 17 mobs, so it
    needs entity support in modpack builds, and it adds a data-driven registry (moobloom variants) that clients expect
    to receive during configuration.
-3. Small ports: Clumps, Chunky, Xaero's server half, Shulker Box Tooltip's server half.
+3. ~~Small ports: Clumps, Chunky, Xaero's server half, Shulker Box Tooltip's server half.~~ Done 2026-12-21.
 4. Switch the server to Calcite.
 5. Simple Voice Chat.
 6. Distant Horizons server half, if wanted.
@@ -100,9 +100,12 @@ use it.
   - block break before and after, attack block, use block, use item, use entity, attack entity
   - chat: allow, after, and how outgoing chat is delivered
   - custom payloads in play
+  - a player's level info, placement after joining, tick, and op changes
+  - a chunk the mod asked for reaching full status
 - **Modded content:** a modded block standing in for a vanilla one (`block_behaves_like`), and hooks inside the game's
   tick: minecart top speed and powered-rail push.
-- **Commands:** Brigadier-style trees, vanilla argument types, op levels and permission nodes.
+- **Commands:** Brigadier-style trees, vanilla argument types, op levels and permission nodes, and suggestions the
+  server works out.
 - **Storage:** saved data per mod, config files, a scheduler, fields in the server list ping.
 - **Server facade:**
   - players
@@ -111,6 +114,8 @@ use it.
   - teleport, give, kick
   - op level, permissions
   - run a command, send a payload
+  - load a chunk with a ticket, the world and level folders, the world border, spawn, data version
+  - boss bars
 
 Not covered yet. Add each one when a ported mod needs it:
 

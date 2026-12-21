@@ -1,5 +1,5 @@
 use crate::text::Text;
-use crate::types::{BlockPos, ItemSpec, LevelId, LogLevel, PlayerId, PlayerInfo, TitleTimes};
+use crate::types::{BlockPos, BossBar, ItemSpec, LevelId, LogLevel, PlayerId, PlayerInfo, Spawn, TitleTimes, WorldBorder};
 
 /// What a mod can ask of the server. Every callback reaches it through its [`Ctx`](crate::Ctx).
 ///
@@ -80,4 +80,34 @@ pub trait Server {
     /// The world's folder, as `MinecraftServer.getWorldPath(LevelResource.ROOT)` gives it: `level-name` under the
     /// server's folder, such as `./world`.
     fn world_dir(&self) -> std::path::PathBuf;
+
+    /// Loads a chunk to full status, generating what it lacks, with a ticket of its own at radius 0, as a Fabric mod
+    /// does with its own `TicketType` and `ServerChunkCache.getChunkFutureMainThread`. The answer names the request;
+    /// [`Registrar::on_chunk_loaded`](crate::Registrar::on_chunk_loaded) says when it is done, and the server then
+    /// removes the ticket. `None` when there is no such level.
+    fn load_chunk(&mut self, level: &LevelId, x: i32, z: i32) -> Option<u64>;
+
+    /// Whether a chunk is loaded at full status right now (`ChunkHolder.getLatestStatus() == FULL`).
+    fn chunk_loaded(&self, level: &LevelId, x: i32, z: i32) -> bool;
+
+    /// The folder a level's region files are under (`DimensionType.getStorageFolder`), such as `./world/DIM-1`.
+    fn level_dir(&self, level: &LevelId) -> Option<std::path::PathBuf>;
+
+    fn world_border(&self, level: &LevelId) -> Option<WorldBorder>;
+
+    fn spawn(&self) -> Spawn;
+
+    /// `max-world-size` from `server.properties`.
+    fn max_world_size(&self) -> i32;
+
+    /// The game's data version, which chunks are saved with.
+    fn data_version(&self) -> i32;
+
+    /// Shows a boss bar the mod keeps by `id`, made the first time: applies whether it is visible, then adds or
+    /// removes each player in `viewers`, in order (`ServerBossEvent.addPlayer` / `removePlayer`), then its name and
+    /// progress, each sending what vanilla sends.
+    fn show_boss_bar(&mut self, id: u128, bar: &BossBar, viewers: &[(PlayerId, bool)]);
+
+    /// `ServerBossEvent.removeAllPlayers`, and the bar is forgotten.
+    fn remove_boss_bar(&mut self, id: u128);
 }

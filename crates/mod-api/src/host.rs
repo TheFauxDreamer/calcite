@@ -24,6 +24,7 @@ pub enum Notice<'e> {
     Placed(&'e PlayerInfo),
     PlayerTick(&'e PlayerInfo),
     OpChanged(&'e PlayerId),
+    ChunkLoaded(&'e crate::events::ChunkLoaded),
 }
 
 /// The events a mod can veto with `false`.
@@ -67,10 +68,11 @@ pub enum Kind {
     Placed,
     PlayerTick,
     OpChanged,
+    ChunkLoaded,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 23] = [
+    pub const ALL: [Kind; 24] = [
         Kind::ServerStarted,
         Kind::ServerStopping,
         Kind::StartTick,
@@ -94,6 +96,7 @@ impl Kind {
         Kind::Placed,
         Kind::PlayerTick,
         Kind::OpChanged,
+        Kind::ChunkLoaded,
     ];
 }
 
@@ -242,6 +245,7 @@ impl<M: Mod> Loaded for LoadedMod<M> {
             Kind::Placed => !listeners.placed.is_empty(),
             Kind::PlayerTick => !listeners.player_tick.is_empty(),
             Kind::OpChanged => !listeners.op_changed.is_empty(),
+            Kind::ChunkLoaded => !listeners.chunk_loaded.is_empty(),
         }
     }
 
@@ -276,6 +280,7 @@ impl<M: Mod> Loaded for LoadedMod<M> {
             Notice::Placed(player) => each!(self, server, placed, |callback, state, ctx| callback(state, &mut ctx, player)),
             Notice::PlayerTick(player) => each!(self, server, player_tick, |callback, state, ctx| callback(state, &mut ctx, player)),
             Notice::OpChanged(player) => each!(self, server, op_changed, |callback, state, ctx| callback(state, &mut ctx, player)),
+            Notice::ChunkLoaded(event) => each!(self, server, chunk_loaded, |callback, state, ctx| callback(state, &mut ctx, event)),
         }
     }
 
@@ -431,6 +436,38 @@ mod tests {
         fn world_dir(&self) -> std::path::PathBuf {
             std::path::PathBuf::from("./world")
         }
+
+        fn load_chunk(&mut self, _: &crate::LevelId, _: i32, _: i32) -> Option<u64> {
+            None
+        }
+
+    fn chunk_loaded(&self, _: &crate::LevelId, _: i32, _: i32) -> bool {
+        false
+    }
+
+    fn level_dir(&self, _: &crate::LevelId) -> Option<std::path::PathBuf> {
+        None
+    }
+
+    fn world_border(&self, _: &crate::LevelId) -> Option<crate::WorldBorder> {
+        Some(crate::WorldBorder { center: [0.0, 0.0], size: 59_999_968.0 })
+    }
+
+    fn spawn(&self) -> crate::Spawn {
+        crate::Spawn { level: crate::LevelId::overworld(), pos: crate::BlockPos::new(0, 64, 0), yaw: 0.0, pitch: 0.0 }
+    }
+
+    fn max_world_size(&self) -> i32 {
+        29_999_984
+    }
+
+    fn data_version(&self) -> i32 {
+        0
+    }
+
+    fn show_boss_bar(&mut self, _: u128, _: &crate::BossBar, _: &[(PlayerId, bool)]) {}
+
+    fn remove_boss_bar(&mut self, _: u128) {}
     }
 
     fn player() -> PlayerInfo {

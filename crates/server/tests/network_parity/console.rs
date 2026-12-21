@@ -134,6 +134,7 @@ fn records(dir: &Path) -> Vec<String> {
             !TIMING_DEPENDENT
                 .iter()
                 .chain(&NOT_PORTED)
+                .chain(&super::chunky::TIMING_DEPENDENT)
                 .any(|skipped| record.contains(skipped))
         })
         .map(|record| normalize(&without_probes(&record, probes)))

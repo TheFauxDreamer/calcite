@@ -6,7 +6,7 @@ use std::sync::OnceLock;
 
 use calcite_brigadier::arguments::StringKind;
 use calcite_brigadier::{Flags, Kind, SyntaxError};
-use calcite_mod_api::{ArgType, ArgValue, CommandContext, CommandSpec, PlayerId, Requirement};
+use calcite_mod_api::{ArgType, ArgValue, CommandContext, CommandSpec, PlayerId, Requirement, SuggestionProvider, SuggestionRequest};
 use calcite_nbt::Tag;
 
 use super::arguments::{Parser, boolean, double, entity, integer, message, position, string};
@@ -31,6 +31,8 @@ struct Route {
 }
 
 static ROUTES: OnceLock<HashMap<usize, Route>> = OnceLock::new();
+/// The mods' own suggestions, by node.
+static SUGGESTIONS: OnceLock<HashMap<usize, SuggestionProvider>> = OnceLock::new();
 
 /// The mods' top-level commands that made it into the tree, for the tree clients get.
 static ADDED: OnceLock<Vec<&'static CommandSpec>> = OnceLock::new();
@@ -41,6 +43,7 @@ pub(in crate::game) fn added() -> &'static [&'static CommandSpec] {
 
 pub(super) fn add(commands: &mut Commands) {
     let mut routes = HashMap::new();
+    let mut suggestions = HashMap::new();
     let mut added = Vec::new();
     for (slot, spec) in host::commands() {
         if commands.tree.child(ROOT, &spec.name).is_some() || added.iter().any(|known: &&CommandSpec| known.name == spec.name) {
@@ -48,14 +51,17 @@ pub(super) fn add(commands: &mut Commands) {
             log::warn(&format!("Not adding /{} from the mod {owner}: a command with that name already exists", spec.name));
             continue;
         }
-        add_node(commands, ROOT, *slot, spec, &mut routes);
+        add_node(commands, ROOT, *slot, spec, (&mut routes, &mut suggestions));
         added.push(spec);
     }
     let _ = ROUTES.set(routes);
+    let _ = SUGGESTIONS.set(suggestions);
     let _ = ADDED.set(added);
 }
 
-fn add_node(commands: &mut Commands, parent: usize, slot: usize, spec: &CommandSpec, routes: &mut HashMap<usize, Route>) {
+type Maps<'a> = (&'a mut HashMap<usize, Route>, &'a mut HashMap<usize, SuggestionProvider>);
+
+fn add_node(commands: &mut Commands, parent: usize, slot: usize, spec: &CommandSpec, (routes, suggestions): Maps<'_>) {
     let kind = match &spec.argument {
         None => Kind::Literal(spec.name.clone()),
         Some(argument) => Kind::Argument { name: spec.name.as_str().into(), parser: parser(argument) },
@@ -72,8 +78,11 @@ fn add_node(commands: &mut Commands, parent: usize, slot: usize, spec: &CommandS
         commands.set_executor(id, execute);
     }
     routes.insert(id, Route { slot, handler: spec.handler, permission });
+    if let Some(provider) = &spec.suggests {
+        suggestions.insert(id, provider.clone());
+    }
     for child in &spec.children {
-        add_node(commands, id, slot, child, routes);
+        add_node(commands, id, slot, child, (&mut *routes, &mut *suggestions));
     }
 }
 
@@ -90,7 +99,25 @@ fn parser(argument: &ArgType) -> Parser {
         ArgType::BlockPos => Parser::Coordinates(CoordinateType::BlockPos),
         ArgType::Vec3 => Parser::Coordinates(CoordinateType::Vec3),
         ArgType::Message => Parser::Message,
+        ArgType::Dimension => Parser::Dimension,
     }
+}
+
+/// A mod argument's own suggestions, when the node has them.
+pub(in crate::game) fn suggest(game: &Game, node: usize, builder: &super::suggestions::Builder) -> Option<calcite_brigadier::Suggestions<Message>> {
+    let provider = SUGGESTIONS.get()?.get(&node)?;
+    let request = SuggestionRequest {
+        input: builder.input().to_owned(),
+        start: builder.start(),
+        levels: (0..game.shared.world.levels.len()).map(|level| game.mods_level_name(level)).collect(),
+        players: game.in_game().map(|(_, player)| player.profile.name.clone()).collect(),
+    };
+    let suggested = (provider.0)(&request);
+    let mut offset = builder.create_offset(suggested.start.clamp(builder.start(), builder.input().len()));
+    for text in &suggested.texts {
+        offset.suggest(text);
+    }
+    Some(offset.build())
 }
 
 fn execute(game: &mut Game, context: &Ctx) -> Result<i32, CommandError> {
@@ -166,6 +193,8 @@ fn argument(game: &mut Game, context: &Ctx, name: &str, parser: &Parser) -> Resu
             let resolved: Tag = game.resolve_message(message(context, name), source)?;
             ArgValue::Message(tag_text(&resolved))
         }
+        // DimensionArgument only reads an identifier: the level is looked up when a command asks for it.
+        Parser::Dimension => ArgValue::String(super::arguments::identifier(context, name).to_string()),
         _ => return Err(unknown()),
     })
 }
