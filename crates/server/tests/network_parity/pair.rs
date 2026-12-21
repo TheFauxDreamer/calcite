@@ -189,7 +189,8 @@ pub fn wide_view(group: &str) -> bool {
 pub fn settings(group: &str) -> String {
     let managed = if MANAGED_GROUPS.contains(&group) { server_settings::PROPERTIES } else { "" };
     let filtered = if FILTERED_GROUPS.contains(&group) { text_filter::SETTINGS } else { "" };
-    format!("{}|{:?}|{managed}|{filtered}", view_distance(group), group_setting(group).map(|(_, properties, files)| (properties, files)))
+    let own = group_setting(group).map_or(&[][..], |(_, _, files)| files);
+    format!("{}|{:?}|{:?}|{managed}|{filtered}", view_distance(group), group_setting(group).map(|(_, properties, files)| (properties, files)), fabric::mod_files(group, own))
 }
 type GroupSetting = (&'static str, &'static str, &'static [(&'static str, &'static str)]);
 const GROUP_SETTINGS: [GroupSetting; 23] = [
@@ -290,7 +291,8 @@ fn prepare(dir: &Path, port: u16, setup: &Setup, group: &str, services: &str) {
     fs::write(dir.join("server.properties"), status_properties(port, setup.mode, group, services)).expect("writable");
     fs::write(dir.join("eula.txt"), "eula=true\n").expect("writable");
     players::write_inputs(dir, setup.whitelisted);
-    for (path, text) in group_setting(group).map_or(&[][..], |(_, _, files)| files) {
+    let own = group_setting(group).map_or(&[][..], |(_, _, files)| files);
+    for (path, text) in own.iter().copied().chain(fabric::mod_files(group, own)) {
         let target = dir.join(path);
         if let Some(parent) = target.parent() {
             fs::create_dir_all(parent).expect("writable");

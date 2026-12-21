@@ -92,6 +92,24 @@ pub fn mods(group: &str) -> Option<String> {
     Some(ports.join(","))
 }
 
+/// Files every Fabric group's servers get while the modpack has a mod, by its jar's prefix: what the mod would
+/// otherwise choose at random, so that groups for other mods match too.
+const MOD_FILES: [(&str, &[(&str, &str)]); 1] = [("xaero", xaero::FILES)];
+
+/// The files `MOD_FILES` gives a group, leaving out those its own settings write.
+pub fn mod_files(group: &str, own: &[(&str, &str)]) -> Vec<(&'static str, &'static str)> {
+    if !GROUPS.contains(&group) {
+        return Vec::new();
+    }
+    let jars = jars();
+    MOD_FILES
+        .iter()
+        .filter(|(jar, _)| jars.iter().any(|name| name.starts_with(jar)))
+        .flat_map(|(_, files)| files.iter().copied())
+        .filter(|(path, _)| !own.iter().any(|(written, _)| written == path))
+        .collect()
+}
+
 /// The modpack's Fabric server folder, when the group runs against Fabric.
 pub fn reference(group: &str) -> Option<PathBuf> {
     if !GROUPS.contains(&group) {

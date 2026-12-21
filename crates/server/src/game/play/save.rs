@@ -112,6 +112,7 @@ impl Carried {
     }
 
     /// Whether the ender chest changed since the last call.
+    #[cfg_attr(not(feature = "mods"), allow(dead_code))]
     pub fn take_ender_changed(&mut self) -> bool {
         std::mem::take(&mut self.ender_changed)
     }
@@ -283,11 +284,13 @@ pub struct Attached {
 }
 
 impl PlayListener {
+    #[cfg_attr(not(feature = "mods"), allow(dead_code))]
     pub fn ender_items(&self) -> &[Option<ItemStack>] {
         self.carried.ender_items()
     }
 
     /// Whether the ender chest changed since the last call.
+    #[cfg_attr(not(feature = "mods"), allow(dead_code))]
     pub fn take_ender_changed(&mut self) -> bool {
         self.carried.take_ender_changed()
     }

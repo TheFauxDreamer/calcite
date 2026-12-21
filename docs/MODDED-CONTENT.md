@@ -128,7 +128,9 @@ A registry becomes MODDED when an entry outside the vanilla namespaces is added,
 (`MappedRegistryMixin.onChange`).
 
 `RegistrySyncManager.createAndPopulateRegistryMap` sends every registry that is both SYNCED and MODDED. It sends all of
-the registry's entries, vanilla ones included, as `id → raw id`. If no registry qualifies, nothing is sent.
+the registry's entries, vanilla ones included, as `id → raw id`. If no registry qualifies, nothing is sent. The
+registries come in the order of `BuiltInRegistries.REGISTRY.keySet()`, a `HashMap` of every built-in registry's id
+filled in registration order: with Copper Rails and Xaero's maps together that is `block`, `item`, `mob_effect`.
 
 ### When the server sends it
 
@@ -311,7 +313,9 @@ What the pilot taught, for the next content mod:
 A modpack of Fabric API and one mod (`tools/modpack-extract.sh .modpacks/<mod> fabric-api-*.jar <mod>.jar`) checks a
 port alone: the harness runs a Fabric group when the modpack's `mods.txt` lists the group's jar, and our server loads the
 ports of exactly the mods the Fabric server has. The `.modpacks/serverside` modpack holds all of the server's
-server-side mods, for checking them together.
+server-side mods, for checking them together. Checked together, the mods show orders that one mod alone cannot:
+Fabric Loader sorts the mods it resolves by id before running their entrypoints, so commands land in the tree in id
+order, and `crates/mods` lists the ports by id to match.
 
 A group that needs seeded entity randomness on the reference (`wild_mobs::SEEDED_SCENES`) works against Fabric too: the
 harness hands the seeding agent's jar to Fabric's loader with `fabric.systemLibraries`, so the game's classes see it.

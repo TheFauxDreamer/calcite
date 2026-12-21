@@ -209,15 +209,15 @@ fn channels(data: &[u8]) -> impl Iterator<Item = &str> {
 }
 
 fn plan() -> Option<Plan> {
-    let mut synced: Vec<&'static calcite_data::Registry> = Vec::new();
-    for name in SYNCED {
-        if let Some(registry) = calcite_data::registry(name)
-            && registry.entries.iter().any(|entry| !vanilla(entry))
-            && !synced.iter().any(|known| known.name == registry.name)
-        {
-            synced.push(registry);
-        }
-    }
+    // RegistrySyncManager.createAndPopulateRegistryMap walks BuiltInRegistries.REGISTRY.keySet(): a HashMap of every
+    // built-in registry's id, filled in the order they register.
+    let all = calcite_data::built_in_registries();
+    let hashes: Vec<i32> = all.iter().map(|registry| calcite_java::identifier_hash(registry.name)).collect();
+    let synced: Vec<&'static calcite_data::Registry> = calcite_java::hash_map_order(&hashes)
+        .into_iter()
+        .map(|index| &all[index])
+        .filter(|registry| SYNCED.contains(&registry.name) && registry.entries.iter().any(|entry| !vanilla(entry)))
+        .collect();
     // A modpack build stands in for a Fabric server, which always shakes hands; a vanilla build never does.
     if !calcite_data::modpack_build() && synced.is_empty() {
         return None;

@@ -1,11 +1,14 @@
 # Mod port: progress and resume notes
 
-As of 2026-12-20. Branch `mod-api` at `19116a3`, pushed to `origin`.
+As of 2026-12-22. Branch `mod-api`; `origin` has it up to `18139a4` (Xaero's maps), and the Chunky port and the
+check of all ports together are local commits after it.
 
-The mod API (Phase 1, milestones 1 to 5) is built, tested and pushed. The server's full mod list is sorted: 20 jars, in
+The mod API (Phase 1, milestones 1 to 5) is built and tested. The server's full mod list is sorted: 20 jars, in
 `/Users/paul/Desktop/mods`. Four of the mods add blocks, items or mobs, and all four are kept, so modded-content support
 (Phase 3) gates the switch to Calcite. Its pilot is done: Copper Rails runs on a modpack build, and a cart's positions
-match the Fabric server's to the last digit. Next is the Friends & Foes plan.
+match the Fabric server's to the last digit. Every server-side mod that adds no mobs is ported: Copper Rails, Clumps,
+Chunky, Xaero's two maps, Shulker Box Tooltip and No Chat Reports. All nine Fabric parity groups pass on
+`.modpacks/serverside`, which loads them together as the real server does. Next is the Friends & Foes plan.
 
 **To resume:** follow [Resuming](#resuming).
 

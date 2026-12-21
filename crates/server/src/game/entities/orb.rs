@@ -53,6 +53,7 @@ pub struct OrbState {
     pub count: i32,
     pub value: i32,
     /// What a mod's experience orb rules keep on the orb, saved with it.
+    #[cfg_attr(not(feature = "mods"), allow(dead_code))]
     pub extra: Option<calcite_nbt::Tag>,
     following: Option<Presence>,
 }
