@@ -310,7 +310,12 @@ public final class ModpackExtract implements ModInitializer {
         compile(jobs, classes, classpath);
         URL[] urls = {classes.toUri().toURL()};
         try (URLClassLoader loader = new URLClassLoader(urls, ModpackExtract.class.getClassLoader())) {
+            List<String> plain = List.of(System.getProperty("calcite.extract.plain", "").split(","));
             for (Job job : jobs) {
+                // Extractors that must describe the plain game run outside Fabric, from the script.
+                if (plain.contains(job.source().getFileName().toString())) {
+                    continue;
+                }
                 List<String> arguments = new ArrayList<>();
                 for (String output : job.outputs()) {
                     if (output.startsWith("dir:")) {

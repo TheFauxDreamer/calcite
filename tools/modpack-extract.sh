@@ -108,6 +108,7 @@ cp "$root/tools/modpack-extract/fabric.mod.json" "$work/classes/"
 echo "Extracting"
 rm -rf "$server/world"
 (cd "$server" && "$java" -Xmx4G -Dcalcite.extract.out="$pack" -Dcalcite.extract.classpath="$classpath" \
+  -Dcalcite.extract.plain="${vanilla_jobs// /,}" \
   -jar fabric-server-launch.jar nogui </dev/null >"$pack/extract.log" 2>&1) || true
 if [[ "$(cat "$pack/extracted/status.txt" 2>/dev/null)" != "ok" ]]; then
   echo "extraction failed; see $pack/extracted/status.txt and $pack/extract.log" >&2
@@ -136,6 +137,7 @@ for name in $vanilla_jobs; do
     echo "$name failed on the plain game; see $pack/extract.log" >&2
     exit 1
   }
+  cp "$source" "$pack/extracted/sources/$name"
 done
 echo "Done. Build with:"
 echo "  CALCITE_MODPACK=$pack CARGO_TARGET_DIR=$root/target/modpack cargo build --release -p calcite-server --features mods"

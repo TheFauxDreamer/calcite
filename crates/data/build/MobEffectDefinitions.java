@@ -33,6 +33,33 @@ public class MobEffectDefinitions {
         return options instanceof ColorParticleOption color ? (int) field(color, ColorParticleOption.class, "color") : 0;
     }
 
+    /** What a mod's effect could change of its vanilla class's behaviour by overriding it. */
+    private static final java.util.Set<String> BEHAVIOR = java.util.Set.of(
+        "applyEffectTick", "applyInstantaneousEffect", "shouldApplyEffectTickThisTick", "onEffectStarted", "onEffectAdded",
+        "onMobRemoved", "onMobHurt", "isInstantaneous", "createModifiers", "removeAttributeModifiers", "addAttributeModifiers",
+        "createParticleOptions", "getBlendInDurationTicks", "getBlendOutDurationTicks", "getBlendOutAdvanceTicks");
+
+    /** The nearest vanilla class: a mod's effect behaves as the vanilla class it extends, unless it overrides it. */
+    private static Class<?> vanillaClass(Class<?> type) {
+        while (!type.getName().startsWith("net.minecraft.")) {
+            type = type.getSuperclass();
+        }
+        return type;
+    }
+
+    /** The behaviour methods a mod's classes override, which the build refuses until a port covers them. */
+    private static JsonArray overrides(Class<?> type) {
+        JsonArray names = new JsonArray();
+        for (Class<?> at = type; !at.getName().startsWith("net.minecraft."); at = at.getSuperclass()) {
+            for (java.lang.reflect.Method method : at.getDeclaredMethods()) {
+                if (BEHAVIOR.contains(method.getName()) && !names.contains(new com.google.gson.JsonPrimitive(method.getName()))) {
+                    names.add(method.getName());
+                }
+            }
+        }
+        return names;
+    }
+
     public static void main(String[] args) throws Exception {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
@@ -42,9 +69,14 @@ public class MobEffectDefinitions {
             Holder<MobEffect> holder = BuiltInRegistries.MOB_EFFECT.wrapAsHolder(effect);
             JsonObject entry = new JsonObject();
             entry.addProperty("id", holder.getRegisteredName());
-            entry.addProperty("class", effect.getClass().getSimpleName());
-            if (effect.getClass().getSimpleName().equals("HealOrHarmMobEffect")) {
-                entry.addProperty("harm", (boolean) field(effect, effect.getClass(), "isHarm"));
+            Class<?> vanilla = vanillaClass(effect.getClass());
+            entry.addProperty("class", vanilla.getSimpleName());
+            JsonArray overridden = overrides(effect.getClass());
+            if (!overridden.isEmpty()) {
+                entry.add("overrides", overridden);
+            }
+            if (vanilla.getSimpleName().equals("HealOrHarmMobEffect")) {
+                entry.addProperty("harm", (boolean) field(effect, vanilla, "isHarm"));
             }
             entry.addProperty("instantaneous", effect.isInstantaneous());
             Optional<?> sound = (Optional<?>) field(effect, MobEffect.class, "soundOnAdded");

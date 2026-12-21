@@ -8,6 +8,9 @@ use crate::extractor::Extraction;
 pub const EXTRACTION: Extraction = Extraction { source: "build/MobEffectDefinitions.java", outputs: &["mob_effects.json", "potions.json", "suspicious_effects.json"] };
 
 fn kind(name: &str, entry: &Value) -> &'static str {
+    if let Some(overrides) = entry.get("overrides") {
+        panic!("mob effect {name} overrides {overrides} of its vanilla class, which a port must cover");
+    }
     match entry["class"].as_str() {
         Some("MobEffect") => "EffectKind::Plain",
         Some("RegenerationMobEffect") => "EffectKind::Regeneration",
@@ -89,11 +92,10 @@ pub fn generate(out_dir: &Path, out: &mut String) {
             modifiers.join(", ")
         )
         .expect("writing to a string");
-        let constant = name
-            .strip_prefix("minecraft:")
-            .expect("vanilla mob effects are in the minecraft namespace")
-            .to_uppercase();
-        write!(ids, "pub const {constant}: usize = {id};").expect("writing to a string");
+        // Calcite's code names vanilla effects only; a mod's effect has its row in the table and no constant.
+        if let Some(path) = name.strip_prefix("minecraft:") {
+            write!(ids, "pub const {}: usize = {id};", path.to_uppercase()).expect("writing to a string");
+        }
     }
     writeln!(
         out,
