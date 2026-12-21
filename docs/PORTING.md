@@ -74,6 +74,7 @@ none.
 | `player.getEnderChestInventory().storeAsSlots(...)` | `ctx.ender_chest(player)`, a list of filled slots as vanilla saves them |
 | Mixin on `PlayerEnderChestContainer.setChanged` | `registrar.on_ender_chest_changed(\|m, ctx, player\| ...)` |
 | `ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL` | `registrar.on_player_change_level(\|m, ctx, player\| ...)` |
+| Mixins on `ExperienceOrb` (merging, `tryMergeToExisting`, `playerTouch`, saved data) | `registrar.experience_orb_rules(rules)`, a `content::ExperienceOrbRules` with an extra NBT slot per orb |
 | `Text.literal("x").formatted(Formatting.GOLD)` | `Text::literal("x").color(Color::Gold)` |
 | `LOGGER.info(...)` | `ctx.info(...)` / `ctx.warn(...)`, which mark the line with the mod id |
 | `LOGGER.info(...)` in `onInitialize`, as the original words it | `registrar.log(LogLevel::Info, line)`, printed as written while the server starts |
@@ -142,3 +143,4 @@ cargo test --release -p calcite-server --features mods --test mods
 | [No Chat Reports](https://github.com/Aizistral-Studios/No-Chat-Reports) (server side) | `mods/no_chat_reports` | reads the original `config/NoChatReports/NCR-Common.json`; `demandOnClient` is not supported yet |
 | [Copper Rails](https://modrinth.com/mod/copper-rails) 1.1.0 | `mods/copper_rails` | needs a modpack build; reads the original `config/copper_rails.properties`; the `copper-rails` parity group matches the Fabric server packet for packet |
 | [ShulkerBoxTooltip](https://modrinth.com/mod/shulkerboxtooltip) 5.4.4 (server side) | `mods/shulker_box_tooltip` | reads and rewrites the original `config/shulkerboxtooltip.json5`; the `shulker-box-tooltip` parity groups match the Fabric server packet for packet, with each `enderChestSyncType` and with `clientIntegration` off |
+| [Clumps](https://modrinth.com/mod/clumps) 26.4.1 | `mods/clumps` | the `clumps` parity group matches the Fabric server, orb movement aside (see below) |

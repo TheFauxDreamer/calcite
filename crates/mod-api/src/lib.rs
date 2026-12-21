@@ -48,7 +48,7 @@ pub use calcite_nbt as nbt;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-pub use content::{MinecartSpeed, block_name, block_property};
+pub use content::{ExperienceOrbRules, MinecartSpeed, Orb, block_name, block_property};
 pub use command::{ArgType, ArgValue, CommandContext, CommandError, CommandResult, CommandSource, CommandSpec, Node, Requirement, argument, literal};
 pub use events::{AttackBlock, AttackEntity, BlockBreak, ChatDelivery, ChatMessage, EntityInfo, OutgoingChat, Payload, UseBlock, UseEntity, UseItem};
 pub use server::Server;
@@ -307,6 +307,11 @@ impl<M: 'static> Registrar<M> {
     /// answers the push from the rail's state and the game's push.
     pub fn powered_rail_push(&mut self, hook: impl Fn(&str, f64) -> f64 + Send + Sync + 'static) {
         self.content.rail_push.push(std::sync::Arc::new(hook));
+    }
+
+    /// Mixins on `ExperienceOrb`: how orbs merge, load and are picked up. See [`content::ExperienceOrbRules`].
+    pub fn experience_orb_rules(&mut self, rules: impl content::ExperienceOrbRules + 'static) {
+        self.content.orb_rules = Some(std::sync::Arc::new(rules));
     }
 
     /// A Mixin on `PlayerEnderChestContainer.setChanged`: a player's ender chest changed. It comes right after the packet,

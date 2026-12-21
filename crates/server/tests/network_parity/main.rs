@@ -90,6 +90,7 @@ mod ice_crystals;
 mod pours;
 mod frostbites;
 mod copper_golems;
+mod clumps;
 mod copper_rails;
 mod fabric;
 mod shulker_box_tooltip;
@@ -1109,6 +1110,15 @@ const GROUPS: &[Group] = &[
         run: |pair| {
             let (fabric, ours) = pair.addresses();
             copper_rails::compare(fabric, ours)
+        },
+    },
+    Group {
+        name: clumps::GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            clumps::compare(fabric, ours)
         },
     },
     Group {

@@ -146,6 +146,9 @@ impl PlayListener {
     }
 
     fn touch_orb(&mut self, id: i32, reach: &mut Reach, toucher: &mut Toucher) {
+        if self.take_whole_orb(id, reach, toucher) {
+            return;
+        }
         if self.timers.take_xp_delay != 0 {
             return;
         }
@@ -172,6 +175,37 @@ impl PlayListener {
         if orb.count == 0 {
             discard_taken(id, reach, toucher);
         }
+    }
+
+    /// A mod's experience orb rules taking the whole orb at once, without the pickup delay: each of its values repairs
+    /// with Mending in turn, then what they leave is given in one go. `false` when no rules take it.
+    fn take_whole_orb(&mut self, id: i32, reach: &mut Reach, toucher: &mut Toucher) -> bool {
+        let Some(entity) = reach.entities.get_mut(id).filter(|entity| !entity.removed) else {
+            return false;
+        };
+        let Behavior::Orb(orb) = &mut entity.behavior else {
+            return false;
+        };
+        let Some(values) = crate::game::mods::orb_take(orb) else {
+            return false;
+        };
+        self.timers.take_xp_delay = 0;
+        reach.send_to_trackers(id, &play::take_item_entity(id, self.entity_id, 1));
+        self.broadcast_inventory(toucher.commands, toucher.shared, toucher.scores.board, toucher.announcements);
+        let mut left = 0;
+        for value in values {
+            let remaining = self.repair_with_experience(value, toucher.shared);
+            if remaining > 0 {
+                left += remaining;
+            }
+        }
+        if left > 0
+            && let Some(volume) = self.give_experience_points(left)
+        {
+            self.level_up_sound(toucher, volume);
+        }
+        discard_taken(id, reach, toucher);
+        true
     }
 
     fn level_up_sound(&self, toucher: &mut Toucher, volume: f32) {

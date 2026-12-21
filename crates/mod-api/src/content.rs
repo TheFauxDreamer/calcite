@@ -63,6 +63,45 @@ pub type MinecartSpeedHook = Arc<dyn Fn(&MinecartSpeed<'_>) -> f64 + Send + Sync
 /// Answers the push a powered rail gives, given the rail's state and the game's push.
 pub type RailPushHook = Arc<dyn Fn(&str, f64) -> f64 + Send + Sync>;
 
+/// An experience orb as [`ExperienceOrbRules`] see it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Orb {
+    /// The experience it gives; clients draw the orb by it.
+    pub value: i32,
+    /// How many orbs of that value it stands for, as vanilla stacks them.
+    pub count: i32,
+    pub age: i32,
+    /// Data the rules keep on the orb, saved with it under [`ExperienceOrbRules::saved_key`]. `None` saves nothing.
+    pub extra: Option<calcite_nbt::Tag>,
+}
+
+/// Mixins on `ExperienceOrb`: how orbs merge, load and are picked up, as a mod like Clumps changes them. Each method gets
+/// the game's own answer where there is one. The first mod to register rules has them; later ones are ignored.
+pub trait ExperienceOrbRules: Send + Sync {
+    /// The key `extra` is saved under, at the top of the orb's data, after vanilla's fields (`addAdditionalSaveData`).
+    fn saved_key(&self) -> &'static str;
+
+    /// `readAdditionalSaveData`, after vanilla's fields: sets `extra`, or anything else, from the orb's saved data.
+    fn load(&self, orb: &mut Orb, saved: &calcite_nbt::Compound);
+
+    /// The instance `canMerge(ExperienceOrb)`: whether `this`, scanning for orbs to take in, takes `other`.
+    fn can_merge(&self, this: &Orb, other: &Orb, vanilla: bool) -> bool;
+
+    /// `merge(ExperienceOrb)`: `this` takes in `other`, which then goes. Replaces vanilla's sum of counts.
+    fn merge(&self, this: &mut Orb, other: &Orb);
+
+    /// The static `canMerge(orb, id, value)`: whether a new orb of `value` joins `existing` instead of spawning.
+    fn can_join(&self, existing: &Orb, value: i32, vanilla: bool) -> bool;
+
+    /// `tryMergeToExisting` found `existing` for a new orb of `value`. Replaces vanilla's one more count and fresh age.
+    fn join(&self, existing: &mut Orb, value: i32);
+
+    /// `playerTouch` for a player. `None` keeps the game's pickup. `Some(values)` takes the whole orb at once and leaves
+    /// the player no pickup delay: each value in turn repairs with Mending, then what all of them leave is given as
+    /// experience, once.
+    fn take(&self, orb: &mut Orb) -> Option<Vec<i32>>;
+}
+
 /// What a mod registered about modded content.
 #[derive(Default, Clone)]
 pub struct Content {
@@ -71,6 +110,7 @@ pub struct Content {
     pub behaves_like: Vec<(String, String)>,
     pub minecart_speed: Vec<MinecartSpeedHook>,
     pub rail_push: Vec<RailPushHook>,
+    pub orb_rules: Option<Arc<dyn ExperienceOrbRules>>,
 }
 
 impl fmt::Debug for Content {
@@ -80,6 +120,7 @@ impl fmt::Debug for Content {
             .field("behaves_like", &self.behaves_like)
             .field("minecart_speed", &self.minecart_speed.len())
             .field("rail_push", &self.rail_push.len())
+            .field("orb_rules", &self.orb_rules.is_some())
             .finish()
     }
 }

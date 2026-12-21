@@ -52,6 +52,8 @@ pub struct OrbState {
     pub health: i32,
     pub count: i32,
     pub value: i32,
+    /// What a mod's experience orb rules keep on the orb, saved with it.
+    pub extra: Option<calcite_nbt::Tag>,
     following: Option<Presence>,
 }
 
@@ -75,6 +77,7 @@ impl OrbState {
             health: DEFAULT_HEALTH,
             count: 1,
             value: 0,
+            extra: None,
             following: None,
         };
         (state, data)
@@ -84,8 +87,9 @@ impl OrbState {
         self.health = i32::from(input.short_or("Health", DEFAULT_HEALTH as i16));
         self.age = i32::from(input.short_or("Age", 0));
         self.value = i32::from(input.short_or("Value", 0));
-        data.set(VALUE, EntityValue::Int(self.value));
         self.count = input.read("Count", positive_int).unwrap_or(1);
+        crate::game::mods::orb_loaded(self, input.tag);
+        data.set(VALUE, EntityValue::Int(self.value));
     }
 }
 
@@ -158,16 +162,31 @@ fn can_merge(other: &Entity, id: i32, value: i32) -> bool {
     state(other).is_some_and(|orb| !other.removed && (other.id - id) % MERGE_GROUPS == 0 && orb.value == value)
 }
 
+/// The static `canMerge(orb, id, value)` as the mods' rules have it.
+fn can_join(other: &Entity, id: i32, value: i32) -> bool {
+    state(other).is_some_and(|orb| !other.removed && crate::game::mods::orb_can_join(orb, value, can_merge(other, id, value)))
+}
+
+/// Tells clients the orb's value, which mods' rules may have changed.
+fn sync_value(entity: &mut Entity) {
+    let value = state_mut(entity).value;
+    entity.data.set(VALUE, EntityValue::Int(value));
+}
+
 pub(super) fn merge_into_existing(store: &mut Entities, center: [f64; 3], value: i32, group: i32) -> bool {
     let area = Aabb::new(center.map(|axis| axis - AWARD_REACH), center.map(|axis| axis + AWARD_REACH));
     let found = store
         .search(&area)
         .into_iter()
-        .find(|id| store.get(*id).is_some_and(|other| can_merge(other, group, value)));
+        .find(|id| store.get(*id).is_some_and(|other| can_join(other, group, value)));
     let Some(entity) = found.and_then(|id| store.get_mut(id)) else {
         return false;
     };
     let orb = state_mut(entity);
+    if crate::game::mods::orb_join(orb, value) {
+        sync_value(entity);
+        return true;
+    }
     orb.count += 1;
     orb.age = 0;
     true
@@ -250,14 +269,23 @@ pub fn scan_for_merges(entity: &mut Entity, store: &mut Entities) -> Vec<i32> {
         let Some(other) = store.get_mut(id) else {
             continue;
         };
-        if !can_merge(other, entity.id, value) {
+        let vanilla = can_merge(other, entity.id, value);
+        let merges = !other.removed && state(other).is_some_and(|other_orb| crate::game::mods::orb_can_merge(state_mut(entity), other_orb, vanilla));
+        if !merges {
             continue;
         }
         other.removed = true;
-        let (count, age) = state(other).map_or((0, 0), |orb| (orb.count, orb.age));
-        let orb = state_mut(entity);
-        orb.count += count;
-        orb.age = orb.age.min(age);
+        let Some(other_orb) = state(other) else {
+            continue;
+        };
+        if crate::game::mods::orb_merge(state_mut(entity), other_orb) {
+            sync_value(entity);
+        } else {
+            let (count, age) = (other_orb.count, other_orb.age);
+            let orb = state_mut(entity);
+            orb.count += count;
+            orb.age = orb.age.min(age);
+        }
         discarded.push(id);
     }
     discarded

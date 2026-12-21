@@ -8,22 +8,25 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
 
-use super::{MANIFEST_DIR, copper_rails, shulker_box_tooltip};
+use super::{MANIFEST_DIR, clumps, copper_rails, shulker_box_tooltip};
 
 /// Groups that run against the modpack's Fabric server, each with the jar its mod comes in.
-const FABRIC_GROUPS: [(&str, &str); 5] = [
+const FABRIC_GROUPS: [(&str, &str); 6] = [
     (copper_rails::GROUP, "copper_rails-"),
+    (clumps::GROUP, "Clumps-"),
     (shulker_box_tooltip::GROUP, "shulkerboxtooltip-"),
     (shulker_box_tooltip::PASSIVE_GROUP, "shulkerboxtooltip-"),
     (shulker_box_tooltip::NONE_GROUP, "shulkerboxtooltip-"),
     (shulker_box_tooltip::OFF_GROUP, "shulkerboxtooltip-"),
 ];
-pub const GROUPS: [&str; 5] = [FABRIC_GROUPS[0].0, FABRIC_GROUPS[1].0, FABRIC_GROUPS[2].0, FABRIC_GROUPS[3].0, FABRIC_GROUPS[4].0];
+pub const GROUPS: [&str; 6] = [FABRIC_GROUPS[0].0, FABRIC_GROUPS[1].0, FABRIC_GROUPS[2].0, FABRIC_GROUPS[3].0, FABRIC_GROUPS[4].0, FABRIC_GROUPS[5].0];
 /// Each ported mod, by the start of the jar's file name and the port's id.
-const PORTS: [(&str, &str); 2] = [("copper_rails-", "copper_rails"), ("shulkerboxtooltip-", "shulkerboxtooltip")];
+const PORTS: [(&str, &str); 3] = [("copper_rails-", "copper_rails"), ("shulkerboxtooltip-", "shulkerboxtooltip"), ("Clumps-", "clumps")];
 /// What the Fabric server needs from its folder, linked from the modpack's.
 const LINKED: [&str; 6] = ["fabric-server-launch.jar", "server.jar", "libraries", "versions", ".fabric", "mods"];
 const HEAP: &str = "-Xmx2G";
+const AGENT: &str = "-javaagent:";
+const SYSTEM_LIBRARIES: &str = "-Dfabric.systemLibraries=";
 const CONFIGURATION_LOG: &str = "PARITY_CONFIGURATION_LOG";
 pub const MODS_VARIABLE: &str = "CALCITE_MODS";
 /// The jars the modpack was extracted with, which `tools/modpack-extract.sh` lists.
@@ -79,7 +82,13 @@ pub fn server(server: &Path, dir: &Path, jvm_args: &[String]) -> Command {
     }
     let java = calcite_vanilla::Vanilla::locate(Path::new(MANIFEST_DIR)).java();
     let mut command = Command::new(java);
-    command.arg(HEAP).args(jvm_args).args(["-jar", "fabric-server-launch.jar", "nogui"]).current_dir(dir);
+    command.arg(HEAP).args(jvm_args);
+    // A Java agent's own classes, such as the harness's entity seeding, must be visible to the game under Fabric's loader.
+    let agents: Vec<&str> = jvm_args.iter().filter_map(|arg| arg.strip_prefix(AGENT)).map(|agent| agent.split_once('=').map_or(agent, |(jar, _)| jar)).collect();
+    if !agents.is_empty() {
+        command.arg(format!("{SYSTEM_LIBRARIES}{}", agents.join(":")));
+    }
+    command.args(["-jar", "fabric-server-launch.jar", "nogui"]).current_dir(dir);
     command
 }
 

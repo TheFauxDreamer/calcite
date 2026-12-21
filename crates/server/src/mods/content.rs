@@ -6,7 +6,9 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use calcite_data::Block;
-use calcite_mod_api::content::{Content, MinecartSpeedHook, RailPushHook};
+use std::sync::Arc;
+
+use calcite_mod_api::content::{Content, ExperienceOrbRules, MinecartSpeedHook, RailPushHook};
 
 use crate::log;
 
@@ -15,6 +17,7 @@ struct Installed {
     like: Vec<u16>,
     minecart_speed: Vec<Hook<MinecartSpeedHook>>,
     rail_push: Vec<Hook<RailPushHook>>,
+    orb_rules: Option<Hook<Arc<dyn ExperienceOrbRules>>>,
 }
 
 pub struct Hook<T> {
@@ -30,6 +33,7 @@ pub fn install(mods: &[(&'static str, Content)]) {
     let mut like: Vec<u16> = Vec::new();
     let mut minecart_speed = Vec::new();
     let mut rail_push = Vec::new();
+    let mut orb_rules: Option<Hook<Arc<dyn ExperienceOrbRules>>> = None;
     for (owner, content) in mods {
         for (block, vanilla) in &content.behaves_like {
             match (Block::from_name(block), Block::from_name(vanilla)) {
@@ -45,8 +49,14 @@ pub fn install(mods: &[(&'static str, Content)]) {
         }
         minecart_speed.extend(content.minecart_speed.iter().map(|hook| Hook { owner, hook: hook.clone(), failed: AtomicBool::new(false) }));
         rail_push.extend(content.rail_push.iter().map(|hook| Hook { owner, hook: hook.clone(), failed: AtomicBool::new(false) }));
+        if let Some(rules) = &content.orb_rules {
+            match &orb_rules {
+                Some(first) => log::warn(&format!("The mod {owner} has experience orb rules too, but those of {} apply", first.owner)),
+                None => orb_rules = Some(Hook { owner, hook: Arc::clone(rules), failed: AtomicBool::new(false) }),
+            }
+        }
     }
-    let _ = INSTALLED.set(Installed { like, minecart_speed, rail_push });
+    let _ = INSTALLED.set(Installed { like, minecart_speed, rail_push, orb_rules });
 }
 
 /// The vanilla block a modded one stands in for, or the block itself.
@@ -60,6 +70,10 @@ pub fn block_like(block: Block) -> Block {
 
 pub fn minecart_speed_hooks() -> &'static [Hook<MinecartSpeedHook>] {
     INSTALLED.get().map_or(&[], |installed| &installed.minecart_speed)
+}
+
+pub fn orb_rules() -> Option<&'static Hook<Arc<dyn ExperienceOrbRules>>> {
+    INSTALLED.get().and_then(|installed| installed.orb_rules.as_ref())
 }
 
 pub fn rail_push_hooks() -> &'static [Hook<RailPushHook>] {

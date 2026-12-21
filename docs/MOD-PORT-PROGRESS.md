@@ -58,7 +58,7 @@ are not in the folder.
 | [Friends & Foes](https://modrinth.com/mod/friends-and-foes) | 5.0.8 | Adds content | Own plan after the pilot | 32 blocks, 60 items, 17 mobs. About 20 times the pilot |
 | Friends & Foes: Beekeeper Hut | 3.0.5 | Adds content (F&F add-on) | With F&F | A structure, plus two structure processors written in Java |
 | Friends & Foes: Flowery Mooblooms | 3.0.4 | Adds content (F&F add-on) | With F&F | Moobloom variant data and textures for F&F's moobloom |
-| [Clumps](https://modrinth.com/mod/clumps) | 26.4.1 | Server logic | After the pilot | Merges XP orbs. One Mixin on `ExperienceOrb`, so it needs a hook in Calcite's XP-orb code |
+| [Clumps](https://modrinth.com/mod/clumps) | 26.4.1 | Server logic | Ported, `mods/clumps` | Orbs clump whatever their value and are taken whole, Mending first. Matches the Fabric server; orb movement packets already differ from vanilla in Calcite itself |
 | [Chunky](https://modrinth.com/mod/chunky) | 1.5.120 | Server logic | After the pilot | Pre-generation commands. Needs a chunk-generation call in the mod API; Calcite has no pre-generator |
 | [Xaero's Minimap](https://modrinth.com/mod/xaeros-minimap) | 26.6.4 | Client, with a server half | Server half after the pilot | The server half sends a map ID per world and a tracker for far-away players. The client works without it |
 | [Xaero's World Map](https://modrinth.com/mod/xaeros-world-map) | 1.47.5 | Client, with a server half | Server half after the pilot | As Minimap |

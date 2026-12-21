@@ -80,3 +80,36 @@ pub(in crate::game) fn minecart_max_speed(base: f64, _: &super::entities::Entity
 pub(in crate::game) fn powered_rail_push(_: calcite_data::BlockState, push: f64) -> f64 {
     push
 }
+
+#[inline(always)]
+pub(in crate::game) fn orb_loaded(_: &mut crate::game::entities::orb::OrbState, _: &calcite_nbt::Compound) {}
+
+#[inline(always)]
+pub(in crate::game) fn orb_saved(_: &crate::game::entities::orb::OrbState) -> Option<(&'static str, calcite_nbt::Tag)> {
+    None
+}
+
+#[inline(always)]
+pub(in crate::game) fn orb_can_merge(_: &crate::game::entities::orb::OrbState, _: &crate::game::entities::orb::OrbState, vanilla: bool) -> bool {
+    vanilla
+}
+
+#[inline(always)]
+pub(in crate::game) fn orb_merge(_: &mut crate::game::entities::orb::OrbState, _: &crate::game::entities::orb::OrbState) -> bool {
+    false
+}
+
+#[inline(always)]
+pub(in crate::game) fn orb_can_join(_: &crate::game::entities::orb::OrbState, _: i32, vanilla: bool) -> bool {
+    vanilla
+}
+
+#[inline(always)]
+pub(in crate::game) fn orb_join(_: &mut crate::game::entities::orb::OrbState, _: i32) -> bool {
+    false
+}
+
+#[inline(always)]
+pub(in crate::game) fn orb_take(_: &mut crate::game::entities::orb::OrbState) -> Option<Vec<i32>> {
+    None
+}

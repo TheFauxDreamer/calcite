@@ -257,6 +257,9 @@ impl Entity {
                 put("Age", Tag::Short(orb.age as i16));
                 put("Value", Tag::Short(orb.value as i16));
                 put("Count", Tag::Int(orb.count));
+                if let Some((key, extra)) = crate::game::mods::orb_saved(orb) {
+                    put(key, extra);
+                }
             }
             Behavior::Falling(falling) => falling.save(&mut put),
             Behavior::Tnt(tnt) => tnt.save(&self.data, &mut put),

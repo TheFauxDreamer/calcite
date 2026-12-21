@@ -31,6 +31,9 @@ use crate::log;
 use crate::messages::ConnectionId;
 use crate::mods::{self as host, Deferred};
 
+mod orb_rules;
+pub(in crate::game) use orb_rules::{orb_can_join, orb_can_merge, orb_join, orb_loaded, orb_merge, orb_saved, orb_take};
+
 const MAX_CHANNEL: usize = 32767;
 const REGISTER_CHANNEL: &str = "minecraft:register";
 const UNREGISTER_CHANNEL: &str = "minecraft:unregister";

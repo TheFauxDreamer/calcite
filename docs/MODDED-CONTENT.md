@@ -313,6 +313,9 @@ port alone: the harness runs a Fabric group when the modpack's `mods.txt` lists 
 ports of exactly the mods the Fabric server has. The `.modpacks/serverside` modpack holds all of the server's
 server-side mods, for checking them together.
 
+A group that needs seeded entity randomness on the reference (`wild_mobs::SEEDED_SCENES`) works against Fabric too: the
+harness hands the seeding agent's jar to Fabric's loader with `fabric.systemLibraries`, so the game's classes see it.
+
 ## Checking against Fabric
 
 The network parity harness can use the modpack's own Fabric server as its reference, in place of vanilla. A group listed

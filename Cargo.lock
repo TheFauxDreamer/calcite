@@ -505,6 +505,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "calcite-mod-clumps"
+version = "0.1.0"
+dependencies = [
+ "calcite-java",
+ "calcite-mod-api",
+]
+
+[[package]]
 name = "calcite-mod-copper-rails"
 version = "0.1.0"
 dependencies = [
@@ -550,6 +558,7 @@ version = "0.1.0"
 dependencies = [
  "calcite-mod-api",
  "calcite-mod-claims",
+ "calcite-mod-clumps",
  "calcite-mod-copper-rails",
  "calcite-mod-homes",
  "calcite-mod-no-chat-reports",
