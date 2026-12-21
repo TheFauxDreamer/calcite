@@ -457,6 +457,7 @@ impl Game {
             self.mods_tick_start();
             self.tick();
             self.mods_tick_end();
+            self.mods_ender_chests_changed();
             self.tick_headless();
             self.debug.tick_time.tick_method_ran(tick_started);
             self.profiler.pop();
@@ -520,6 +521,7 @@ impl Game {
         let commands = self.peers[&id].commands.clone();
         let problems = joining.spawn.saved.as_ref().map(|saved| saved.problems.clone()).unwrap_or_default();
         let attached = joining.spawn.saved.as_ref().map(|saved| saved.attached.clone()).unwrap_or_default();
+        let late = crate::outbox::Outbox::new();
         let placed = play::place_new_player(
             joining,
             play::Newcomer { connection: id, address, entity_id, transferred },
@@ -528,7 +530,7 @@ impl Game {
                 scoreboard: &self.scoreboard,
             },
             now,
-            &commands,
+            (&commands, &late),
             &mut self.shared,
         );
         drop(others);
@@ -540,6 +542,11 @@ impl Game {
         if let Some(peer) = self.peers.get_mut(&id) {
             peer.listener = Listener::Play(Box::new(placed.player));
             self.joined.push(id);
+        }
+        // Fabric API's onClientReady, between the difficulty and the rest of placeNewPlayer.
+        self.mods_joined(id);
+        for command in late.take() {
+            let _ = commands.send(command);
         }
         self.filter_joined(id);
         if let Some(uuid) = self.player(id).map(PlayListener::uuid) {
@@ -571,7 +578,6 @@ impl Game {
         self.load_pearls(&mut saved);
         self.load_parent_vehicle(id, &mut saved);
         entities::report_problems(SPAWN_LOGGER, &tree);
-        self.mods_joined(id);
     }
 
     fn send_system_chat(&self, id: ConnectionId, chat: &SystemChat) {

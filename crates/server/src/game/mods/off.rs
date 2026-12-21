@@ -33,6 +33,12 @@ impl Game {
     pub(in crate::game) fn mods_left(&mut self, _: &PlayListener) {}
 
     #[inline(always)]
+    pub(in crate::game) fn mods_ender_chests_changed(&mut self) {}
+
+    #[inline(always)]
+    pub(in crate::game) fn mods_changed_level(&mut self, _: ConnectionId) {}
+
+    #[inline(always)]
     pub(in crate::game) fn mods_refuse(&mut self, _: ConnectionId, _: &Serverbound) -> bool {
         false
     }

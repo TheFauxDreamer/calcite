@@ -101,6 +101,8 @@ struct Plan {
     late: Vec<Task>,
     /// The mods' namespaces, sorted, for the refusal.
     namespaces: Vec<String>,
+    /// Whether there is a registry sync, which a client must take or be refused.
+    syncs: bool,
 }
 
 static PLAN: LazyLock<Option<Plan>> = LazyLock::new(|| {
@@ -153,7 +155,7 @@ impl Handshake {
                     return Some(Vec::new());
                 }
                 let registered: Vec<String> = channels(data).map(str::to_owned).collect();
-                if !registered.iter().any(|channel| channel == SYNC) {
+                if plan.syncs && !registered.iter().any(|channel| channel == SYNC) {
                     return Some(vec![Out::Refuse(refusal(self.brand.as_deref(), &plan.namespaces))]);
                 }
                 self.queue = plan.early.iter().filter(|task| sendable(&registered, task)).collect();
@@ -166,7 +168,13 @@ impl Handshake {
                 }
                 Some(Vec::new())
             }
-            Serverbound::Pong if self.registered.is_none() => Some(vec![Out::Refuse(refusal(self.brand.as_deref(), &plan.namespaces))]),
+            // ServerConfigurationNetworkAddon.onPong: a client that registered nothing goes on without Fabric's tasks,
+            // unless there is a registry sync it cannot take.
+            Serverbound::Pong if self.registered.is_none() && plan.syncs => Some(vec![Out::Refuse(refusal(self.brand.as_deref(), &plan.namespaces))]),
+            Serverbound::Pong if self.registered.is_none() => {
+                self.registered = Some(Vec::new());
+                Some(self.next(plan))
+            }
             _ => None,
         }
     }
@@ -210,7 +218,8 @@ fn plan() -> Option<Plan> {
             synced.push(registry);
         }
     }
-    if synced.is_empty() {
+    // A modpack build stands in for a Fabric server, which always shakes hands; a vanilla build never does.
+    if !calcite_data::modpack_build() && synced.is_empty() {
         return None;
     }
     let mut namespaces: Vec<String> = synced
@@ -227,10 +236,12 @@ fn plan() -> Option<Plan> {
         configuration::ping(PING_ID),
     ];
     let payload = |channel: &str, data: &[u8]| configuration::custom_payload(channel, data).expect("channel names are short");
-    let early = vec![
-        Task { channel: MOD_PROTOCOL_REQUEST, also: None, packet: payload(MOD_PROTOCOL_REQUEST, mod_protocol_request), answer: MOD_PROTOCOL_RESPONSE },
-        Task { channel: SYNC, also: None, packet: payload(SYNC, &sync_payload(&synced)), answer: COMPLETE },
-    ];
+    let mut early = vec![Task { channel: MOD_PROTOCOL_REQUEST, also: None, packet: payload(MOD_PROTOCOL_REQUEST, mod_protocol_request), answer: MOD_PROTOCOL_RESPONSE }];
+    // RegistrySyncManager.configureClient sends nothing when no synced registry has modded entries.
+    let syncs = !synced.is_empty();
+    if syncs {
+        early.push(Task { channel: SYNC, also: None, packet: payload(SYNC, &sync_payload(&synced)), answer: COMPLETE });
+    }
     let mut versions = Vec::new();
     write_varint(&mut versions, COMMON_VERSIONS.len() as i32);
     for version in COMMON_VERSIONS {
@@ -251,7 +262,7 @@ fn plan() -> Option<Plan> {
         Task { channel: COMMON_VERSION, also: Some(COMMON_REGISTER), packet: payload(COMMON_REGISTER, &register), answer: COMMON_REGISTER },
         Task { channel: CUSTOM_INGREDIENT, also: None, packet: payload(CUSTOM_INGREDIENT, &ingredients), answer: CUSTOM_INGREDIENT },
     ];
-    Some(Plan { opening, early, late, namespaces })
+    Some(Plan { opening, early, late, namespaces, syncs })
 }
 
 fn vanilla(entry: &str) -> bool {
@@ -421,9 +432,13 @@ mod tests {
 
     #[test]
     fn a_vanilla_build_starts_no_handshake() {
-        if calcite_data::registry("minecraft:block").unwrap().entries.iter().all(|entry| vanilla(entry)) {
+        if !calcite_data::modpack_build() {
             assert!(opening().is_none());
         }
+    }
+
+    fn syncs() -> bool {
+        PLAN.as_ref().is_some_and(|plan| plan.syncs)
     }
 
     fn register(channels: &[&str]) -> Serverbound {
@@ -453,7 +468,7 @@ mod tests {
 
     #[test]
     fn a_fabric_client_gets_every_task_in_the_fabric_servers_order() {
-        if opening().is_none() {
+        if !syncs() {
             return;
         }
         let mut handshake = Handshake::default();
@@ -470,7 +485,7 @@ mod tests {
 
     #[test]
     fn a_client_that_takes_only_the_sync_gets_only_the_sync() {
-        if opening().is_none() {
+        if !syncs() {
             return;
         }
         let mut handshake = Handshake::default();
@@ -481,7 +496,7 @@ mod tests {
 
     #[test]
     fn a_vanilla_client_is_refused() {
-        if opening().is_none() {
+        if !syncs() {
             return;
         }
         assert_eq!(shown(Handshake::default().receive(&Serverbound::Pong)), ["refuse"]);

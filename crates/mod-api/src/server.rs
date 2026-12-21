@@ -68,4 +68,12 @@ pub trait Server {
     /// Sends bytes on a custom payload channel, as `ServerPlayNetworking.send` does. Clients without a mod that listens
     /// on the channel ignore it.
     fn send_payload(&mut self, to: PlayerId, channel: &str, data: &[u8]);
+
+    /// `ServerPlayNetworking.unregisterReceiver` for one player: the client hears `minecraft:unregister` for the channel,
+    /// and mods no longer get that player's payloads on it.
+    fn unregister_channel(&mut self, player: PlayerId, channel: &str);
+
+    /// The player's ender chest as vanilla stores it (`PlayerEnderChestContainer.storeAsSlots`): a list with each filled
+    /// slot's item and a `Slot` byte. `None` when the player is not in the game.
+    fn ender_chest(&self, player: PlayerId) -> Option<calcite_nbt::Tag>;
 }

@@ -70,12 +70,15 @@ pub struct Newcomer {
     pub transferred: bool,
 }
 
+/// `PlayerList.placeNewPlayer`. The login and difficulty packets go to `early`, everything after them to `commands`: a
+/// modded server tells the client which channels its mods use between the two (Fabric API's
+/// `ServerPlayNetworkAddon.onClientReady`).
 pub fn place_new_player(
     joining: Joining,
     newcomer: Newcomer,
     present: Present,
     now: u64,
-    commands: &Outbox,
+    (early, commands): (&Outbox, &Outbox),
     shared: &mut Shared,
 ) -> Placed {
     let Joining {
@@ -147,9 +150,9 @@ pub fn place_new_player(
         online_mode: properties.online_mode,
         enforces_secure_chat: shared.services.enforces_secure_profile(properties),
     };
-    send_spawn_packet(commands, play::login(&login), "login");
+    send_spawn_packet(early, play::login(&login), "login");
     send(
-        commands,
+        early,
         play::change_difficulty(shared.difficulty(), world.data.difficulty_locked),
     );
     let play_settings = &shared.settings.play;

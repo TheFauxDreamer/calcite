@@ -92,6 +92,7 @@ mod frostbites;
 mod copper_golems;
 mod copper_rails;
 mod fabric;
+mod shulker_box_tooltip;
 mod angry_loads;
 mod piglin_brutes;
 mod piglin_guards;
@@ -1108,6 +1109,50 @@ const GROUPS: &[Group] = &[
         run: |pair| {
             let (fabric, ours) = pair.addresses();
             copper_rails::compare(fabric, ours)
+        },
+    },
+    Group {
+        name: shulker_box_tooltip::GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = shulker_box_tooltip::compare(fabric, ours);
+            failures.extend(fabric::compare_files(pair, &[shulker_box_tooltip::CONFIG]));
+            failures
+        },
+    },
+    Group {
+        name: shulker_box_tooltip::PASSIVE_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = shulker_box_tooltip::compare_settings(fabric, ours, shulker_box_tooltip::PASSIVE_GROUP);
+            failures.extend(fabric::compare_files(pair, &[shulker_box_tooltip::CONFIG]));
+            failures
+        },
+    },
+    Group {
+        name: shulker_box_tooltip::NONE_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = shulker_box_tooltip::compare_settings(fabric, ours, shulker_box_tooltip::NONE_GROUP);
+            failures.extend(fabric::compare_files(pair, &[shulker_box_tooltip::CONFIG]));
+            failures
+        },
+    },
+    Group {
+        name: shulker_box_tooltip::OFF_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = shulker_box_tooltip::compare_settings(fabric, ours, shulker_box_tooltip::OFF_GROUP);
+            failures.extend(fabric::compare_files(pair, &[shulker_box_tooltip::CONFIG]));
+            failures
         },
     },
     Group {

@@ -115,7 +115,12 @@ impl Game {
         self.enter_level(id);
         let mut announcements: Vec<Broadcast> = Vec::new();
         if let Some(Peer { listener: Listener::Play(player), commands, .. }) = self.peers.get_mut(&id) {
-            player.finish_dimension_change((old_level, transition), commands, &mut self.shared, &self.scoreboard, &mut announcements);
+            player.dimension_change_triggers(old_level, commands, &mut self.shared, &self.scoreboard, &mut announcements);
+        }
+        // After ServerPlayer.triggerDimensionChangeTriggers, where Fabric's level-change event fires.
+        self.mods_changed_level(id);
+        if let Some(Peer { listener: Listener::Play(player), commands, .. }) = self.peers.get_mut(&id) {
+            player.finish_dimension_change(transition, commands, &mut self.shared);
         }
         self.announce(id, &announcements);
         self.place_portal_ticket(id, ticket);

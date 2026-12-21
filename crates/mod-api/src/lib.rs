@@ -41,6 +41,10 @@ mod types;
 
 use std::ops::{Deref, DerefMut};
 
+/// NBT, as the server reads and writes it: for data mods send in payloads or keep in files. `nbt::write_any(Some(&tag),
+/// &mut bytes)` writes a payload's NBT the way `FriendlyByteBuf.writeNbt` does.
+pub use calcite_nbt as nbt;
+
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
@@ -90,6 +94,8 @@ pub(crate) struct Listeners<M> {
     pub(crate) chat: Vec<Callback<M, ChatMessage, ()>>,
     pub(crate) send_chat: Vec<Callback<M, OutgoingChat, ChatDelivery>>,
     pub(crate) payloads: Vec<(String, Callback<M, Payload, ()>)>,
+    pub(crate) ender_chest_changed: Vec<Callback<M, PlayerId, ()>>,
+    pub(crate) change_level: Vec<Callback<M, PlayerInfo, ()>>,
 }
 
 impl<M> Default for Listeners<M> {
@@ -112,6 +118,8 @@ impl<M> Default for Listeners<M> {
             chat: Vec::new(),
             send_chat: Vec::new(),
             payloads: Vec::new(),
+            ender_chest_changed: Vec::new(),
+            change_level: Vec::new(),
         }
     }
 }
@@ -299,6 +307,18 @@ impl<M: 'static> Registrar<M> {
     /// answers the push from the rail's state and the game's push.
     pub fn powered_rail_push(&mut self, hook: impl Fn(&str, f64) -> f64 + Send + Sync + 'static) {
         self.content.rail_push.push(std::sync::Arc::new(hook));
+    }
+
+    /// A Mixin on `PlayerEnderChestContainer.setChanged`: a player's ender chest changed. It comes right after the packet,
+    /// command or tick that changed it, once however many slots changed.
+    pub fn on_ender_chest_changed(&mut self, callback: impl FnMut(&mut M, &mut Ctx<'_, M>, &PlayerId) + Send + 'static) {
+        self.listeners.ender_chest_changed.push(Box::new(callback));
+    }
+
+    /// `ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL`: a player is now in another dimension, through a portal,
+    /// a teleport or a respawn.
+    pub fn on_player_change_level(&mut self, callback: impl FnMut(&mut M, &mut Ctx<'_, M>, &PlayerInfo) + Send + 'static) {
+        self.listeners.change_level.push(Box::new(callback));
     }
 
     /// `ServerPlayNetworking.registerGlobalReceiver`: bytes a client mod sent on a custom payload channel, such as

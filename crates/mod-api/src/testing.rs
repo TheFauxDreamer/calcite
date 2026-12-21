@@ -20,6 +20,7 @@
 use std::collections::HashMap;
 
 use crate::command::{ArgType, ArgValue, CommandContext, CommandError, CommandSource, CommandSpec, Requirement};
+use crate::events::Payload;
 use crate::host::{Loaded, Notice};
 use crate::server::Server;
 use crate::text::Text;
@@ -42,6 +43,10 @@ pub struct FakeServer {
     /// Answers for [`Server::has_permission`]; a node not listed falls back to the operator level.
     pub permissions: HashMap<(PlayerId, String), bool>,
     pub payloads: Vec<(PlayerId, String, Vec<u8>)>,
+    /// Channels unregistered for single players.
+    pub unregistered: Vec<(PlayerId, String)>,
+    /// Ender chests, as [`Server::ender_chest`] answers them; a player not listed has an empty one.
+    pub ender_chests: HashMap<PlayerId, calcite_nbt::Tag>,
     pub tick: u64,
 }
 
@@ -74,6 +79,13 @@ impl FakeServer {
     pub fn join(&mut self, loaded: &mut dyn Loaded, id: PlayerId) {
         let info = self.player(id).expect("the player was added");
         loaded.notify(self, &Notice::Join(&info));
+    }
+
+    /// Delivers bytes a player's client sent on a custom payload channel.
+    pub fn receive_payload(&mut self, loaded: &mut dyn Loaded, from: PlayerId, channel: &str, data: &[u8]) {
+        let player = self.player(from).expect("the player was added");
+        let payload = Payload { player, channel: channel.to_owned(), data: data.to_vec() };
+        loaded.notify(self, &Notice::Payload(&payload));
     }
 
     /// Advances one tick: `START_SERVER_TICK`, then due tasks and `END_SERVER_TICK`, as the server orders them.
@@ -247,5 +259,14 @@ impl Server for FakeServer {
 
     fn send_payload(&mut self, to: PlayerId, channel: &str, data: &[u8]) {
         self.payloads.push((to, channel.to_owned(), data.to_vec()));
+    }
+
+    fn unregister_channel(&mut self, player: PlayerId, channel: &str) {
+        self.unregistered.push((player, channel.to_owned()));
+    }
+
+    fn ender_chest(&self, player: PlayerId) -> Option<calcite_nbt::Tag> {
+        self.player(player)?;
+        Some(self.ender_chests.get(&player).cloned().unwrap_or(calcite_nbt::Tag::List(Vec::new())))
     }
 }

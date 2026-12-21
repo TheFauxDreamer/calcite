@@ -17,5 +17,6 @@ pub fn all() -> Vec<(&'static str, Constructor)> {
         ("claims", || load(calcite_mod_claims::Claims::default())),
         ("nochatreports", || load(calcite_mod_no_chat_reports::NoChatReports::from_file())),
         ("copper_rails", || load(calcite_mod_copper_rails::CopperRails::default())),
+        ("shulkerboxtooltip", || load(calcite_mod_shulker_box_tooltip::ShulkerBoxTooltip::default())),
     ]
 }

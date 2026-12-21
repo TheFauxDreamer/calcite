@@ -187,6 +187,7 @@ impl Game {
                 } else if failed {
                     self.disconnect(id, packet_error());
                 }
+                self.mods_ender_chests_changed();
             }
             Event::Closed { id, reason } => self.closed(id, reason),
             Event::Console(line) => {

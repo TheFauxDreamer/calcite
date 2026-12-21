@@ -33,6 +33,7 @@ use crate::mods::{self as host, Deferred};
 
 const MAX_CHANNEL: usize = 32767;
 const REGISTER_CHANNEL: &str = "minecraft:register";
+const UNREGISTER_CHANNEL: &str = "minecraft:unregister";
 const AIR: &str = "minecraft:air";
 const PLAYER: &str = "minecraft:player";
 const ITEMS: &str = "minecraft:item";
@@ -156,33 +157,66 @@ impl Game {
         }
     }
 
-    /// `ServerPlayConnectionEvents.JOIN`, after telling the client which payload channels the mods receive on, as
-    /// Fabric does with `minecraft:register`.
+    /// Fabric API's `ServerPlayNetworkAddon.onClientReady`, where `placeNewPlayer` is about to send the abilities:
+    /// `ServerPlayConnectionEvents.JOIN`, then `minecraft:register` with the payload channels the mods receive on.
     pub(in crate::game) fn mods_joined(&mut self, id: ConnectionId) {
+        if host::listens(Kind::Join)
+            && let Some(info) = self.mod_player(id)
+        {
+            let mut view = self.mods_view();
+            host::each::<()>(Kind::Join, "greeting a player", |loaded| {
+                loaded.notify(&mut view, &Notice::Join(&info));
+                None
+            });
+        }
         let channels = host::channels();
         if !channels.is_empty()
             && let Some(peer) = self.peers.get(&id)
         {
             let mut packet = PacketWriter::new(clientbound::CUSTOM_PAYLOAD);
             if packet.utf(REGISTER_CHANNEL, MAX_CHANNEL).is_ok() {
-                send(&peer.commands, packet.bytes(channels.join("\0").as_bytes()).finish());
+                send(&peer.commands, packet.bytes(java_set_order(channels).join("\0").as_bytes()).finish());
             }
         }
-        if !host::listens(Kind::Join) {
+    }
+
+    /// Tells the mods about each player whose ender chest changed, once, right after the packet, command or tick that
+    /// changed it, as Fabric's `PlayerEnderChestContainer.setChanged` hooks hear about it.
+    pub(in crate::game) fn mods_ender_chests_changed(&mut self) {
+        let changed: Vec<ConnectionId> = self.joined.clone().into_iter().filter(|id| self.player_mut(*id).is_some_and(PlayListener::take_ender_changed)).collect();
+        if !host::listens(Kind::EnderChestChanged) {
+            return;
+        }
+        for id in changed {
+            let Some(info) = self.mod_player(id) else {
+                continue;
+            };
+            let mut view = self.mods_view();
+            host::each::<()>(Kind::EnderChestChanged, "seeing an ender chest change", |loaded| {
+                loaded.notify(&mut view, &Notice::EnderChestChanged(&info.id));
+                None
+            });
+        }
+    }
+
+    /// `ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL`: the player is now in another dimension.
+    pub(in crate::game) fn mods_changed_level(&mut self, id: ConnectionId) {
+        if !host::listens(Kind::ChangeLevel) {
             return;
         }
         let Some(info) = self.mod_player(id) else {
             return;
         };
         let mut view = self.mods_view();
-        host::each::<()>(Kind::Join, "greeting a player", |loaded| {
-            loaded.notify(&mut view, &Notice::Join(&info));
+        host::each::<()>(Kind::ChangeLevel, "seeing a player change dimension", |loaded| {
+            loaded.notify(&mut view, &Notice::ChangeLevel(&info));
             None
         });
     }
 
     /// `ServerPlayConnectionEvents.DISCONNECT`. The player has already left the game's list of players.
     pub(in crate::game) fn mods_left(&mut self, player: &PlayListener) {
+        forget_unregistered(player);
         if !host::listens(Kind::Disconnect) {
             return;
         }
@@ -277,6 +311,9 @@ impl Game {
         let Some(player) = self.mod_player(id) else {
             return;
         };
+        if unregistered(player.id, channel) {
+            return;
+        }
         let event = calcite_mod_api::Payload { player, channel: channel.to_owned(), data: data.to_vec() };
         let mut view = self.mods_view();
         host::each::<()>(Kind::Payload, "receiving a payload", |loaded| {
@@ -713,6 +750,51 @@ impl Server for GameView<'_> {
             send(&peer.commands, packet.bytes(data).finish());
         }
     }
+
+    fn unregister_channel(&mut self, player: PlayerId, channel: &str) {
+        if self.game.mod_connection(player).is_none() {
+            return;
+        }
+        {
+            let mut unregistered = UNREGISTERED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            if unregistered.iter().any(|(known, name)| *known == player && name == channel) {
+                return;
+            }
+            unregistered.push((player, channel.to_owned()));
+        }
+        self.send_payload(player, UNREGISTER_CHANNEL, channel.as_bytes());
+    }
+
+    fn ender_chest(&self, player: PlayerId) -> Option<Tag> {
+        let connection = self.game.mod_connection(player)?;
+        let items = self.game.player(connection)?.ender_items();
+        let slots = items.iter().enumerate().filter_map(|(slot, stack)| Some(calcite_items::ItemStack::encode_slotted(slot as u8, stack.as_ref()?)));
+        Some(Tag::List(slots.collect()))
+    }
+}
+
+/// Channels in the order a Java `HashSet<Identifier>` iterates them, which is how Fabric API lists them.
+fn java_set_order(channels: &[String]) -> Vec<&str> {
+    let hashes: Vec<i32> = channels
+        .iter()
+        .map(|channel| {
+            let (namespace, path) = channel.split_once(':').unwrap_or(("minecraft", channel));
+            calcite_java::string_hash(namespace).wrapping_mul(31).wrapping_add(calcite_java::string_hash(path))
+        })
+        .collect();
+    calcite_java::hash_map_order(&hashes).into_iter().map(|index| channels[index].as_str()).collect()
+}
+
+/// Channels unregistered for single players (`ServerPlayNetworking.unregisterReceiver`), until they leave.
+static UNREGISTERED: std::sync::Mutex<Vec<(PlayerId, String)>> = std::sync::Mutex::new(Vec::new());
+
+fn unregistered(player: PlayerId, channel: &str) -> bool {
+    UNREGISTERED.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().any(|(known, name)| *known == player && name == channel)
+}
+
+fn forget_unregistered(player: &PlayListener) {
+    let id = PlayerId(player.uuid());
+    UNREGISTERED.lock().unwrap_or_else(std::sync::PoisonError::into_inner).retain(|(known, _)| *known != id);
 }
 
 

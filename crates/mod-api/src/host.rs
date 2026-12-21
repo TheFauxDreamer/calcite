@@ -4,7 +4,7 @@ use crate::command::{CommandContext, CommandResult, CommandSpec, Executor};
 use crate::events::{AttackBlock, AttackEntity, BlockBreak, ChatDelivery, ChatMessage, OutgoingChat, Payload, UseBlock, UseEntity, UseItem};
 use crate::server::Server;
 use crate::text::Text;
-use crate::types::{ActionResult, PlayerInfo};
+use crate::types::{ActionResult, PlayerId, PlayerInfo};
 use crate::{Ctx, Listeners, Mod, Registrar, SavedField, Task};
 
 /// The events that only inform.
@@ -18,6 +18,8 @@ pub enum Notice<'e> {
     AfterBlockBreak(&'e BlockBreak),
     Chat(&'e ChatMessage),
     Payload(&'e Payload),
+    EnderChestChanged(&'e PlayerId),
+    ChangeLevel(&'e PlayerInfo),
 }
 
 /// The events a mod can veto with `false`.
@@ -55,10 +57,12 @@ pub enum Kind {
     Chat,
     SendChat,
     Payload,
+    EnderChestChanged,
+    ChangeLevel,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 17] = [
+    pub const ALL: [Kind; 19] = [
         Kind::ServerStarted,
         Kind::ServerStopping,
         Kind::StartTick,
@@ -76,6 +80,8 @@ impl Kind {
         Kind::Chat,
         Kind::SendChat,
         Kind::Payload,
+        Kind::EnderChestChanged,
+        Kind::ChangeLevel,
     ];
 }
 
@@ -218,6 +224,8 @@ impl<M: Mod> Loaded for LoadedMod<M> {
             Kind::Chat => !listeners.chat.is_empty(),
             Kind::SendChat => !listeners.send_chat.is_empty(),
             Kind::Payload => !listeners.payloads.is_empty(),
+            Kind::EnderChestChanged => !listeners.ender_chest_changed.is_empty(),
+            Kind::ChangeLevel => !listeners.change_level.is_empty(),
         }
     }
 
@@ -246,6 +254,8 @@ impl<M: Mod> Loaded for LoadedMod<M> {
                     }
                 }
             }
+            Notice::EnderChestChanged(player) => each!(self, server, ender_chest_changed, |callback, state, ctx| callback(state, &mut ctx, player)),
+            Notice::ChangeLevel(player) => each!(self, server, change_level, |callback, state, ctx| callback(state, &mut ctx, player)),
         }
     }
 
@@ -393,6 +403,10 @@ mod tests {
             self.tick
         }
         fn send_payload(&mut self, _: PlayerId, _: &str, _: &[u8]) {}
+        fn unregister_channel(&mut self, _: PlayerId, _: &str) {}
+        fn ender_chest(&self, _: PlayerId) -> Option<calcite_nbt::Tag> {
+            None
+        }
     }
 
     fn player() -> PlayerInfo {

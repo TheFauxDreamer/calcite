@@ -213,6 +213,10 @@ What a Fabric server sends a Fabric client with Fabric API, checked packet by pa
    - `fabric:custom_ingredient_sync`: protocol 1, answered with the custom ingredients the client knows.
 5. Vanilla's tasks: known packs, then registry data, tags and the rest.
 
+A Fabric server whose mods add nothing to a synced registry still shakes hands: it sends `minecraft:register`, the ping
+and the tasks, and only skips the registry sync, so it lets clients without Fabric API in. A modpack build does the
+same; a vanilla build shakes no hands.
+
 The extraction writes what this needs from the live server: `fabric/configuration_channels.txt`,
 `fabric/play_channels.txt` and `fabric/mod_protocol_request.bin`. `crates/server/src/connection/fabric.rs` runs the
 steps.
@@ -301,6 +305,13 @@ What the pilot taught, for the next content mod:
 - A mod's data is part of its behaviour: without the `#rails` tag from its jar, carts would not ride copper rails at all.
 - Commands the Fabric server registers end up in its extracted command tree, so that one extractor runs on the plain
   game.
+
+## Checking a mod on its own
+
+A modpack of Fabric API and one mod (`tools/modpack-extract.sh .modpacks/<mod> fabric-api-*.jar <mod>.jar`) checks a
+port alone: the harness runs a Fabric group when the modpack's `mods.txt` lists the group's jar, and our server loads the
+ports of exactly the mods the Fabric server has. The `.modpacks/serverside` modpack holds all of the server's
+server-side mods, for checking them together.
 
 ## Checking against Fabric
 

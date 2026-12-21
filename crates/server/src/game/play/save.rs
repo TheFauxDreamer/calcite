@@ -39,6 +39,8 @@ pub struct Carried {
     kept: Compound,
     post_effects: Vec<String>,
     post_effects_dirty: bool,
+    /// Whether the ender chest changed since mods last heard (`PlayerEnderChestContainer.setChanged`).
+    ender_changed: bool,
 }
 
 impl Carried {
@@ -56,6 +58,7 @@ impl Carried {
                 kept: Compound::new(),
                 post_effects: Vec::new(),
                 post_effects_dirty: true,
+                ender_changed: false,
             };
         };
         for (slot, stack) in &saved.ender_items {
@@ -81,6 +84,7 @@ impl Carried {
             kept: super::kept_keys::clean(saved.kept.clone()),
             post_effects: saved.post_effects.clone(),
             post_effects_dirty: true,
+            ender_changed: false,
         }
     }
 }
@@ -103,10 +107,17 @@ impl Carried {
     }
 
     pub fn ender_item_mut(&mut self, slot: usize) -> Option<&mut ItemStack> {
+        self.ender_changed = true;
         self.ender_items.get_mut(slot)?.as_mut()
     }
 
+    /// Whether the ender chest changed since the last call.
+    pub fn take_ender_changed(&mut self) -> bool {
+        std::mem::take(&mut self.ender_changed)
+    }
+
     pub fn set_ender_item(&mut self, slot: usize, stack: Option<ItemStack>) {
+        self.ender_changed = true;
         self.ender_items[slot] = stack.filter(|stack| stack.count > 0).map(|mut stack| {
             stack.count = stack.count.min(stack.max_stack_size().min(CONTAINER_MAX_STACK_SIZE));
             stack
@@ -144,6 +155,7 @@ impl Carried {
             kept,
             post_effects: self.post_effects.clone(),
             post_effects_dirty: true,
+            ender_changed: false,
         }
     }
 
@@ -271,6 +283,15 @@ pub struct Attached {
 }
 
 impl PlayListener {
+    pub fn ender_items(&self) -> &[Option<ItemStack>] {
+        self.carried.ender_items()
+    }
+
+    /// Whether the ender chest changed since the last call.
+    pub fn take_ender_changed(&mut self) -> bool {
+        self.carried.take_ender_changed()
+    }
+
     pub fn set_respawn(&mut self, spawn: &Spawn, forced: bool) {
         self.carried.set_respawn(spawn, forced);
     }

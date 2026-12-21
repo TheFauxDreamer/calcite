@@ -8,30 +8,57 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
 
-use super::{MANIFEST_DIR, copper_rails};
+use super::{MANIFEST_DIR, copper_rails, shulker_box_tooltip};
 
-/// Groups that run against the modpack's Fabric server.
-pub const GROUPS: &[&str] = &[copper_rails::GROUP];
+/// Groups that run against the modpack's Fabric server, each with the jar its mod comes in.
+const FABRIC_GROUPS: [(&str, &str); 5] = [
+    (copper_rails::GROUP, "copper_rails-"),
+    (shulker_box_tooltip::GROUP, "shulkerboxtooltip-"),
+    (shulker_box_tooltip::PASSIVE_GROUP, "shulkerboxtooltip-"),
+    (shulker_box_tooltip::NONE_GROUP, "shulkerboxtooltip-"),
+    (shulker_box_tooltip::OFF_GROUP, "shulkerboxtooltip-"),
+];
+pub const GROUPS: [&str; 5] = [FABRIC_GROUPS[0].0, FABRIC_GROUPS[1].0, FABRIC_GROUPS[2].0, FABRIC_GROUPS[3].0, FABRIC_GROUPS[4].0];
+/// Each ported mod, by the start of the jar's file name and the port's id.
+const PORTS: [(&str, &str); 2] = [("copper_rails-", "copper_rails"), ("shulkerboxtooltip-", "shulkerboxtooltip")];
 /// What the Fabric server needs from its folder, linked from the modpack's.
 const LINKED: [&str; 6] = ["fabric-server-launch.jar", "server.jar", "libraries", "versions", ".fabric", "mods"];
 const HEAP: &str = "-Xmx2G";
 const CONFIGURATION_LOG: &str = "PARITY_CONFIGURATION_LOG";
 pub const MODS_VARIABLE: &str = "CALCITE_MODS";
+/// The jars the modpack was extracted with, which `tools/modpack-extract.sh` lists.
+const MOD_LIST: &str = "mods.txt";
 
 static SERVERS: Mutex<Vec<SocketAddr>> = Mutex::new(Vec::new());
 
-/// Whether this build can run the group: a Fabric group needs a modpack build with the mod's content.
-pub fn runnable(group: &str) -> bool {
-    if group == copper_rails::GROUP {
-        return calcite_data::Block::from_name("copper_rails:copper_rail").is_some();
-    }
-    true
+/// The jar file names in the modpack this build was made from.
+fn jars() -> Vec<String> {
+    let Some(modpack) = calcite_vanilla::modpack_dir() else {
+        return Vec::new();
+    };
+    std::fs::read_to_string(modpack.join(MOD_LIST))
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|line| line.split_whitespace().nth(1).map(str::to_owned))
+        .collect()
 }
 
-/// The ported mods our server loads for a Fabric group (`CALCITE_MODS`): those the Fabric server runs, out of every mod
-/// the build has.
-pub fn mods(group: &str) -> Option<&'static str> {
-    (group == copper_rails::GROUP).then_some("copper_rails")
+/// Whether this build can run the group: a Fabric group needs a modpack build whose Fabric server has the mod.
+pub fn runnable(group: &str) -> bool {
+    match FABRIC_GROUPS.iter().find(|(name, _)| *name == group) {
+        Some((_, jar)) => jars().iter().any(|name| name.starts_with(jar)),
+        None => true,
+    }
+}
+
+/// The ported mods our server loads for a Fabric group (`CALCITE_MODS`): the ports of the mods the Fabric server runs.
+pub fn mods(group: &str) -> Option<String> {
+    if !GROUPS.contains(&group) {
+        return None;
+    }
+    let jars = jars();
+    let ports: Vec<&str> = PORTS.iter().filter(|(jar, _)| jars.iter().any(|name| name.starts_with(jar))).map(|(_, id)| *id).collect();
+    Some(ports.join(","))
 }
 
 /// The modpack's Fabric server folder, when the group runs against Fabric.
@@ -73,6 +100,18 @@ pub fn log_configuration(address: SocketAddr, packet: &[u8]) {
     text.push_str(&line);
     text.push('\n');
     std::fs::write(&file, text).unwrap_or_else(|error| panic!("cannot write {}: {error}", file.display()));
+}
+
+/// Compares files both servers wrote, such as settings a mod rewrites at startup.
+pub fn compare_files(pair: &super::pair::Pair, files: &[&str]) -> Vec<String> {
+    files
+        .iter()
+        .filter_map(|file| {
+            let read = |dir: &Path| std::fs::read_to_string(dir.join(file)).unwrap_or_else(|_| "no file".to_owned());
+            let (fabric, ours) = (read(&pair.vanilla.dir), read(&pair.ours.dir));
+            (fabric != ours).then(|| format!("{file} differs\n  fabric:\n{fabric}\n  ours:\n{ours}"))
+        })
+        .collect()
 }
 
 pub fn marked(address: SocketAddr) -> bool {

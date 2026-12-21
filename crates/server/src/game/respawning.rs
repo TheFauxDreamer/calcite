@@ -80,17 +80,22 @@ impl Game {
             return;
         };
         player.finish_respawn(commands, &self.shared);
-        if keep_all {
-            self.trigger_credits_return(id);
-            return;
-        }
-        if let Some(config) = player.respawn_config()
+        if !keep_all
+            && let Some(config) = player.respawn_config()
             && let Some(level) = self.shared.world.level_index(&config.dimension)
             && is_anchor(self.shared.world.block_state(level, config.position))
         {
             let [x, y, z] = config.position.map(f64::from);
             let seed = self.shared.world.levels[destination.rebirth.level].random.next_long();
             send(commands, sound_packet(&ANCHOR_DEPLETE, [x, y, z], 1.0, 1.0, seed));
+        }
+        // The end of PlayerList.respawn, where Fabric's level-change event fires.
+        if old_level != destination.rebirth.level {
+            self.mods_changed_level(id);
+        }
+        if keep_all {
+            self.trigger_credits_return(id);
+            return;
         }
         if self.shared.world.data.hardcore {
             self.set_game_mode(id, SPECTATOR);

@@ -161,6 +161,7 @@ impl Game {
         for line in std::mem::take(&mut self.console_input) {
             let source = CommandSource::console(&self.shared.world);
             self.perform_prefixed_command(Rc::new(source), &line);
+            self.mods_ender_chests_changed();
         }
     }
 }

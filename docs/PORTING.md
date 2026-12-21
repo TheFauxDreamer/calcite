@@ -68,6 +68,12 @@ none.
 | `server.execute(...)` later, or a tick counter | `ctx.schedule(ticks, \|m, ctx\| ...)` |
 | `ServerPlayNetworking.send` | `ctx.send_payload(id, "mod:channel", &bytes)` |
 | `ServerPlayNetworking.registerGlobalReceiver` | `registrar.on_payload("mod:channel", \|m, ctx, payload\| ...)` |
+| `ServerPlayNetworking.registerReceiver` at `ServerPlayConnectionEvents.INIT` | `registrar.on_payload` too: it is announced the same way |
+| `ServerPlayNetworking.unregisterReceiver(handler, channel)` | `ctx.unregister_channel(player, "mod:channel")` |
+| `buf.writeNbt(tag)` / NBT in a payload or file | `calcite_mod_api::nbt`: `nbt::write_any(Some(&tag), &mut bytes)`; `Compound::into_java_order` for Java's key order |
+| `player.getEnderChestInventory().storeAsSlots(...)` | `ctx.ender_chest(player)`, a list of filled slots as vanilla saves them |
+| Mixin on `PlayerEnderChestContainer.setChanged` | `registrar.on_ender_chest_changed(\|m, ctx, player\| ...)` |
+| `ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL` | `registrar.on_player_change_level(\|m, ctx, player\| ...)` |
 | `Text.literal("x").formatted(Formatting.GOLD)` | `Text::literal("x").color(Color::Gold)` |
 | `LOGGER.info(...)` | `ctx.info(...)` / `ctx.warn(...)`, which mark the line with the mod id |
 | `LOGGER.info(...)` in `onInitialize`, as the original words it | `registrar.log(LogLevel::Info, line)`, printed as written while the server starts |
@@ -93,6 +99,9 @@ blocks and items are their identifiers such as `minecraft:oak_log[axis=y]`.
   `broadcast` your own text, or answer `on_send_chat_message` with `ChatDelivery::System`.
 - `run_command` called inside a command runs once that command finishes, as vanilla nests commands. `teleport` always
   runs at once.
+- `on_join` runs where Fabric's `ServerPlayConnectionEvents.JOIN` does, early in the join: after the login and
+  difficulty packets, before the abilities, so what it sends comes first. `minecraft:register` with the mods' channels
+  follows it, in the order a Java `HashSet` gives them.
 - A mod that panics logs the error and the server goes on. Its other callbacks keep running.
 - Custom payloads from client mods reach `on_payload` in play only, not during configuration. The server announces the
   mods' channels with `minecraft:register` when a player joins, which Fabric clients read to decide what they may send.
@@ -132,3 +141,4 @@ cargo test --release -p calcite-server --features mods --test mods
 | Reference: chunk claims | `mods/claims` | every cancellable interaction event |
 | [No Chat Reports](https://github.com/Aizistral-Studios/No-Chat-Reports) (server side) | `mods/no_chat_reports` | reads the original `config/NoChatReports/NCR-Common.json`; `demandOnClient` is not supported yet |
 | [Copper Rails](https://modrinth.com/mod/copper-rails) 1.1.0 | `mods/copper_rails` | needs a modpack build; reads the original `config/copper_rails.properties`; the `copper-rails` parity group matches the Fabric server packet for packet |
+| [ShulkerBoxTooltip](https://modrinth.com/mod/shulkerboxtooltip) 5.4.4 (server side) | `mods/shulker_box_tooltip` | reads and rewrites the original `config/shulkerboxtooltip.json5`; the `shulker-box-tooltip` parity groups match the Fabric server packet for packet, with each `enderChestSyncType` and with `clientIntegration` off |

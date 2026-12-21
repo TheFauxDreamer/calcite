@@ -109,6 +109,7 @@ impl Game {
             Work::Management(request) => self.run_management(request),
         }
         self.recompute_every_reshaped_path();
+        self.mods_ender_chests_changed();
         true
     }
 }

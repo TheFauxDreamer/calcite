@@ -70,14 +70,8 @@ impl PlayListener {
         self.movement.relocate(commands, transition.position, transition.rotation, transition.relatives);
     }
 
-    pub fn finish_dimension_change(
-        &mut self,
-        (old_level, transition): (usize, &Transition),
-        commands: &Outbox,
-        shared: &mut Shared,
-        board: &Scoreboard,
-        announcements: &mut Vec<Broadcast>,
-    ) {
+    /// `ServerPlayer.triggerDimensionChangeTriggers`: the advancements for changing dimension.
+    pub fn dimension_change_triggers(&mut self, old_level: usize, commands: &Outbox, shared: &mut Shared, board: &Scoreboard, announcements: &mut Vec<Broadcast>) {
         let from = shared.world.levels[old_level].name.clone();
         let to = shared.world.levels[self.level].name.clone();
         let travelled = self.entered_nether().filter(|_| from == NETHER && to == OVERWORLD);
@@ -90,6 +84,10 @@ impl PlayListener {
         if to != NETHER {
             self.set_entered_nether(None);
         }
+    }
+
+    /// The rest of a teleport into another dimension, after its triggers.
+    pub fn finish_dimension_change(&mut self, transition: &Transition, commands: &Outbox, shared: &mut Shared) {
         self.stop_using_item();
         send(commands, self.abilities.packet());
         send_level_info(commands, shared, self.level);

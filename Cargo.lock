@@ -491,6 +491,7 @@ dependencies = [
 name = "calcite-mod-api"
 version = "0.1.0"
 dependencies = [
+ "calcite-nbt",
  "serde",
  "serde_json",
 ]
@@ -528,6 +529,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "calcite-mod-shulker-box-tooltip"
+version = "0.1.0"
+dependencies = [
+ "calcite-mod-api",
+ "serde_json",
+]
+
+[[package]]
 name = "calcite-mod-welcome"
 version = "0.1.0"
 dependencies = [
@@ -544,6 +553,7 @@ dependencies = [
  "calcite-mod-copper-rails",
  "calcite-mod-homes",
  "calcite-mod-no-chat-reports",
+ "calcite-mod-shulker-box-tooltip",
  "calcite-mod-welcome",
 ]
 

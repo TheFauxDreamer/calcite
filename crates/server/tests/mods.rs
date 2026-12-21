@@ -449,10 +449,13 @@ fn reference_mods_work_on_a_real_server() {
     .unwrap();
     let mut server = Server::start(&dir, port);
 
+    // JOIN comes early in the join, as Fabric's does, so the welcome arrives before the rest of it, which settles.
     let mut alex = Player::join(server.address, "Alex");
     alex.until_chat("Welcome, Alex!");
+    alex.settle(Duration::from_millis(300));
     let mut steve = Player::join(server.address, "Steve");
     steve.until_chat("Welcome, Steve!");
+    steve.settle(Duration::from_millis(300));
     let tree = steve.packets.iter().rev().find(|packet| packet_id(packet) == Some(play_out::COMMANDS)).expect("Steve got the command tree").clone();
     for name in ["sethome", "home", "delhome", "claim", "trust"] {
         let mut literal = vec![u8::try_from(name.len()).unwrap()];
