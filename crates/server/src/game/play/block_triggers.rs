@@ -98,6 +98,12 @@ impl PlayListener {
         self.trigger(arena, |advancements, rewards| advancements.hide_and_seek(reward, &interaction, rewards));
     }
 
+    pub fn trigger_tame_glare(&mut self, entity: calcite_loot::EntityFacts, arena: &mut Arena) {
+        let level = &arena.shared.world.levels[self.level];
+        let tamed = Interaction { entity, origin: self.movement.body.position, level };
+        self.trigger(arena, |advancements, rewards| advancements.tame_glare(&tamed, rewards));
+    }
+
     pub fn trigger_tame_animal(&mut self, entity: calcite_loot::EntityFacts, arena: &mut Arena) {
         let level = &arena.shared.world.levels[self.level];
         let tamed = Interaction { entity, origin: self.movement.body.position, level };

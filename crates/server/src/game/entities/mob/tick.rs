@@ -98,6 +98,7 @@ pub fn tick(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[P
     super::friendsandfoes::crab::tick_start(entity, |pos| world.levels[level].block(pos), &mut effects);
     super::friendsandfoes::penguin::tick_start(entity, &mut effects);
     super::friendsandfoes::rascal::tick_start(entity, &mut effects);
+    super::friendsandfoes::glare::tick_start(entity, &mut effects);
     super::happy_ghast::follow_entity_age(entity);
     let above = super::happy_ghast::is_happy_ghast(entity) && super::happy_ghast_life::player_above(entity, store, players);
     super::happy_ghast_life::passengers_changed(entity, above, &mut effects);
@@ -556,7 +557,7 @@ fn act_step(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[P
                 && !super::aquatic::travel(entity, (store, players), &place, &physique, (input, speed))
                 && !super::fauna::turtle_travel(entity, (store, players), &place, &physique, (input, speed))
                 && !super::frog::travel(entity, &place, &physique, (input, speed))
-                && !super::friendsandfoes::penguin::travel(entity, &place, &physique, (input, speed))
+                && !super::friendsandfoes::travel(entity, &place, &physique, (input, speed))
                 && !super::guardian::travel(entity, (store, players), &place, &physique, input)
                 && !super::nether::travel(entity, &place, &physique, input)
                 && !super::hostile::travel(entity, &place, &physique, input)
@@ -631,6 +632,10 @@ fn act_step(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[P
         effects.extend(super::friendsandfoes::moobloom::ai_step(entity, baby, |pos| here.block(pos)));
     }
     super::friendsandfoes::crab::ai_step(entity, |pos| world.levels[level].block(pos));
+    let eye = [entity.body.position[0], entity.body.position[1] + f64::from(entity.size().eye_height), entity.body.position[2]];
+    let in_wall = super::friendsandfoes::glare::is_glare(entity) && crate::physics::in_wall(world, level, eye, entity.size().width);
+    super::friendsandfoes::glare::ai_step(entity, in_wall);
+    super::friendsandfoes::glare::tick_end(entity);
     let MobState { living, kind, .. } = mob_mut(&mut entity.behavior);
     if let MobKind::Rabbit(rabbit) = kind
         && rabbit.hops.count_jump()

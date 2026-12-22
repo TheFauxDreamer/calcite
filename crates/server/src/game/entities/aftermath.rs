@@ -183,6 +183,13 @@ impl Game {
                 }
                 Effect::Tamed(owner) => self.trigger_tame_animal(level, id, owner),
                 Effect::RascalReward(player, target) => self.rascal_reward(level, id, player, target),
+                Effect::FnfCriterion(player, criterion) => self.trigger_fnf_criterion(level, id, player, &criterion),
+                Effect::GlowMonsters(center, range, ticks) => self.glow_monsters(level, center, range, ticks),
+                Effect::FnfStopMovement => self.think_now(level, id, mob::friendsandfoes::stop_movement),
+                Effect::GlareAte(item) => self.discard_entity(level, item),
+                Effect::GlareDropped(rest, at) => self.glare_dropped(level, rest, at),
+                Effect::ItemParticles(stack, at, spread, speed) => self.send_item_particles(level, stack.item, at, spread, speed),
+                Effect::BlockParticles(state, at, spread, speed) => self.send_fnf_block_particles(level, state, at, spread, speed),
                 Effect::ShearedEquipment(player, stack) => self.trigger_sheared_equipment(level, id, player, &stack),
                 Effect::PlayerAttack(player, amount) => {
                     self.hurt_by_player_attack(level, id, player, amount);

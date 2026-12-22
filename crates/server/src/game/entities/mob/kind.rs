@@ -20,6 +20,7 @@ impl MobKind {
         match self {
             MobKind::Fauna(fauna) => fauna.pet(),
             MobKind::Nautilus(nautilus) => Some(&nautilus.pet),
+            MobKind::Fnf(fnf) => fnf.pet(),
             _ => None,
         }
     }

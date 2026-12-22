@@ -64,6 +64,8 @@ fn jump_in_liquid(entity: &mut Entity, fluids: &[FluidType]) {
     }
     entity.body.delta[Y] += if super::fauna::is_bee(entity) {
         BEE_LIQUID_JUMP
+    } else if super::friendsandfoes::glare::is_glare(entity) {
+        super::friendsandfoes::glare::LIQUID_RISE
     } else if mob_mut(&mut entity.behavior).navigation.path.can_float() {
         f64::from(LIQUID_JUMP)
     } else {

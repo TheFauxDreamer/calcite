@@ -52,7 +52,7 @@ pub use life::{actually_hurt, armor_absorbs, died, hurt_server};
 pub use temper::{AngerHost, Temperament, anger_unsettled, forget_and_refresh, forgive_dead_player, settle_loaded_anger, update_anger, update_persistent_anger};
 pub use view::{AngerCtx, PetCtx, alert_allowed, angry_at, may_mate, owned_by};
 pub use cat::{is_cat, sitting_cat};
-pub use pet::{Pet, adopt, is_tame, owner as pet_owner, set_owner as set_pet_owner, set_tame_flag, taming_event};
+pub use pet::{Pet, adopt, in_sitting_pose, is_tame, owner as pet_owner, set_in_sitting_pose, set_owner as set_pet_owner, set_tame_flag, taming_event};
 pub use polar_bear::WATER_SLOW_DOWN as POLAR_BEAR_WATER_SLOW_DOWN;
 pub use anger::{Anger, is_angry};
 pub use panda::PandaMind;

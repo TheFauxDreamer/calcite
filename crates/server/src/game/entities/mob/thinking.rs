@@ -193,7 +193,8 @@ pub fn think_with(
             (Some(&mut armadillo.animal), None, None)
         }
         MobKind::Fnf(kind) => {
-            let (animal, parts) = kind.split();
+            let (animal, mut parts) = kind.split();
+            pet = parts.pet.take().map(|tamable| super::fauna::PetCtx { pet: tamable, owner, leashed });
             fnf = parts;
             (animal, None, None)
         }

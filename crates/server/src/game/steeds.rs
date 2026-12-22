@@ -40,6 +40,7 @@ impl Game {
             let mut arena = Arena { commands: &peer.commands, shared: &self.shared, scores: &mut scores };
             match criterion {
                 mob::FnfCriterion::HideAndSeek(reward) => player.trigger_hide_and_seek(reward, entity, &mut arena),
+                mob::FnfCriterion::TameGlare => player.trigger_tame_glare(entity, &mut arena),
             }
         }
         self.flush_signals(origin);

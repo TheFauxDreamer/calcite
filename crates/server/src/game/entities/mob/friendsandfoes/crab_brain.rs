@@ -150,9 +150,28 @@ fn wave() -> ActivityData<MobBehavior> {
 pub fn make_brain(packed: Vec<PackedMemory>, random: &mut LegacyRandom) -> Thinker {
     let sensors: Vec<Box<BoxedSensor>> = vec![Box::new(NearestLivingEntitySensor), Box::new(PlayerSensor), Box::new(AdultSensor), Box::new(TemptingSensor)];
     let activities = vec![core(), idle(), lay_egg(), dance(), wave()];
-    let (brain, mind) = Brain::build::<MobCtx<'_>>(sensors, activities, packed, random);
+    let (brain, mind) = Brain::build_remembering::<MobCtx<'_>>(&REMEMBERED, sensors, activities, packed, random);
     Thinker { mind, brain }
 }
+
+/// `CrabBrain.MEMORY_MODULES`, registered whether or not a task or sensor names them, as Java's brain does.
+const REMEMBERED: [MemoryKind; 15] = [
+    MemoryKind::TemptingPlayer,
+    MemoryKind::TemptationCooldownTicks,
+    MemoryKind::VisibleMobs,
+    MemoryKind::Path,
+    MemoryKind::LookTarget,
+    MemoryKind::WalkTarget,
+    MemoryKind::BreedTarget,
+    MemoryKind::IsPanicking,
+    MemoryKind::CantReachWalkTargetSince,
+    MemoryKind::NearestVisiblePlayer,
+    MemoryKind::NearestVisibleWantedItem,
+    MemoryKind::CrabHasEgg,
+    MemoryKind::CrabIsDancing,
+    MemoryKind::CrabBurrowPos,
+    MemoryKind::CrabWaveCooldown,
+];
 
 /// `CrabBrain.updateMemories` and `updateActivities`, after the brain has ticked.
 pub fn after_brain(mob: &mut MobCtx<'_>) {

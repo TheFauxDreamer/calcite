@@ -235,3 +235,40 @@ glare and the zombie horse trap.
 The harness hides the moves of a mob still running or turning when a step ends (the rascal, the dancing crab), and
 reads its place from its data instead: each server's tracker keeps counting its 3-tick update phase through the frozen
 time between steps, so the two send such moves a tick or two apart.
+
+**Glare (done 2026-12-22).** The `friendsandfoes-glares` group matches the Fabric server:
+
+- **Taming.** Glow berries tame a wild glare one time in three, with heart or smoke particles. Taming fires
+  `friendsandfoes:tame_glare` before the hearts, and the advancement is won. A tamed glare has 30 health. Its owner sits
+  it down and stands it up with an empty hand, and a blow stands it up too.
+- **Picking up berries.** A glare picks up glow berries within a block when its pickup has cooled down and its mouth is
+  empty. It eats one (healing twice the food's nutrition, with 7 item particles) and drops the rest.
+- **Shaking vines.** A glare finds a cave vine with berries within 16 blocks, and 8 up or down, flies to it, and rustles
+  it until, after five seconds, the berries may fall. This takes the `minecraft:harvest/cave_vine` loot table.
+- **Avoiding.** A wild glare keeps away from the nearest monster it sees, for 5 to 10 seconds.
+- **Dark spots.** A tamed adult out of the sun, or out at night, picks a dark spot within 16 blocks (block light 0, room
+  for it, and something to stand on), flies there, and sulks for 10 seconds. While it sulks, every monster within 24
+  blocks glows for 10 seconds.
+- **Breeding.** Two tamed glares in love breed a young that their owner owns. The young is tamed and draws nothing from
+  its parents. The parent's own cooldowns are drawn again.
+- **Flying.** F&F's flying navigation keeps out of fire, water, lava, cocoa and fences. It does not move while the glare
+  sits or sulks. Its own travel uses no gravity, and it never checks a fall, so its fall distance grows but is never
+  reset. Its stroll keeps its last path and flies it again for up to 20 strolls.
+
+Five things the group found:
+
+- **Registered memories.** Java's brain finds a memory it never registered neither present nor absent. F&F registers its
+  `MEMORY_MODULES` up front, and the glare's activities ask after `glare_is_idle`, which no task or sensor names. Calcite
+  only registered what a task or sensor named, so the glare never left its idle activity. All four F&F brains now
+  register F&F's whole list (`Brain::build_remembering`).
+- **Shared paths.** The stroll caches the very `Path` object the navigation follows, so the path keeps advancing after
+  it is cached. The copy here is brought up to date after every navigation tick.
+- **Computed loot flag.** F&F's `canPickUpLoot()` is worked out (no cooldown, empty mouth), and the save writes that,
+  whatever `CanPickUpLoot` the glare was loaded with.
+- **Box size.** A glare keeps its type's unscaled 0.875 by 1.1875 box until its baby flag changes, because 26.4
+  recomputes dimensions only on a refresh.
+- **Movement speed.** A glare's first tick instantiates its movement speed (`removeFrost`), and vanilla's tracker sends
+  attribute-only changes on its own 3-tick beat. The scene sorts a step's attribute updates to its end
+  (`attributes_last`).
+
+The harness also learned that `data merge` merges NBT deeply: `Brain:{memories:{}}` clears nothing.

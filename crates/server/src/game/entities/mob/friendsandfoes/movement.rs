@@ -18,9 +18,13 @@ impl MobCtx<'_> {
         }
         let position = self.me.body.position;
         let navigating = self.fnf_navigating();
+        let move_rests = self.fnf.glare.is_some() && self.pet.as_ref().is_some_and(|pet| pet.pet.ordered_to_sit);
         let (body, controls) = self.parts();
         controls.movement.set_wanted_position(position, 0.0);
-        controls.movement.tick(body, &mut controls.jump, navigating);
+        // `GlareMoveControl` rests while the glare sits.
+        if !move_rests {
+            controls.movement.tick(body, &mut controls.jump, navigating);
+        }
         controls.look.set_look_at(body, [0.0; 3]);
         self.tick_fnf_look(look_rests);
         self.navigation.path.set_speed_modifier(0.0);
@@ -47,5 +51,35 @@ impl MobCtx<'_> {
         if let Some(animal) = self.animal.as_deref_mut() {
             animal.in_love = ticks;
         }
+    }
+
+    /// `getNavigation().createPath(pos, accuracy)`.
+    pub(super) fn create_path_to_block(&mut self, target: [i32; 3], accuracy: i32) -> Option<calcite_pathfinding::Path> {
+        self.navigate(|path, view, cache, walker| path.create_path_to(view, Some(cache), walker, target, accuracy))
+    }
+
+    /// `getNavigation().moveTo(path, speed)`.
+    pub(super) fn move_along(&mut self, path: Option<calcite_pathfinding::Path>, speed: f64) -> bool {
+        self.navigate(|navigation, view, _, walker| navigation.move_to(view, walker, path, speed))
+    }
+
+    /// `level().noCollision(mob, getBoundingBox().move(shift))`.
+    pub(super) fn no_collision_moved(&self, shift: [f64; 3]) -> bool {
+        let [x, y, z] = self.me.body.position;
+        let size = self.me.size;
+        let area = crate::physics::Aabb::of_body([x + shift[0], y + shift[1], z + shift[2]], size.width, size.height);
+        crate::physics::no_collision(self.me.world, self.me.level, area, crate::physics::Fluids::Pass)
+            && crate::game::entity_collisions::no_hard_collision(self.store, &area, None)
+    }
+
+    /// Whether the mob's navigation rests this tick: a dancing crab's (`CrabWallClimbNavigation`), or a glare's that sits
+    /// or sulks (`GlareFlyingPathNavigation`).
+    pub(in super::super) fn fnf_navigation_rests(&self) -> bool {
+        (self.fnf.crab.is_some() && super::crab::dancing(self.data)) || (self.fnf.glare.is_some() && self.glare_resting())
+    }
+
+    /// The `mobGriefing` game rule.
+    pub(super) fn mob_griefing(&self) -> bool {
+        self.me.world.rules.boolean(calcite_data::game_rule_ids::MOB_GRIEFING)
     }
 }

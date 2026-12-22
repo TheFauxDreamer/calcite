@@ -98,9 +98,23 @@ fn avoid() -> ActivityData<MobBehavior> {
 pub fn make_brain(packed: Vec<PackedMemory>, random: &mut LegacyRandom) -> Thinker {
     let sensors: Vec<Box<BoxedSensor>> = vec![Box::new(NearestLivingEntitySensor), Box::new(PlayerSensor)];
     let activities = vec![core(), idle(), wait(), avoid()];
-    let (brain, mind) = Brain::build::<MobCtx<'_>>(sensors, activities, packed, random);
+    let (brain, mind) = Brain::build_remembering::<MobCtx<'_>>(&REMEMBERED, sensors, activities, packed, random);
     Thinker { mind, brain }
 }
+
+/// `RascalBrain.MEMORY_MODULES`, registered whether or not a task or sensor names them, as Java's brain does.
+const REMEMBERED: [MemoryKind; 10] = [
+    MemoryKind::VisibleMobs,
+    MemoryKind::Path,
+    MemoryKind::LookTarget,
+    MemoryKind::WalkTarget,
+    MemoryKind::AvoidTarget,
+    MemoryKind::InteractionTarget,
+    MemoryKind::NearestVisibleTargetablePlayer,
+    MemoryKind::NearestPlayers,
+    MemoryKind::CantReachWalkTargetSince,
+    MemoryKind::RascalNodCooldown,
+];
 
 /// `RascalBrain.updateActivities`, after the brain has ticked; and whether it hides now, as its sounds ask.
 pub fn after_brain(mob: &mut MobCtx<'_>) {

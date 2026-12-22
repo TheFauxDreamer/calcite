@@ -187,7 +187,7 @@ impl MobState {
         match &mut self.kind {
             MobKind::Mooshroom(mooshroom) => mooshroom.load(tag, data),
             MobKind::Moobloom(moobloom) => moobloom.load(tag, data),
-            MobKind::Fnf(fnf) => fnf.load(tag, data, position),
+            MobKind::Fnf(fnf) => fnf.load(tag, data, position, &mut self.living),
             MobKind::Sheep(_) => super::sheep::load(tag, data),
             MobKind::Chicken(chicken) => chicken.load(tag),
             MobKind::Rabbit(rabbit) => rabbit.load(tag, data),

@@ -143,6 +143,15 @@ impl PlayerAdvancements {
         self.award_all(matched, rewards);
     }
 
+    /// Friends & Foes' `TAME_GLARE`, which a glare fires instead of vanilla's `tame_animal`.
+    pub fn tame_glare(&mut self, tamed: &Interaction, rewards: &mut Rewards) {
+        let place = (&tamed.entity, tamed.origin, tamed.level);
+        let matched = self.registered_matching(&self.set.listeners.tame_glare, rewards, |trigger| {
+            matches!(trigger, Trigger::TameGlare(entity) if entity_conditions_hold(entity, place))
+        });
+        self.award_all(matched, rewards);
+    }
+
     /// Friends & Foes' `COMPLETE_HIDE_AND_SEEK_GAME`, for each reward a rascal throws.
     pub fn hide_and_seek(&mut self, reward: &calcite_items::ItemStack, rascal: &Interaction, rewards: &mut Rewards) {
         let place = (&rascal.entity, rascal.origin, rascal.level);

@@ -157,9 +157,28 @@ pub fn make_brain(packed: Vec<PackedMemory>, random: &mut LegacyRandom) -> Think
         Box::new(TemptingSensor),
     ];
     let activities = vec![core(), idle(), lay_egg(), avoid()];
-    let (brain, mind) = Brain::build::<MobCtx<'_>>(sensors, activities, packed, random);
+    let (brain, mind) = Brain::build_remembering::<MobCtx<'_>>(&REMEMBERED, sensors, activities, packed, random);
     Thinker { mind, brain }
 }
+
+/// `PenguinBrain.MEMORY_MODULES`, registered whether or not a task or sensor names them, as Java's brain does.
+const REMEMBERED: [MemoryKind; 15] = [
+    MemoryKind::TemptingPlayer,
+    MemoryKind::TemptationCooldownTicks,
+    MemoryKind::VisibleMobs,
+    MemoryKind::Path,
+    MemoryKind::LookTarget,
+    MemoryKind::WalkTarget,
+    MemoryKind::BreedTarget,
+    MemoryKind::IsPanicking,
+    MemoryKind::CantReachWalkTargetSince,
+    MemoryKind::NearestVisiblePlayer,
+    MemoryKind::NearestVisibleWantedItem,
+    MemoryKind::AvoidTarget,
+    MemoryKind::PenguinHasEgg,
+    MemoryKind::PenguinEggPos,
+    MemoryKind::PenguinWingFlapCooldown,
+];
 
 /// `PenguinBrain.updateMemories` and `updateActivities`, after the brain has ticked. Its move control rests while it
 /// flaps its wings (`PenguinSmoothSwimmingMoveControl`), which the brain has just decided.

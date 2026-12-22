@@ -24,6 +24,21 @@ pub enum Effect {
     MoobloomToCow,
     /// A Friends & Foes rascal's reward for the player it names, thrown toward the place given.
     RascalReward(u128, [f64; 3]),
+    /// A Friends & Foes criterion the mob fires for a player.
+    FnfCriterion(u128, Box<mob::FnfCriterion>),
+    /// `GlareBeGrumpyAtDarkSpotTask.applyGlowToHostileEntities`: every `Monster` within the range of the block glows
+    /// for the ticks given.
+    GlowMonsters([i32; 3], f64, i32),
+    /// `MovementUtil.stopMovement`, from outside the mob's tick.
+    FnfStopMovement,
+    /// A Friends & Foes glare ate the glow berry left in the item entity, which goes without a pickup.
+    GlareAte(i32),
+    /// What a Friends & Foes glare left of a stack it ate from, dropped anew at the place, at once collectable.
+    GlareDropped(calcite_items::ItemStack, [f64; 3]),
+    /// `ServerLevel.sendParticles` of an item's particles: one, at the place, with the spread and speed given.
+    ItemParticles(Box<calcite_items::ItemStack>, [f64; 3], [f32; 3], f32),
+    /// `ServerLevel.sendParticles` of a block's particles: one, at the place, with the spread and speed given.
+    BlockParticles(calcite_data::BlockState, [f64; 3], [f32; 3], f32),
     /// An item dropped as `spawnAtLocation` drops it, if mobs drop loot.
     DropWhenMobDrops(calcite_items::ItemStack, [f64; 3]),
     CompostAtJobSite,

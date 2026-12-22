@@ -11,6 +11,8 @@ pub mod crab;
 pub mod crab_brain;
 pub mod eggs;
 pub mod fnf;
+pub mod glare;
+pub mod glare_brain;
 pub mod moobloom;
 mod movement;
 pub mod penguin;
@@ -21,6 +23,11 @@ pub mod rascal_brain;
 /// Whether the entity is one of the mod's mobs behind `MobKind::Fnf`.
 pub fn is_fnf(entity: &Entity) -> bool {
     matches!(&entity.behavior, Behavior::Mob(mob) if matches!(mob.kind, super::MobKind::Fnf(_)))
+}
+
+/// `travel` of a mob of the mod that overrides it.
+pub fn travel(entity: &mut Entity, place: &crate::game::play::body::Place, physique: &crate::game::play::body::Physique, motion: ([f32; 3], f32)) -> bool {
+    penguin::travel(entity, place, physique, motion) || glare::travel(entity, place, physique, motion)
 }
 
 /// `playStepSound`, which each of them plays its own way.
@@ -45,8 +52,33 @@ pub fn egg_value(kind: usize) -> Option<(u8, EntityValue)> {
     }
 }
 
+/// `canMate`, where a mob of the mod asks more: a glare mates only tamed, with a tamed glare that stands.
+pub fn may_mate(ctx: &super::view::MobCtx<'_>, partner: i32) -> bool {
+    if ctx.fnf.glare.is_none() {
+        return true;
+    }
+    let Some(other) = ctx.store.get(partner) else {
+        return false;
+    };
+    ctx.fnf_tame() && super::fauna::is_tame(&other.data) && !super::fauna::in_sitting_pose(&other.data)
+}
+
+/// What a mob of the mod does as it breeds, before vanilla's part: a glare's `getBreedOffspring` resets its own
+/// cooldowns, drawn from its random.
+pub fn before_breeding(ctx: &mut super::view::MobCtx<'_>) {
+    if ctx.fnf.glare.is_some() {
+        glare_brain::reset_cooldowns(ctx);
+    }
+}
+
+/// `MovementUtil.stopMovement`, for a mob whose turn is not now.
+pub fn stop_movement(mob: &mut super::view::MobCtx<'_>) {
+    mob.fnf_stop_movement(false);
+}
+
 /// `hurtServer` of a mob of the mod that overrides it: whether it was hurt, where it decides that itself.
 pub fn hurt(entity: &mut Entity, source: &crate::game::play::DamageSource, effects: &mut Vec<crate::game::entities::tick::Effect>) -> Option<bool> {
+    glare::hurt_prelude(entity);
     rascal::hurt(entity, source, effects)
 }
 
@@ -64,6 +96,8 @@ pub fn override_speed(entity: &mut Entity) {
 pub enum FnfCriterion {
     /// `COMPLETE_HIDE_AND_SEEK_GAME`, with the reward thrown.
     HideAndSeek(calcite_items::ItemStack),
+    /// `TAME_GLARE`.
+    TameGlare,
 }
 
 /// What a Friends & Foes mob keeps beyond its animal, lent to its brain.
@@ -71,4 +105,6 @@ pub enum FnfCriterion {
 pub struct FnfParts<'a> {
     pub crab: Option<&'a mut crab::CrabState>,
     pub rascal: Option<&'a mut rascal::RascalState>,
+    pub glare: Option<&'a mut glare::GlareState>,
+    pub pet: Option<&'a mut super::fauna::Pet>,
 }

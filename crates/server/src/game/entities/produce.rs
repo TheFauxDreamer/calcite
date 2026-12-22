@@ -227,6 +227,57 @@ impl Game {
         }
     }
 
+    /// `GlareBeGrumpyAtDarkSpotTask.applyGlowToHostileEntities`: every `Monster` within the block's box, grown by the
+    /// range, glows.
+    pub(super) fn glow_monsters(&mut self, level: usize, center: [i32; 3], range: f64, ticks: i32) {
+        let area = crate::physics::Aabb::of_block(center).inflate([range; 3]);
+        let monsters: Vec<i32> = self.entities[level]
+            .search(&area)
+            .into_iter()
+            .filter(|id| self.entities[level].get(*id).is_some_and(|entity| calcite_data::entity_is(entity.kind, "Monster")))
+            .collect();
+        for monster in monsters {
+            let glowing = crate::game::play::EffectInstance::new(calcite_data::effect_ids::GLOWING, ticks, 0, false, true);
+            self.afflict(level, monster, monster, glowing);
+        }
+    }
+
+    /// `GlareEntity.dropItem`: what it left of a stack drops anew where it is, at once collectable.
+    pub(super) fn glare_dropped(&mut self, level: usize, rest: ItemStack, at: [f64; 3]) {
+        if let Some(dropped) = crate::game::block_drops::item_entity(&self.shared, at, None, rest, 0) {
+            self.spawn_entity(level, dropped);
+        }
+    }
+
+    /// `ServerLevel.sendParticles` of one item particle, to the players near it.
+    pub(super) fn send_item_particles(&self, level: usize, item: u32, at: [f64; 3], spread: [f32; 3], speed: f32) {
+        let mut particle = Vec::new();
+        calcite_items::write_item_particle(item, &mut particle);
+        let packet = calcite_protocol::play::level_particles(&calcite_protocol::play::Particles {
+            particle: &particle,
+            override_limiter: false,
+            position: at,
+            spread,
+            speed,
+            count: 1,
+            always_show: false,
+        });
+        self.send_nearby_packet(level, at, packet);
+    }
+
+    /// `ServerLevel.sendParticles` of one block particle, to the players near it.
+    pub(super) fn send_fnf_block_particles(&self, level: usize, state: calcite_data::BlockState, at: [f64; 3], spread: [f32; 3], speed: f32) {
+        let packet = calcite_protocol::play::block_particles(&calcite_protocol::play::BlockParticles {
+            particle: calcite_data::particle_id("minecraft:block"),
+            state: i32::from(state.id()),
+            position: at,
+            spread,
+            speed,
+            count: 1,
+        });
+        self.send_nearby_packet(level, at, packet);
+    }
+
     pub(super) fn barter(&mut self, level: usize, id: i32, target: [f64; 3]) {
         let empty = ItemStack::new(0, 0, Patch::default());
         let Some((_, gifts)) = self.roll_produce(level, id, mob::nether::BARTERING_TABLE, &empty) else {

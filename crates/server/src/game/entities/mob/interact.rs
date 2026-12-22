@@ -177,6 +177,9 @@ pub fn interact(entity: &mut Entity, player: &Interactor) -> Interacted {
         }
         return fed;
     }
+    if let Some(sat) = super::friendsandfoes::glare::sit_toggle(entity, player) {
+        return sat;
+    }
     let equipped = equip_on_target(entity, player.held);
     if equipped.swing.is_some() { equipped } else { fed }
 }
@@ -216,7 +219,8 @@ fn family_interact(entity: &mut Entity, player: &Interactor) -> Option<Interacte
             .or_else(|| super::aquatic::bucket_pickup(entity, player))
             .or_else(|| super::aquatic::dolphin_interact(entity, player)),
         MobKind::Zombie(_) => super::zombie_villager::interact(entity, player),
-        MobKind::Fnf(_) | MobKind::Chicken(_) | MobKind::Rabbit(_) | MobKind::Frog(_) | MobKind::Sniffer(_) | MobKind::Guardian(_) | MobKind::Bat(_) | MobKind::Villager(_) | MobKind::Trader(_) | MobKind::ArmorStand(_) | MobKind::Mannequin(_) => None,
+        MobKind::Fnf(_) => super::friendsandfoes::glare::interact(entity, player),
+        MobKind::Chicken(_) | MobKind::Rabbit(_) | MobKind::Frog(_) | MobKind::Sniffer(_) | MobKind::Guardian(_) | MobKind::Bat(_) | MobKind::Villager(_) | MobKind::Trader(_) | MobKind::ArmorStand(_) | MobKind::Mannequin(_) => None,
         MobKind::Cow(_) => cow::milk(mob.baby(), player),
         MobKind::Mooshroom(_) => {
             let baby = mob.baby();

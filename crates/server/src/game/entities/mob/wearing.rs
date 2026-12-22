@@ -330,12 +330,16 @@ pub(super) fn loot_rule(kind: &MobKind) -> fn(&ItemStack) -> bool {
 pub fn can_pick_up_loot(mob: &MobState) -> bool {
     match mob.kind {
         MobKind::Allay(_) => super::allay::can_pick_up_loot(mob),
+        MobKind::Fnf(ref fnf) if fnf.is_glare() => super::friendsandfoes::glare::can_pick_up_loot(mob),
         _ if super::hostile::is_sulfur(mob) => mob.equipment.get(EquipmentSlot::Body).is_none(),
         _ => mob.can_pick_up_loot,
     }
 }
 
 pub fn pick_up_loot(entity: &mut Entity, store: &Entities, (world, level): (&World, usize), effects: &mut Vec<Effect>) {
+    if super::friendsandfoes::glare::is_glare(entity) {
+        return super::friendsandfoes::glare::pick_up(entity, store, world.rules.boolean(MOB_GRIEFING), effects);
+    }
     let mob = super::state(entity).expect("only mobs pick up loot");
     if !can_pick_up_loot(mob) || !alive(entity) || mob.combat.dead || !world.rules.boolean(MOB_GRIEFING) {
         return;

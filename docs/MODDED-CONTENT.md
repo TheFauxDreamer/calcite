@@ -448,3 +448,13 @@ What porting F&F's mobs taught (milestone 3):
 - **Tracker phase between steps.** A server's entity tracker keeps counting its update interval while the game is
   frozen, so a mob still moving when a stepped run ends is sent a tick or two apart by two servers. Hide its moves for
   that stretch and compare its place from data.
+- **Registered memories.** Java's `Brain.checkMemory` finds an unregistered memory neither present nor absent, and a
+  mod registers its brain's `MEMORY_MODULES` up front. Calcite registers what tasks and sensors name, so a mod's brain
+  passes its list to `Brain::build_remembering`. Otherwise an activity that asks after a memory nothing names never
+  starts (F&F's `glare_is_idle`).
+- **Shared Java objects.** A mod that keeps the object the navigation follows (F&F's glare caches its `Path`) sees it
+  move on with the navigation. A Rust copy has to be brought up to date where Java's object would change.
+- **Overridden getters that are saved.** A mod that works out `canPickUpLoot()` (F&F's glare) saves the result, not the
+  field it loaded.
+- **Empty `checkFallDamage`.** A flying mod mob that overrides it with nothing never resets its fall distance on
+  landing (`Physique::ignoring_falls`).

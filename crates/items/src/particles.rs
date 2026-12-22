@@ -233,3 +233,11 @@ fn full_state(tag: &Tag) -> DataResult<'_, BlockState> {
         })
     })
 }
+
+/// `new ItemParticleOption(ParticleTypes.ITEM, item)`, written as a particle packet carries it: the item alone, one of
+/// it, with its default components.
+pub fn write_item_particle(item: u32, out: &mut Vec<u8>) {
+    let particle = registries::id_of(PARTICLE_TYPES, "minecraft:item").expect("vanilla has item particles") as u32;
+    let stack = crate::ItemStack::new(item, 1, crate::Patch::default());
+    write_particle(particle, &Value::Record(vec![stack.to_value()]), out);
+}

@@ -366,10 +366,14 @@ impl<'a> MobView for MobCtx<'a> {
             return;
         }
         // Friends & Foes' `CrabWallClimbNavigation`: a dancing crab's navigation rests.
-        if self.fnf.crab.is_some() && super::friendsandfoes::crab::dancing(self.data) {
+        if self.fnf_navigation_rests() {
             return;
         }
         self.navigate_own(|path, view, cache, walker| path.tick(view, Some(cache), walker));
+        // F&F's glare caches the very path its navigation follows, which goes on here before its brain looks again.
+        if self.fnf.glare.is_some() {
+            self.sync_cached_path();
+        }
     }
 
     fn custom_server_ai_step(&mut self) {
@@ -664,7 +668,7 @@ impl AnimalView for MobCtx<'_> {
         if let Some(mates) = super::equine::can_mate(self, partner) {
             return mates;
         }
-        if !super::fauna::may_mate(self, partner) || !super::sniffer_view::may_mate(self, partner) {
+        if !super::fauna::may_mate(self, partner) || !super::sniffer_view::may_mate(self, partner) || !super::friendsandfoes::may_mate(self, partner) {
             return false;
         }
         partner != self.id
@@ -674,6 +678,7 @@ impl AnimalView for MobCtx<'_> {
     }
 
     fn breed(&mut self, partner: i32) {
+        super::friendsandfoes::before_breeding(self);
         if self.turtle.is_some() {
             return self.breed_turtle(partner);
         }

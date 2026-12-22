@@ -25,6 +25,11 @@
 //! each time and then throwing the player its reward in a bundle, which wins F&F's hide and seek advancement; and three
 //! blows from a player, after which it vanishes.
 //!
+//! `friendsandfoes-glares`: the glare. Its cooldowns as spawned; tamed with glow berries, which wins F&F's taming
+//! advancement, and told to sit; eating glow berries it finds dropped; shaking berries off a cave vine; keeping away from a
+//! monster; sulking at a dark spot under a roof, which makes a monster glow; and two tamed glares breeding, whose young is
+//! theirs too.
+//!
 //! `friendsandfoes-structures`: the structures' pieces placed with `/place jigsaw` on the flat world, so every block,
 //! processor and entity is compared. Pools that hold one of F&F's own mobs (moobloom, wildfire, iceologer, illusioner)
 //! are left out until those mobs are ported: a mob that isn't there also skips the level random's draws for it.
@@ -53,6 +58,7 @@ pub const MOOBLOOMS_GROUP: &str = "friendsandfoes-mooblooms";
 pub const CRABS_GROUP: &str = "friendsandfoes-crabs";
 pub const PENGUINS_GROUP: &str = "friendsandfoes-penguins";
 pub const RASCALS_GROUP: &str = "friendsandfoes-rascals";
+pub const GLARES_GROUP: &str = "friendsandfoes-glares";
 
 const FIELD: &[&str] = &[
     "gamerule random_tick_speed 0",
@@ -691,4 +697,109 @@ fn rascals(session: &mut Session) {
         step_ticks_at_once(session, 10);
     }
     run(session, &["execute if entity @e[tag=punched]"]);
+}
+
+const GLARE_FIELD: &[&str] = &[
+    "gamerule random_tick_speed 0",
+    "tp @s 0.5 -60 0.5 0 0",
+    "gamemode survival",
+    "clear @s",
+    "give @s minecraft:glow_berries 16",
+    "tick freeze",
+];
+/// The test player's UUID, Operator's, for the glares it already owns.
+const OPERATOR_UUID: &str = "[I;-982590778,288635462,-1486187044,-1744291595]";
+/// Cooldowns long enough that a glare does nothing of its own but what a scene asks.
+const GLARE_QUIET: &str = r#""friendsandfoes:glare_dark_spot_locating_cooldown":{value:6000},"friendsandfoes:glare_locating_glow_berries_cooldown":{value:6000}"#;
+const SPAWNED_GLARE: &[&str] = &["summon friendsandfoes:glare 12.5 -59 12.5", "execute as @e[type=friendsandfoes:glare] run data merge entity @s {NoAI:1b,Tags:[\"spawned\"]}"];
+const DESCRIBED_GLARE: &[&str] = &["data get entity @e[tag=spawned,limit=1] Brain", "data get entity @e[tag=spawned,limit=1] Health"];
+const BERRIES: i16 = 0;
+const EMPTY_GLARE_HAND: i16 = 1;
+const GLARE_SETTLE: Duration = Duration::from_millis(1500);
+const TAMED: &[&str] = &["data get entity @e[tag=wild,limit=1] Owner", "data get entity @e[tag=wild,limit=1] Health", "data get entity @e[tag=wild,limit=1] Sitting"];
+const SAT: &[&str] = &["data get entity @e[tag=wild,limit=1] Sitting"];
+const PICKUP_TICKS: u64 = 20;
+const PICKED: &[&str] = &[
+    "execute if entity @e[type=minecraft:item,nbt={Item:{id:\"minecraft:glow_berries\",count:2}}]",
+    "data get entity @e[tag=picker,limit=1] Health",
+    "data merge entity @e[tag=picker,limit=1] {NoAI:1b}",
+    // What it left would draw the next glare.
+    "kill @e[type=minecraft:item]",
+];
+const CAVE_VINE: &[&str] = &["setblock 10 -57 -4 minecraft:stone", "setblock 10 -58 -4 minecraft:cave_vines[berries=true]"];
+const SHAKE_TICKS: u64 = 200;
+const SHAKE_STEPS: usize = 2;
+const SHOOK: &[&str] = &["execute if block 10 -58 -4 minecraft:cave_vines[berries=false]", "data merge entity @e[tag=shaker,limit=1] {NoAI:1b}"];
+const AVOID_GLARE_TICKS: u64 = 60;
+const AVOIDED_GLARE: &[&str] = &["data get entity @e[tag=wary,limit=1] Pos", "data merge entity @e[tag=wary,limit=1] {NoAI:1b}", "kill @e[tag=scary]"];
+/// A roof the sun can't reach under, where blocks are dark and a husk stands to be shown.
+const DARK_ROOM: &[&str] = &["fill -14 -57 -14 -4 -57 -4 minecraft:stone", r#"summon minecraft:husk -10.5 -60 -10.5 {NoAI:1b,PersistenceRequired:1b,Tags:["shown"]}"#];
+const DARK_TICKS: u64 = 200;
+/// The glow lasts ten seconds from when the glare sulks, which is within the first step.
+const GLOWING: &[&str] = &["data get entity @e[tag=shown,limit=1] active_effects"];
+const SHOWN: &[&str] = &["data merge entity @e[tag=wild,limit=1] {NoAI:1b}"];
+const GLARE_LOVE_TICKS: u64 = 160;
+const GLARE_LOVED: &[&str] = &[
+    "data get entity @e[type=friendsandfoes:glare,tag=!glare_lover,tag=!wild,tag=!picker,tag=!shaker,tag=!wary,tag=!spawned,limit=1] Age",
+    "execute if entity @e[type=friendsandfoes:glare,nbt={Owner:[I;-982590778,288635462,-1486187044,-1744291595]},tag=!glare_lover,tag=!wild]",
+];
+
+pub fn compare_glares(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_scenarios((fabric, None), (ours, None), GLARES_GROUP, &[(OPERATOR, glares)])
+}
+
+fn glares(session: &mut Session) {
+    session.transcript.confirm_teleports = true;
+    session.transcript.scattered_drops = true;
+    let glare = calcite_data::entity_type_id("friendsandfoes:glare").expect("the modpack has the glare") as i32;
+    // Glares fly about through the steps' ends, where the two servers' trackers send their moves a tick apart.
+    session.transcript.hidden_mover_kinds.push(glare);
+    // A glare's first tick instantiates its movement speed (`removeFrost`), which the tracker sends on its own beat.
+    session.transcript.attributes_last = true;
+    run(session, GLARE_FIELD);
+    run(session, SPAWNED_GLARE);
+    run(session, DESCRIBED_GLARE);
+    let wild = summon_kind(session, "friendsandfoes:glare", &[&format!(r#"summon friendsandfoes:glare 1.5 -60 2.5 {{NoAI:1b,Tags:["wild"],Brain:{{memories:{{{GLARE_QUIET}}}}}}}"#)]);
+    for attempt in 1..=6 {
+        session.step(&format!("feeds the wild glare glow berries ({attempt})"), &[select(BERRIES), use_on(wild[0])], GLARE_SETTLE);
+    }
+    run(session, TAMED);
+    session.step("tells it to sit", &[select(EMPTY_GLARE_HAND), use_on(wild[0])], GLARE_SETTLE);
+    run(session, SAT);
+    run(session, &[
+        &format!(r#"summon friendsandfoes:glare 4.5 -59 4.5 {{Health:5f,Tags:["picker"],Brain:{{memories:{{{GLARE_QUIET}}}}}}}"#),
+        r#"summon minecraft:item 4.5 -59 4.5 {Item:{id:"minecraft:glow_berries",count:3},PickupDelay:0}"#,
+    ]);
+    step_ticks_at_once(session, PICKUP_TICKS);
+    run(session, PICKED);
+    run(session, CAVE_VINE);
+    run(session, &[r#"summon friendsandfoes:glare 10.5 -59 -2.5 {Tags:["shaker"],Brain:{memories:{"friendsandfoes:glare_dark_spot_locating_cooldown":{value:6000},"minecraft:item_pickup_cooldown_ticks":{value:6000}}}}"#]);
+    for _ in 0..SHAKE_STEPS {
+        step_ticks_at_once(session, SHAKE_TICKS);
+    }
+    run(session, SHOOK);
+    run(session, &[
+        r#"summon minecraft:husk 16.5 -60 8.5 {NoAI:1b,PersistenceRequired:1b,Tags:["scary"]}"#,
+        &format!(r#"summon friendsandfoes:glare 14.5 -59 8.5 {{Tags:["wary"],Brain:{{memories:{{{GLARE_QUIET}}}}}}}"#),
+    ]);
+    step_ticks_at_once(session, AVOID_GLARE_TICKS);
+    run(session, AVOIDED_GLARE);
+    run(session, DARK_ROOM);
+    run(session, &[
+        "tp @e[tag=wild,limit=1] -8.5 -59 -8.5",
+        "data merge entity @e[tag=wild,limit=1] {NoAI:0b,Sitting:0b}",
+        // A merge keeps memories it does not name, so the quiet cooldown goes on its own.
+        r#"data remove entity @e[tag=wild,limit=1] Brain.memories."friendsandfoes:glare_dark_spot_locating_cooldown""#,
+    ]);
+    step_ticks_at_once(session, DARK_TICKS);
+    run(session, GLOWING);
+    step_ticks_at_once(session, DARK_TICKS);
+    run(session, SHOWN);
+    run(session, &[
+        // Within eight blocks of their owner, so they stay to breed rather than fly back to it.
+        &format!(r#"summon friendsandfoes:glare -2.5 -59 4.5 {{InLove:600,Owner:{OPERATOR_UUID},Tags:["glare_lover"],Brain:{{memories:{{{GLARE_QUIET}}}}}}}"#),
+        &format!(r#"summon friendsandfoes:glare -3.5 -59 4.5 {{InLove:600,Owner:{OPERATOR_UUID},Tags:["glare_lover"],Brain:{{memories:{{{GLARE_QUIET}}}}}}}"#),
+    ]);
+    step_ticks_at_once(session, GLARE_LOVE_TICKS);
+    run(session, GLARE_LOVED);
 }

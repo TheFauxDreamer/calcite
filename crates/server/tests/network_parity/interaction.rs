@@ -12,8 +12,10 @@ pub const OFF_HAND: i32 = 1;
 pub const SPAWN_AWAY: &str = "setworldspawn -100 -60 -100";
 pub const SETUP: &[&str] = &["gamerule random_tick_speed 0", SPAWN_AWAY];
 const TOP_CENTER: [f32; 3] = [0.5, 1.0, 0.5];
-const RANDOM_PITCH_SOUNDS: [&str; 102] = [
+const RANDOM_PITCH_SOUNDS: [&str; 104] = [
     // Friends & Foes plays these at pitches from a `java.util.Random` nobody seeds.
+    "friendsandfoes:entity.glare.ambient",
+    "friendsandfoes:entity.glare.grumpiness",
     "friendsandfoes:entity.penguin.wing_flap",
     "friendsandfoes:entity.rascal.ambient",
     "friendsandfoes:entity.rascal.hurt",

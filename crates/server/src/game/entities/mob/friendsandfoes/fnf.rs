@@ -11,7 +11,7 @@ use super::super::view::MobCtx;
 use super::super::voice::Voice;
 use super::super::MobState;
 use super::super::ageable::Ageable;
-use super::{crab, crab_brain, penguin, penguin_brain, rascal, rascal_brain};
+use super::{crab, crab_brain, glare, glare_brain, penguin, penguin_brain, rascal, rascal_brain};
 use crate::game::entities::data::SynchedData;
 use crate::physics::Dimensions;
 
@@ -19,6 +19,7 @@ pub enum Fnf {
     Crab(crab::Crab),
     Penguin(penguin::Penguin),
     Rascal(rascal::Rascal),
+    Glare(glare::Glare),
 }
 
 impl Fnf {
@@ -28,6 +29,7 @@ impl Fnf {
             crab::CRAB => Fnf::Crab(crab::Crab::default()),
             penguin::PENGUIN => Fnf::Penguin(penguin::Penguin::default()),
             rascal::RASCAL => Fnf::Rascal(rascal::Rascal::default()),
+            glare::GLARE => Fnf::Glare(glare::Glare::default()),
             _ => return None,
         })
     }
@@ -41,6 +43,7 @@ impl Fnf {
             Fnf::Crab(_) => crab::constructed(mob),
             Fnf::Penguin(_) => penguin::constructed(mob),
             Fnf::Rascal(_) => rascal::constructed(mob),
+            Fnf::Glare(_) => glare::constructed(mob),
         }
     }
 
@@ -48,6 +51,7 @@ impl Fnf {
         match self {
             Fnf::Crab(crab) => Some(&crab.animal),
             Fnf::Penguin(penguin) => Some(&penguin.animal),
+            Fnf::Glare(glare) => Some(&glare.animal),
             Fnf::Rascal(_) => None,
         }
     }
@@ -56,6 +60,7 @@ impl Fnf {
         match self {
             Fnf::Crab(crab) => Some(&mut crab.animal),
             Fnf::Penguin(penguin) => Some(&mut penguin.animal),
+            Fnf::Glare(glare) => Some(&mut glare.animal),
             Fnf::Rascal(_) => None,
         }
     }
@@ -81,6 +86,7 @@ impl Fnf {
             Fnf::Crab(crab) => (Some(&mut crab.animal), super::FnfParts { crab: Some(&mut crab.state), ..Default::default() }),
             Fnf::Penguin(penguin) => (Some(&mut penguin.animal), super::FnfParts::default()),
             Fnf::Rascal(rascal) => (None, super::FnfParts { rascal: Some(&mut rascal.state), ..Default::default() }),
+            Fnf::Glare(glare) => (Some(&mut glare.animal), super::FnfParts { glare: Some(&mut glare.state), pet: Some(&mut glare.pet), ..Default::default() }),
         }
     }
 
@@ -97,6 +103,24 @@ impl Fnf {
 
     pub fn is_penguin(&self) -> bool {
         matches!(self, Fnf::Penguin(_))
+    }
+
+    pub fn is_glare(&self) -> bool {
+        matches!(self, Fnf::Glare(_))
+    }
+
+    pub fn pet(&self) -> Option<&super::super::fauna::Pet> {
+        match self {
+            Fnf::Glare(glare) => Some(&glare.pet),
+            _ => None,
+        }
+    }
+
+    pub fn glare_mut(&mut self) -> Option<&mut glare::Glare> {
+        match self {
+            Fnf::Glare(glare) => Some(glare),
+            _ => None,
+        }
     }
 
     pub fn is_rascal(&self) -> bool {
@@ -123,6 +147,7 @@ impl Fnf {
             Fnf::Crab(_) => "CrabEntity",
             Fnf::Penguin(_) => "PenguinEntity",
             Fnf::Rascal(_) => "RascalEntity",
+            Fnf::Glare(_) => "GlareEntity",
         }
     }
 
@@ -131,6 +156,7 @@ impl Fnf {
             Fnf::Crab(_) => crab::voice(voice),
             Fnf::Penguin(_) => penguin::voice(voice),
             Fnf::Rascal(_) => rascal::voice(voice),
+            Fnf::Glare(_) => glare::voice(voice),
         }
     }
 
@@ -138,7 +164,7 @@ impl Fnf {
     pub fn ambient_volume(&self) -> Option<f32> {
         match self {
             Fnf::Penguin(_) => Some(penguin::AMBIENT_VOLUME),
-            Fnf::Crab(_) | Fnf::Rascal(_) => None,
+            Fnf::Crab(_) | Fnf::Rascal(_) | Fnf::Glare(_) => None,
         }
     }
 
@@ -146,6 +172,7 @@ impl Fnf {
     pub fn own_ambient_sound(&self, data: &SynchedData, position: [f64; 3]) -> Option<Option<crate::game::entities::tick::Effect>> {
         match self {
             Fnf::Rascal(rascal) => Some(rascal::ambient_sound_of(&rascal.state, data, position)),
+            Fnf::Glare(_) => Some(glare::ambient_sound(data, position)),
             _ => None,
         }
     }
@@ -154,6 +181,7 @@ impl Fnf {
     pub fn own_hurt_sound(&self, data: &SynchedData, position: [f64; 3]) -> Option<Option<crate::game::entities::tick::Effect>> {
         match self {
             Fnf::Rascal(_) => Some(rascal::hurt_sound_of(data, position)),
+            Fnf::Glare(_) => Some(glare::hurt_sound(data, position)),
             _ => None,
         }
     }
@@ -173,7 +201,7 @@ impl Fnf {
         match self {
             Fnf::Crab(_) => Some(crab::STRIDE),
             Fnf::Penguin(_) => Some(penguin::STRIDE),
-            Fnf::Rascal(_) => None,
+            Fnf::Rascal(_) | Fnf::Glare(_) => None,
         }
     }
 
@@ -181,6 +209,7 @@ impl Fnf {
     pub fn step_sound(&self) -> crate::game::play::body::StepSound {
         match self {
             Fnf::Rascal(rascal) => rascal::step_sound(&rascal.state),
+            Fnf::Glare(_) => crate::game::play::body::StepSound::Silent,
             _ => crate::game::play::body::StepSound::Deferred,
         }
     }
@@ -190,6 +219,7 @@ impl Fnf {
             Fnf::Crab(_) => crab::is_food,
             Fnf::Penguin(_) => penguin::is_food,
             Fnf::Rascal(_) => |_| false,
+            Fnf::Glare(_) => glare::is_food,
         }
     }
 
@@ -198,6 +228,7 @@ impl Fnf {
         match self {
             Fnf::Crab(_) => Some(crab::speed(baby)),
             Fnf::Penguin(_) => Some(penguin::speed(baby, under_water)),
+            Fnf::Glare(_) => Some(glare::speed(baby)),
             Fnf::Rascal(_) => None,
         }
     }
@@ -207,6 +238,7 @@ impl Fnf {
             Fnf::Crab(_) => crab::dimensions(adult, baby, data),
             Fnf::Penguin(_) => penguin::dimensions(adult, baby),
             Fnf::Rascal(_) => adult,
+            Fnf::Glare(glare) => glare::dimensions(adult, baby, glare.state.refreshed),
         }
     }
 
@@ -214,14 +246,16 @@ impl Fnf {
         match self {
             Fnf::Crab(crab) => crab.save(data, put),
             Fnf::Penguin(_) => penguin::Penguin::save(data, put),
+            Fnf::Glare(glare) => glare.save(data, put),
             Fnf::Rascal(_) => {}
         }
     }
 
-    pub fn load(&mut self, tag: &Compound, data: &mut SynchedData, position: [f64; 3]) {
+    pub fn load(&mut self, tag: &Compound, data: &mut SynchedData, position: [f64; 3], living: &mut super::super::living::Living) {
         match self {
             Fnf::Crab(crab) => crab.load(tag, data, position),
             Fnf::Penguin(_) => penguin::Penguin::load(tag, data),
+            Fnf::Glare(glare) => glare.load(tag, data, living),
             Fnf::Rascal(_) => {}
         }
     }
@@ -231,6 +265,7 @@ impl Fnf {
             Fnf::Crab(_) => crab_brain::make_brain(packed, random),
             Fnf::Penguin(_) => penguin_brain::make_brain(packed, random),
             Fnf::Rascal(_) => rascal_brain::make_brain(packed, random),
+            Fnf::Glare(_) => glare_brain::make_brain(packed, random),
         }
     }
 
@@ -239,6 +274,7 @@ impl Fnf {
             Fnf::Crab(_) => crab_brain::after_brain,
             Fnf::Penguin(_) => penguin_brain::after_brain,
             Fnf::Rascal(_) => rascal_brain::after_brain,
+            Fnf::Glare(_) => glare_brain::after_brain,
         }
     }
 
@@ -246,7 +282,7 @@ impl Fnf {
     pub fn on_climbable(&self, data: &SynchedData) -> Option<bool> {
         match self {
             Fnf::Crab(crab) => Some(crab.state.on_climbable(data)),
-            Fnf::Penguin(_) | Fnf::Rascal(_) => None,
+            Fnf::Penguin(_) | Fnf::Rascal(_) | Fnf::Glare(_) => None,
         }
     }
 
