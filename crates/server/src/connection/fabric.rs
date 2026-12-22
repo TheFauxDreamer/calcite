@@ -43,45 +43,9 @@ const PLAY_PROTOCOL: &str = "play";
 const CUSTOM_INGREDIENT_PROTOCOL: i32 = 1;
 /// The ping id Fabric API's server sends after its channel registration.
 const PING_ID: i32 = 16_430_876;
-/// Namespaces whose entries do not make a registry modded (`MappedRegistryMixin.VANILLA_NAMESPACES`).
-const VANILLA_NAMESPACES: [&str; 2] = ["minecraft", "brigadier"];
 const MAX_UTF: usize = 32767;
 /// Namespaces the refusal names before it counts the rest.
 const NAMESPACES_SHOWN: usize = 4;
-
-/// The registries `FabricRegistryInit` marks as synced. Fabric sends those of them that have modded entries.
-const SYNCED: [&str; 30] = [
-    "minecraft:sound_event",
-    "minecraft:fluid",
-    "minecraft:mob_effect",
-    "minecraft:block",
-    "minecraft:entity_type",
-    "minecraft:item",
-    "minecraft:potion",
-    "minecraft:particle_type",
-    "minecraft:block_entity_type",
-    "minecraft:custom_stat",
-    "minecraft:command_argument_type",
-    "minecraft:command_suggestion_type",
-    "minecraft:context_key_set",
-    "minecraft:menu",
-    "minecraft:attribute",
-    "minecraft:stat_type",
-    "minecraft:villager_type",
-    "minecraft:villager_profession",
-    "minecraft:game_event",
-    "minecraft:number_format_type",
-    "minecraft:position_source_type",
-    "minecraft:data_component_type",
-    "minecraft:data_component_predicate_type",
-    "minecraft:map_decoration_type",
-    "minecraft:consume_effect_type",
-    "minecraft:recipe_display",
-    "minecraft:slot_display",
-    "minecraft:recipe_book_category",
-    "minecraft:point_of_interest_type",
-    "minecraft:debug_subscription",
-];
 
 /// A configuration task: a packet on a channel the client must have registered, done when the client answers on
 /// `answer`.
@@ -209,14 +173,11 @@ fn channels(data: &[u8]) -> impl Iterator<Item = &str> {
 }
 
 fn plan() -> Option<Plan> {
-    // RegistrySyncManager.createAndPopulateRegistryMap walks BuiltInRegistries.REGISTRY.keySet(): a HashMap of every
-    // built-in registry's id, filled in the order they register.
-    let all = calcite_data::built_in_registries();
-    let hashes: Vec<i32> = all.iter().map(|registry| calcite_java::identifier_hash(registry.name)).collect();
-    let synced: Vec<&'static calcite_data::Registry> = calcite_java::hash_map_order(&hashes)
-        .into_iter()
-        .map(|index| &all[index])
-        .filter(|registry| SYNCED.contains(&registry.name) && registry.entries.iter().any(|entry| !vanilla(entry)))
+    // The registries RegistrySyncManager.createAndPopulateRegistryMap gives on the modpack's Fabric server, in its
+    // order: every registry marked synced, mods' own included, that has modded entries.
+    let synced: Vec<&'static calcite_data::Registry> = calcite_data::fabric_synced_registries()
+        .iter()
+        .map(|name| calcite_data::registry(name).unwrap_or_else(|| panic!("Fabric syncs {name}, which the build lacks")))
         .collect();
     // A modpack build stands in for a Fabric server, which always shakes hands; a vanilla build never does.
     if !calcite_data::modpack_build() && synced.is_empty() {
@@ -263,10 +224,6 @@ fn plan() -> Option<Plan> {
         Task { channel: CUSTOM_INGREDIENT, also: None, packet: payload(CUSTOM_INGREDIENT, &ingredients), answer: CUSTOM_INGREDIENT },
     ];
     Some(Plan { opening, early, late, namespaces, syncs })
-}
-
-fn vanilla(entry: &str) -> bool {
-    VANILLA_NAMESPACES.contains(&namespace(entry))
 }
 
 fn namespace(entry: &str) -> &str {

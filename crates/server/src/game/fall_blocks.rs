@@ -8,6 +8,7 @@ use crate::world::blocks::{UPDATE_ALL, UPDATE_CLIENTS, UPDATE_LIMIT};
 use crate::world::game_events::{BLOCK_CHANGE, BLOCK_DESTROY, Context};
 use crate::world::interaction::{value, with};
 use crate::world::destroy_event::DESTROY_BLOCK;
+use crate::world::modded::friendsandfoes::{CRAB_EGG_BREAK, is_crab_egg};
 
 const BLOCKS: i32 = 4;
 const EGGS: &str = "eggs";
@@ -45,7 +46,7 @@ impl Game {
         let world = &mut self.shared.world.levels[level];
         let broke = world.random.next_int_bounded(STAMP_CHANCE) == 0;
         let state = world.block(pos);
-        if broke && state.block().step_rule() == StepRule::TurtleEgg {
+        if broke && matches!(state.block().step_rule(), StepRule::TurtleEgg | StepRule::CrabEgg) {
             self.crack_turtle_egg(level, pos, state);
         }
     }
@@ -54,7 +55,8 @@ impl Game {
         let world = &mut self.shared.world.levels[level];
         let pitch = EGG_BREAK_PITCH + world.random.next_float() * EGG_BREAK_SPREAD;
         let position = pos.map(|axis| f64::from(axis) + 0.5);
-        let sound = Footstep { sound: sound_id(EGG_BREAK_SOUND).into(), volume: EGG_BREAK_VOLUME, pitch, position };
+        let sound = if is_crab_egg(state.block()) { CRAB_EGG_BREAK } else { EGG_BREAK_SOUND };
+        let sound = Footstep { sound: sound_id(sound).into(), volume: EGG_BREAK_VOLUME, pitch, position };
         self.play_footstep(level, &sound, BLOCKS, None);
         let eggs: i32 = value(state, EGGS).and_then(|eggs| eggs.parse().ok()).unwrap_or(1);
         let world = &mut self.shared.world.levels[level];

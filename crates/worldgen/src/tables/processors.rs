@@ -7,6 +7,7 @@ use calcite_registries::value::Value;
 use crate::tables::features::{block_set, heightmap, rule_test};
 use crate::tables::values::int_def;
 use crate::template::processor::Processor;
+use crate::template::processor::modded::EntityProcessor;
 use crate::template::processor::rules::{Modifier, PosTest, Rule};
 
 const PROCESSOR_LISTS: &str = "minecraft:worldgen/processor_list";
@@ -60,7 +61,12 @@ fn processor(value: &Value) -> Processor {
         7 => Processor::LavaSubmerged,
         8 => Processor::Nop,
         9 => Processor::Protected(block_set(body.at(0))),
-        _ => Processor::Rule(body.at(0).items().iter().map(rule).collect()),
+        10 => Processor::Rule(body.at(0).items().iter().map(rule).collect()),
+        11 | 14 => Processor::Entities(EntityProcessor::ArmorStand),
+        12 => Processor::Entities(EntityProcessor::HutItemFrame),
+        13 => Processor::CitadelBottom { target: state(body.at(0)).block(), output: state(body.at(1)) },
+        15 => Processor::ShackBrewingStand,
+        _ => Processor::Entities(EntityProcessor::ShackItemFrame),
     }
 }
 

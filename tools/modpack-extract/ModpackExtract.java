@@ -74,6 +74,7 @@ public final class ModpackExtract implements ModInitializer {
                 modPacks(server, pack);
                 modTranslations(pack);
                 registryEntries(server, pack);
+                syncedRegistries(pack);
                 channels(pack);
                 extract(pack, System.getProperty("calcite.extract.classpath", ""));
                 status = "ok\n";
@@ -232,6 +233,26 @@ public final class ModpackExtract implements ModInitializer {
         if (Files.exists(written)) {
             Files.copy(written, out);
         }
+    }
+
+    /**
+     * The registries Fabric API's registry sync sends a client, in the order it sends them: {@code
+     * RegistrySyncManager.createAndPopulateRegistryMap}, which takes every registry marked synced that has modded
+     * entries, mods' own registries included, in the order of {@code BuiltInRegistries.REGISTRY}'s key set. Written to
+     * {@code fabric/synced_registries.txt}, one id a line; empty when it sends nothing.
+     */
+    private static void syncedRegistries(Path pack) throws Exception {
+        Class<?> manager = Class.forName("net.fabricmc.fabric.impl.registry.sync.RegistrySyncManager");
+        Map<?, ?> map = (Map<?, ?>) manager.getMethod("createAndPopulateRegistryMap").invoke(null);
+        StringBuilder lines = new StringBuilder();
+        if (map != null) {
+            for (Object registry : map.keySet()) {
+                lines.append(registry).append('\n');
+            }
+        }
+        Path out = pack.resolve("fabric/synced_registries.txt");
+        Files.createDirectories(out.getParent());
+        Files.writeString(out, lines.toString());
     }
 
     /**

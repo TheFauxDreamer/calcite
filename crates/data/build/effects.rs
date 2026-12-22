@@ -8,8 +8,16 @@ use crate::extractor::Extraction;
 pub const EXTRACTION: Extraction = Extraction { source: "build/MobEffectDefinitions.java", outputs: &["mob_effects.json", "potions.json", "suspicious_effects.json"] };
 
 fn kind(name: &str, entry: &Value) -> &'static str {
-    if let Some(overrides) = entry.get("overrides") {
-        panic!("mob effect {name} overrides {overrides} of its vanilla class, which a port must cover");
+    let overrides: Vec<&str> = entry
+        .get("overrides")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .filter(|method| !crate::modded::EFFECT_METHODS_AS_VANILLA.contains(&(name, method)))
+        .collect();
+    if !overrides.is_empty() {
+        panic!("mob effect {name} overrides {overrides:?} of its vanilla class, which a port must cover");
     }
     match entry["class"].as_str() {
         Some("MobEffect") => "EffectKind::Plain",

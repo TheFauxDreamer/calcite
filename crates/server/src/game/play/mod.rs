@@ -36,6 +36,7 @@ mod collision;
 mod combat;
 mod combat_tracker;
 mod containers;
+mod copper_buttons;
 mod damage;
 mod death;
 mod death_loot;

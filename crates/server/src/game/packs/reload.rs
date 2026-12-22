@@ -73,6 +73,9 @@ fn load_reloadable_resources(
             install_loot(loaded.loot);
             crate::game::entities::mob::trading::install_catalog(loaded.trades);
             install_tree(loaded.advancements);
+            if crate::modded::friendsandfoes::present() {
+                crate::modded::friendsandfoes::moobloom_variants::load(resources, thread);
+            }
             loaded.recipes
         }
         Err(mut errors) => {
@@ -135,6 +138,12 @@ impl Game {
                 && let Listener::Play(player) = &mut peer.listener
             {
                 player.reload_advancements(&self.shared);
+            }
+        }
+        if crate::modded::friendsandfoes::present() {
+            let packet = crate::modded::friendsandfoes::moobloom_variants::sync_packet();
+            for (id, _) in self.in_game() {
+                send(&self.peers[&id].commands, packet.clone());
             }
         }
         match play::update_tags(&tags()) {

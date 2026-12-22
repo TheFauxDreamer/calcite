@@ -234,7 +234,7 @@ pub use aquatic::{Aquatic, Thrown, probe_treasure};
 pub use guardian::THORNS_DAMAGE;
 pub use bat::is_bat;
 pub use raider::{RaidBuffs, Raider, apply_raid_buffs, join_raid, make_raid_leader, raider_of, raider_of_mut, wear_raid_banner};
-pub use raider::{RAVAGER_ROAR_EVENT, illager_entity as is_illager, is_ravager, ravager_blocked, FangVolley, PotionThrow, VexSummons, check_gear as check_raider_gear, illager_named, lead_patrol, is_raider, set_patrol_target, throw_potion};
+pub use raider::{RAVAGER_ROAR_EVENT, illager_entity as is_illager, is_ravager, ravager_blocked, FangVolley, PotionThrow, VexSummons, check_gear as check_raider_gear, find_patrol_target, illager_named, lead_patrol, is_raider, set_patrol_target, throw_potion};
 pub use spawn_obstruction::{SpawnObstruction, spawn_obstruction};
 pub use golem::{Lob, SHULKER, ShulkerAct, is_shulker, shulker_attach_axis, split_shulker, teleport_shulker, settle_shulker, shulker_box, shulker_collidable, shulker_started_riding, set_player_created as set_golem_player_created, set_shulker_color, wants_golem};
 pub use golem::{COPPER_GOLEM, COPPER_WEATHER_STATES, CopperAct, copper_container_user, copper_spawn_sound, copper_thunder_hit, receive_flower, set_copper_weather, become_statue_sound, drop_preserved_equipment, statue_of, update_weathering};

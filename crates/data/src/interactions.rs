@@ -150,6 +150,8 @@ pub enum UseRule {
     ChiseledBookshelf,
     DecoratedPot,
     Button,
+    /// Friends & Foes' copper buttons: wax and scrape with honeycomb or an axe in either hand, else press.
+    CopperButton,
     Lever,
     Sign,
     CaveVines,
@@ -234,6 +236,8 @@ pub enum PlayerDestroyRule {
     DoublePlant,
     Ice,
     TurtleEgg,
+    /// Friends & Foes' `CrabEggBlock`.
+    CrabEgg,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

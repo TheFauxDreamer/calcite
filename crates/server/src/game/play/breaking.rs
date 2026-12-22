@@ -148,7 +148,7 @@ impl PlayListener {
                     let melted = state.block().melts_into().expect("an ice block melts into a state");
                     self.signal(Signal::MeltBrokenIce(pos, melted));
                 }
-                PlayerDestroyRule::TurtleEgg => self.signal(Signal::CrackEgg(pos, Some(adjusted))),
+                PlayerDestroyRule::TurtleEgg | PlayerDestroyRule::CrabEgg => self.signal(Signal::CrackEgg(pos, Some(adjusted))),
                 _ => {}
             }
             let bees = bees.map(|bees| bees - released.as_ref().map_or(0, |release| release.releases.len()));

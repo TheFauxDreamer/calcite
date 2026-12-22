@@ -43,6 +43,8 @@ pub enum RandomTickRule {
     Eyeblossom,
     FlowerPot,
     TurtleEgg,
+    /// Friends & Foes' `CrabEggBlock`.
+    CrabEgg,
     DriedGhast,
     NetherPortal,
 }

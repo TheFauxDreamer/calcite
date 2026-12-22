@@ -1,5 +1,6 @@
 mod aging;
 mod defs;
+pub mod modded;
 pub mod rules;
 
 use std::sync::LazyLock;
@@ -42,6 +43,14 @@ pub enum Processor {
     BlockAge { mossiness: f32 },
     Blackstone,
     LavaSubmerged,
+    /// Friends & Foes' `CitadelBottomProcessor`: the target block becomes the output, and a pillar of it reaches down
+    /// to the ground.
+    CitadelBottom { target: Block, output: BlockState },
+    /// Friends & Foes' `IllusionerShackBrewingStandProcessor`: brewing stands get a random recipe's ingredients.
+    ShackBrewingStand,
+    /// A mod's entity processor (Friends & Foes' `StructureEntityProcessor`): blocks pass, and the template's entities
+    /// go through it, placed as F&F's own placement places them (`template::entities`).
+    Entities(modded::EntityProcessor),
 }
 
 #[derive(Clone)]
@@ -138,7 +147,15 @@ impl Processor {
                 let submerged = context.level.loading_block(info.pos).block() == lava.block() && !is_full_shape(info.state);
                 Some(replaced(submerged.then_some(lava), info))
             }
+            Processor::CitadelBottom { target, output } => Some(modded::citadel_bottom(context, *target, *output, info)),
+            Processor::ShackBrewingStand => Some(modded::shack_brewing_stand(context, info)),
+            Processor::Entities(_) => Some(info),
         }
+    }
+
+    /// Whether a list of processors places its template's entities the way Friends & Foes' Mixin does.
+    pub fn processes_entities(processors: &[&Processor]) -> bool {
+        processors.iter().any(|processor| matches!(processor, Processor::Entities(_)))
     }
 
     pub fn finalize<L: LevelReader, R: RandomSource>(&self, context: &mut Context<L, R>, originals: &[[i32; 3]], processed: &mut [Processed]) {

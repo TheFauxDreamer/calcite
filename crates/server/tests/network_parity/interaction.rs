@@ -12,7 +12,7 @@ pub const OFF_HAND: i32 = 1;
 pub const SPAWN_AWAY: &str = "setworldspawn -100 -60 -100";
 pub const SETUP: &[&str] = &["gamerule random_tick_speed 0", SPAWN_AWAY];
 const TOP_CENTER: [f32; 3] = [0.5, 1.0, 0.5];
-const RANDOM_PITCH_SOUNDS: [&str; 89] = [
+const RANDOM_PITCH_SOUNDS: [&str; 94] = [
     "minecraft:entity.turtle.egg_break",
     "minecraft:entity.fish.swim",
     "minecraft:entity.generic.swim",
@@ -102,6 +102,12 @@ const RANDOM_PITCH_SOUNDS: [&str; 89] = [
     "minecraft:item.bundle.insert",
     "minecraft:item.bundle.remove_one",
     "minecraft:item.bundle.drop_contents",
+    // Friends & Foes' eggs, which pitch their sounds from the level random as the turtle egg does.
+    "friendsandfoes:entity.crab.egg_break",
+    "friendsandfoes:entity.crab.egg_crack",
+    "friendsandfoes:entity.crab.egg_hatch",
+    "friendsandfoes:entity.penguin.egg_crack",
+    "friendsandfoes:entity.penguin.egg_hatch",
 ];
 
 pub fn random_pitch(event: &str) -> bool {

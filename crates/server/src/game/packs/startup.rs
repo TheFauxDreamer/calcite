@@ -53,17 +53,32 @@ pub fn select_startup_packs((world_dir, validator): (&Path, DirectoryValidator),
     }
 }
 
+/// Each biome tag's members, as indices into the loaded biome registry, for mods' biome selectors, which run before
+/// the tags load with the rest of the data. Problems are reported when the tags load.
+fn mod_biome_tags(resources: &Resources, world: &[calcite_registries::LoadedRegistry]) -> std::collections::HashMap<String, Vec<usize>> {
+    let biomes = crate::modded::friendsandfoes::biomes::BIOMES;
+    let Some(registry) = world.iter().find(|registry| registry.data.name == biomes) else {
+        return std::collections::HashMap::new();
+    };
+    let builders = super::tags::load_tags(resources, &super::tags::tags_dir(biomes), WORKER_THREAD);
+    super::tags::build_tags_reporting(&builders, |id, _| registry.entries.iter().position(|entry| entry.id == id), |_| {})
+}
+
 pub fn load_startup_registries(packs: Packs, configuration: &Configuration) -> Result<StartupPacks, RegistryErrors> {
     let names = KnownPackNames { namespace: configuration.known_pack_namespace.clone(), core: configuration.known_pack_id.clone() };
     let selected = packs.repository.selected();
     let resources = Resources::open(&selected, Some(MAIN_THREAD));
-    let world = match load_world_registries(&resources, &selected, &names, WORKER_THREAD) {
+    let mut world = match load_world_registries(&resources, &selected, &names, WORKER_THREAD) {
         Ok(world) => world,
         Err(mut errors) => {
             errors.log(WORKER_THREAD);
             return Err(errors);
         }
     };
+    if crate::modded::friendsandfoes::present() {
+        let biome_tags = mod_biome_tags(&resources, &world);
+        crate::modded::friendsandfoes::biomes::modify(&mut world, &biome_tags);
+    }
     calcite_registries::install(&world);
     let offered = selected.iter().filter_map(|pack| known_pack(pack, &names)).collect();
     Ok(StartupPacks { packs, world, offered })

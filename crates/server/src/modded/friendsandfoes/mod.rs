@@ -1,0 +1,14 @@
+//! Friends & Foes 5.0.8, with Beekeeper Hut and Flowery Mooblooms, for a modpack build that has them: what the mods do
+//! inside the game, where a mod against the mod API cannot reach. Each part names the F&F classes it ports.
+
+pub mod biomes;
+pub mod config;
+pub mod moobloom_variants;
+
+use std::sync::LazyLock;
+
+/// Whether this build has Friends & Foes.
+pub fn present() -> bool {
+    static PRESENT: LazyLock<bool> = LazyLock::new(|| calcite_data::entity_type_id("friendsandfoes:crab").is_some());
+    *PRESENT
+}

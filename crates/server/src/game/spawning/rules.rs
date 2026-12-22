@@ -47,7 +47,7 @@ pub struct RuleContext<'a, S: SpawnSpace> {
     pub reason: SpawnReason,
 }
 
-fn is_spawner(reason: SpawnReason) -> bool {
+pub(super) fn is_spawner(reason: SpawnReason) -> bool {
     matches!(reason, SpawnReason::Spawner | SpawnReason::TrialSpawner)
 }
 
@@ -62,23 +62,23 @@ pub(super) fn in_biome_tag(level: &impl SpawnView, tag: &str, pos: [i32; 3]) -> 
     tags().get(BIOME_REGISTRY, tag).is_some_and(|biomes| biomes.contains(&biome))
 }
 
-fn below([x, y, z]: [i32; 3]) -> [i32; 3] {
+pub(super) fn below([x, y, z]: [i32; 3]) -> [i32; 3] {
     [x, y - 1, z]
 }
 
-fn above([x, y, z]: [i32; 3]) -> [i32; 3] {
+pub(super) fn above([x, y, z]: [i32; 3]) -> [i32; 3] {
     [x, y + 1, z]
 }
 
-fn is_block(state: BlockState, name: &str) -> bool {
+pub(super) fn is_block(state: BlockState, name: &str) -> bool {
     state.block().name() == name
 }
 
-fn can_see_sky(level: &impl SpawnView, pos: [i32; 3]) -> bool {
+pub(super) fn can_see_sky(level: &impl SpawnView, pos: [i32; 3]) -> bool {
     level.brightness(LightLayer::Sky, pos) >= FULL_SKY
 }
 
-fn can_see_sky_from_below_water(level: &impl SpawnView, [x, y, z]: [i32; 3]) -> bool {
+pub(super) fn can_see_sky_from_below_water(level: &impl SpawnView, [x, y, z]: [i32; 3]) -> bool {
     if y >= level.sea_level() {
         return can_see_sky(level, [x, y, z]);
     }
@@ -92,7 +92,7 @@ fn can_see_sky_from_below_water(level: &impl SpawnView, [x, y, z]: [i32; 3]) -> 
     })
 }
 
-fn bright_enough(level: &impl SpawnView, pos: [i32; 3]) -> bool {
+pub(super) fn bright_enough(level: &impl SpawnView, pos: [i32; 3]) -> bool {
     level.raw_brightness_at(pos, 0) > tuning().light.animal_min_brightness
 }
 
@@ -276,6 +276,11 @@ fn apply<S: SpawnSpace>(rule: &Rule, context: &mut RuleContext<S>, kind: usize, 
         RuleKind::ColdVariant => cold_variant(level, (spawner, lit), kind, pos),
         RuleKind::Strider => strider(level, pos),
         RuleKind::Slime => slime(context, kind, pos),
+        RuleKind::Crab => super::modded::crab(level, pos),
+        RuleKind::Moobloom => super::modded::moobloom(level, pos),
+        RuleKind::Glare => super::modded::glare(level, pos),
+        RuleKind::Barnacle => super::modded::barnacle(context, pos),
+        RuleKind::Rascal => super::modded::rascal(level, context.reason, pos),
     })
 }
 

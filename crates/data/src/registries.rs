@@ -30,11 +30,6 @@ pub fn is_networked(name: &str) -> bool {
     REGISTRIES.iter().any(|registry| registry.name == name) || SYNCHRONIZED_REGISTRIES.iter().any(|synced| synced.name == name)
 }
 
-/// Every built-in registry, in the order the game registers them (`BuiltInRegistries.REGISTRY`'s raw ids).
-pub fn built_in_registries() -> &'static [Registry] {
-    &REGISTRIES
-}
-
 pub fn registry(name: &str) -> Option<&'static Registry> {
     REGISTRIES.iter().find(|registry| registry.name == name)
 }

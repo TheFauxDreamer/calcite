@@ -121,12 +121,12 @@ impl Level {
         }
     }
 
-    fn should_update_hatch_level(&mut self, pos: Pos) -> bool {
+    pub(in crate::world) fn should_update_hatch_level(&mut self, pos: Pos) -> bool {
         let chance = self.block_attribute(env_ids::TURTLE_EGG_HATCH_CHANCE, pos).float();
         chance > 0.0 && self.random.next_float() < chance
     }
 
-    fn egg_sound(&mut self, sound: u32, pos: Pos) {
+    pub(in crate::world) fn egg_sound(&mut self, sound: u32, pos: Pos) {
         let pitch = EGG_PITCH + self.random.next_float() * EGG_PITCH_SPREAD;
         self.play_sound(sound, pos, EGG_VOLUME, pitch);
     }

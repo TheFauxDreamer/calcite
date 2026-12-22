@@ -6,7 +6,7 @@ use super::Structures;
 use super::pools::waterlogging;
 use crate::names::intern;
 use crate::structure_defs::{
-    JigsawStructureDef, PortalPlacement, PortalSetupDef, SpawnOverrideDef, StructureDef, StructureKind, TerrainAdjustment,
+    JigsawStructureDef, ModdedJigsaw, PortalPlacement, PortalSetupDef, SpawnOverrideDef, StructureDef, StructureKind, TerrainAdjustment,
 };
 use crate::tables::features::heightmap;
 use crate::tables::leak;
@@ -122,7 +122,29 @@ impl Structures<'_, '_, '_> {
             12 => StructureKind::Shipwreck { beached: body.at(1).boolean() },
             13 => StructureKind::Stronghold,
             14 => StructureKind::SwampHut,
-            _ => StructureKind::WoodlandMansion,
+            15 => StructureKind::WoodlandMansion,
+            16 => StructureKind::Jigsaw(self.mod_jigsaw(body, ModdedJigsaw::Citadel)),
+            17 => StructureKind::Jigsaw(self.mod_jigsaw(body, ModdedJigsaw::IceologerCabin)),
+            18 => StructureKind::Jigsaw(self.mod_jigsaw(body, ModdedJigsaw::IllusionerShack)),
+            _ => StructureKind::Jigsaw(self.mod_jigsaw(body, ModdedJigsaw::IllusionerTrainingGrounds)),
+        }
+    }
+
+    /// Friends & Foes' jigsaw structures, with vanilla's defaults for what their codec leaves out
+    /// (`JigsawStructure.DEFAULT_DIMENSION_PADDING`, `DEFAULT_LIQUID_SETTINGS`).
+    fn mod_jigsaw(&mut self, body: &Value, modded: ModdedJigsaw) -> JigsawStructureDef {
+        JigsawStructureDef {
+            start_pool: self.pool(body.at(1)),
+            start_jigsaw_name: body.field(2).map(|name| intern(name.text())),
+            max_depth: body.at(3).int(),
+            start_height: height_def(body.at(4)),
+            use_expansion_hack: false,
+            project_start_to_heightmap: body.field(5).map(heightmap),
+            max_distance: max_distance(body.at(6)),
+            pool_aliases: &[],
+            dimension_padding: None,
+            apply_waterlogging: true,
+            modded: Some(modded),
         }
     }
 
@@ -138,6 +160,7 @@ impl Structures<'_, '_, '_> {
             pool_aliases: self.aliases(body.at(8)),
             dimension_padding: padding(body.at(9)),
             apply_waterlogging: waterlogging(body.at(10)),
+            modded: None,
         }
     }
 }

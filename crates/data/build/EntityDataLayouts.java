@@ -114,16 +114,28 @@ public class EntityDataLayouts {
         try {
             return factory.create((EntityType) type, null).getClass();
         } catch (RuntimeException error) {
-            String constructed = null;
+            // The outermost entity constructor on the stack is the type's own class, a mod's included.
+            Class<?> constructed = null;
             for (StackTraceElement frame : error.getStackTrace()) {
-                if (frame.getMethodName().equals("<init>") && frame.getClassName().startsWith("net.minecraft.")) {
-                    constructed = frame.getClassName();
+                if (frame.getMethodName().equals("<init>")) {
+                    Class<?> owner = loaded(frame.getClassName());
+                    if (owner != null && Entity.class.isAssignableFrom(owner)) {
+                        constructed = owner;
+                    }
                 }
             }
             if (constructed == null) {
                 throw error;
             }
-            return Class.forName(constructed);
+            return constructed;
+        }
+    }
+
+    static Class<?> loaded(String name) {
+        try {
+            return Class.forName(name, false, EntityDataLayouts.class.getClassLoader());
+        } catch (ClassNotFoundException | LinkageError error) {
+            return null;
         }
     }
 
@@ -225,6 +237,15 @@ public class EntityDataLayouts {
                 return field.getName();
             }
         }
+        // A mod's serializer, registered with Fabric API's FabricEntityDataRegistry: named after its id there.
+        Registry<?> fabric = BuiltInRegistries.REGISTRY.getValue(Identifier.parse("fabric-object-builder-api-v1:tracked_data_handler"));
+        if (fabric != null) {
+            @SuppressWarnings("unchecked")
+            Identifier id = ((Registry<Object>) fabric).getKey(serializer);
+            if (id != null) {
+                return (id.getNamespace() + "_" + id.getPath()).toUpperCase(java.util.Locale.ROOT).replaceAll("[^A-Z0-9_]", "_");
+            }
+        }
         throw new IllegalStateException("unnamed serializer " + serializer);
     }
 
@@ -257,23 +278,28 @@ public class EntityDataLayouts {
             slot.addProperty("serializer", EntityDataSerializers.getSerializedId(accessor.serializer()));
             slot.addProperty("serializer_name", serializerName(accessor.serializer()));
             slot.addProperty("default", render(item.getValue()));
+            slot.addProperty("enum", item.getValue() instanceof Enum<?>);
             slots.add(slot);
         }
         return slots;
     }
 
+    /** The game's classes and interfaces the type's class descends from, through a mod's own classes too. */
     static JsonArray lineage(Class<?> leaf) {
         Set<String> names = new LinkedHashSet<>();
+        Set<Class<?>> seen = new java.util.HashSet<>();
         Deque<Class<?>> pending = new ArrayDeque<>();
         pending.add(leaf);
         while (!pending.isEmpty()) {
             Class<?> type = pending.poll();
-            if (type.getName().startsWith("net.minecraft.") && names.add(type.getSimpleName())) {
-                if (type.getSuperclass() != null) {
-                    pending.add(type.getSuperclass());
-                }
-                pending.addAll(List.of(type.getInterfaces()));
+            boolean game = type.getName().startsWith("net.minecraft.");
+            if (!seen.add(type) || game && !names.add(type.getSimpleName())) {
+                continue;
             }
+            if (type.getSuperclass() != null) {
+                pending.add(type.getSuperclass());
+            }
+            pending.addAll(List.of(type.getInterfaces()));
         }
         JsonArray lineage = new JsonArray();
         names.forEach(lineage::add);

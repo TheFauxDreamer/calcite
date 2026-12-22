@@ -289,11 +289,9 @@ fn block_rules(block: &Value) -> String {
     let shape = crate::unmapped::mapped(&SHAPE_RULES, "the shape", class(2));
     for (hook, index, ported) in PORTED_HOOKS {
         let owner = class(index);
-        assert!(
-            DEFAULT_HOOK_CLASSES.contains(&owner) || ported.contains(&owner),
-            "{} takes {hook} from {owner}, which is not ported",
-            fields[0]
-        );
+        if !DEFAULT_HOOK_CLASSES.contains(&owner) && !ported.contains(&owner) && crate::modded::rule(hook, owner).is_none() {
+            crate::unmapped::note(hook, owner);
+        }
     }
     let destroy_event = match (class(PARTICLES), class(ENTITY_PARTICLES)) {
         ("Block", "Block") => DESTROY_EVENT,

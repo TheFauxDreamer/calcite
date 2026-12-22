@@ -164,8 +164,8 @@ pub fn use_without_item(
         UseRule::RespawnAnchor => Ok(use_anchor(state)),
         UseRule::ChiseledBookshelf => Ok(take_book(level, state, pos, hand, effects)),
         UseRule::DecoratedPot => Ok(tap_pot(level, state, pos, hand.source, effects)),
-        UseRule::Button if is_true(state, POWERED) => Ok(BlockUse::Consumed),
-        UseRule::Button => {
+        UseRule::Button | UseRule::CopperButton if is_true(state, POWERED) => Ok(BlockUse::Consumed),
+        UseRule::Button | UseRule::CopperButton => {
             level.press_button(state, pos, hand.source);
             level.drain_events(effects);
             Ok(BlockUse::Used(Outcome::default()))

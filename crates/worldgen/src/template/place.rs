@@ -127,7 +127,10 @@ pub fn place_in_world<L: TemplateLevel>(id: TemplateId, position: [i32; 3], refe
     }
     fluids.fill(&mut **level, random);
     update_placed(&mut **level, random, &placed, settings.known_shape, flags);
-    if !settings.ignore_entities {
+    if !settings.ignore_entities && Processor::processes_entities(&settings.processors) {
+        let processed = entities::process_entities(template, position, settings, settings_random(own, random));
+        entities::place_processed(processed, settings, (&mut **level, &mut **random), spawning.as_mut());
+    } else if !settings.ignore_entities {
         entities::place(template, position, settings, (&mut **level, &mut **random), spawning.as_mut());
     }
     true

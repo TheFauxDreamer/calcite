@@ -173,6 +173,7 @@ impl Level {
             RandomTickRule::Eyeblossom => self.eyeblossom_random_tick(state, pos),
             RandomTickRule::FlowerPot => self.potted_eyeblossom_random_tick(state, pos),
             RandomTickRule::TurtleEgg => self.turtle_egg_random_tick(state, pos),
+            RandomTickRule::CrabEgg => self.crab_egg_random_tick(state, pos),
             RandomTickRule::DriedGhast => self.dried_ghast_random_tick(state, pos),
             RandomTickRule::NetherPortal => self.nether_portal_random_tick(pos, rules.spawning_monsters),
             RandomTickRule::None => {}

@@ -38,6 +38,8 @@ pub enum StepRule {
     Shrieker,
     RedstoneOre,
     TurtleEgg,
+    /// Friends & Foes' `CrabEggBlock`.
+    CrabEgg,
     SculkSensor,
     BrittleIce,
 }

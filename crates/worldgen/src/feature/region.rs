@@ -292,6 +292,14 @@ impl<'a> Region<'a> {
         true
     }
 
+    /// `ChunkAccess.setBlockState` straight on the chunk: no region bounds, block entities or post-processing marks.
+    pub fn set_chunk_block(&mut self, position: [i32; 3], state: BlockState) {
+        if let Some(index) = self.index(position) {
+            let [x, y, z] = position;
+            self.chunks[index].set_block(x, y, z, state);
+        }
+    }
+
     #[inline]
     pub fn set_section_block(&mut self, position: [i32; 3], state: BlockState) {
         if let Some(index) = self.index(position) {

@@ -55,6 +55,7 @@ struct Known {
     bat: Option<usize>,
     warden: Option<usize>,
     ravager: Option<usize>,
+    crab: Option<usize>,
 }
 
 static KNOWN: LazyLock<Known> = LazyLock::new(|| Known {
@@ -66,6 +67,7 @@ static KNOWN: LazyLock<Known> = LazyLock::new(|| Known {
     bat: entity_type_id("minecraft:bat"),
     warden: entity_type_id("minecraft:warden"),
     ravager: entity_type_id("minecraft:ravager"),
+    crab: entity_type_id("friendsandfoes:crab"),
 });
 
 fn stamps_eggs(insider: &impl Insider, around: &Surroundings, pos: [i32; 3]) -> bool {
@@ -77,6 +79,15 @@ fn stamps_eggs(insider: &impl Insider, around: &Surroundings, pos: [i32; 3]) -> 
         return !insider.spawn_protected(pos);
     }
     insider.living() && around.mob_griefing
+}
+
+/// `CrabEggBlock.canBreaksEgg`: unlike the turtle egg's, a player breaks it under spawn protection too.
+fn stamps_crab_eggs(insider: &impl Insider, around: &Surroundings) -> bool {
+    let kind = Some(insider.kind());
+    if kind == KNOWN.crab || kind == KNOWN.bat || !insider.living() {
+        return false;
+    }
+    insider.player() || around.mob_griefing
 }
 
 fn cracks_brittle_ice(insider: &impl Insider, around: &Surroundings, pos: [i32; 3]) -> bool {
@@ -97,6 +108,7 @@ pub(super) fn step_on(insider: &mut impl Insider, around: &Surroundings, pos: [i
     match state.block().step_rule() {
         StepRule::RedstoneOre if !insider.stepping_carefully() => insider.outcome(Outcome::LightOre(pos)),
         StepRule::TurtleEgg if !insider.stepping_carefully() && stamps_eggs(insider, around, pos) => insider.outcome(Outcome::StampEgg(pos)),
+        StepRule::CrabEgg if !insider.stepping_carefully() && stamps_crab_eggs(insider, around) => insider.outcome(Outcome::StampEgg(pos)),
         StepRule::SculkSensor if Some(insider.kind()) != KNOWN.warden => {
             let source = insider.vibration_source();
             insider.outcome(Outcome::SensorStep(pos, insider.body().position, source));

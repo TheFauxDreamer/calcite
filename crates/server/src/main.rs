@@ -22,6 +22,7 @@ mod log;
 mod log_file;
 mod management;
 mod messages;
+mod modded;
 #[cfg(feature = "mods")]
 mod mods;
 mod nbt_strings;

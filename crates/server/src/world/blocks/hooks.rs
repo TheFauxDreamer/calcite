@@ -4,6 +4,7 @@ use calcite_worldgen::feature::survive::can_survive;
 use super::super::game_events::{is_catalyst, is_shrieker};
 use super::super::frogspawn::is_frogspawn;
 use super::super::hatching::{is_sniffer_egg, is_turtle_egg};
+use super::super::modded::friendsandfoes::{is_crab_egg, is_penguin_egg};
 use super::super::golem_building::is_pumpkin_head;
 use super::super::creaking_heart::is_creaking_heart;
 use super::super::eyeblossom::is_eyeblossom;
@@ -52,6 +53,7 @@ impl Level {
             _ if is_chorus(state.block()) => self.chorus_tick(state, pos),
             _ if is_frogspawn(state.block()) => self.frogspawn_tick(state, pos),
             _ if is_sniffer_egg(state.block()) => self.sniffer_egg_tick(state, pos),
+            _ if is_penguin_egg(state.block()) => self.penguin_egg_tick(state, pos),
             _ if is_creaking_heart(state.block()) => self.creaking_heart_tick(state, pos),
             _ if is_eyeblossom(state.block()) => self.eyeblossom_tick(state, pos),
             _ if state.block().place_rule() == PlaceRule::DirtPath => self.turn_path_to_dirt(state, pos),
@@ -83,6 +85,10 @@ impl Level {
             self.turtle_egg_placed(pos);
         } else if is_sniffer_egg(state.block()) {
             self.sniffer_egg_placed(state, pos);
+        } else if is_crab_egg(state.block()) {
+            self.crab_egg_placed(pos);
+        } else if is_penguin_egg(state.block()) {
+            self.penguin_egg_placed(state, pos);
         } else if is_pumpkin_head(state) {
             self.carved_pumpkin_placed(state, pos, old);
         } else if is_potent_sulfur(state.block()) {

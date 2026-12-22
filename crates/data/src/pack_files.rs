@@ -62,6 +62,19 @@ pub fn mod_packs() -> &'static [ModPack] {
     crate::generated::MOD_PACKS
 }
 
+/// Whether a mod pack in this build defines a tag. Until the data packs load, the tag set holds only vanilla's
+/// built-in tags, and a mod's items name its own tags, such as the ones that repair them.
+pub fn mod_pack_defines_tag(registry: &str, tag: &str) -> bool {
+    let folder = match registry.split_once(':') {
+        Some(("minecraft", path)) => path.to_owned(),
+        Some((namespace, path)) => format!("{namespace}/{path}"),
+        None => return false,
+    };
+    let (namespace, path) = tag.split_once(':').unwrap_or(("minecraft", tag));
+    let file = format!("tags/{folder}/{path}.json");
+    mod_packs().iter().any(|pack| pack.files.iter().any(|known| known.namespace == namespace && known.path == file))
+}
+
 /// The mods' English text in a modpack build, which Fabric API adds to the server's language over vanilla's, as
 /// `(key, text)` in the order it adds them: a later pair replaces an earlier one with the same key.
 pub fn mod_translations() -> &'static [(&'static str, &'static str)] {
@@ -77,6 +90,12 @@ pub fn modpack_build() -> bool {
 /// the configuration phase and in play, in its order, and the body of its mod protocol request. Empty otherwise.
 pub fn fabric_channels() -> (&'static [&'static str], &'static [&'static str], &'static [u8]) {
     (crate::generated::FABRIC_CONFIGURATION_CHANNELS, crate::generated::FABRIC_PLAY_CHANNELS, crate::generated::FABRIC_MOD_PROTOCOL_REQUEST)
+}
+
+/// The registries Fabric API's registry sync sends a client, in the order it sends them: those marked synced, mods' own
+/// included, that have modded entries. Empty without a modpack, or when the mods add none.
+pub fn fabric_synced_registries() -> &'static [&'static str] {
+    crate::generated::FABRIC_SYNCED_REGISTRIES
 }
 
 /// Fabric API's `data/fabric/registry_entries.dat` for the modpack's mods, as the Fabric server wrote it: the file each

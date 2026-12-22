@@ -30,7 +30,7 @@ pub fn name_of(name: &str, id: u32) -> &'static str {
 }
 
 pub fn tag_exists(name: &str, tag: &str) -> bool {
-    calcite_data::tags().get(name, tag).is_some()
+    calcite_data::tags().get(name, tag).is_some() || calcite_data::mod_pack_defines_tag(name, tag)
 }
 
 pub fn tag_entries(name: &str, tag: &str) -> Option<Vec<u32>> {

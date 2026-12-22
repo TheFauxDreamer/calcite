@@ -102,6 +102,20 @@ fn rotate(direction: Direction, yaw: f32, rotation: Rotation) -> (Direction, f32
     (direction, yaw, wrap_degrees(yaw) + turn_delta(rotation))
 }
 
+/// Friends & Foes' placement of a processed piece's entities: the mirror turns the frame first, then the rotation, and
+/// the yaw is the mirrored yaw plus the yaw between the two, less the rotated yaw.
+pub fn turn_mirrored_first(kind: &str, tag: &mut Compound, mirror: Mirror, rotation: Rotation) -> Option<f32> {
+    let hanger = Hanger::of(kind)?;
+    let loaded = hanger.read(tag);
+    let (mirrored, between, mirrored_yaw) = rotate(loaded, facing_yaw(loaded), mirror_rotation(mirror, loaded));
+    let (rotated, yaw, rotated_yaw) = rotate(mirrored, between, rotation);
+    tag.insert(hanger.key().to_owned(), Tag::Byte(hanger.encode(rotated)));
+    Some(match hanger {
+        Hanger::Frame => mirrored_yaw + (between - rotated_yaw),
+        Hanger::Painting => yaw,
+    })
+}
+
 pub fn turn(kind: &str, tag: &mut Compound, mirror: Mirror, rotation: Rotation) -> Option<f32> {
     let hanger = Hanger::of(kind)?;
     let loaded = hanger.read(tag);

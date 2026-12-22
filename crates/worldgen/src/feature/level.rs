@@ -92,6 +92,14 @@ pub trait LevelReader {
         self.block(position)
     }
 
+    /// `WorldGenRegion.getCenter`, for a level that is a generation region.
+    fn generating_center(&self) -> Option<[i32; 2]> {
+        None
+    }
+
+    /// `ChunkAccess.setBlockState` on the chunk holding the position, which a mod's structure processor calls directly.
+    fn set_chunk_block(&mut self, _position: [i32; 3], _state: BlockState) {}
+
     fn loading_fluid(&mut self, position: [i32; 3]) -> Fluid {
         fluid(self.loading_block(position))
     }
@@ -325,6 +333,14 @@ impl LevelReader for Region<'_> {
     #[inline]
     fn block_light(&self, position: [i32; 3]) -> i32 {
         Region::block_light(self, position)
+    }
+
+    fn generating_center(&self) -> Option<[i32; 2]> {
+        Some(Region::center(self))
+    }
+
+    fn set_chunk_block(&mut self, position: [i32; 3], state: BlockState) {
+        Region::set_chunk_block(self, position, state);
     }
 }
 

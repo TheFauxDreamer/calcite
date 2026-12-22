@@ -671,6 +671,9 @@ fn configuration_note(packet: &[u8]) -> String {
     let packet = if packet.first() == Some(&(configuration_out::UPDATE_TAGS as u8)) {
         sorted = sorted_tags(packet);
         &sorted[..]
+    } else if packet.first() == Some(&(configuration_out::REGISTRY_DATA as u8)) {
+        sorted = sorted_registry_data(packet);
+        &sorted[..]
     } else {
         packet
     };
@@ -713,6 +716,45 @@ fn sorted_tags(packet: &[u8]) -> Vec<u8> {
         }
     }
     out
+}
+
+/// A registry data packet with every compound in its entries in key order. A biome that a mod modifies is sent in full,
+/// and Java builds its attributes with `Map.copyOf` over attributes hashed by identity, so the order of keys that share
+/// a hash bucket changes from run to run.
+fn sorted_registry_data(packet: &[u8]) -> Vec<u8> {
+    let mut reader = Reader::new(&packet[1..]);
+    let mut out = vec![packet[0]];
+    let registry = reader.utf(32767).expect("registry");
+    calcite_protocol::write_utf(&mut out, &registry, 32767).expect("short");
+    let count = reader.varint().expect("entry count");
+    calcite_protocol::write_varint(&mut out, count);
+    for _ in 0..count {
+        let id = reader.utf(32767).expect("entry");
+        calcite_protocol::write_utf(&mut out, &id, 32767).expect("short");
+        let rest = reader.rest();
+        let (has_data, data) = rest.split_first().expect("an entry says whether it has data");
+        out.push(*has_data);
+        reader = Reader::new(data);
+        if *has_data == 0 {
+            continue;
+        }
+        let (tag, used) = calcite_nbt::read_any_prefix(data, &mut calcite_nbt::Accounter::new(u64::MAX >> 1)).expect("entry data is NBT");
+        calcite_nbt::write_any(tag.map(sorted_keys).as_ref(), &mut out);
+        reader = Reader::new(&data[used..]);
+    }
+    out
+}
+
+fn sorted_keys(tag: calcite_nbt::Tag) -> calcite_nbt::Tag {
+    match tag {
+        calcite_nbt::Tag::Compound(compound) => {
+            let mut entries: Vec<(String, calcite_nbt::Tag)> = compound.into_iter().map(|(key, value)| (key, sorted_keys(value))).collect();
+            entries.sort_by(|(left, _), (right, _)| left.cmp(right));
+            calcite_nbt::Tag::Compound(entries.into_iter().collect())
+        }
+        calcite_nbt::Tag::List(items) => calcite_nbt::Tag::List(items.into_iter().map(sorted_keys).collect()),
+        other => other,
+    }
 }
 
 pub fn information() -> ClientInformation {

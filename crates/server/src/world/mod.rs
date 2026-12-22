@@ -1,6 +1,7 @@
 pub mod bell;
 pub use calcite_world::pos_hash;
 pub mod hatching;
+pub mod modded;
 pub mod destroy_event;
 mod dried_ghast;
 pub mod golem_building;

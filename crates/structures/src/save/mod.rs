@@ -160,9 +160,9 @@ impl StructureStart {
             })
             .collect();
         if pieces.is_empty() {
-            let class = structures()[structure].kind.java_class();
+            let (package, class) = (structures()[structure].kind.java_package(), structures()[structure].kind.java_class());
             let identity = (structure as u32).wrapping_mul(0x9E37_79B1) >> 1;
-            problems.push(Problem::Error(format!("Structure net.minecraft.world.level.levelgen.structure.structures.{class}@{identity:x} had no pieces")));
+            problems.push(Problem::Error(format!("Structure {package}.{class}@{identity:x} had no pieces")));
             return None;
         }
         if matches!(structures()[structure].kind, crate::definition::StructureKind::OceanMonument) {

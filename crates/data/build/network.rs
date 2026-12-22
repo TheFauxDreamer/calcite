@@ -44,7 +44,7 @@ pub fn generate(
     .unwrap();
     for name in &synchronized {
         let path = registry_path(name);
-        let entries = datapack_entries(&data.join(&path), name);
+        let entries = with_mod_packs(datapack_entries(&data.join(&path), name), &path);
         writeln!(
             out,
             "SynchronizedRegistry {{ name: {name:?}, entries: &{entries:?} }},"
@@ -111,6 +111,35 @@ pub fn datapack_entries(dir: &Path, registry: &str) -> Vec<String> {
         .into_iter()
         .map(|file| format!("minecraft:{file}"))
         .collect()
+}
+
+/// A modpack build's registry, its mods' data packs' entries put in with vanilla's: the game reads every pack's files
+/// into one map sorted by file id, path first, then namespace (`Identifier.compareTo`), and registers them in that
+/// order. Without the mods' entries, the ids decoded before the data packs load would be vanilla's alone.
+fn with_mod_packs(vanilla: Vec<String>, folder: &str) -> Vec<String> {
+    let Some(modpack) = calcite_vanilla::modpack_dir() else {
+        return vanilla;
+    };
+    let mut files: Vec<(String, String)> =
+        vanilla.into_iter().map(|id| ("minecraft".to_owned(), id.strip_prefix("minecraft:").unwrap_or(&id).to_owned())).collect();
+    let packs = modpack.join("packs");
+    for pack in fs::read_dir(&packs).into_iter().flatten().flatten().filter(|pack| pack.path().is_dir()) {
+        for namespace in fs::read_dir(pack.path().join("data")).into_iter().flatten().flatten() {
+            let dir = namespace.path().join(folder);
+            if !dir.is_dir() {
+                continue;
+            }
+            let name = namespace.file_name().to_string_lossy().into_owned();
+            let mut found = Vec::new();
+            json_files(&dir, "", &mut found);
+            files.extend(found.into_iter().map(|path| (name.clone(), path)));
+        }
+    }
+    files.sort_by(|(left_space, left), (right_space, right)| {
+        utf16_order(&format!("{left}.json"), &format!("{right}.json")).then_with(|| left_space.cmp(right_space))
+    });
+    files.dedup();
+    files.into_iter().map(|(namespace, path)| format!("{namespace}:{path}")).collect()
 }
 
 enum TagEntry {

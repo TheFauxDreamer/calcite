@@ -33,6 +33,7 @@ mod interactions;
 mod item_components;
 mod light;
 mod map_rules;
+mod modded;
 mod mod_packs;
 mod network;
 mod physics;

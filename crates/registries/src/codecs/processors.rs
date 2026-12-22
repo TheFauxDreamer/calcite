@@ -5,6 +5,7 @@ use calcite_nbt::Tag;
 use super::block_states::BLOCK_STATE;
 use super::int_providers::POSITIVE_INT_PROVIDER;
 use super::placements::{CHANCE, HEIGHTMAP};
+use super::positions::DIRECTION;
 use super::rule_tests::{POS_RULE_TEST, RULE_TEST};
 use crate::decode::{Decoding, decode};
 use crate::encode::encode;
@@ -69,6 +70,21 @@ pub static PROCESSOR: Schema = Schema::Dispatch(Dispatch {
         case("minecraft:nop", &Schema::Unit),
         case("minecraft:protected_blocks", &Schema::Record(&[required("value", &BLOCKS)])),
         case("minecraft:rule", &Schema::Record(&[required("rules", &list(&RULE))])),
+        // Friends & Foes' and its Beekeeper Hut's (`template::processor::modded`), in builds that have them.
+        case("beekeeperhut:beekeeper_hut_armor_stand_processor", &Schema::Unit),
+        case("beekeeperhut:beekeeper_hut_item_frame_processor", &Schema::Unit),
+        case(
+            "friendsandfoes:citadel_bottom_processor",
+            &Schema::Record(&[
+                required("target_block", &BLOCK_STATE),
+                required("target_block_output", &BLOCK_STATE),
+                defaulted("direction", &DIRECTION, Preset::Str("down")),
+                defaulted("pillar_length", &INT, Preset::Int(-1)),
+            ]),
+        ),
+        case("friendsandfoes:iceologer_cabin_armor_stand_processor", &Schema::Unit),
+        case("friendsandfoes:illusioner_shack_brewing_stand_processor", &Schema::Unit),
+        case("friendsandfoes:illusioner_shack_item_frame_processor", &Schema::Unit),
     ],
 });
 

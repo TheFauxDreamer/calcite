@@ -109,9 +109,17 @@ pub enum StructureKind {
 }
 
 impl StructureKind {
+    /// The package of the class `java_class` names.
+    pub fn java_package(&self) -> &'static str {
+        match self {
+            StructureKind::Jigsaw(JigsawStructureDef { modded: Some(_), .. }) => "com.faboslav.friendsandfoes.common.world.structures",
+            _ => "net.minecraft.world.level.levelgen.structure.structures",
+        }
+    }
+
     pub fn java_class(&self) -> &'static str {
         match self {
-            StructureKind::Jigsaw(_) => "JigsawStructure",
+            StructureKind::Jigsaw(jigsaw) => jigsaw.modded.map_or("JigsawStructure", ModdedJigsaw::java_class),
             StructureKind::BuriedTreasure => "BuriedTreasureStructure",
             StructureKind::DesertPyramid => "DesertPyramidStructure",
             StructureKind::EndCity => "EndCityStructure",
@@ -131,6 +139,27 @@ impl StructureKind {
     }
 }
 
+/// The mods' jigsaw structures, which place as vanilla's jigsaw does after their own checks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ModdedJigsaw {
+    /// Friends & Foes' `CitadelStructure`, which also needs open air above its start.
+    Citadel,
+    IceologerCabin,
+    IllusionerShack,
+    IllusionerTrainingGrounds,
+}
+
+impl ModdedJigsaw {
+    pub fn java_class(self) -> &'static str {
+        match self {
+            ModdedJigsaw::Citadel => "CitadelStructure",
+            ModdedJigsaw::IceologerCabin => "IceologerCabinStructure",
+            ModdedJigsaw::IllusionerShack => "IllusionerShackStructure",
+            ModdedJigsaw::IllusionerTrainingGrounds => "IllusionerTrainingGroundsStructure",
+        }
+    }
+}
+
 pub struct JigsawStructureDef {
     pub start_pool: PoolId,
     pub start_jigsaw_name: Option<NameId>,
@@ -142,6 +171,7 @@ pub struct JigsawStructureDef {
     pub pool_aliases: &'static [AliasDef],
     pub dimension_padding: Option<[i32; 2]>,
     pub apply_waterlogging: bool,
+    pub modded: Option<ModdedJigsaw>,
 }
 
 pub enum AliasDef {

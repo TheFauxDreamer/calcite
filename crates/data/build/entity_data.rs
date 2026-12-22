@@ -83,7 +83,11 @@ pub fn generate(out_dir: &Path, out: &mut String) {
             write!(
                 rendered,
                 "EntityDataSlot {{ owner: {owner:?}, field: {field:?}, serializer: {serializer}, default: {} }},",
-                default(text("serializer_name"), text("default"))
+                if slot["enum"].as_bool() == Some(true) {
+                    format!("DataDefault::Id({})", text("default"))
+                } else {
+                    default(text("serializer_name"), text("default"))
+                }
             )
             .expect("writing to a string");
         }

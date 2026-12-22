@@ -178,6 +178,9 @@ pub fn place_new_player(
     let inventory = Inventory::load(saved);
     send(commands, abilities.packet());
     send(commands, play::set_held_slot(inventory.selected_slot()));
+    if crate::modded::friendsandfoes::present() {
+        send(commands, crate::modded::friendsandfoes::moobloom_variants::sync_packet());
+    }
     send(commands, play::update_recipes(&recipes().update_recipes));
     send_permission_level(commands, entity_id, shared.players.op_level(profile.id), (profile.id, &profile.name));
     stats.mark_all_dirty();

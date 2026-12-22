@@ -24,7 +24,7 @@ use crate::game::entities::data::SynchedData;
 use crate::game::entities::entity::Entity;
 use crate::game::entities::tick::Effect;
 use calcite_ai::PlayerGlimpse;
-pub use patrol::{Patrol, finalize as finalize_raider, lead_patrol};
+pub use patrol::{Patrol, finalize as finalize_raider, find_patrol_target, lead_patrol};
 pub use view::{RaiderCtx, set_patrol_target};
 pub use witch::{Witch, absorbed_by_witch, potion_stack};
 pub use witch_throw::{PotionThrow, throw_potion};

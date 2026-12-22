@@ -15,6 +15,9 @@ struct File {
     slime: Slime,
     light: Light,
     rules: BTreeMap<String, RuleFile>,
+    /// Rules for mods' mobs, used when the build has the mod.
+    #[serde(default)]
+    modded_rules: BTreeMap<String, RuleFile>,
 }
 
 #[derive(Deserialize)]
@@ -161,6 +164,12 @@ pub enum RuleKind {
     ColdVariant,
     Strider,
     Slime,
+    /// Friends & Foes' own predicates (`spawning/modded.rs`).
+    Crab,
+    Moobloom,
+    Glare,
+    Barnacle,
+    Rascal,
 }
 
 #[derive(Deserialize)]
@@ -206,7 +215,8 @@ fn parse(text: &str) -> Result<Tuning, String> {
     file.generation.category_index =
         mob_category(&file.generation.category).ok_or_else(|| format!("{} is not a mob category", file.generation.category))?;
     let mut rules = vec![None; entity_types().len()];
-    for (name, rule) in file.rules {
+    let modded = std::mem::take(&mut file.modded_rules).into_iter().filter(|(name, _)| entity_type_id(name).is_some());
+    for (name, rule) in file.rules.into_iter().chain(modded) {
         let kind = entity_type_id(&name).ok_or_else(|| format!("{name} is not an entity type"))?;
         if !spawn_type(kind).registered {
             return Err(format!("{name} has a spawn rule but no spawn placement"));

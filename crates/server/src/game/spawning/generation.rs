@@ -121,6 +121,14 @@ impl SpawnView for GenerationSpace<'_> {
     fn contains_any_liquid(&self, area: &Aabb) -> bool {
         contains_any_liquid_in_chunk(self.spawn.chunk, self.spawn.pos, area)
     }
+
+    fn dark_outside(&self) -> bool {
+        self.spawn.level.is_dark_outside()
+    }
+
+    fn has_structure_piece_of(&self, pos: [i32; 3], entries: &[&str]) -> bool {
+        self.spawn.level.has_structure_piece_of(pos, entries)
+    }
 }
 
 impl Obstacles for GenerationSpace<'_> {

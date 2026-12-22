@@ -93,6 +93,7 @@ mod copper_golems;
 mod chunky;
 mod clumps;
 mod copper_rails;
+mod friendsandfoes;
 mod fabric;
 mod shulker_box_tooltip;
 mod angry_loads;
@@ -1188,6 +1189,15 @@ const GROUPS: &[Group] = &[
             failures.extend(fabric::compare_files(pair, &[chunky::CONFIG]));
             failures.extend(chunky::compare_maps(&pair.vanilla.dir, &pair.ours.dir));
             failures
+        },
+    },
+    Group {
+        name: friendsandfoes::BLOCKS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            friendsandfoes::compare_blocks(fabric, ours)
         },
     },
     Group {

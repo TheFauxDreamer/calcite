@@ -6,6 +6,7 @@ static UNMAPPED: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
 pub fn mapped<'a>(rules: &[(&str, &'a str)], hook: &str, class: &str) -> &'a str {
     match rules.iter().find(|(name, _)| *name == class) {
         Some((_, rule)) => rule,
+        None if let Some(rule) = crate::modded::rule(hook, class) => rule,
         None => {
             note(hook, class);
             "Unmapped"

@@ -1,6 +1,7 @@
 # Friends & Foes on Calcite: plan
 
-As of 2026-12-22. Friends & Foes 5.0.8 with Beekeeper Hut 3.0.5 and Flowery Mooblooms 3.0.4, as on the server.
+As of 2026-12-22. Friends & Foes 5.0.8 with Beekeeper Hut 3.0.5 and Flowery Mooblooms 3.0.4, as on the server. Paul
+chose to go ahead with F&F's code inside the server crate (see "Where the code has to live").
 
 ## The scale
 
@@ -82,3 +83,36 @@ Each mob is checked against the modpack's Fabric server with its own parity grou
   already does for vanilla mobs.
 - **Licence.** Friends & Foes and both add-ons are CC-BY-NC-ND-4.0, which forbids sharing adapted versions. The port
   is for Paul's server only: keep it off public branches.
+
+## Progress
+
+### Milestone 1: the build runs, and F&F's own blocks work (done 2026-12-22)
+
+`.modpacks/fnf` builds, the server starts on it, and a Fabric client with F&F joins. The `friendsandfoes-blocks` parity
+group matches the Fabric server: crab eggs placed on their burrow blocks and elsewhere, stacked and broken; a penguin egg
+cracking on its scheduled ticks; copper buttons pressed, waxed with honeycomb in either hand, unwaxed and scraped.
+
+What it took:
+
+- **Extraction:**
+  - Entity data layouts for mods' entities, whose classes the extractor now finds outside `net.minecraft`.
+  - Mods' entity data serializers, named after their id in Fabric's `tracked_data_handler` registry.
+  - Weathering blocks' next stage, asked of the block itself.
+  - Fabric's exact list of synced registries, in its order (`fabric/synced_registries.txt`).
+- **Build:**
+  - Registries outside the `minecraft` namespace.
+  - Mod packs' entries in the built-in data-driven registry lists.
+  - F&F's classes mapped in `crates/data/build/modded.rs`.
+- **Server, in `crates/server/src/modded/friendsandfoes/` and beside the vanilla code it extends:**
+  - The config file, `config/friendsandfoes.json`.
+  - Biome modifications: spawns, the buttercup patch, and the full biome data clients then get.
+  - Moobloom variants and their sync packet.
+  - The crab and penguin eggs and the copper buttons.
+  - Spawn rules for F&F's mobs.
+  - The iceologer and illusioner custom spawners. Their draws are made; the mobs spawn once they exist.
+  - The four structure types and six processors, with F&F's own placement of processed entities.
+- **Harness:**
+  - Registry data is compared with compound keys sorted: Java orders a modified biome's attributes by identity hash.
+  - F&F's egg sounds count as random-pitched.
+
+Still to check in milestone 2: the structures and the buttercup patch generate as on Fabric.

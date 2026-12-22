@@ -1,6 +1,6 @@
 
 use crate::context::{Context, Logged};
-use crate::definition::{StructureDef, StructureKind};
+use crate::definition::{ModdedJigsaw, StructureDef, StructureKind};
 use crate::generate::Stub;
 use crate::jigsaw::{Aliases, JigsawStart, add_pieces};
 use crate::legacy::end_city::end_city;
@@ -37,6 +37,9 @@ pub fn find_generation_point<'g>(def: &'static StructureDef, ctx: &mut Context) 
         StructureKind::Jigsaw(jigsaw) => {
             let height = ctx.dimension.sample_height(&jigsaw.start_height, &mut ctx.random);
             let position = [ctx.min_block_x(), height, ctx.min_block_z()];
+            if jigsaw.modded == Some(ModdedJigsaw::Citadel) && !citadel_clear(ctx, position) {
+                return None;
+            }
             let aliases = match Aliases::new(jigsaw.pool_aliases, position, ctx.seed) {
                 Ok(aliases) => aliases,
                 Err(exception) => {
@@ -47,6 +50,21 @@ pub fn find_generation_point<'g>(def: &'static StructureDef, ctx: &mut Context) 
             add_pieces(ctx, JigsawStart::from(jigsaw), position, aliases).ok()
         }
     }
+}
+
+/// Friends & Foes' `CitadelStructure.extraSpawningChecks`: the terrain is air or fluid every 5 blocks up to 53 above
+/// the start, in columns 8 blocks apart up to 16 away.
+fn citadel_clear(ctx: &Context, [x, y, z]: [i32; 3]) -> bool {
+    const REACH: i32 = 16;
+    const SPACING: usize = 8;
+    const HEIGHT: i32 = 53;
+    const STEP: usize = 5;
+    (-REACH..=REACH).step_by(SPACING).all(|dx| {
+        (-REACH..=REACH).step_by(SPACING).all(|dz| {
+            let column = ctx.dimension.base_column(x + dx, z + dz);
+            (0..=HEIGHT).step_by(STEP).all(|dy| column.block(y + dy).is_some_and(|state| state.is_air() || !state.fluid().is_empty()))
+        })
+    })
 }
 
 fn nether_fossil<'g>(ctx: &mut Context, height: &HeightDef) -> Option<Stub<'g>> {

@@ -25,11 +25,19 @@ pub struct CustomSpawners {
     cats: i32,
     pub(super) trader: super::trader::TraderSpawner,
     pub(super) siege: super::siege::VillageSiege,
+    pub(super) modded: super::modded::IllagerSpawners,
 }
 
 impl CustomSpawners {
     pub fn new() -> CustomSpawners {
-        CustomSpawners { phantoms: 0, patrols: 0, cats: 0, trader: super::trader::TraderSpawner::new(), siege: super::siege::VillageSiege::default() }
+        CustomSpawners {
+            phantoms: 0,
+            patrols: 0,
+            cats: 0,
+            trader: super::trader::TraderSpawner::new(),
+            siege: super::siege::VillageSiege::default(),
+            modded: super::modded::IllagerSpawners::default(),
+        }
     }
 }
 
@@ -58,7 +66,7 @@ pub struct CustomWorld<'a> {
     pub spawned: Vec<i32>,
 }
 
-fn has_chunks_around(level: &Level, [x, _, z]: [i32; 3], reach: i32) -> bool {
+pub(super) fn has_chunks_around(level: &Level, [x, _, z]: [i32; 3], reach: i32) -> bool {
     ((x - reach) >> 4..=(x + reach) >> 4).all(|chunk_x| ((z - reach) >> 4..=(z + reach) >> 4).all(|chunk_z| level.loaded_chunk(chunk_x, chunk_z).is_some()))
 }
 
@@ -170,7 +178,7 @@ impl CustomSpawners {
 }
 
 impl CustomWorld<'_> {
-    fn effective_difficulty(&self, pos: [i32; 3]) -> f32 {
+    pub(super) fn effective_difficulty(&self, pos: [i32; 3]) -> f32 {
         self.level.effective_difficulty(self.rules.difficulty, self.rules.clocks, pos)
     }
 

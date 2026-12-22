@@ -302,6 +302,11 @@ impl PlayListener {
                                 break 'empty Some(used);
                             }
                         }
+                        if state.block().use_rule() == UseRule::CopperButton
+                            && let Some(used) = self.use_copper_button(state, hit, commands, shared, scores)
+                        {
+                            break 'empty Some(used);
+                        }
                         let looking = self.looking().direction();
                         let level = &mut shared.world.levels[self.level];
                         match use_without_item(level, state, hit.pos, looking, &hand, &mut effects) {

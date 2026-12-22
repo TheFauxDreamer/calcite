@@ -187,6 +187,44 @@ pub fn placed_entity(
     Some((position, placed_tag(kind, template_tag, position, block_pos, (mirror, rotation))))
 }
 
+/// `placed_tag` for Friends & Foes' placement of a processed piece's entities (`StructureEntityProcessorMixin`): the
+/// mirrored yaw, plus the yaw, less the rotated yaw, where vanilla adds the two turns.
+fn mod_placed_tag(kind: &str, template_tag: &Compound, position: [f64; 3], block_pos: [i32; 3], (mirror, rotation): (Mirror, Rotation)) -> Compound {
+    let mut tag = template_tag.clone();
+    tag.insert("Pos".to_owned(), doubles(position));
+    tag.remove("UUID");
+    tag.remove("Passengers");
+    let [yaw, pitch] = rotation_tag(&tag);
+    let yaw = match hanging::turn_mirrored_first(kind, &mut tag, mirror, rotation) {
+        Some(yaw) => {
+            if tag.get("block_pos").is_some() {
+                tag.insert("block_pos".to_owned(), Tag::IntArray(position.map(|value| value.floor() as i32).to_vec()));
+            }
+            yaw
+        }
+        None => {
+            if tag.get("block_pos").is_some() {
+                tag.insert("block_pos".to_owned(), Tag::IntArray(block_pos.to_vec()));
+            }
+            let angle = wrap_degrees(yaw);
+            let rotated = match rotation {
+                Rotation::Clockwise180 => angle + HALF_TURN,
+                Rotation::CounterClockwise90 => angle + 270.0,
+                Rotation::Clockwise90 => angle + 90.0,
+                Rotation::None => angle,
+            };
+            let mirrored = match mirror {
+                Mirror::FrontBack => -angle,
+                Mirror::LeftRight => HALF_TURN - angle,
+                Mirror::None => angle,
+            };
+            mirrored + (yaw - rotated)
+        }
+    };
+    tag.insert("Rotation".to_owned(), Tag::List(vec![Tag::Float(yaw), Tag::Float(pitch)]));
+    tag
+}
+
 fn entity_kind(template_tag: &Compound) -> Option<&'static str> {
     let types = calcite_data::registry("minecraft:entity_type").expect("entity types are a registry");
     template_tag.string("id").and_then(|kind| types.id_of(kind)).and_then(|id| types.name_of(id))
@@ -214,6 +252,62 @@ fn placed_tag(kind: &str, template_tag: &Compound, position: [f64; 3], block_pos
     };
     tag.insert("Rotation".to_owned(), Tag::List(vec![Tag::Float(yaw), Tag::Float(pitch)]));
     tag
+}
+
+/// Friends & Foes' `StructureEntityProcessorMixin`, which places a piece's entities itself when its processors include an
+/// entity processor: every entity goes through the processors first, inside the box or not, as
+/// `processEntityInfoList` does, giving each one's block position, position and tag.
+pub fn process_entities<R: RandomSource>(
+    template: &Template,
+    position: [i32; 3],
+    settings: &PlaceSettings,
+    mut settings_random: Option<&mut R>,
+) -> Vec<([i32; 3], [f64; 3], Compound)> {
+    template
+        .entities
+        .iter()
+        .map(|entity| {
+            let block_pos = offset(transform(entity.block_pos, settings.mirror, settings.rotation, settings.pivot), position);
+            let [x, y, z] = transform_vec(entity.pos, settings.mirror, settings.rotation, settings.pivot);
+            let spawned_at = [x + f64::from(position[0]), y + f64::from(position[1]), z + f64::from(position[2])];
+            let mut tag = template.tag(entity.tag).clone();
+            for processor in &settings.processors {
+                if let crate::template::processor::Processor::Entities(each) = processor {
+                    tag = each.process(&tag, block_pos, settings_random.as_deref_mut());
+                }
+            }
+            (block_pos, spawned_at, tag)
+        })
+        .collect()
+}
+
+/// The rest of F&F's placement: the processed entities inside the box, turned as `mod_placed_tag` turns them.
+pub fn place_processed<L: TemplateLevel>(
+    processed: Vec<([i32; 3], [f64; 3], Compound)>,
+    settings: &PlaceSettings,
+    (level, random): (&mut L, &mut L::Random),
+    mut spawning: Option<&mut Spawning>,
+) {
+    for (block_pos, spawned_at, template_tag) in processed {
+        if !settings.is_inside(block_pos) {
+            continue;
+        }
+        let Some(kind) = entity_kind(&template_tag) else {
+            level.skip_entity(template_tag.string("id").unwrap_or("[invalid]"));
+            continue;
+        };
+        let loot_table = template_tag.string("LootTable").map(|table| (table.to_owned(), template_tag.long("LootTableSeed").unwrap_or(0)));
+        let tag = mod_placed_tag(kind, &template_tag, spawned_at, block_pos, (settings.mirror, settings.rotation));
+        let mut spawned = SpawnedEntity { kind, position: spawned_at, loot_table, tag, vehicle: None, rider_first: false, constructed: false };
+        let Some(spawning) = spawning.as_deref_mut() else {
+            level.add_template_entity(spawned);
+            continue;
+        };
+        if settings.finalize_entities && is_mob(kind) {
+            spawning.finalize.run(&mut spawned, (level, random));
+        }
+        spawning.entities.extend(level.join(spawned));
+    }
 }
 
 pub fn place<L: TemplateLevel>(

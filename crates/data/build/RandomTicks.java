@@ -192,7 +192,9 @@ public class RandomTicks {
                 numbers.add(BuiltInRegistries.BLOCK.getId((Block) field(block, FarmlandBlock.class, "baseBlock")));
             } else if (block instanceof ChangeOverTimeBlock<?> ageing && ageing.getAge() instanceof WeatheringCopper.WeatherState age) {
                 numbers.add(age.ordinal());
-                numbers.add(WeatheringCopper.getNext(block).map(BuiltInRegistries.BLOCK::getId).orElse(-1));
+                // The block's own getNext, which a mod's copper overrides with its own table; vanilla's gives
+                // WeatheringCopper.getNext(block).
+                numbers.add(ageing.getNext(block.defaultBlockState()).map(next -> BuiltInRegistries.BLOCK.getId(next.getBlock())).orElse(-1));
                 name = "weathering";
             } else if (block instanceof LayeredCauldronBlock) {
                 name = ((Biome.Precipitation) field(block, LayeredCauldronBlock.class, "precipitationType")).getSerializedName();

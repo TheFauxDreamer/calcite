@@ -4,6 +4,7 @@ mod debug_grid;
 mod generation;
 mod golems;
 mod mobs;
+mod modded;
 mod natural;
 mod obstruction;
 mod ominous_trials;

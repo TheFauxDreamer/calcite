@@ -113,6 +113,10 @@ pub async fn run(mut properties: ServerProperties, config: &Config, options: &Op
     if options.has("safeMode") {
         log::warn_from(MAIN_THREAD, "Safe mode active, only vanilla datapack will be loaded");
     }
+    // Friends & Foes reads its settings when it initialises, before the world's packs load.
+    if crate::modded::friendsandfoes::present() {
+        crate::modded::friendsandfoes::config::load(std::path::Path::new("."));
+    }
     let Some(startup_packs) = crate::game::select_startup_packs((&world_dir, validator), has_world_data, &properties, (options, &config.configuration)) else {
         return ExitCode::SUCCESS;
     };

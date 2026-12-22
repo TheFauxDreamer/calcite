@@ -130,7 +130,10 @@ A registry becomes MODDED when an entry outside the vanilla namespaces is added,
 `RegistrySyncManager.createAndPopulateRegistryMap` sends every registry that is both SYNCED and MODDED. It sends all of
 the registry's entries, vanilla ones included, as `id → raw id`. If no registry qualifies, nothing is sent. The
 registries come in the order of `BuiltInRegistries.REGISTRY.keySet()`, a `HashMap` of every built-in registry's id
-filled in registration order: with Copper Rails and Xaero's maps together that is `block`, `item`, `mob_effect`.
+filled in registration order: with Copper Rails and Xaero's maps together that is `block`, `item`, `mob_effect`. A mod's
+own registry built with `FabricRegistryBuilder` and the SYNCED attribute goes too, such as Fabric API's
+`fabric-object-builder-api-v1:tracked_data_handler` for mods' entity data serializers. The extraction writes the list
+Fabric would send to `fabric/synced_registries.txt`, and the modpack build sends exactly those.
 
 ### When the server sends it
 
@@ -380,3 +383,19 @@ Differences that remain, none of which a player can see:
 - Copper Rails marks a cart as fast by its UUID, where the original keys a `WeakHashMap` by the cart object, so a mark
   outlives a chunk reload within its 20 ticks. The original rereads its settings within 2 seconds of wall time; the port
   checks every 40 ticks.
+
+## A mod with code inside the game (Friends & Foes)
+
+Friends & Foes needs more than data and hooks: its blocks, mobs, structures and biome changes are Java code that reaches
+into the game's own systems. That code lives in the server crate, under `crates/server/src/modded/` and beside the
+vanilla code it extends, and the build maps the mod's classes in `crates/data/build/modded.rs`. The plan and what each
+milestone took are in [FRIENDS-AND-FOES-PLAN.md](FRIENDS-AND-FOES-PLAN.md). What the extraction learned along the way
+serves any such mod:
+
+- Mods' entities have entity data layouts too: the extractor finds their classes outside `net.minecraft`, and names a
+  mod's entity data serializer after its id in Fabric's `tracked_data_handler` registry.
+- A block's weathering stage comes from the block (`ChangeOverTimeBlock.getNext`), so a mod's copper ages as it does.
+- Mod packs' entries join the build's data-driven registries at their place in vanilla's order (path first, then
+  namespace), as ids decoded before the data packs load depend on them.
+- A biome a mod modifies goes to clients in full. Its attributes are ordered by identity hash in Java, so the harness
+  compares registry data with compound keys sorted.

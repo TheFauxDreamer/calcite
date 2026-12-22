@@ -227,3 +227,16 @@ patrol-max-block-light = 8
 "minecraft:vindicator" = { rule = "monster" }
 "minecraft:wandering_trader" = { rule = "mob" }
 "minecraft:warden" = { rule = "monster" }
+
+# Friends & Foes' mobs (FriendsAndFoesEntityTypes' SpawnPlacements), skipped in builds without the mod. crab, glare,
+# moobloom, barnacle and rascal port F&F's own canSpawn; the others are vanilla rules.
+[modded-rules]
+"friendsandfoes:barnacle" = { rule = "barnacle" }
+"friendsandfoes:crab" = { rule = "crab" }
+"friendsandfoes:glare" = { rule = "glare" }
+"friendsandfoes:iceologer" = { rule = "monster" }
+"friendsandfoes:illusioner" = { rule = "monster" }
+"friendsandfoes:mauler" = { rule = "below-tag", tag = "friendsandfoes:maulers_spawnable_on" }
+"friendsandfoes:moobloom" = { rule = "moobloom" }
+"friendsandfoes:penguin" = { rule = "bright-on", tag = "friendsandfoes:penguins_spawnable_on" }
+"friendsandfoes:rascal" = { rule = "rascal" }

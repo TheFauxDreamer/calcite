@@ -49,11 +49,18 @@ impl Patrol {
 }
 
 pub fn lead_patrol(entity: &mut Entity) {
+    if let MobKind::Raider(raider) = &mut mob_mut(&mut entity.behavior).kind {
+        raider.patrol.leader = true;
+    }
+    find_patrol_target(entity);
+}
+
+/// `PatrollingMonster.findPatrolTarget`: somewhere up to 500 blocks away on each axis.
+pub fn find_patrol_target(entity: &mut Entity) {
     let [x, y, z] = entity.body.block_position();
     let dx = PATROL_TARGET_SPREAD_MIN + entity.random.next_int_bounded(PATROL_TARGET_SPREAD);
     let dz = PATROL_TARGET_SPREAD_MIN + entity.random.next_int_bounded(PATROL_TARGET_SPREAD);
     if let MobKind::Raider(raider) = &mut mob_mut(&mut entity.behavior).kind {
-        raider.patrol.leader = true;
         raider.patrol.set_target([x + dx, y, z + dz]);
     }
 }

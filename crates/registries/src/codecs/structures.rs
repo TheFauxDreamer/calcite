@@ -120,5 +120,22 @@ pub static STRUCTURE_DIRECT: Schema = Schema::Dispatch(Dispatch {
         case("minecraft:stronghold", &SIMPLE),
         case("minecraft:swamp_hut", &SIMPLE),
         case("minecraft:woodland_mansion", &SIMPLE),
+        // Friends & Foes' (`CitadelStructure` and its like), in builds that have them.
+        case("friendsandfoes:citadel_structure", &MOD_JIGSAW),
+        case("friendsandfoes:iceologer_cabin_structure", &MOD_JIGSAW),
+        case("friendsandfoes:illusioner_shack_structure", &MOD_JIGSAW),
+        case("friendsandfoes:illusioner_training_grounds_structure", &MOD_JIGSAW),
     ],
 });
+
+/// Friends & Foes' jigsaw structures: vanilla's fields, a deeper size limit, and no settings for expansion, aliases,
+/// padding or liquids, which it leaves at vanilla's defaults.
+static MOD_JIGSAW: Schema = Schema::Record(&[
+    inline(&SETTINGS),
+    required("start_pool", &TEMPLATE_POOL),
+    optional("start_jigsaw_name", &Schema::Identifier),
+    required("size", &codec_int_range(0, 30)),
+    required("start_height", &HEIGHT_PROVIDER),
+    optional("project_start_to_heightmap", &HEIGHTMAP),
+    required("max_distance_from_center", &MAX_DISTANCE),
+]);

@@ -7,7 +7,8 @@
 //! - `<modpack>/fabric/registry_entries.dat`, the file Fabric writes into each world listing its modded registry
 //!   entries, when the mods add any,
 //! - `<modpack>/fabric/configuration_channels.txt` and `play_channels.txt`, the channels the Fabric server receives on,
-//!   and `mod_protocol_request.bin`, the body of its mod protocol request, for Fabric's configuration handshake.
+//!   and `mod_protocol_request.bin`, the body of its mod protocol request, for Fabric's configuration handshake,
+//! - `<modpack>/fabric/synced_registries.txt`, the registries Fabric's registry sync sends, in its order.
 
 use std::fmt::Write;
 use std::fs;
@@ -59,7 +60,11 @@ pub fn generate(out: &mut String) {
     out.push_str("];\n");
     let modpack = calcite_vanilla::modpack_dir();
     writeln!(out, "pub static MODPACK_BUILD: bool = {};", modpack.is_some()).unwrap();
-    for (name, file) in [("FABRIC_CONFIGURATION_CHANNELS", "configuration_channels.txt"), ("FABRIC_PLAY_CHANNELS", "play_channels.txt")] {
+    for (name, file) in [
+        ("FABRIC_CONFIGURATION_CHANNELS", "configuration_channels.txt"),
+        ("FABRIC_PLAY_CHANNELS", "play_channels.txt"),
+        ("FABRIC_SYNCED_REGISTRIES", "synced_registries.txt"),
+    ] {
         writeln!(out, "pub static {name}: &[&str] = &[").unwrap();
         if let Some(dir) = &modpack {
             let path = dir.join("fabric").join(file);

@@ -26,6 +26,10 @@ pub trait SpawnView: LightReader {
     fn inside_border(&self, x: f64, z: f64) -> bool;
     fn no_collision(&self, area: Aabb) -> bool;
     fn contains_any_liquid(&self, area: &Aabb) -> bool;
+    /// `Level.isDarkOutside`.
+    fn dark_outside(&self) -> bool;
+    /// `StructureManager.getStructureWithPieceAt` for any of the listed structures or `#` tags.
+    fn has_structure_piece_of(&self, pos: [i32; 3], entries: &[&str]) -> bool;
 }
 
 pub trait SpawnSpace: SpawnView {
@@ -93,6 +97,14 @@ impl SpawnView for Level {
 
     fn contains_any_liquid(&self, area: &Aabb) -> bool {
         contains_any_liquid_in(self, area)
+    }
+
+    fn dark_outside(&self) -> bool {
+        self.is_dark_outside()
+    }
+
+    fn has_structure_piece_of(&self, pos: [i32; 3], entries: &[&str]) -> bool {
+        Level::has_structure_piece_of(self, pos, entries)
     }
 }
 

@@ -109,6 +109,25 @@ impl Game {
         }
         self.tick_siege(level, &watchers);
         self.tick_trader(level);
+        self.tick_modded_spawners(level, &watchers);
+    }
+
+    /// Mods' custom spawners, which run after vanilla's.
+    fn tick_modded_spawners(&mut self, level: usize, watchers: &[Watcher]) {
+        let difficulty = self.shared.difficulty();
+        let (world, ids) = self.shared.world_and_ids();
+        let rules = CustomRules {
+            difficulty,
+            spawn_enemies: world.levels[level].spawn_enemies,
+            spawn_phantoms: world.rules.boolean(SPAWN_PHANTOMS),
+            spawn_patrols: world.rules.boolean(SPAWN_PATROLS),
+            clocks: &world.clocks,
+        };
+        let mut custom = CustomWorld { level: &mut world.levels[level], entities: &mut self.entities[level], watchers, ids, rules, spawned: Vec::new() };
+        self.custom_spawners.modded.tick(&mut custom);
+        for id in custom.spawned {
+            self.start_tracking_entity(level, id, None);
+        }
     }
 
     pub(in crate::game) fn spawn_players(&self, level: usize) -> Vec<SpawnPlayer> {
