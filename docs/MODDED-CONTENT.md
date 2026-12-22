@@ -399,3 +399,34 @@ serves any such mod:
   namespace), as ids decoded before the data packs load depend on them.
 - A biome a mod modifies goes to clients in full. Its attributes are ordered by identity hash in Java, so the harness
   compares registry data with compound keys sorted.
+
+What generating F&F's structures taught (milestone 2):
+
+- **Fabric's feature order is vanilla's.** A biome modification rebuilds `featuresPerStep` with vanilla's
+  `FeatureSorter`, from the biomes as modified. The extractor now writes the order each generator ends up with to
+  `fabric/feature_order.txt`, including the normal preset's overworld (the extraction server's own world is flat), so a
+  drift in generation can be pinned to the order or ruled out. For `.modpacks/fnf` Calcite's order matches line for line.
+- **Decoration at the edge of the generated area depends on order.** Neighbours' features overlap, so the chunks along
+  the edge of what has generated differ between any two servers that decorate them in a different order. The parity
+  harness compares structure starts and the generation view there, and leaves block comparison to `/place`.
+- **Structures from older versions.** F&F's templates are from data version 3578. Two things follow:
+  - Their wolves and bees keep `AngerTime: 0`, which Java turns into an anger end time from the level's clock as the
+    entity loads. A structure's mob is loaded, finalized and saved here before it joins the level, so that save now
+    keeps an unsettled `AngerTime` instead of writing `-1`.
+  - Their block-attached entities keep the `block_pos` of the world they were built in. Vanilla's placement rewrites
+    it; F&F's own placement (`StructureEntityProcessorMixin`) does not, so loading logs "Block-attached entity at invalid
+    position" for each one, as on Fabric.
+- **Placed yaw.** Java loads a template's entity, which wraps its yaw, then moves it into place with the turned yaw as
+  it is, which can lie past a full turn (433.6, or -405 by F&F's sum). The yaw rides in the tag here, so it is put back
+  after loading, for every template entity. A hanging entity whose facing ends at its default after passing through
+  others is still sent as changed, as Java sends it.
+- **Processors that write to the chunk.** `CitadelBottomProcessor` extends pillars with `ChunkAccess.setBlockState`.
+  On the live level that now sets the block with its removal and placement effects, without telling clients or
+  updating neighbours, as `LevelChunk.setBlockState` does.
+- **The citadel on 26.4.** `NoiseColumn` marks solid blocks with `null` in 26.4, and F&F's
+  `CitadelStructure.extraSpawningChecks` calls `isAir()` on what it gets. On Fabric, any citadel candidate with solid
+  ground in its checked columns throws: `/locate` for it fails with that error. Chunk generation runs the same check
+  (before the biome test), so it would throw there too; that wasn't tried. Calcite keeps what F&F meant (solid ground
+  rejects the spot). The parity groups leave the citadel's location out and check its pieces with `/place`.
+- **Village beekeeper areas.** F&F appends a rigid legacy element of its weight (2 by default) to the plains, savanna
+  and taiga house pools at server start; `modded/friendsandfoes/villages.rs` does the same to the loaded pools.

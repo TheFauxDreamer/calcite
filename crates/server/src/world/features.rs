@@ -257,6 +257,11 @@ impl LevelReader for Growing<'_> {
         LevelReader::height(self.level, kind, x, z)
     }
 
+    fn set_chunk_block(&mut self, pos: Pos, state: BlockState) {
+        self.level.load_chunk_at(pos);
+        self.level.set_block_in_chunk(pos, state);
+    }
+
     fn biome(&self, pos: Pos) -> Biome {
         LevelReader::biome(self.level, pos)
     }

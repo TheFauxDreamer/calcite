@@ -57,6 +57,7 @@ pub fn create_structure_entity(spawned: &mut SpawnedEntity) {
         return;
     };
     entity.load(&spawned.tag);
+    super::hanging::keep_placed_yaw(&mut entity, &spawned.tag);
     let riders = spawned.tag.remove(PASSENGERS);
     if let Some(saved) = entity.save_alone() {
         spawned.tag = saved;
@@ -107,6 +108,7 @@ pub fn finalize_structure_entity(spawned: &mut SpawnedEntity, site: &Site, rando
         return;
     };
     entity.load(&spawned.tag);
+    super::hanging::keep_placed_yaw(&mut entity, &spawned.tag);
     let spawn = placed_circumstances(&site.conditions, (Some(u32::from(site.biome)), site.inhabited_time), SpawnReason::Structure, &site.structures);
     if let Some(placed) = finalize_placed(entity, &spawn, random, &mut None, (site.generating, bystanders)) {
         spawned.kind = placed.kind;

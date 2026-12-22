@@ -78,6 +78,7 @@ pub fn load_startup_registries(packs: Packs, configuration: &Configuration) -> R
     if crate::modded::friendsandfoes::present() {
         let biome_tags = mod_biome_tags(&resources, &world);
         crate::modded::friendsandfoes::biomes::modify(&mut world, &biome_tags);
+        crate::modded::friendsandfoes::villages::modify(&mut world);
     }
     calcite_registries::install(&world);
     let offered = selected.iter().filter_map(|pack| known_pack(pack, &names)).collect();

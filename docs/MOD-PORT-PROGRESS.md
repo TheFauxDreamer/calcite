@@ -59,8 +59,8 @@ are not in the folder.
 | Mod | Version | Group | Status | Notes |
 |---|---|---|---|---|
 | [Copper Rails](https://modrinth.com/mod/copper-rails) | 1.1.0 | Adds content | Ported, `mods/copper_rails` | Needs a modpack build, nothing else. Matches the Fabric server packet for packet (`copper-rails` parity group) |
-| [Friends & Foes](https://modrinth.com/mod/friends-and-foes) | 5.0.8 | Adds content | Planned, `docs/FRIENDS-AND-FOES-PLAN.md` | 12 entity types, 28 blocks, 50 items, 44 Mixins on vanilla. Its modpack `.modpacks/fnf` extracts; the build stops where code is not ported yet |
-| Friends & Foes: Beekeeper Hut | 3.0.5 | Adds content (F&F add-on) | With F&F | A structure, plus two structure processors written in Java |
+| [Friends & Foes](https://modrinth.com/mod/friends-and-foes) | 5.0.8 | Adds content | In progress, `docs/FRIENDS-AND-FOES-PLAN.md`: milestones 1 (build, own blocks) and 2 (worldgen) done, the mobs next | 12 entity types, 28 blocks, 50 items, 44 Mixins on vanilla. Don't run the `.modpacks/fnf` build on the real world yet: it drops F&F's mobs |
+| Friends & Foes: Beekeeper Hut | 3.0.5 | Adds content (F&F add-on) | With F&F: generates as on Fabric, but for its moobloom | A structure, plus two structure processors written in Java |
 | Friends & Foes: Flowery Mooblooms | 3.0.4 | Adds content (F&F add-on) | With F&F | Moobloom variant data and textures for F&F's moobloom |
 | [Clumps](https://modrinth.com/mod/clumps) | 26.4.1 | Server logic | Ported, `mods/clumps` | Orbs clump whatever their value and are taken whole, Mending first. Matches the Fabric server; orb movement packets already differ from vanilla in Calcite itself |
 | [Chunky](https://modrinth.com/mod/chunky) | 1.5.120 | Server logic | Ported, `mods/chunky` | Pre-generation and trimming, every command, the progress boss bar, saved tasks that continue after a restart, and `debug map`. Matches the Fabric server, generated chunks included. ChunkyBorder's `border` commands belong to a separate mod |

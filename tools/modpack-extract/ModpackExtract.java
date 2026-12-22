@@ -76,6 +76,7 @@ public final class ModpackExtract implements ModInitializer {
                 registryEntries(server, pack);
                 syncedRegistries(pack);
                 channels(pack);
+                featureOrder(server, pack);
                 extract(pack, System.getProperty("calcite.extract.classpath", ""));
                 status = "ok\n";
             } catch (Throwable failure) {
@@ -251,6 +252,44 @@ public final class ModpackExtract implements ModInitializer {
             }
         }
         Path out = pack.resolve("fabric/synced_registries.txt");
+        Files.createDirectories(out.getParent());
+        Files.writeString(out, lines.toString());
+    }
+
+    /**
+     * The order each dimension's chunk generator places features in, step by step, as {@code FeatureSorter} built it
+     * after Fabric applied the mods' biome modifications. Written to {@code fabric/feature_order.txt}, one line a feature:
+     * dimension, step, global index and the placed feature's id. Calcite builds the same order from the biomes it loads;
+     * this is what to compare it with when generation drifts.
+     */
+    private static void featureOrder(MinecraftServer server, Path pack) throws Exception {
+        java.lang.reflect.Field field = net.minecraft.world.level.chunk.ChunkGenerator.class.getDeclaredField("featuresPerStep");
+        field.setAccessible(true);
+        net.minecraft.core.Registry<net.minecraft.world.level.levelgen.placement.PlacedFeature> placed =
+            server.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.PLACED_FEATURE);
+        // The extraction server's own overworld is flat, so the normal preset's overworld stands in for a normal world:
+        // its biomes are the registry's, which Fabric modified in place, and its order is built on first use.
+        Map<String, net.minecraft.world.level.chunk.ChunkGenerator> generators = new java.util.LinkedHashMap<>();
+        generators.put("minecraft:overworld", net.minecraft.world.level.levelgen.presets.WorldPresets.getNormalOverworld(server.registryAccess()).generator());
+        for (net.minecraft.server.level.ServerLevel level : server.getAllLevels()) {
+            if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD) {
+                generators.put(level.dimension().identifier().toString(), level.getChunkSource().getGenerator());
+            }
+        }
+        StringBuilder lines = new StringBuilder();
+        for (Map.Entry<String, net.minecraft.world.level.chunk.ChunkGenerator> generator : generators.entrySet()) {
+            @SuppressWarnings("unchecked")
+            List<net.minecraft.world.level.biome.FeatureSorter.StepFeatureData> steps =
+                ((java.util.function.Supplier<List<net.minecraft.world.level.biome.FeatureSorter.StepFeatureData>>) field.get(generator.getValue())).get();
+            for (int step = 0; step < steps.size(); step++) {
+                List<net.minecraft.world.level.levelgen.placement.PlacedFeature> features = steps.get(step).features();
+                for (int index = 0; index < features.size(); index++) {
+                    String id = placed.getResourceKey(features.get(index)).map(key -> key.identifier().toString()).orElse("inline");
+                    lines.append(generator.getKey()).append('\t').append(step).append('\t').append(index).append('\t').append(id).append('\n');
+                }
+            }
+        }
+        Path out = pack.resolve("fabric/feature_order.txt");
         Files.createDirectories(out.getParent());
         Files.writeString(out, lines.toString());
     }

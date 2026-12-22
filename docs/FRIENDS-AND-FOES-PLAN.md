@@ -115,4 +115,39 @@ What it took:
   - Registry data is compared with compound keys sorted: Java orders a modified biome's attributes by identity hash.
   - F&F's egg sounds count as random-pitched.
 
-Still to check in milestone 2: the structures and the buttercup patch generate as on Fabric.
+### Milestone 2: worldgen (done 2026-12-22)
+
+Two parity groups check it against the modpack's Fabric server:
+
+- `friendsandfoes-world`, on a generated world set up as the vanilla `locate` group sets it up: `/locate` finds the
+  iceologer cabin, illusioner shack, training grounds and Beekeeper Hut where Fabric does, and plains, taiga and savanna
+  villages, whose house pools F&F extends. Every structure start the searches save matches, piece by piece, with biomes
+  and the worldgen heightmaps.
+- `friendsandfoes-structures`, on the flat world: each structure's pieces placed with `/place jigsaw`, a village's
+  beekeeper area and the buttercup patch. Every block, block entity, light level, entity, packet and log line matches.
+
+What it took:
+
+- **Village beekeeper areas** in the house pools (`modded/friendsandfoes/villages.rs`).
+- **The citadel's pillars** written to the live level as `LevelChunk.setBlockState` writes them.
+- **F&F's entity placement:** block-attached entities keep their template's `block_pos`, as F&F leaves it.
+- **Vanilla fixes the structures showed**, for any template entity:
+  - The turned yaw is kept past a full turn.
+  - A hanging entity turned back to its default facing is still sent as changed.
+  - An old `AngerTime` survives the save a structure's mob goes through before it joins the level.
+- **Extraction:** Fabric's feature order per generator (`fabric/feature_order.txt`), which matched Calcite's.
+- **Harness:**
+  - Steps that wait for a reply up to a limit of their own.
+  - Wolf variants shown as ids.
+  - The structures group runs with the level random pinned.
+
+Left for the mobs' milestones: the four structure pools that hold F&F's own mobs (the moobloom in the Beekeeper Hut,
+the wildfire in the citadel, the iceologer, and F&F's illusioner in the shack and training grounds). The parity group
+places everything around them.
+
+**Until the mobs exist, don't run this build on the real world.** Calcite drops an entity it can't create when its
+chunk loads, and the chunk is saved without it. That covers F&F's mobs already in the world (mooblooms, crabs, penguins
+and the rest) as well as those in newly generated structures.
+
+Not matched on purpose: F&F's citadel check throws on Fabric 26.4 wherever it meets solid ground (see
+[MODDED-CONTENT.md](MODDED-CONTENT.md)); Calcite does what F&F meant.

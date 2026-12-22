@@ -20,6 +20,7 @@ use calcite_random::{LegacyRandom, RandomSource, position_seed};
 
 pub use decode::{Decoded, decode, decode_file, ordered, upgraded};
 pub use entities::{Bystanders, Conditions, Finalize, FinalizeEntity, Nobody, Site, SpawnedEntity, draw_finalize, finalize_spawn, placed_entity};
+pub use hanging::TURNED_BACK;
 pub use jigsaws::JigsawInfo;
 pub use level::TemplateLevel;
 pub use place::{PlaceSettings, SettingsRandom, Spawning, Target, place_in_world};

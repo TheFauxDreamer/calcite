@@ -189,23 +189,16 @@ pub fn placed_entity(
 
 /// `placed_tag` for Friends & Foes' placement of a processed piece's entities (`StructureEntityProcessorMixin`): the
 /// mirrored yaw, plus the yaw, less the rotated yaw, where vanilla adds the two turns.
-fn mod_placed_tag(kind: &str, template_tag: &Compound, position: [f64; 3], block_pos: [i32; 3], (mirror, rotation): (Mirror, Rotation)) -> Compound {
+fn mod_placed_tag(kind: &str, template_tag: &Compound, position: [f64; 3], (mirror, rotation): (Mirror, Rotation)) -> Compound {
     let mut tag = template_tag.clone();
     tag.insert("Pos".to_owned(), doubles(position));
     tag.remove("UUID");
     tag.remove("Passengers");
+    mod_block_pos(&mut tag, position);
     let [yaw, pitch] = rotation_tag(&tag);
     let yaw = match hanging::turn_mirrored_first(kind, &mut tag, mirror, rotation) {
-        Some(yaw) => {
-            if tag.get("block_pos").is_some() {
-                tag.insert("block_pos".to_owned(), Tag::IntArray(position.map(|value| value.floor() as i32).to_vec()));
-            }
-            yaw
-        }
+        Some(yaw) => yaw,
         None => {
-            if tag.get("block_pos").is_some() {
-                tag.insert("block_pos".to_owned(), Tag::IntArray(block_pos.to_vec()));
-            }
             let angle = wrap_degrees(yaw);
             let rotated = match rotation {
                 Rotation::Clockwise180 => angle + HALF_TURN,
@@ -224,6 +217,27 @@ fn mod_placed_tag(kind: &str, template_tag: &Compound, position: [f64; 3], block
     tag.insert("Rotation".to_owned(), Tag::List(vec![Tag::Float(yaw), Tag::Float(pitch)]));
     tag
 }
+
+/// F&F's placement, unlike vanilla's since 26.1, leaves a block-attached entity the `block_pos` its template saved, where
+/// the piece was built. Loading rejects one 16 or more blocks off, with an error in the log; a nearer one is overridden
+/// when the entity is moved into place. Either way the entity ends up attached at the block it is in.
+fn mod_block_pos(tag: &mut Compound, position: [f64; 3]) {
+    let Some(Tag::IntArray(stored)) = tag.get("block_pos") else {
+        return;
+    };
+    let block = position.map(|value| value.floor() as i32);
+    let [x, y, z] = [stored.first(), stored.get(1), stored.get(2)];
+    let (Some(&x), Some(&y), Some(&z), 3) = (x, y, z, stored.len()) else {
+        return;
+    };
+    let distance_squared: f64 = [x - block[0], y - block[1], z - block[2]].iter().map(|axis| f64::from(*axis).powi(2)).sum();
+    if distance_squared < ATTACH_RANGE * ATTACH_RANGE {
+        tag.insert("block_pos".to_owned(), Tag::IntArray(block.to_vec()));
+    }
+}
+
+/// `BlockAttachedEntity.readAdditionalSaveData`: how near its stored block a loaded entity must be.
+const ATTACH_RANGE: f64 = 16.0;
 
 fn entity_kind(template_tag: &Compound) -> Option<&'static str> {
     let types = calcite_data::registry("minecraft:entity_type").expect("entity types are a registry");
@@ -297,7 +311,7 @@ pub fn place_processed<L: TemplateLevel>(
             continue;
         };
         let loot_table = template_tag.string("LootTable").map(|table| (table.to_owned(), template_tag.long("LootTableSeed").unwrap_or(0)));
-        let tag = mod_placed_tag(kind, &template_tag, spawned_at, block_pos, (settings.mirror, settings.rotation));
+        let tag = mod_placed_tag(kind, &template_tag, spawned_at, (settings.mirror, settings.rotation));
         let mut spawned = SpawnedEntity { kind, position: spawned_at, loot_table, tag, vehicle: None, rider_first: false, constructed: false };
         let Some(spawning) = spawning.as_deref_mut() else {
             level.add_template_entity(spawned);

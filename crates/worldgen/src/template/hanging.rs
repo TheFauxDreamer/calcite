@@ -11,6 +11,12 @@ const FULL_TURN: f32 = 360.0;
 const X_AXIS: usize = 0;
 const Z_AXIS: usize = 2;
 const FLAT_ORDER: [Direction; 4] = [Direction::South, Direction::West, Direction::North, Direction::East];
+/// `HangingEntity.DATA_DIRECTION`'s default.
+const DEFAULT_DIRECTION: Direction = Direction::South;
+/// Marks a placed hanging entity whose direction ends at its default after passing through others. Java loads the
+/// template's direction and then turns the entity, each step setting the synched direction, so it goes to clients as
+/// changed; here the tag holds only the end, so the spawn sets it changed again (`keep_placed_yaw`).
+pub const TURNED_BACK: &str = "calcite:turned_back";
 
 #[derive(Clone, Copy)]
 enum Hanger {
@@ -110,6 +116,7 @@ pub fn turn_mirrored_first(kind: &str, tag: &mut Compound, mirror: Mirror, rotat
     let (mirrored, between, mirrored_yaw) = rotate(loaded, facing_yaw(loaded), mirror_rotation(mirror, loaded));
     let (rotated, yaw, rotated_yaw) = rotate(mirrored, between, rotation);
     tag.insert(hanger.key().to_owned(), Tag::Byte(hanger.encode(rotated)));
+    mark_turned_back(tag, [loaded, mirrored, rotated]);
     Some(match hanger {
         Hanger::Frame => mirrored_yaw + (between - rotated_yaw),
         Hanger::Painting => yaw,
@@ -122,5 +129,13 @@ pub fn turn(kind: &str, tag: &mut Compound, mirror: Mirror, rotation: Rotation) 
     let (rotated, yaw, rotated_yaw) = rotate(loaded, facing_yaw(loaded), rotation);
     let (mirrored, yaw, mirrored_yaw) = rotate(rotated, yaw, mirror_rotation(mirror, rotated));
     tag.insert(hanger.key().to_owned(), Tag::Byte(hanger.encode(mirrored)));
+    mark_turned_back(tag, [loaded, rotated, mirrored]);
     Some(hanger.snapped_yaw(rotated_yaw, mirrored_yaw, yaw))
+}
+
+/// `steps` are the direction as loaded, after the first turn and at the end.
+fn mark_turned_back(tag: &mut Compound, steps: [Direction; 3]) {
+    if steps[2] == DEFAULT_DIRECTION && steps.iter().any(|&step| step != DEFAULT_DIRECTION) {
+        tag.insert(TURNED_BACK.to_owned(), Tag::Byte(1));
+    }
 }

@@ -375,6 +375,15 @@ impl Session {
         }
     }
 
+    /// Like `awaiting`, for an answer that can take longer than the usual limits: up to `limit`.
+    pub fn awaiting_up_to(&mut self, label: &str, packets: &[Vec<u8>], awaited: Awaited, quiet: Duration, limit: Duration) {
+        self.mark(label);
+        if self.send_now(packets) {
+            let quiet = self.scaled(quiet);
+            self.receive_in(label, &Window::new(quiet, quiet, 1).limited(limit), Some(awaited));
+        }
+    }
+
     fn exchange(&mut self, label: &str, packets: &[Vec<u8>], first: Duration, quiet: Duration) {
         self.mark(label);
         if self.send_now(packets) {

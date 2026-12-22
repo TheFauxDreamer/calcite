@@ -49,6 +49,9 @@ const BOOLEAN_SERIALIZER: i32 = 8;
 pub const PARTICLES_SERIALIZER: i32 = 17;
 const POSE_SERIALIZER: i32 = 20;
 const ARM_SERIALIZER: i32 = 42;
+/// Serializers that write a registry id (`ByteBufCodecs.holderRegistry`), shown as the id.
+const WOLF_VARIANT_SERIALIZER: i32 = calcite_data::data_serializers::WOLF_VARIANT as i32;
+const WOLF_SOUND_VARIANT_SERIALIZER: i32 = calcite_data::data_serializers::WOLF_SOUND_VARIANT as i32;
 const ENTITY_EFFECT_PARTICLE: i32 = 28;
 const ENTITY_DATA_END: u8 = 0xff;
 const EFFECT_COMMANDS: &[&str] = &[
@@ -225,7 +228,7 @@ pub fn entity_data(rest: &[u8]) -> String {
             Ok(PARTICLES_SERIALIZER) => particle_list(&mut reader),
             Ok(BYTE_SERIALIZER | BOOLEAN_SERIALIZER) => reader.u8().ok().map(|value| format!("{value:02x}")),
             Ok(FLOAT_SERIALIZER) => reader.f32().ok().map(|value| format!("{value}")),
-            Ok(INT_SERIALIZER | POSE_SERIALIZER | ARM_SERIALIZER) => reader.varint().ok().map(|value| format!("{value}")),
+            Ok(INT_SERIALIZER | POSE_SERIALIZER | ARM_SERIALIZER | WOLF_VARIANT_SERIALIZER | WOLF_SOUND_VARIANT_SERIALIZER) => reader.varint().ok().map(|value| format!("{value}")),
             Ok(LONG_SERIALIZER) => reader.varlong().ok().map(|value| format!("{value}")),
             _ => None,
         };

@@ -1192,6 +1192,26 @@ const GROUPS: &[Group] = &[
         },
     },
     Group {
+        name: friendsandfoes::WORLD_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.noise = true;
+            locate::set_up(pair);
+            let (fabric, ours) = pair.addresses();
+            friendsandfoes::compare_world(fabric, ours)
+        },
+    },
+    Group {
+        name: friendsandfoes::STRUCTURES_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            friendsandfoes::compare_structures(fabric, ours)
+        },
+    },
+    Group {
         name: friendsandfoes::BLOCKS_GROUP,
         mode: Mode::Offline,
         whitelisted: &[],

@@ -19,6 +19,8 @@ pub struct Window {
     heard: Mutex<Option<Instant>>,
     awaiting: AtomicUsize,
     chunks_only: bool,
+    limit: Duration,
+    await_limit: Duration,
 }
 
 impl Window {
@@ -30,7 +32,14 @@ impl Window {
             heard: Mutex::new(None),
             awaiting: AtomicUsize::new(awaiting),
             chunks_only: false,
+            limit: STEP_LIMIT,
+            await_limit: AWAIT_LIMIT,
         }
+    }
+
+    /// A window that waits up to `limit`, rather than the usual limits, both for an awaited packet and for quiet.
+    pub fn limited(self, limit: Duration) -> Window {
+        Window { limit, await_limit: limit, ..self }
     }
 
     pub fn of_chunks(quiet: Duration) -> Window {
@@ -51,11 +60,11 @@ impl Window {
     }
 
     pub fn wait(&self, awaiting: bool) -> Wait {
-        if self.started.elapsed() >= STEP_LIMIT {
+        if self.started.elapsed() >= self.limit {
             return Wait::Overran;
         }
         if awaiting {
-            return Wait::Listen(AWAIT_LIMIT.saturating_sub(self.started.elapsed()));
+            return Wait::Listen(self.await_limit.saturating_sub(self.started.elapsed()));
         }
         let end = match *self.heard.lock().expect("no listener panicked") {
             Some(at) => at + self.quiet,
@@ -65,7 +74,7 @@ impl Window {
         match (left.is_zero(), self.awaiting.load(Ordering::SeqCst)) {
             (true, 0) => Wait::Done,
             (true, _) => Wait::Listen(POLL),
-            (false, _) => Wait::Listen(left.min(STEP_LIMIT.saturating_sub(self.started.elapsed()))),
+            (false, _) => Wait::Listen(left.min(self.limit.saturating_sub(self.started.elapsed()))),
         }
     }
 
@@ -75,7 +84,7 @@ impl Window {
 
     pub fn overran(&self, label: &str) -> String {
         let heard = if self.chunks_only { "got new chunks" } else { "heard packets" };
-        format!("{HARNESS_FAILURE}step {label:?} {heard} for {} s without going quiet", STEP_LIMIT.as_secs())
+        format!("{HARNESS_FAILURE}step {label:?} {heard} for {} s without going quiet", self.limit.as_secs())
     }
 }
 

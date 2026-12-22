@@ -148,7 +148,7 @@ pub fn free_port() -> u16 {
     port
 }
 
-const VIEW_DISTANCES: [(&str, u8); 26] = [
+const VIEW_DISTANCES: [(&str, u8); 27] = [
     (wild_mobs::PROTECTOR_GROUP, wild_mobs::FAR_SPAWNING_DISTANCE),
     (wild_mobs::TRADER_GROUP, wild_mobs::FAR_SPAWNING_DISTANCE),
     (wild_mobs::NOISE_SPAWNING_GROUP, wild_mobs::FAR_SPAWNING_DISTANCE),
@@ -159,6 +159,7 @@ const VIEW_DISTANCES: [(&str, u8); 26] = [
     (far_structures::GROUP, far_structures::VIEW_DISTANCE),
     (explorer_maps::GROUP, explorer_maps::VIEW_DISTANCE),
     (locate::GROUP, explorer_maps::VIEW_DISTANCE),
+    (super::friendsandfoes::WORLD_GROUP, explorer_maps::VIEW_DISTANCE),
     (ender_eyes::GROUP, explorer_maps::VIEW_DISTANCE),
     (maps::NETHER_GROUP, portals::VIEW_DISTANCE),
     (nether_anchor::GROUP, portals::VIEW_DISTANCE),

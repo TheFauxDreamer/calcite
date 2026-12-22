@@ -304,6 +304,28 @@ impl Level {
         true
     }
 
+    /// `LevelChunk.setBlockState` with the default flags, which a mod's code can call on a chunk directly: the block is
+    /// set with its removal and placement side effects, but clients aren't told and neighbours aren't updated.
+    pub(in crate::world) fn set_block_in_chunk(&mut self, pos: Pos, state: BlockState) {
+        if !self.is_in_valid_bounds(pos) {
+            return;
+        }
+        let chunk = (pos[0] >> 4, pos[2] >> 4);
+        if !self.chunk_reads.knows(chunk) && self.loaded_chunk(chunk.0, chunk.1).is_some() {
+            self.touch_chunk(chunk);
+        }
+        self.refresh_read_levels();
+        let Some(old) = self.set_chunk_block(pos, state, true) else {
+            return;
+        };
+        if old.block() != state.block() || crate::world::rails::is_rail_block(state) {
+            self.affect_neighbors_after_removal(old, pos, false);
+        }
+        if self.block(pos).block() == state.block() {
+            self.on_place(state, pos, old, false);
+        }
+    }
+
     fn set_chunk_block(&mut self, [x, y, z]: Pos, state: BlockState, side_effects: bool) -> Option<BlockState> {
         let Some(Slot::Loaded { chunk, packet, .. }) = self.chunks.block_mut([x, y, z]) else {
             return None;

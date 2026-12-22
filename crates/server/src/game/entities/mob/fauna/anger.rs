@@ -41,10 +41,20 @@ pub fn anger_ticks(random: &mut impl RandomSource) -> i64 {
 
 impl Anger {
     pub fn save(&self, data: &SynchedData, slot: u8, put: &mut impl FnMut(&str, Tag)) {
-        put(ANGER_END_TIME, Tag::Long(end_time(data, slot)));
+        match self.unsettled_time() {
+            Some(anger_time) => put(ANGER_TIME, Tag::Int(anger_time)),
+            None => put(ANGER_END_TIME, Tag::Long(end_time(data, slot))),
+        }
         if let Some(target) = self.target {
             put(ANGRY_AT, Tag::from_uuid(target));
         }
+    }
+
+    /// The old `AngerTime` an entity loaded with, before it joins a level. Java turns it into an end time from the
+    /// level's clock as it loads; here that waits for the level, so a save in between, such as a structure's mob being
+    /// finalized, keeps the time left.
+    fn unsettled_time(&self) -> Option<i32> {
+        self.unsettled.as_ref().and_then(|unsettled| unsettled.anger_time).map(|time| time as i32)
     }
 
     pub fn load(&mut self, tag: &Compound, data: &mut SynchedData, slot: u8) {
@@ -53,7 +63,10 @@ impl Anger {
     }
 
     pub fn save_kept(&self, put: &mut impl FnMut(&str, Tag)) {
-        put(ANGER_END_TIME, Tag::Long(self.end));
+        match self.unsettled_time() {
+            Some(anger_time) => put(ANGER_TIME, Tag::Int(anger_time)),
+            None => put(ANGER_END_TIME, Tag::Long(self.end)),
+        }
         if let Some(target) = self.target {
             put(ANGRY_AT, Tag::from_uuid(target));
         }

@@ -62,12 +62,15 @@ pub fn hanging(entity: &Entity) -> Option<&Hanging> {
     }
 }
 
+/// A template's entity: Java loads it, which wraps its yaw, then moves it into place with the turned yaw as it is
+/// (`snapTo`), which can lie past a full turn. Here the turned yaw rides in the tag, so it goes back after loading.
 pub fn keep_placed_yaw(entity: &mut Entity, tag: &Compound) {
-    if hanging(entity).is_none() {
-        return;
-    }
     if let Some(yaw) = tag.list("Rotation").and_then(|values| values.first()).and_then(Tag::float_value) {
         entity.body.rotation[0] = yaw;
+    }
+    if hanging(entity).is_some() && tag.get(calcite_worldgen::template::TURNED_BACK).is_some() {
+        let direction = entity.data.get(HANGING_ENTITY_DATA_DIRECTION).clone();
+        entity.data.replace(HANGING_ENTITY_DATA_DIRECTION, direction);
     }
 }
 
