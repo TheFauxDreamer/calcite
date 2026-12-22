@@ -1,6 +1,7 @@
 use calcite_data::BlockState;
 
 use crate::chunk::state;
+use crate::conductors::Conductors;
 use crate::container::{Container, Palette};
 
 const CELLS_PER_LAYER: u64 = 0xFFFF;
@@ -9,12 +10,13 @@ const CELLS_PER_LAYER: u64 = 0xFFFF;
 pub(crate) struct TickingIds {
     pub(crate) cells: u64,
     ids: u16,
+    pub(crate) conductors: Conductors,
 }
 
 impl TickingIds {
     pub(crate) fn of(blocks: &Container, ticking: bool) -> TickingIds {
         let ids = ids_of(blocks);
-        TickingIds { ids, cells: if ticking { cells_of(blocks, ids) } else { 0 } }
+        TickingIds { ids, cells: if ticking { cells_of(blocks, ids) } else { 0 }, conductors: Conductors::of(blocks) }
     }
 
     pub(crate) fn placed(&mut self, blocks: &Container, bits_before: u8, index: usize, placed: BlockState) {
@@ -34,8 +36,16 @@ impl TickingIds {
     fn learn(&mut self, blocks: &Container, bits_before: u8, index: usize, placed: BlockState) {
         if blocks.bits != bits_before {
             self.ids = ids_of(blocks);
-        } else if placed.is_randomly_ticking() {
-            self.ids |= 1u16.checked_shl(blocks.id_at(index)).unwrap_or(0);
+            self.conductors = Conductors::of(blocks);
+            return;
+        }
+        if matches!(blocks.palette, Palette::Global) {
+            return;
+        }
+        let id = blocks.id_at(index);
+        self.conductors.learn(id, placed);
+        if placed.is_randomly_ticking() {
+            self.ids |= 1u16.checked_shl(id).unwrap_or(0);
         }
     }
 

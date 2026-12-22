@@ -10,8 +10,7 @@ use super::thunder::ThunderRules;
 use super::state::{ChunkPos, Counted, NearPlayers, SpawnPlayer, SpawnState};
 use super::tuning::tuning;
 use crate::game::Game;
-use crate::game::entities::mob::requires_custom_persistence;
-use crate::game::entities::{Behavior, Entities};
+use crate::game::entities::Entities;
 use crate::world::{Level, World};
 
 const MISC: &str = "misc";
@@ -54,23 +53,15 @@ fn counted_category(kind: usize) -> Option<usize> {
 
 pub fn counted(entities: &Entities) -> Vec<Counted> {
     entities
-        .members_of_kinds_in_order(|kind| counted_category(kind).is_some())
-        .filter_map(|entity| {
-            if let Behavior::Mob(mob) = &entity.behavior
-                && (mob.persistence_required || requires_custom_persistence(entity))
-            {
-                return None;
-            }
-            Some(Counted {
-                kind: entity.kind,
-                category: counted_category(entity.kind)?,
-                block: entity.body.position.map(|value| value.floor() as i32),
-                mob: matches!(entity.behavior, Behavior::Mob(_)),
-            })
+        .passing_members(counted_category)
+        .map(|member| Counted {
+            kind: member.kind,
+            category: member.wanted,
+            block: member.position.map(|value| value.floor() as i32),
+            mob: member.mob,
         })
         .collect()
 }
-
 
 pub fn spawning_chunks(level: &Level, players: &NearPlayers) -> Vec<ChunkPos> {
     players

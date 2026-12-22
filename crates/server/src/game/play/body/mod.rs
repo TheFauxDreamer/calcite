@@ -7,6 +7,7 @@ mod moving;
 mod passage;
 mod physique;
 mod piston;
+mod resting;
 mod steps;
 mod wading;
 
@@ -108,6 +109,7 @@ pub struct Body {
     pub(crate) wall_memo: WallMemo,
     pub(super) fluid_memo: FluidMemo,
     pub(in crate::game) inside_memo: InsideMemo,
+    rest_memo: resting::RestMemo,
 }
 
 impl Body {
@@ -156,6 +158,7 @@ impl Body {
             wall_memo: None,
             fluid_memo: None,
             inside_memo: None,
+            rest_memo: None,
             fall_rule: FallRule::Landing,
             remote: false,
         }
@@ -193,6 +196,7 @@ impl Body {
             wall_memo: None,
             fluid_memo: None,
             inside_memo: None,
+            rest_memo: None,
             fall_rule: FallRule::Landing,
             remote: false,
         }

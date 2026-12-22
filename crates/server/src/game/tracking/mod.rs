@@ -19,7 +19,7 @@ use super::play::{Grounds, Leaver, Live, PlayListener, Scores, Watcher, chunk_of
 use super::{Game, Listener, Peer, send};
 use crate::messages::{Command, ConnectionId};
 use entity::{Audience, Pace, Synced};
-use roster::Roster;
+use roster::{Roster, Row};
 use signals::Lens;
 use waypoints::Waypoints;
 
@@ -319,10 +319,21 @@ impl Game {
 
     pub(super) fn send_entity_changes(&mut self, level: usize) {
         let minecart_steps = self.experimental_carts();
-        for entity in self.tracked_ids(level) {
-            let Some(tracked) = self.sights[level].entities.get(&entity) else {
+        let Sightlines { entities, roster, .. } = &mut self.sights[level];
+        let rows = roster.lend(entities);
+        for &Row { id: entity, slot, section: [x, _, z], owner } in &rows {
+            let steady = owner == Owner::Entity && self.entities[level].facts_in_slot(entity, slot).is_some_and(|facts| facts.steady);
+            let ticking = steady && self.entity_ticking(level, (x, z));
+            let Some(tracked) = self.sights[level].entities.get_mut(&entity) else {
                 continue;
             };
+            if steady && !ticking && !tracked.section_changed {
+                continue;
+            }
+            if steady && tracked.synced.pass_steadily(tracked.interval) {
+                tracked.section_changed = false;
+                continue;
+            }
             let (owner, section_changed, [x, _, z], tick_count) = (tracked.owner, tracked.section_changed, tracked.last_section, tracked.synced.tick_count());
             let Some((_, needs_sync)) = self.placement_of(level, entity, owner) else {
                 continue;
@@ -334,6 +345,7 @@ impl Game {
                 self.send_changes(level, entity, minecart_steps);
             }
         }
+        self.sights[level].roster.give_back(rows);
     }
 
     pub(super) fn player_moved(&mut self, id: ConnectionId, delta: [f64; 3], others: &mut Vec<Vec<u8>>) {
@@ -550,8 +562,11 @@ impl Sight<'_> {
         dx * dx + dz * dz <= range * range
     }
 
-    fn in_view(&self, position: [f64; 3]) -> bool {
-        self.within(self.view_blocks(), position)
+    fn is_beyond_view(&self, [x, z]: [f64; 2]) -> bool {
+        let range = f64::from(self.view_blocks());
+        let dx = self.watcher.position[0] - x;
+        let dz = self.watcher.position[2] - z;
+        dx * dx + dz * dz > range * range
     }
 }
 

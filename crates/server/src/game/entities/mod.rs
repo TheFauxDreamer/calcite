@@ -277,7 +277,11 @@ impl Entities {
     }
 
     pub(in crate::game) fn unmoved_mut(&mut self, id: i32) -> Option<&mut Entity> {
-        self.members.get_mut(&id).map(|entity| &mut **entity)
+        let reaches = &self.reaches;
+        self.members.get_mut(&id).map(|entity| {
+            reaches.forget_facts(entity.slot);
+            &mut **entity
+        })
     }
 
     pub(in crate::game) fn tracked_mut(&mut self, id: i32) -> Option<&mut dyn crate::game::tracking::Subject> {
@@ -293,7 +297,7 @@ impl Entities {
         entity.slot = self.reaches.claim();
         let group = self.sections.insert(entity.section, entity.id, entity.slot, entity.kind);
         self.reaches.join(entity.slot, group);
-        self.order.push(members::Listed { id: entity.id, kind: entity.kind as u32 });
+        self.order.push(members::Listed { id: entity.id, kind: entity.kind as u32, slot: entity.slot });
         self.order_version += 1;
         self.tag_index.get_mut().appended((self.order_version - 1, self.order_version), entity.id, Some(entity.tags.iter()));
         self.start_ticking_in(entity.id, entity.section);

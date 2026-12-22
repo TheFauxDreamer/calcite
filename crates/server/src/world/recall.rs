@@ -38,7 +38,7 @@ impl Level {
         Stamp { level: std::ptr::from_ref(self) as usize, writes: self.chunk_writes(), revision: self.chunk_map.revision() }
     }
 
-    fn recalled<K, T: Clone>(&self, memo: &mut Option<Box<Recall<K, T>>>, known: impl FnOnce(&K) -> bool) -> Option<T> {
+    pub fn recalled<K, T: Clone>(&self, memo: &mut Option<Box<Recall<K, T>>>, known: impl FnOnce(&K) -> bool) -> Option<T> {
         let seen = memo.as_deref_mut()?;
         let stamp = self.stamp();
         if seen.stamp.level != stamp.level || !known(&seen.key) || seen.stamp != stamp && !self.unchanged(&seen.stamp, &seen.trace) {
@@ -49,7 +49,7 @@ impl Level {
         Some(seen.value.clone())
     }
 
-    fn learn<K, T: Clone>(&self, memo: &mut Option<Box<Recall<K, T>>>, key: K, read: impl FnOnce() -> T) -> T {
+    pub fn learn<K, T: Clone>(&self, memo: &mut Option<Box<Recall<K, T>>>, key: K, read: impl FnOnce() -> T) -> T {
         let stamp = self.stamp();
         let (value, trace) = self.chunk_reads.traced(read);
         let fresh = Recall { stamp: if trace.exact() { stamp } else { NEVER }, key, trace, value: value.clone() };

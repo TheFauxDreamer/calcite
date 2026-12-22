@@ -349,7 +349,9 @@ impl Game {
             };
             (discarded, removed, paused) = finished;
         }
-        if let Some(villager) = self.entities[level].unmoved_mut(id).and_then(mob::villager_of_mut) {
+        if self.entities[level].get(id).is_some_and(|entity| mob::villager_of(entity).is_some())
+            && let Some(villager) = self.entities[level].unmoved_mut(id).and_then(mob::villager_of_mut)
+        {
             villager.trade_facts = None;
         }
         if removed && !discarded {

@@ -25,6 +25,7 @@ mod stats_file;
 mod stopwatches;
 mod storage;
 mod ticking_ids;
+mod conductors;
 mod timeline;
 mod easing;
 mod trader_data;
