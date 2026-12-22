@@ -17,6 +17,12 @@ pub struct Spot {
     pub carrying: bool,
 }
 
+impl Spot {
+    fn of(entity: &Entity) -> Spot {
+        Spot { position: entity.body.position, carrying: !entity.passengers.is_empty() }
+    }
+}
+
 #[derive(Clone, Copy)]
 enum Reach {
     Unknown,
@@ -76,6 +82,9 @@ impl Reaches {
         if let Some(cell) = self.slots.get(entity.slot as usize) {
             let reach = if entity.removed { Reach::Gone } else { Reach::Area(entity.bounding_box()) };
             cell.set(reach);
+            if !entity.removed {
+                self.spots[entity.slot as usize].set(Some((entity.id, Spot::of(entity))));
+            }
             self.widen(entity.slot, reach);
             if let Reach::Area(area) = reach
                 && !self.footprint(entity.slot).holds(&Footprint::of(&area, entity.section))
@@ -197,7 +206,7 @@ impl Entities {
             return Some(spot);
         }
         let entity = self.members.get(&id)?;
-        let spot = Spot { position: entity.body.position, carrying: !entity.passengers.is_empty() };
+        let spot = Spot::of(entity);
         if let Some(cell) = cell.filter(|_| entity.slot == slot) {
             cell.set(Some((id, spot)));
         }

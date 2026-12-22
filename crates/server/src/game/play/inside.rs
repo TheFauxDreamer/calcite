@@ -88,7 +88,7 @@ impl PlayListener {
         let body = &self.movement.body;
         let survey = shared.world.reading_loaded(level, |world| {
             let around = surroundings(world, level, size, &context, peaceful);
-            let survey = survey(body, &around, movements, true, true);
+            let survey = survey(body, &around, movements, None, true);
             in_rain(body, &around);
             survey
         });

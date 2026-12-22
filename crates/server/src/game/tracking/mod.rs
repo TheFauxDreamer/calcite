@@ -288,30 +288,30 @@ impl Game {
                 player.update_chunks(commands, &mut self.shared);
             }
         }
-        let entities = self.tracked_ids(level);
+        let Sightlines { entities, roster, .. } = &mut self.sights[level];
+        let mut rows = roster.lend(entities);
         let mut moved = Vec::new();
-        for &entity in &entities {
-            let Some(tracked) = self.sights[level].entities.get(&entity) else {
+        for row in &mut rows {
+            let position = match row.owner {
+                Owner::Player(player) => self.player(player).map(|player| player.placement().0),
+                Owner::Entity => self.entities[level].spot_in_slot(row.id, row.slot).map(|spot| spot.position),
+            };
+            let Some(section) = position.map(section_of).filter(|&section| section != row.section) else {
                 continue;
             };
-            let (owner, last_section) = (tracked.owner, tracked.last_section);
-            let Some((position, _)) = self.placement_of(level, entity, owner) else {
-                continue;
-            };
-            let section = section_of(position);
-            if section != last_section {
-                for &viewer in &players {
-                    self.update_player(level, entity, viewer);
-                }
-                if let Owner::Player(player) = owner {
-                    moved.push(player);
-                }
-                if let Some(tracked) = self.sights[level].entities.get_mut(&entity) {
-                    tracked.last_section = section;
-                    tracked.section_changed = true;
-                }
+            for &viewer in &players {
+                self.update_player(level, row.id, viewer);
+            }
+            if let Owner::Player(player) = row.owner {
+                moved.push(player);
+            }
+            row.section = section;
+            if let Some(tracked) = self.sights[level].entities.get_mut(&row.id) {
+                tracked.last_section = section;
+                tracked.section_changed = true;
             }
         }
+        self.sights[level].roster.give_back(rows);
         for viewer in moved {
             self.update_viewer(level, viewer);
         }

@@ -4,9 +4,11 @@ use calcite_world::pos_hash::PosSet;
 use super::{Owner, Sight, Tracked};
 use crate::game::entities::{Entities, NO_SLOT};
 
-struct Row {
-    id: i32,
-    slot: u32,
+pub struct Row {
+    pub id: i32,
+    pub slot: u32,
+    pub owner: Owner,
+    pub section: [i32; 3],
 }
 
 impl Row {
@@ -32,8 +34,17 @@ impl Roster {
             return;
         }
         self.rows.clear();
-        self.rows.extend(tracked.iter().map(|(&id, tracked)| Row { id, slot: if tracked.owner == Owner::Entity { tracked.slot } else { NO_SLOT } }));
+        self.rows.extend(tracked.iter().map(|(&id, tracked)| Row { id, slot: if tracked.owner == Owner::Entity { tracked.slot } else { NO_SLOT }, owner: tracked.owner, section: tracked.last_section }));
         self.current = true;
+    }
+
+    pub fn lend(&mut self, tracked: &OpenHashMap<i32, Tracked>) -> Vec<Row> {
+        self.refresh(tracked);
+        std::mem::take(&mut self.rows)
+    }
+
+    pub fn give_back(&mut self, rows: Vec<Row>) {
+        self.rows = rows;
     }
 
     pub fn concerned(&mut self, tracked: &OpenHashMap<i32, Tracked>, sight: &Sight, entities: &Entities, seen: &PosSet<i32>) -> &[i32] {

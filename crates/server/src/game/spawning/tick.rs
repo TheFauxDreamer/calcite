@@ -5,6 +5,7 @@ use std::sync::LazyLock;
 
 use super::custom::{CustomRules, CustomWorld, Watcher};
 use super::natural::Spawning;
+use super::rules::is_thundering;
 use super::thunder::ThunderRules;
 use super::state::{ChunkPos, Counted, NearPlayers, SpawnPlayer, SpawnState};
 use super::tuning::tuning;
@@ -74,7 +75,7 @@ pub fn counted(entities: &Entities) -> Vec<Counted> {
 pub fn spawning_chunks(level: &Level, players: &NearPlayers) -> Vec<ChunkPos> {
     players
         .candidates()
-        .filter(|&chunk| level.chunk_map.is_ticking(chunk) && players.any_close(chunk))
+        .filter(|&chunk| players.any_close(chunk) && level.chunk_map.is_ticking(chunk))
         .collect()
 }
 
@@ -148,10 +149,11 @@ impl Game {
             ids,
             spawned: Vec::new(),
         };
+        let storm = spawning.level.weather.is_raining() && is_thundering(spawning.level);
         for chunk in chunks {
             let here = &mut *spawning.level;
             here.increment_inhabited_time(chunk);
-            if here.chunk_map.in_entity_ticking_range(chunk) {
+            if storm && here.chunk_map.in_entity_ticking_range(chunk) {
                 spawning.tick_thunder(chunk, &thunder);
             }
             if !categories.is_empty() && spawning.can_spawn_entities_in(chunk) {

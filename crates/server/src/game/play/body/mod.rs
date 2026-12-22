@@ -21,7 +21,7 @@ use calcite_world::SavedPlayer;
 
 use super::relative::Relatives;
 use crate::world::fluids::FluidMemo;
-use crate::physics::{Aabb, CollideMemo, Dimensions, Movement, SupportMemo, WallMemo, find_supporting_block, remembered_supporting_block};
+use crate::physics::{Aabb, CollideMemo, Dimensions, InsideMemo, Movement, SupportMemo, WallMemo, find_supporting_block, remembered_supporting_block};
 use crate::world::World;
 
 pub use moving::view_vector;
@@ -107,6 +107,7 @@ pub struct Body {
     collide_memo: CollideMemo,
     pub(crate) wall_memo: WallMemo,
     pub(super) fluid_memo: FluidMemo,
+    pub(in crate::game) inside_memo: InsideMemo,
 }
 
 impl Body {
@@ -154,6 +155,7 @@ impl Body {
             collide_memo: None,
             wall_memo: None,
             fluid_memo: None,
+            inside_memo: None,
             fall_rule: FallRule::Landing,
             remote: false,
         }
@@ -190,6 +192,7 @@ impl Body {
             collide_memo: None,
             wall_memo: None,
             fluid_memo: None,
+            inside_memo: None,
             fall_rule: FallRule::Landing,
             remote: false,
         }

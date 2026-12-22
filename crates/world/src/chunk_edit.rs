@@ -32,6 +32,7 @@ impl Section {
         self.odd_shapes += odd_shapes;
         self.inside_effects += inside_effects;
         self.comparators += comparators;
+        self.forget_ticking_cells();
         old
     }
 
@@ -43,11 +44,18 @@ impl Section {
         };
         let bits_before = self.blocks.bits;
         self.blocks.fill(Kind::Blocks, ceil_log2(BlockState::count()), indices, u32::from(state.id()));
-        self.ticking_ids.placed(&self.blocks, bits_before, y << 8, state);
+        self.ticking_ids.layer_placed(&self.blocks, bits_before, y, state);
         let added = weights(state).map(|weight| weight * LAYER_BLOCKS);
         let counts = [&mut self.non_air, &mut self.fluids, &mut self.ticking_blocks, &mut self.ticking_fluids, &mut self.odd_shapes, &mut self.inside_effects, &mut self.comparators];
         for (field, count) in counts.into_iter().enumerate() {
             *count = *count - removed[field] + added[field];
+        }
+        self.forget_ticking_cells();
+    }
+
+    fn forget_ticking_cells(&mut self) {
+        if self.ticking_blocks == 0 {
+            self.ticking_ids.cells = 0;
         }
     }
 }

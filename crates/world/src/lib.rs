@@ -51,6 +51,7 @@ pub use difficulty::{
 pub use attribute_tracks::{keyframe_lerp, sample_attribute_track, state_change_lerp};
 pub use attribute_values::{apply as apply_modifier, sanitize as sanitize_attribute};
 pub use easing::cubic_bezier;
+pub use ticking_ids::cell_of;
 pub use timeline::{lerp, sample_eased_track, sample_track, step};
 pub use container::{Container, Kind as ContainerKind, Palette, ceil_log2};
 pub use game_rules::{GAME_RULES_FILE, GameRules, RuleValue};

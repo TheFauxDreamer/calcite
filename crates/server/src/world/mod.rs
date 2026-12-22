@@ -37,6 +37,7 @@ mod chunk_packet;
 mod chunk_reads;
 pub mod recall;
 mod chunk_slots;
+pub mod chunk_stamps;
 pub mod clip;
 pub mod fire;
 pub mod containers;
@@ -254,6 +255,7 @@ pub struct Level {
     pub rewound: Option<reshaped::Rewound>,
     pub blocks: LevelBlocks,
     pub handling_tick: bool,
+    pub(in crate::world) tick_plans: random_ticks::TickPlans,
     pub world_hazard: std::cell::Cell<difficulty::WorldHazard>,
     pub piston_no_clip: std::cell::Cell<Option<calcite_data::Direction>>,
     pub empty_time: i32,
@@ -649,6 +651,7 @@ impl Level {
             sound_seeds: RefCell::new(LegacyRandom::new(unique_seed())),
             blocks: LevelBlocks::new(),
             handling_tick: false,
+            tick_plans: random_ticks::TickPlans::default(),
             piston_no_clip: std::cell::Cell::new(None),
             empty_time: 0,
             dragon_fight,

@@ -28,6 +28,7 @@ impl Ticket {
 #[derive(Default)]
 pub struct Tickets {
     chunks: crate::world::pos_hash::PosMap<ChunkPos, Vec<Ticket>>,
+    timed: crate::world::pos_hash::PosSet<ChunkPos>,
     pub dirty: bool,
 }
 
@@ -40,6 +41,9 @@ impl Tickets {
             return false;
         }
         tickets.push(ticket);
+        if RULES.ticket_type(ticket.kind).timeout != 0 {
+            self.timed.insert(pos);
+        }
         true
     }
 
@@ -85,11 +89,14 @@ impl Tickets {
 
     pub fn purge(&mut self, mut may_expire: impl FnMut(ChunkPos) -> bool) -> Vec<(ChunkPos, bool)> {
         let mut changed = Vec::new();
-        let mut positions: Vec<ChunkPos> = self.chunks.keys().copied().collect();
+        let mut positions: Vec<ChunkPos> = self.timed.iter().copied().collect();
         positions.sort_unstable();
         for pos in positions {
+            let Some(tickets) = self.chunks.get_mut(&pos) else {
+                self.timed.remove(&pos);
+                continue;
+            };
             let ready = may_expire(pos);
-            let tickets = self.chunks.get_mut(&pos).expect("listed positions have tickets");
             let before = tickets.len();
             let mut simulated = false;
             tickets.retain_mut(|ticket| {
@@ -101,6 +108,9 @@ impl Tickets {
                 simulated |= ticket.ticks_left < 0 && kind.simulates;
                 ticket.ticks_left >= 0
             });
+            if tickets.iter().all(|ticket| RULES.ticket_type(ticket.kind).timeout == 0) {
+                self.timed.remove(&pos);
+            }
             if tickets.len() != before {
                 changed.push((pos, simulated));
                 if tickets.is_empty() {
@@ -122,10 +132,6 @@ impl Tickets {
 
     pub fn keep_dimension_active(&self, besides: TicketKind) -> bool {
         self.chunks.values().flatten().any(|ticket| ticket.kind != besides && RULES.ticket_type(ticket.kind).keeps_active)
-    }
-
-    pub fn positions(&self) -> impl Iterator<Item = ChunkPos> + '_ {
-        self.chunks.keys().copied()
     }
 
 }

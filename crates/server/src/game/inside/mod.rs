@@ -13,7 +13,7 @@ use self::collector::{Action, Collector, Deferred, InsideEffect};
 use crate::game::freezing::frozen_for;
 use crate::game::play::{DamageSource, EffectInstance};
 use crate::game::play::body::{Body, Footstep, Place};
-use crate::physics::{Intersection, Movement, Walker};
+use crate::physics::{InsideMemo, Intersection, Movement, Walker};
 use crate::world::World;
 use crate::world::portal_kind::resets_player_fall;
 use crate::world::game_events::Source;
@@ -191,17 +191,14 @@ pub struct Survey {
     fall: Option<f64>,
 }
 
-pub fn survey(body: &Body, around: &Surroundings, movements: &[Movement], every_block: bool, accumulate: bool) -> Survey {
+pub fn survey(body: &Body, around: &Surroundings, movements: &[Movement], memo: Option<&mut InsideMemo>, accumulate: bool) -> Survey {
     let effect_pos = body.on_pos_below(&around.place, LEGACY_OFFSET);
     let effect_state = around.world.block_state(around.level, effect_pos);
     let fall = accumulate.then(|| movements.iter().fold(0.0, |y, movement| y + (movement.to[1] - movement.from[1])));
     let walker = Walker { world: around.world, level: around.level, size: around.place.size, context: around.context };
-    let intersections = match walker.quiet_chunk(movements) {
-        Some(chunk) if !every_block => {
-            around.world.levels[around.level].touch_chunk(chunk);
-            Vec::new()
-        }
-        _ => walker.intersections(movements),
+    let intersections = match memo {
+        Some(memo) => walker.remembered_intersections(movements, memo),
+        None => walker.intersections(movements),
     };
     Survey { effect_pos, effect_state, intersections, fall }
 }

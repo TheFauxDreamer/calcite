@@ -20,6 +20,7 @@ mod tickets;
 use std::cell::{Cell, RefCell, RefMut};
 use std::collections::BTreeSet;
 
+use super::chunk_stamps::ChunkStamps;
 use holders::{Holder, around};
 use players::{PlayerTickets, TicketChange};
 use propagation::{LevelChange, LevelGraph};
@@ -76,6 +77,8 @@ pub struct ChunkMap {
     can_generate: bool,
     recent: Cell<Option<(ChunkPos, Statuses)>>,
     revision: u64,
+    stamps: ChunkStamps,
+    ticking_changes: u64,
 }
 
 impl ChunkMap {
@@ -109,6 +112,8 @@ impl ChunkMap {
             can_generate,
             recent: Cell::new(None),
             revision: 1,
+            stamps: ChunkStamps::default(),
+            ticking_changes: 0,
         }
     }
 
@@ -179,6 +184,10 @@ impl ChunkMap {
 
     pub fn spawn_candidates(&self) -> Vec<ChunkPos> {
         self.updated_spawn_counter().chunks().map(|(pos, _)| pos).collect()
+    }
+
+    pub fn is_spawn_candidate(&self, pos: ChunkPos) -> bool {
+        self.updated_spawn_counter().level(pos) <= RULES.view.spawn_distance
     }
 
     pub fn players_nearby(&self, pos: ChunkPos) -> Option<bool> {
@@ -277,12 +286,9 @@ impl ChunkMap {
     }
 
     pub fn purge_tickets(&mut self) {
-        let settled: crate::world::pos_hash::PosSet<ChunkPos> = self
-            .tickets
-            .positions()
-            .filter(|pos| self.holders.get(pos).is_none_or(|holder| self.is_settled(*pos, holder)))
-            .collect();
-        let changed = self.tickets.purge(|pos| settled.contains(&pos));
+        let mut tickets = std::mem::take(&mut self.tickets);
+        let changed = tickets.purge(|pos| self.holders.get(&pos).is_none_or(|holder| self.is_settled(pos, holder)));
+        self.tickets = tickets;
         for (pos, simulated) in changed {
             self.refresh_loading(pos);
             if simulated {
@@ -331,9 +337,18 @@ impl ChunkMap {
         !changes.is_empty()
     }
 
-    fn forget_recent(&mut self) {
+    fn forget_recent(&mut self, pos: ChunkPos) {
         self.recent.set(None);
         self.revision += 1;
+        self.stamps.mark(pos, self.revision);
+    }
+
+    pub fn quiet_since(&self, pos: ChunkPos, revision: u64) -> bool {
+        self.stamps.quiet_since(pos, revision)
+    }
+
+    pub fn ticking_version(&self) -> (u64, u64) {
+        (self.simulation.changes(), self.ticking_changes)
     }
 
     pub fn revision(&self) -> u64 {
@@ -349,11 +364,11 @@ impl ChunkMap {
             Some(holder) => {
                 holder.level = new;
                 holder.accessible_since_save |= RULES.is_full(new);
-                self.forget_recent();
+                self.forget_recent(pos);
             }
             None if loaded => {
                 self.holders.insert(pos, Holder::new(new));
-                self.forget_recent();
+                self.forget_recent(pos);
             }
             None => return,
         }
@@ -429,8 +444,10 @@ impl ChunkMap {
             drops.into_iter().partition(|pos| self.holders.get(pos).is_some_and(|holder| holder.busy));
         self.drops.extend(busy);
         for pos in &idle {
-            self.holders.remove(pos);
-            self.forget_recent();
+            if self.holders.remove(pos).is_some_and(|holder| holder.promoted >= FullStatus::BlockTicking) {
+                self.ticking_changes += 1;
+            }
+            self.forget_recent(*pos);
             self.pending_full.remove(pos);
             self.task_order.remove(pos);
             self.demand_stale = true;

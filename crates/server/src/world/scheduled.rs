@@ -4,6 +4,7 @@ use calcite_data::{Block, FluidType, identifier, registry};
 use calcite_nbt::{Compound, Tag};
 
 use super::blocks::Pos;
+use super::plates::senses_occupants;
 use super::ticks::{ChunkTicks, LevelTicks, MAX_TICKS_PER_TICK, SavedTick, ScheduledTick, chunk_key, unpack_key};
 use super::{CommandOutcome, CommandRequest, Level, World};
 use crate::log;
@@ -22,6 +23,7 @@ pub(in crate::world) enum TickKind {
 
 pub enum BlockTickPause {
     Command(CommandRequest),
+    Occupants,
     Effects,
 }
 
@@ -133,7 +135,13 @@ impl Level {
     }
 
     pub(in crate::world) fn drain_scheduled(&mut self, kind: TickKind) -> bool {
-        while let Some(tick) = self.scheduled.ticks(kind).next() {
+        loop {
+            if kind == TickKind::Blocks && self.awaits_occupants() {
+                return false;
+            }
+            let Some(tick) = self.scheduled.ticks(kind).next() else {
+                break;
+            };
             match kind {
                 TickKind::Blocks => {
                     let state = self.block(tick.pos);
@@ -155,9 +163,15 @@ impl Level {
         true
     }
 
+    fn awaits_occupants(&self) -> bool {
+        self.occupants.is_uncounted()
+            && self.scheduled.blocks.upcoming().and_then(|tick| u16::try_from(tick.kind).ok()).and_then(Block::from_id).is_some_and(senses_occupants)
+    }
+
     fn block_tick_pause(&mut self, finished: bool) -> Option<BlockTickPause> {
         match self.take_command_request() {
             Some(request) => Some(BlockTickPause::Command(request)),
+            None if !finished && !self.has_reaching_effects() && self.awaits_occupants() => Some(BlockTickPause::Occupants),
             None if !finished => Some(BlockTickPause::Effects),
             None => None,
         }

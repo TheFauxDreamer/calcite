@@ -7,6 +7,7 @@ use calcite_physics::{
 use super::Dimensions;
 use super::level::LevelView;
 use crate::world::portal_kind::resets_player_fall;
+use crate::world::recall::Recall;
 use crate::world::{BlockIntersection, ChunkState, World};
 
 const MAX_ITERATIONS: i32 = 16;
@@ -34,6 +35,15 @@ pub struct Intersection {
     pub centered: bool,
     pub cursor: [i32; 3],
 }
+
+#[derive(Clone)]
+pub struct StillKey {
+    movements: Vec<Movement>,
+    size: Dimensions,
+    context: CollisionContext,
+}
+
+pub type InsideMemo = Option<Box<Recall<StillKey, Vec<Intersection>>>>;
 
 #[derive(Default)]
 pub struct Crossing {
@@ -71,7 +81,28 @@ pub fn final_movements(mut movements: Vec<Movement>, old: [f64; 3], position: [f
 }
 
 impl Walker<'_> {
-    pub fn quiet_chunk(&self, movements: &[Movement]) -> Option<(i32, i32)> {
+    pub fn remembered_intersections(&self, movements: &[Movement], memo: &mut InsideMemo) -> Vec<Intersection> {
+        let level = &self.world.levels[self.level];
+        let still = movements.iter().all(|movement| movement.from == movement.to);
+        if !still || level.watches_block_intersections() {
+            return self.lively_intersections(movements);
+        }
+        let known = |key: &StillKey| key.movements == movements && key.size == self.size && key.context.same(self.context);
+        let key = || StillKey { movements: movements.to_vec(), size: self.size, context: self.context.clone() };
+        level.recall_if(memo, known, key, || self.lively_intersections(movements))
+    }
+
+    fn lively_intersections(&self, movements: &[Movement]) -> Vec<Intersection> {
+        match self.quiet_chunk(movements) {
+            Some(chunk) => {
+                self.world.levels[self.level].touch_chunk(chunk);
+                Vec::new()
+            }
+            None => self.intersections(movements),
+        }
+    }
+
+    fn quiet_chunk(&self, movements: &[Movement]) -> Option<(i32, i32)> {
         if movements.is_empty() || self.world.levels[self.level].watches_block_intersections() {
             return None;
         }
