@@ -18,6 +18,7 @@ mod ruined_portal;
 mod scattered;
 mod shipwreck;
 mod stronghold;
+pub use stronghold::{LIBRARY_TUFF_GOLEM_BOOK, LibraryRandom};
 mod stronghold_rooms;
 mod swamp_hut;
 mod template_piece;

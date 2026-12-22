@@ -632,6 +632,8 @@ pub fn overridden_pushable(entity: &Entity) -> Option<bool> {
     match &state(entity)?.kind {
         MobKind::Equine(_) => Some(entity.passengers.is_empty()),
         MobKind::Fauna(fauna::Fauna::Parrot(_)) => Some(true),
+        // F&F's tuff golem: pushable unless it sleeps in a bed, dead or climbing alike.
+        MobKind::Fnf(fnf) if fnf.is_tuff_golem() => Some(!crate::game::entities::mob_sleep::is_sleeping(entity)),
         _ => None,
     }
 }

@@ -113,7 +113,13 @@ pub fn attach(entity: &mut Entity, holder: i32, anchor: Anchor) -> Option<i32> {
 
 pub fn can_be_leashed(entity: &Entity, store: &super::Entities, game_time: i64) -> bool {
     match &entity.behavior {
-        Behavior::Mob(mob) => mob.can_be_leashed() && super::mob::equine::can_be_leashed(entity, store) && super::mob::nautilus::can_be_leashed(entity, store) && !super::mob::fauna::refuses_leash(entity, game_time),
+        Behavior::Mob(mob) => {
+            mob.can_be_leashed()
+                && super::mob::equine::can_be_leashed(entity, store)
+                && super::mob::nautilus::can_be_leashed(entity, store)
+                && !super::mob::fauna::refuses_leash(entity, game_time)
+                && !super::mob::friendsandfoes::tuff_golem::refuses_leash(entity)
+        }
         Behavior::Boat(_) => true,
         _ => false,
     }

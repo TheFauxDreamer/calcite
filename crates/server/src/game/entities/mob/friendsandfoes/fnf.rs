@@ -11,7 +11,7 @@ use super::super::view::MobCtx;
 use super::super::voice::Voice;
 use super::super::MobState;
 use super::super::ageable::Ageable;
-use super::{crab, crab_brain, glare, glare_brain, penguin, penguin_brain, rascal, rascal_brain};
+use super::{crab, crab_brain, glare, glare_brain, penguin, penguin_brain, rascal, rascal_brain, tuff_golem, tuff_golem_brain};
 use crate::game::entities::data::SynchedData;
 use crate::physics::Dimensions;
 
@@ -20,6 +20,7 @@ pub enum Fnf {
     Penguin(penguin::Penguin),
     Rascal(rascal::Rascal),
     Glare(glare::Glare),
+    TuffGolem(tuff_golem::TuffGolem),
 }
 
 impl Fnf {
@@ -30,6 +31,7 @@ impl Fnf {
             penguin::PENGUIN => Fnf::Penguin(penguin::Penguin::default()),
             rascal::RASCAL => Fnf::Rascal(rascal::Rascal::default()),
             glare::GLARE => Fnf::Glare(glare::Glare::default()),
+            tuff_golem::TUFF_GOLEM => Fnf::TuffGolem(tuff_golem::TuffGolem::default()),
             _ => return None,
         })
     }
@@ -44,6 +46,7 @@ impl Fnf {
             Fnf::Penguin(_) => penguin::constructed(mob),
             Fnf::Rascal(_) => rascal::constructed(mob),
             Fnf::Glare(_) => glare::constructed(mob),
+            Fnf::TuffGolem(_) => {}
         }
     }
 
@@ -52,7 +55,7 @@ impl Fnf {
             Fnf::Crab(crab) => Some(&crab.animal),
             Fnf::Penguin(penguin) => Some(&penguin.animal),
             Fnf::Glare(glare) => Some(&glare.animal),
-            Fnf::Rascal(_) => None,
+            Fnf::Rascal(_) | Fnf::TuffGolem(_) => None,
         }
     }
 
@@ -61,7 +64,7 @@ impl Fnf {
             Fnf::Crab(crab) => Some(&mut crab.animal),
             Fnf::Penguin(penguin) => Some(&mut penguin.animal),
             Fnf::Glare(glare) => Some(&mut glare.animal),
-            Fnf::Rascal(_) => None,
+            Fnf::Rascal(_) | Fnf::TuffGolem(_) => None,
         }
     }
 
@@ -87,6 +90,7 @@ impl Fnf {
             Fnf::Penguin(penguin) => (Some(&mut penguin.animal), super::FnfParts::default()),
             Fnf::Rascal(rascal) => (None, super::FnfParts { rascal: Some(&mut rascal.state), ..Default::default() }),
             Fnf::Glare(glare) => (Some(&mut glare.animal), super::FnfParts { glare: Some(&mut glare.state), pet: Some(&mut glare.pet), ..Default::default() }),
+            Fnf::TuffGolem(golem) => (None, super::FnfParts { tuff_golem: Some(&mut golem.state), ..Default::default() }),
         }
     }
 
@@ -123,6 +127,24 @@ impl Fnf {
         }
     }
 
+    pub fn is_tuff_golem(&self) -> bool {
+        matches!(self, Fnf::TuffGolem(_))
+    }
+
+    pub fn tuff_golem(&self) -> Option<&tuff_golem::TuffGolem> {
+        match self {
+            Fnf::TuffGolem(golem) => Some(golem),
+            _ => None,
+        }
+    }
+
+    pub fn tuff_golem_mut(&mut self) -> Option<&mut tuff_golem::TuffGolem> {
+        match self {
+            Fnf::TuffGolem(golem) => Some(golem),
+            _ => None,
+        }
+    }
+
     pub fn is_rascal(&self) -> bool {
         matches!(self, Fnf::Rascal(_))
     }
@@ -148,6 +170,7 @@ impl Fnf {
             Fnf::Penguin(_) => "PenguinEntity",
             Fnf::Rascal(_) => "RascalEntity",
             Fnf::Glare(_) => "GlareEntity",
+            Fnf::TuffGolem(_) => "TuffGolemEntity",
         }
     }
 
@@ -157,6 +180,7 @@ impl Fnf {
             Fnf::Penguin(_) => penguin::voice(voice),
             Fnf::Rascal(_) => rascal::voice(voice),
             Fnf::Glare(_) => glare::voice(voice),
+            Fnf::TuffGolem(_) => tuff_golem::voice(voice),
         }
     }
 
@@ -164,7 +188,7 @@ impl Fnf {
     pub fn ambient_volume(&self) -> Option<f32> {
         match self {
             Fnf::Penguin(_) => Some(penguin::AMBIENT_VOLUME),
-            Fnf::Crab(_) | Fnf::Rascal(_) | Fnf::Glare(_) => None,
+            Fnf::Crab(_) | Fnf::Rascal(_) | Fnf::Glare(_) | Fnf::TuffGolem(_) => None,
         }
     }
 
@@ -177,16 +201,23 @@ impl Fnf {
         }
     }
 
-    /// The hurt sound of a mob that plays its own, without drawing a pitch from its random (the rascal).
-    pub fn own_hurt_sound(&self, data: &SynchedData, position: [f64; 3]) -> Option<Option<crate::game::entities::tick::Effect>> {
+    /// The hurt sound of a mob that plays its own: the rascal's and glare's at unseeded pitches, the tuff golem's loud
+    /// and low.
+    pub fn own_hurt_sound(&self, data: &SynchedData, random: &mut LegacyRandom, position: [f64; 3]) -> Option<Option<crate::game::entities::tick::Effect>> {
         match self {
             Fnf::Rascal(_) => Some(rascal::hurt_sound_of(data, position)),
             Fnf::Glare(_) => Some(glare::hurt_sound(data, position)),
+            Fnf::TuffGolem(_) => Some(tuff_golem::hurt_sound(data, random, position)),
             _ => None,
         }
     }
 
-    /// `removeWhenFarAway`: the animals stay, the rascal goes.
+    /// `getAmbientSoundInterval`, where the mob is no animal: a golem's 120, else a mob's 80.
+    pub fn plain_ambient_interval(&self) -> Option<i32> {
+        matches!(self, Fnf::TuffGolem(_)).then_some(GOLEM_AMBIENT_INTERVAL)
+    }
+
+    /// `removeWhenFarAway`: the animals and the golem stay, the rascal goes.
     pub fn remove_when_far_away(&self) -> bool {
         matches!(self, Fnf::Rascal(_))
     }
@@ -201,7 +232,7 @@ impl Fnf {
         match self {
             Fnf::Crab(_) => Some(crab::STRIDE),
             Fnf::Penguin(_) => Some(penguin::STRIDE),
-            Fnf::Rascal(_) | Fnf::Glare(_) => None,
+            Fnf::Rascal(_) | Fnf::Glare(_) | Fnf::TuffGolem(_) => None,
         }
     }
 
@@ -218,17 +249,18 @@ impl Fnf {
         match self {
             Fnf::Crab(_) => crab::is_food,
             Fnf::Penguin(_) => penguin::is_food,
-            Fnf::Rascal(_) => |_| false,
+            Fnf::Rascal(_) | Fnf::TuffGolem(_) => |_| false,
             Fnf::Glare(_) => glare::is_food,
         }
     }
 
     /// `getSpeed`, where the mob ignores its move control's.
-    pub fn speed(&self, baby: bool, under_water: bool) -> Option<f32> {
+    pub fn speed(&self, baby: bool, under_water: bool, holding: bool) -> Option<f32> {
         match self {
             Fnf::Crab(_) => Some(crab::speed(baby)),
             Fnf::Penguin(_) => Some(penguin::speed(baby, under_water)),
             Fnf::Glare(_) => Some(glare::speed(baby)),
+            Fnf::TuffGolem(_) => Some(tuff_golem::speed(holding)),
             Fnf::Rascal(_) => None,
         }
     }
@@ -237,16 +269,17 @@ impl Fnf {
         match self {
             Fnf::Crab(_) => crab::dimensions(adult, baby, data),
             Fnf::Penguin(_) => penguin::dimensions(adult, baby),
-            Fnf::Rascal(_) => adult,
+            Fnf::Rascal(_) | Fnf::TuffGolem(_) => adult,
             Fnf::Glare(glare) => glare::dimensions(adult, baby, glare.state.refreshed),
         }
     }
 
-    pub fn save(&self, data: &SynchedData, put: &mut impl FnMut(&str, Tag)) {
+    pub fn save(&self, data: &SynchedData, y_body_rot: f32, put: &mut impl FnMut(&str, Tag)) {
         match self {
             Fnf::Crab(crab) => crab.save(data, put),
             Fnf::Penguin(_) => penguin::Penguin::save(data, put),
             Fnf::Glare(glare) => glare.save(data, put),
+            Fnf::TuffGolem(golem) => golem.save(data, y_body_rot, put),
             Fnf::Rascal(_) => {}
         }
     }
@@ -256,7 +289,8 @@ impl Fnf {
             Fnf::Crab(crab) => crab.load(tag, data, position),
             Fnf::Penguin(_) => penguin::Penguin::load(tag, data),
             Fnf::Glare(glare) => glare.load(tag, data, living),
-            Fnf::Rascal(_) => {}
+            // The golem's needs its brain, hand and turn: `tuff_golem::load`, once the mob is loaded.
+            Fnf::Rascal(_) | Fnf::TuffGolem(_) => {}
         }
     }
 
@@ -266,6 +300,7 @@ impl Fnf {
             Fnf::Penguin(_) => penguin_brain::make_brain(packed, random),
             Fnf::Rascal(_) => rascal_brain::make_brain(packed, random),
             Fnf::Glare(_) => glare_brain::make_brain(packed, random),
+            Fnf::TuffGolem(_) => tuff_golem_brain::make_brain(packed, random),
         }
     }
 
@@ -275,6 +310,7 @@ impl Fnf {
             Fnf::Penguin(_) => penguin_brain::after_brain,
             Fnf::Rascal(_) => rascal_brain::after_brain,
             Fnf::Glare(_) => glare_brain::after_brain,
+            Fnf::TuffGolem(_) => tuff_golem_brain::after_brain,
         }
     }
 
@@ -282,8 +318,10 @@ impl Fnf {
     pub fn on_climbable(&self, data: &SynchedData) -> Option<bool> {
         match self {
             Fnf::Crab(crab) => Some(crab.state.on_climbable(data)),
-            Fnf::Penguin(_) | Fnf::Rascal(_) | Fnf::Glare(_) => None,
+            Fnf::Penguin(_) | Fnf::Rascal(_) | Fnf::Glare(_) | Fnf::TuffGolem(_) => None,
         }
     }
-
 }
+
+/// `AbstractGolem.getAmbientSoundInterval`.
+const GOLEM_AMBIENT_INTERVAL: i32 = 120;

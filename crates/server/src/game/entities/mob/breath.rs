@@ -46,7 +46,7 @@ fn refilled(entity: &Entity) -> i32 {
 
 fn decreased(entity: &mut Entity) -> i32 {
     let air = entity.data.air();
-    if super::golem::holds_breath(entity) {
+    if super::golem::holds_breath(entity) || super::friendsandfoes::tuff_golem::keeps_breath(entity) {
         return air;
     }
     let Entity { random, behavior, .. } = entity;

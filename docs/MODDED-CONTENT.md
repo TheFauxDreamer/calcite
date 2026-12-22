@@ -458,3 +458,11 @@ What porting F&F's mobs taught (milestone 3):
   field it loaded.
 - **Empty `checkFallDamage`.** A flying mod mob that overrides it with nothing never resets its fall distance on
   landing (`Physique::ignoring_falls`).
+- **Mixins on vanilla goals.** A mod can change a vanilla goal for every mob that has it (F&F's `TemptGoalMixin`).
+  Such a change goes into `calcite_ai`'s goal itself. What it needs from the world comes through a `MobView` method
+  that does nothing in a vanilla build (`luring_mobs`).
+- **Mixins on worldgen.** A mod's draws inside a vanilla structure piece shift every later piece in the chunk. The
+  structures crate takes a hook the server sets at startup (`LIBRARY_TUFF_GOLEM_BOOK`). Without the mod the hook is
+  unset and nothing is drawn.
+- **Java casts.** `(int)` truncates toward zero, not down: F&F's golems aim a block off from homes with a negative
+  coordinate, and the port keeps that.

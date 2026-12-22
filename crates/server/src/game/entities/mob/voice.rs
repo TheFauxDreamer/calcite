@@ -254,7 +254,7 @@ impl MobState {
             return None;
         }
         if let MobKind::Fnf(fnf) = &self.kind
-            && let Some(sound) = fnf.own_hurt_sound(data, position)
+            && let Some(sound) = fnf.own_hurt_sound(data, random, position)
         {
             return sound;
         }

@@ -386,6 +386,9 @@ pub fn finalize_spawn_in(entity: &mut Entity, spawn: &Circumstances, random: &mu
     if super::friendsandfoes::glare::is_glare(entity) {
         super::friendsandfoes::glare::finalize_spawn(entity);
     }
+    if super::friendsandfoes::tuff_golem::is_tuff_golem(entity) {
+        super::friendsandfoes::tuff_golem::finalize_spawn(entity, matches!(spawn.reason, SpawnReason::MobSummoned | SpawnReason::Command));
+    }
     super::nether::follow_boar_age(entity);
     super::hostile::size_sulfur_spawn(entity);
 }

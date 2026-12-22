@@ -19,6 +19,8 @@ pub mod penguin;
 pub mod penguin_brain;
 pub mod rascal;
 pub mod rascal_brain;
+pub mod tuff_golem;
+pub mod tuff_golem_brain;
 
 /// Whether the entity is one of the mod's mobs behind `MobKind::Fnf`.
 pub fn is_fnf(entity: &Entity) -> bool {
@@ -31,11 +33,13 @@ pub fn travel(entity: &mut Entity, place: &crate::game::play::body::Place, physi
 }
 
 /// `playStepSound`, which each of them plays its own way.
-pub fn step(entity: &mut Entity, state: BlockState, position: [f64; 3]) -> Option<Footstep> {
+pub fn step(entity: &mut Entity, (state, above): (BlockState, BlockState), position: [f64; 3]) -> Option<Footstep> {
     if crab::is_crab(entity) {
         crab::step(entity, state, position)
     } else if penguin::is_penguin(entity) {
         penguin::step(entity, state, position)
+    } else if tuff_golem::is_tuff_golem(entity) {
+        tuff_golem::step(entity, state, above, position)
     } else {
         None
     }
@@ -79,7 +83,7 @@ pub fn stop_movement(mob: &mut super::view::MobCtx<'_>) {
 /// `hurtServer` of a mob of the mod that overrides it: whether it was hurt, where it decides that itself.
 pub fn hurt(entity: &mut Entity, source: &crate::game::play::DamageSource, effects: &mut Vec<crate::game::entities::tick::Effect>) -> Option<bool> {
     glare::hurt_prelude(entity);
-    rascal::hurt(entity, source, effects)
+    tuff_golem::hurt(entity, source, effects).or_else(|| rascal::hurt(entity, source, effects))
 }
 
 /// The mob's own `getSpeed`, for this tick's navigation, as it is now under water or not.
@@ -88,7 +92,8 @@ pub fn override_speed(entity: &mut Entity) {
     if let Behavior::Mob(mob) = &mut entity.behavior
         && let super::MobKind::Fnf(fnf) = &mob.kind
     {
-        mob.living.speed_override = fnf.speed(mob.baby(), under_water);
+        let holding = mob.equipment.get(calcite_items::EquipmentSlot::MainHand).is_some();
+        mob.living.speed_override = fnf.speed(mob.baby(), under_water, holding);
     }
 }
 
@@ -107,4 +112,5 @@ pub struct FnfParts<'a> {
     pub rascal: Option<&'a mut rascal::RascalState>,
     pub glare: Option<&'a mut glare::GlareState>,
     pub pet: Option<&'a mut super::fauna::Pet>,
+    pub tuff_golem: Option<&'a mut tuff_golem::TuffGolemState>,
 }

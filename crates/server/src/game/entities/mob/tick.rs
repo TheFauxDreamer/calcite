@@ -99,6 +99,7 @@ pub fn tick(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[P
     super::friendsandfoes::penguin::tick_start(entity, &mut effects);
     super::friendsandfoes::rascal::tick_start(entity, &mut effects);
     super::friendsandfoes::glare::tick_start(entity, &mut effects);
+    super::friendsandfoes::tuff_golem::tick_start(entity, &mut effects);
     super::happy_ghast::follow_entity_age(entity);
     let above = super::happy_ghast::is_happy_ghast(entity) && super::happy_ghast_life::player_above(entity, store, players);
     super::happy_ghast_life::passengers_changed(entity, above, &mut effects);
@@ -525,12 +526,13 @@ fn act_step(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[P
     let under_water = entity.under_water();
     let mob = mob_mut(&mut entity.behavior);
     let place = Place { world, level, size };
+    let holding = mob.equipment.get(calcite_items::EquipmentSlot::MainHand).is_some();
     let speed = match &mob.kind {
-        MobKind::Fnf(fnf) => fnf.speed(mob.baby(), under_water).unwrap_or(mob.living.speed),
+        MobKind::Fnf(fnf) => fnf.speed(mob.baby(), under_water, holding).unwrap_or(mob.living.speed),
         _ => mob.living.speed,
     };
     mob.living.speed_override = match &mob.kind {
-        MobKind::Fnf(fnf) => fnf.speed(mob.baby(), under_water),
+        MobKind::Fnf(fnf) => fnf.speed(mob.baby(), under_water, holding),
         _ => None,
     };
     let (input, speed) = ([mob.living.xxa, mob.living.yya, mob.living.zza], speed);

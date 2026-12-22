@@ -34,6 +34,12 @@ impl Game {
         }
         golem.snap_to(built.position);
         golem.body.rotation = [built.boss_rotation.unwrap_or(0.0), 0.0];
+        if let Some((yaw, wool)) = built.tuff {
+            // `CarvedPumpkinBlockMixin`: facing the pumpkin's way, the wool's color, and finalized as triggered.
+            mob::friendsandfoes::tuff_golem::set_spawn_yaw(&mut golem, yaw);
+            mob::friendsandfoes::tuff_golem::set_color(&mut golem.data, mob::friendsandfoes::tuff_golem::color_of_wool(wool));
+            mob::finalize_spawn(&mut golem, &mut self.shared.world, level, mob::SpawnReason::Triggered, &mut mob::NoHost);
+        }
         let witness = match built.boss_rotation {
             Some(y_rot) => {
                 if let Behavior::Mob(mob) = &mut golem.behavior {

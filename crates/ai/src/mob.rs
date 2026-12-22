@@ -163,6 +163,12 @@ pub trait MobView {
         false
     }
 
+    /// Mobs within an area that lure as a player holding food does (Friends & Foes' tuff golem, by
+    /// `TemptGoalMixin`), with the items in their hands.
+    fn luring_mobs(&self, _area: [[f64; 3]; 2]) -> Vec<(Glimpse, [u32; 2])> {
+        Vec::new()
+    }
+
     fn lures(&self, _item: u32) -> bool {
         false
     }

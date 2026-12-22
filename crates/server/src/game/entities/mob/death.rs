@@ -324,6 +324,7 @@ fn drop_all_death_loot(entity: &mut Entity, source: &DamageSource, place: &Place
     }
     if drops {
         drop_custom_death_loot(entity, source, place, killed_by_player, effects);
+        super::friendsandfoes::tuff_golem::drop_held(entity, effects);
         super::hostile::drop_nether_star(entity, effects);
         super::hostile::drop_carried(entity, effects);
         super::nether::drop_piglin_inventory(entity, effects);

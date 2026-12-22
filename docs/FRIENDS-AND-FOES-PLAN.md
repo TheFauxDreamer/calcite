@@ -272,3 +272,33 @@ Five things the group found:
   (`attributes_last`).
 
 The harness also learned that `data merge` merges NBT deeply: `Brain:{memories:{}}` clears nothing.
+
+**Tuff golem (done 2026-12-22).** The `friendsandfoes-tuff-golems` group matches the Fabric server, and the
+`friendsandfoes-structures` group places a whole stronghold with its library golem:
+
+- **Building.** A carved pumpkin or jack o'lantern on any wool on tuff builds one, before vanilla's golems are tried
+  (`CarvedPumpkinBlockMixin`). It faces the pumpkin's way, takes the wool's color, and nearby players are counted as
+  summoning it. A dispenser places a pumpkin over wool on tuff, whatever the config says.
+- **Spawning.** Summoned by a mob or a command it faces a random quarter. Every new golem stands at home, still for ten
+  seconds, and is awake for 6000 to 8000 ticks before it first goes home.
+- **Hands.** Tuff heals a hurt golem by 5. Dye changes its color. Honeycomb glues it in place (wax particles) and an
+  axe scrapes it free, without wearing the axe. Anything else it takes one of to hold up (slower then, 0.175). With
+  something in hand it gives it back, to the ground outside creative. While a pose change plays (11 to 29 ticks) it
+  takes the interaction but does nothing.
+- **Sleeping.** Once its cooldown runs out it walks home, slides the last two blocks, faces home's way and sleeps for
+  5 to 10 minutes, holding what it held. A blow or an item wakes it, and it waits 6000 to 8000 ticks again. It walks to
+  home's block by `(int)` casts, so a golem whose home has a negative coordinate aims a block off and never settles.
+- **Idling.** It looks at players, tuff golems and iron golems within 6 blocks, strolls, and walks to what it looks
+  at. It neither looks nor walks while new, mid-change, glued or asleep.
+- **Body.** Lightning (through a damage source that names the bolt, which vanilla's doesn't) and berry bushes cannot
+  hurt it. It never runs out of air, drops what it holds when killed, cannot be leashed while it sleeps, and stays
+  pushable unless it sleeps in a bed.
+- **Tempting.** Every vanilla `TemptGoal` mob follows the nearest tuff golem holding its food when no player tempts
+  it, even during the goal's calm-down, and stops 2.5 blocks short (`TemptGoalMixin`).
+- **Strongholds.** Each library, until it has one, places a golem three times in four, wherever the chunk is: asleep
+  at one of four spots, facing a random quarter, holding a book enchanted at level 30 by the enchanting table's choice,
+  chosen twice. Its draws come from the structure's random, so every later piece in the chunk follows them.
+
+Found on the way: our glare's own `entity_interact` event named the player as its source; F&F names the mob.
+`place structure` over another structure's container drops the container's items on Fabric and not in Calcite; the
+stronghold scene sits in a square of its own until that is ported.

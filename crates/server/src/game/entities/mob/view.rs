@@ -274,6 +274,24 @@ impl<'a> MobView for MobCtx<'a> {
         (self.tempted_by)(item)
     }
 
+    fn luring_mobs(&self, [min, max]: [[f64; 3]; 2]) -> Vec<(Glimpse, [u32; 2])> {
+        if !crate::modded::friendsandfoes::present() {
+            return Vec::new();
+        }
+        self.store
+            .search(&Aabb { min, max })
+            .into_iter()
+            .filter_map(|id| self.store.get(id))
+            .filter(|entity| !entity.removed && super::friendsandfoes::tuff_golem::is_tuff_golem(entity) && health(&entity.data) > 0.0)
+            .map(|entity| {
+                let hands = state(entity).map_or([0; 2], |mob| {
+                    [calcite_items::EquipmentSlot::MainHand, calcite_items::EquipmentSlot::OffHand].map(|slot| mob.equipment.get(slot).map_or(0, |stack| stack.item))
+                });
+                (entity_glimpse(entity), hands)
+            })
+            .collect()
+    }
+
     fn water_malus(&self) -> f32 {
         self.own_malus().get(PathType::Water)
     }

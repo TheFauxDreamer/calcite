@@ -173,7 +173,7 @@ impl MobKind {
             | MobKind::Fauna(_)
             | MobKind::HappyGhast(_) => super::fauna::ambient_interval(self),
             MobKind::Zombie(_) | MobKind::Hostile(_) | MobKind::Raider(_) | MobKind::Allay(_) => MOB_AMBIENT_INTERVAL,
-            MobKind::Fnf(fnf) => if fnf.animal().is_some() { super::fauna::ambient_interval(self) } else { MOB_AMBIENT_INTERVAL },
+            MobKind::Fnf(fnf) => if fnf.animal().is_some() { super::fauna::ambient_interval(self) } else { fnf.plain_ambient_interval().unwrap_or(MOB_AMBIENT_INTERVAL) },
             MobKind::Aquatic(_) => aquatic::AMBIENT_INTERVAL,
             MobKind::Guardian(_) => super::guardian::AMBIENT_INTERVAL,
             MobKind::Golem(_) => super::golem::AMBIENT_INTERVAL,

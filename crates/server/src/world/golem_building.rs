@@ -17,6 +17,10 @@ const WITHER: &str = "minecraft:wither";
 const WITHER_SKULL: &str = "minecraft:wither_skeleton_skull";
 const WITHER_WALL_SKULL: &str = "minecraft:wither_skeleton_wall_skull";
 const WITHER_BASE: &str = "minecraft:wither_summon_base_blocks";
+const WOOL_TAG: &str = "minecraft:wool";
+const TUFF: &str = "minecraft:tuff";
+/// Friends & Foes' tuff golem, built from a carved pumpkin on wool on tuff (`CarvedPumpkinBlockMixin`).
+const TUFF_GOLEM: &str = "friendsandfoes:tuff_golem";
 const SPAWN_LIFT: f64 = 0.05;
 const WITHER_SPAWN_LIFT: f64 = 0.55;
 const WITHER_DISPENSE_DEPTH: i32 = 2;
@@ -31,6 +35,8 @@ enum Cell {
     Copper,
     Skull,
     SoulBase,
+    Wool,
+    Tuff,
     Air,
     Any,
 }
@@ -54,6 +60,8 @@ const SNOW_GOLEM_BASE: Pattern = Pattern { rows: &[&[Cell::Any], &[Cell::Snow], 
 const IRON_GOLEM_BASE: Pattern =
     Pattern { rows: &[&[Cell::Air, Cell::Any, Cell::Air], &[Cell::Iron, Cell::Iron, Cell::Iron], &[Cell::Air, Cell::Iron, Cell::Air]], ..IRON_GOLEM_PATTERN };
 const COPPER_GOLEM_BASE: Pattern = Pattern { rows: &[&[Cell::Any], &[Cell::Copper]], ..COPPER_GOLEM_PATTERN };
+const TUFF_GOLEM_PATTERN: Pattern = Pattern { rows: &[&[Cell::Pumpkin], &[Cell::Wool], &[Cell::Tuff]], golem: TUFF_GOLEM, spawn: [0, 2], player_created: false };
+const TUFF_GOLEM_BASE: Pattern = Pattern { rows: &[&[Cell::Any], &[Cell::Wool], &[Cell::Tuff]], ..TUFF_GOLEM_PATTERN };
 const WITHER_PATTERN: Pattern = Pattern {
     rows: &[&[Cell::Skull, Cell::Skull, Cell::Skull], &[Cell::SoulBase, Cell::SoulBase, Cell::SoulBase], &[Cell::Air, Cell::SoulBase, Cell::Air]],
     golem: WITHER,
@@ -73,6 +81,8 @@ pub struct BuiltGolem {
     pub player_created: bool,
     pub boss_rotation: Option<f32>,
     pub weather: Option<usize>,
+    /// A tuff golem's way, the pumpkin's, and the wool it was built from.
+    pub tuff: Option<(f32, BlockState)>,
 }
 
 pub struct ReleasedGolem {
@@ -85,6 +95,16 @@ struct Found {
     origin: Pos,
     forwards: Direction,
     up: Direction,
+}
+
+/// `Direction.toYRot`.
+fn y_rot(direction: Direction) -> f32 {
+    match direction {
+        Direction::South => 0.0,
+        Direction::West => 90.0,
+        Direction::North => 180.0,
+        Direction::East | Direction::Up | Direction::Down => 270.0,
+    }
 }
 
 fn cross([ax, ay, az]: [i32; 3], [bx, by, bz]: [i32; 3]) -> [i32; 3] {
@@ -107,6 +127,8 @@ fn holds(cell: Cell, state: BlockState) -> bool {
         Cell::Copper => state.is_in_tag(COPPER_TAG),
         Cell::Skull => name == WITHER_SKULL || name == WITHER_WALL_SKULL,
         Cell::SoulBase => super::interaction::has_tag(state, WITHER_BASE),
+        Cell::Wool => super::interaction::has_tag(state, WOOL_TAG),
+        Cell::Tuff => name == TUFF,
         Cell::Air => state.is_air(),
         Cell::Any => true,
     }
@@ -142,7 +164,9 @@ impl Level {
     }
 
     pub fn can_spawn_golem(&self, pos: Pos) -> bool {
-        [&SNOW_GOLEM_BASE, &IRON_GOLEM_BASE, &COPPER_GOLEM_BASE].into_iter().any(|pattern| self.find(pattern, pos).is_some())
+        // F&F's dispenser pattern, whether or not its config builds tuff golems.
+        let tuff = crate::modded::friendsandfoes::present() && self.find(&TUFF_GOLEM_BASE, pos).is_some();
+        tuff || [&SNOW_GOLEM_BASE, &IRON_GOLEM_BASE, &COPPER_GOLEM_BASE].into_iter().any(|pattern| self.find(pattern, pos).is_some())
     }
 
     fn find(&self, pattern: &Pattern, [x, y, z]: Pos) -> Option<Found> {
@@ -167,6 +191,13 @@ impl Level {
     pub(in crate::world) fn carved_pumpkin_placed(&mut self, state: BlockState, pos: Pos, old: BlockState) {
         if old.block() == state.block() {
             return;
+        }
+        // F&F's mixin tries the tuff golem first, at the head of `onPlace`.
+        if crate::modded::friendsandfoes::present()
+            && crate::modded::friendsandfoes::config::config().enable_tuff_golem
+            && let Some(found) = self.find(&TUFF_GOLEM_PATTERN, pos)
+        {
+            return self.build_golem(&TUFF_GOLEM_PATTERN, &found);
         }
         for pattern in [&SNOW_GOLEM_PATTERN, &IRON_GOLEM_PATTERN, &COPPER_GOLEM_PATTERN] {
             if let Some(found) = self.find(pattern, pos) {
@@ -204,7 +235,8 @@ impl Level {
         let position = [f64::from(x) + 0.5, f64::from(y) + lift, f64::from(z) + 0.5];
         let boss_rotation = boss.then(|| if found.forwards.offset()[0] != 0 { ALONG_X } else { ALONG_Z });
         let weather = (pattern.golem == COPPER_GOLEM).then(|| copper_weather_state(cells[1].1.block()));
-        self.queue_effect(Effect::Golem(Box::new(BuiltGolem { kind: pattern.golem, position, player_created: pattern.player_created, weather, boss_rotation })));
+        let tuff = (pattern.golem == TUFF_GOLEM).then(|| (facing(cells[0].1).map_or(0.0, y_rot), cells[1].1));
+        self.queue_effect(Effect::Golem(Box::new(BuiltGolem { kind: pattern.golem, position, player_created: pattern.player_created, weather, boss_rotation, tuff })));
         let air = Block::from_name("minecraft:air").expect("vanilla has air");
         for &(pos, _) in &cells {
             self.update_neighbors_at(pos, air);

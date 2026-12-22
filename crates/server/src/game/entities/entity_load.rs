@@ -137,6 +137,7 @@ impl Entity {
                     super::mob::set_rabbit_variant(self, variant);
                 }
                 super::mob::zombie_villager::resume_conversion(self);
+                super::mob::friendsandfoes::tuff_golem::load(self, tag);
             }
             Behavior::Knot(_) => {}
             Behavior::Frame(_) => super::hanging::frame::load(self, input),

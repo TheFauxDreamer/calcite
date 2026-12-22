@@ -305,8 +305,10 @@ fn glare_mut(entity: &mut Entity) -> Option<&mut Glare> {
 const ENTITY_INTERACT: &str = "minecraft:entity_interact";
 const MAX_HEALTH: usize = calcite_data::attribute_ids::MAX_HEALTH;
 
-fn interact_event(entity: &Entity, player: &Interactor) -> Effect {
-    let source = crate::world::game_events::Source { uuid: player.uuid, ..crate::world::game_events::Source::default() };
+/// `gameEvent(ENTITY_INTERACT, this)`: F&F names the mob itself as the event's source. Calcite adds the player's own
+/// after any interaction that swings, as `Mob.interact` does.
+pub fn interact_event(entity: &Entity) -> Effect {
+    let source = crate::game::entities::vibration_source(entity);
     Effect::GameEvent(calcite_data::GameEvent::named(ENTITY_INTERACT), entity.body.position, crate::world::game_events::Context::of(Some(source), None))
 }
 
@@ -323,7 +325,7 @@ pub fn interact(entity: &mut Entity, player: &Interactor) -> Option<Interacted> 
     } else {
         effects.push(Effect::ToTrackers(calcite_protocol::play::entity_event(entity.id, super::super::fauna::taming_event(false))));
     }
-    effects.push(interact_event(entity, player));
+    effects.push(interact_event(entity));
     Some(Interacted { swing: Some(Swing::Predicted), held: Held::Consumed, effects })
 }
 
@@ -368,8 +370,6 @@ pub fn hurt_prelude(entity: &mut Entity) {
 /// `jumpInLiquid`: it rises only a little.
 pub const LIQUID_RISE: f64 = 0.01;
 
-/// `canPickUpLoot`, `wantsToPickUp` and `pickUpItem`: with nothing in hand and no pickup cooldown, it takes a glow
-/// berry from a stack within a block of it, leaving the rest where it was, heals by twice its nutrition, and waits again.
 /// `canPickUpLoot`, which the glare works out rather than keeps: not while its pickup cools down, nor while it holds
 /// something. Its save writes this, whatever `CanPickUpLoot` it was loaded with.
 pub fn can_pick_up_loot(mob: &MobState) -> bool {
@@ -377,6 +377,8 @@ pub fn can_pick_up_loot(mob: &MobState) -> bool {
         && mob.equipment.get(calcite_items::EquipmentSlot::MainHand).is_none()
 }
 
+/// `wantsToPickUp` and `pickUpItem`: with nothing in hand and no pickup cooldown, it takes a glow berry from a stack
+/// within a block of it, leaving the rest where it was, heals by twice its nutrition, and waits again.
 pub fn pick_up(entity: &mut Entity, store: &crate::game::entities::Entities, mob_griefing: bool, effects: &mut Vec<Effect>) {
     if !mob_griefing || super::super::living::health(&entity.data) <= 0.0 {
         return;

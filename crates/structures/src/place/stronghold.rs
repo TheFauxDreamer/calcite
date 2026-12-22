@@ -90,6 +90,7 @@ pub fn post_process<L: TemplateLevel>(piece: &mut Piece, placing: &mut Placing<L
     };
     let mut b = Builder::new(&mut *placing.level, &mut *placing.random, placing.chunk_bb, frame);
     let door = data.entry_door;
+    let mut golem = None;
     match &mut data.room {
         Room::Straight { left, right } => straight(&mut b, door, *left, *right),
         Room::PrisonHall => prison_hall(&mut b, door),
@@ -102,10 +103,72 @@ pub fn post_process<L: TemplateLevel>(piece: &mut Piece, placing: &mut Placing<L
             five_crossing(&mut b, door, [*left_low, *left_high, *right_low, *right_high]);
         }
         Room::ChestCorridor { has_placed_chest } => chest_corridor(&mut b, door, has_placed_chest),
-        Room::Library { tall } => library(&mut b, door, *tall),
+        Room::Library { tall, tuff_golem } => {
+            library(&mut b, door, *tall);
+            golem = library_tuff_golem(&mut b, tuff_golem);
+        }
         Room::PortalRoom { has_placed_spawner } => portal_room(&mut b, has_placed_spawner),
         Room::FillerCorridor { steps } => filler_corridor(&mut b, *steps),
     }
+    drop(b);
+    if let Some(golem) = golem {
+        placing.entities.extend(placing.level.join(golem));
+    }
+}
+
+/// The random Friends & Foes' library golem draws its book from, whatever the structure's random is.
+pub trait LibraryRandom {
+    fn next_int_bounded(&mut self, bound: i32) -> i32;
+
+    fn next_float(&mut self) -> f32;
+}
+
+impl<R: RandomSource> LibraryRandom for R {
+    fn next_int_bounded(&mut self, bound: i32) -> i32 {
+        RandomSource::next_int_bounded(self, bound)
+    }
+
+    fn next_float(&mut self) -> f32 {
+        RandomSource::next_float(self)
+    }
+}
+
+/// Friends & Foes' `StrongholdGeneratorMixin`, which the server sets when the mod is present and its config generates
+/// the golem: how to draw the golem's book (an item tag) from the structure's random.
+pub static LIBRARY_TUFF_GOLEM_BOOK: std::sync::OnceLock<fn(&mut dyn LibraryRandom) -> calcite_nbt::Tag> = std::sync::OnceLock::new();
+const TUFF_GOLEM: &str = "friendsandfoes:tuff_golem";
+/// `!(random.nextFloat() > 0.75F)`.
+const TUFF_GOLEM_CHANCE: f32 = 0.75;
+/// Where in the library it may stand: x 5, along z 4 to 10.
+const TUFF_GOLEM_X: i32 = 5;
+const TUFF_GOLEM_ZS: [i32; 4] = [4, 6, 8, 10];
+
+/// After the library's own blocks, a library without its golem yet gets one three times in four, wherever this chunk
+/// is: asleep at a random spot facing a random quarter, holding a book enchanted at level 30.
+fn library_tuff_golem<L: TemplateLevel>(b: &mut Builder<L>, placed: &mut bool) -> Option<calcite_worldgen::template::SpawnedEntity> {
+    let book = *LIBRARY_TUFF_GOLEM_BOOK.get()?;
+    if *placed || RandomSource::next_float(&mut *b.random) > TUFF_GOLEM_CHANCE {
+        return None;
+    }
+    let spot = b.random.next_int_between_inclusive(0, TUFF_GOLEM_ZS.len() as i32 - 1);
+    let [x, y, z] = b.pos(TUFF_GOLEM_X, 1, TUFF_GOLEM_ZS[spot as usize]);
+    let position = [f64::from(x) + 0.5, f64::from(y), f64::from(z) + 0.5];
+    let yaw = 90.0 * b.random.next_int_between_inclusive(0, 3) as f32;
+    let book = book(&mut *b.random);
+    let mut golem = calcite_worldgen::template::SpawnedEntity::new(TUFF_GOLEM, position, None);
+    let tag = &mut golem.tag;
+    tag.insert("Rotation".to_owned(), calcite_nbt::Tag::List(vec![calcite_nbt::Tag::Float(yaw), calcite_nbt::Tag::Float(0.0)]));
+    let mut equipment = calcite_nbt::Compound::new();
+    equipment.insert("mainhand".to_owned(), book);
+    tag.insert("equipment".to_owned(), calcite_nbt::Tag::Compound(equipment));
+    tag.insert("PrevPose".to_owned(), calcite_nbt::Tag::String("STANDING_WITH_ITEM".to_owned()));
+    tag.insert("Pose".to_owned(), calcite_nbt::Tag::String("SLEEPING_WITH_ITEM".to_owned()));
+    for (key, value) in [("x", position[0]), ("y", position[1]), ("z", position[2])] {
+        tag.insert(key.to_owned(), calcite_nbt::Tag::Double(value));
+    }
+    tag.insert("yaw".to_owned(), calcite_nbt::Tag::Float(yaw));
+    *placed = true;
+    Some(golem)
 }
 
 fn chest_corridor<L: TemplateLevel>(b: &mut Builder<L>, door: SmallDoor, has_placed_chest: &mut bool) {

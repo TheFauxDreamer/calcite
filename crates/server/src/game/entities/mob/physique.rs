@@ -43,8 +43,8 @@ pub fn motion_effects(entity: &mut Entity) -> Vec<Effect> {
     for motion in motions {
         match motion {
             Motion::Stepped(step) if !silent => effects.push(Effect::Sound(step, source)),
-            Motion::SteppedOn { state, position, .. } if super::friendsandfoes::is_fnf(entity) => {
-                effects.extend(super::friendsandfoes::step(entity, state, position).filter(|_| !silent).map(|step| Effect::Sound(step, source)));
+            Motion::SteppedOn { state, above, position } if super::friendsandfoes::is_fnf(entity) => {
+                effects.extend(super::friendsandfoes::step(entity, (state, above), position).filter(|_| !silent).map(|step| Effect::Sound(step, source)));
             }
             Motion::SteppedOn { state, above, position } => {
                 let steps = super::equine::step_sounds(entity, state, above, position);

@@ -59,6 +59,7 @@ pub const CRABS_GROUP: &str = "friendsandfoes-crabs";
 pub const PENGUINS_GROUP: &str = "friendsandfoes-penguins";
 pub const RASCALS_GROUP: &str = "friendsandfoes-rascals";
 pub const GLARES_GROUP: &str = "friendsandfoes-glares";
+pub const TUFF_GOLEMS_GROUP: &str = "friendsandfoes-tuff-golems";
 
 const FIELD: &[&str] = &[
     "gamerule random_tick_speed 0",
@@ -241,6 +242,18 @@ const OLD_ANGER: [(&str, &str, u8); 2] = [
     ("place template friendsandfoes:village/plains/houses/plains_beekeeper_area 64 -60 32", "minecraft:bee", BEE_DATA_ANGER_END_TIME),
 ];
 const LIGHT_SETTLES: Duration = Duration::from_secs(2);
+/// A whole stronghold, in a square of its own: its library has F&F's tuff golem asleep with an enchanted book
+/// (`StrongholdGeneratorMixin`), whose draws every later piece in the chunk follows.
+const STRONGHOLD_FORCED: &str = "forceload add 512 512 767 767";
+const STRONGHOLD: &[&str] = &[
+    "place structure minecraft:stronghold 640 -60 640",
+    "execute if entity @e[type=friendsandfoes:tuff_golem]",
+    "data get entity @e[type=friendsandfoes:tuff_golem,limit=1] equipment",
+    "data get entity @e[type=friendsandfoes:tuff_golem,limit=1] Pos",
+    "data get entity @e[type=friendsandfoes:tuff_golem,limit=1] Pose",
+];
+/// Its chunks' sky light takes a while, longer while other groups run.
+const STRONGHOLD_LIGHT_SETTLES: Duration = Duration::from_secs(8);
 
 pub fn compare_structures(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
     compare_scenarios((fabric, None), (ours, None), STRUCTURES_GROUP, &[(OPERATOR, structures)])
@@ -254,6 +267,10 @@ fn structures(session: &mut Session) {
     }
     run(session, PLACED);
     session.step("lets the light settle", &[], LIGHT_SETTLES);
+    run(session, &[STRONGHOLD_FORCED]);
+    session.step("lets the stronghold's chunks settle", &[], FORCED_SETTLE);
+    run(session, STRONGHOLD);
+    session.step("lets the stronghold's light settle", &[], STRONGHOLD_LIGHT_SETTLES);
 }
 
 fn place_with_old_anger(session: &mut Session, placed: &str, kind: &str, slot: u8) {
@@ -802,4 +819,141 @@ fn glares(session: &mut Session) {
     ]);
     step_ticks_at_once(session, GLARE_LOVE_TICKS);
     run(session, GLARE_LOVED);
+}
+
+const GOLEM_FIELD: &[&str] = &[
+    "gamerule random_tick_speed 0",
+    "tp @s 0.5 -60 0.5 0 0",
+    "gamemode survival",
+    "clear @s",
+    "give @s minecraft:tuff 2",
+    "give @s minecraft:blue_dye 2",
+    "give @s minecraft:honeycomb",
+    "give @s minecraft:iron_axe",
+    "give @s minecraft:diamond",
+    "tick freeze",
+];
+const TUFF: i16 = 0;
+const BLUE_DYE: i16 = 1;
+const GOLEM_HONEYCOMB: i16 = 2;
+const GOLEM_AXE: i16 = 3;
+const DIAMOND: i16 = 4;
+const EMPTY_GOLEM_HAND: i16 = 5;
+const GOLEM_SETTLE: Duration = Duration::from_millis(1500);
+/// A carved pumpkin set on light blue wool on tuff, near enough for the player to have summoned it.
+const BUILT_GOLEM: &[&str] = &["setblock 3 -60 3 minecraft:tuff", "setblock 3 -59 3 minecraft:light_blue_wool", "setblock 3 -58 3 minecraft:carved_pumpkin[facing=east]"];
+const DESCRIBED_BUILT: &[&str] = &[
+    "data get entity @e[type=friendsandfoes:tuff_golem,limit=1] Color",
+    "data get entity @e[type=friendsandfoes:tuff_golem,limit=1] Rotation",
+    "data get entity @e[type=friendsandfoes:tuff_golem,limit=1] Pos",
+    "data get entity @e[type=friendsandfoes:tuff_golem,limit=1] yaw",
+    "data get entity @e[type=friendsandfoes:tuff_golem,limit=1] Brain",
+    "execute if block 3 -58 3 minecraft:air",
+    "data merge entity @e[type=friendsandfoes:tuff_golem,limit=1] {NoAI:1b,Tags:[\"built\"]}",
+];
+/// A dispenser over red wool on tuff places its pumpkin there, which builds one more.
+const DISPENSED_GOLEM: &[&str] = &[
+    "setblock 8 -60 0 minecraft:tuff",
+    "setblock 8 -59 0 minecraft:red_wool",
+    r#"setblock 8 -57 0 minecraft:dispenser[facing=down]{Items:[{Slot:0b,id:"minecraft:carved_pumpkin",count:1}]}"#,
+    "setblock 9 -57 0 minecraft:redstone_block",
+];
+const DISPENSE_TICKS: u64 = 6;
+const DESCRIBED_DISPENSED: &[&str] = &[
+    "data get entity @e[type=friendsandfoes:tuff_golem,tag=!built,limit=1] Color",
+    "data get entity @e[type=friendsandfoes:tuff_golem,tag=!built,limit=1] Rotation",
+    "data merge entity @e[type=friendsandfoes:tuff_golem,tag=!built,limit=1] {NoAI:1b,Tags:[\"dispensed\"]}",
+];
+/// Summoned by command, it faces a random quarter.
+const SUMMONED_GOLEM: &[&str] = &["summon friendsandfoes:tuff_golem 0.5 -60 -4.5", "data merge entity @e[type=friendsandfoes:tuff_golem,tag=!built,tag=!dispensed,limit=1] {NoAI:1b,Tags:[\"summoned\"]}"];
+const DESCRIBED_SUMMONED: &[&str] = &[
+    "data get entity @e[tag=summoned,limit=1] Rotation",
+    "data get entity @e[tag=summoned,limit=1] yaw",
+    "data get entity @e[tag=summoned,limit=1] Brain",
+];
+const HANDLED: &str = r#"summon friendsandfoes:tuff_golem 1.5 -60 2.5 {Health:10f,NoAI:1b,Tags:["handled"]}"#;
+const HANDLED_STATE: &[&str] = &[
+    "data get entity @e[tag=handled,limit=1] Health",
+    "data get entity @e[tag=handled,limit=1] Color",
+    "data get entity @e[tag=handled,limit=1] IsGlued",
+    "data get entity @e[tag=handled,limit=1] Pose",
+    "data get entity @e[tag=handled,limit=1] equipment",
+];
+const TRANSITION_TICKS: u64 = 20;
+/// Without a sleep cooldown, a golem at home falls asleep, if nothing nearby catches its eye; a blow wakes it.
+const SLEEPER: &str = r#"summon friendsandfoes:tuff_golem 24.5 -60 24.5 {Tags:["sleeper"]}"#;
+/// One away from home walks there, slides the rest of the way, turns to home's way and sleeps.
+const WALKER: &str = r#"summon friendsandfoes:tuff_golem 30.5 -60 12.5 {Tags:["walker"],x:33.5d,y:-60.0d,z:12.5d,yaw:90.0f}"#;
+/// F&F walks a golem to its home's block by `(int)` casts, so at a negative z it aims a block off, and turns between
+/// that and home's way without ever settling to sleep.
+const LOST_WALKER: &str = r#"summon friendsandfoes:tuff_golem 12.5 -60 -6.5 {Tags:["lost"],x:15.5d,y:-60.0d,z:-6.5d,yaw:90.0f}"#;
+const HOME_TICKS: u64 = 120;
+const AT_HOME: &[&str] = &[
+    "data get entity @e[tag=sleeper,limit=1] Pose",
+    "data get entity @e[tag=sleeper,limit=1] Pos",
+    "data get entity @e[tag=walker,limit=1] Pose",
+    "data get entity @e[tag=walker,limit=1] Pos",
+    "data get entity @e[tag=walker,limit=1] Rotation",
+    "data get entity @e[tag=lost,limit=1] Pose",
+    "data get entity @e[tag=lost,limit=1] Pos",
+    "data merge entity @e[tag=lost,limit=1] {NoAI:1b}",
+];
+/// A blow wakes the sleeping walker, and it waits five to seven minutes before it sleeps again.
+const WOKEN: &[&str] = &["damage @e[tag=walker,limit=1] 1", "data get entity @e[tag=walker,limit=1] Pose"];
+const WAKE_TICKS: u64 = 5;
+const WOKE: &[&str] = &["data get entity @e[tag=walker,limit=1] Brain", "data merge entity @e[tag=sleeper,limit=1] {NoAI:1b}", "data merge entity @e[tag=walker,limit=1] {NoAI:1b}"];
+/// F&F's `TemptGoalMixin`: a cow follows a golem holding wheat as it would a player.
+const LURE: &[&str] = &[
+    r#"summon friendsandfoes:tuff_golem 26.5 -60 -14.5 {NoAI:1b,Tags:["lure"],equipment:{mainhand:{id:"minecraft:wheat",count:1}}}"#,
+    r#"summon minecraft:cow 20.5 -60 -14.5 {Tags:["tempted"]}"#,
+];
+const LURE_TICKS: u64 = 80;
+const LURED: &[&str] = &["data get entity @e[tag=tempted,limit=1] Pos", "data merge entity @e[tag=tempted,limit=1] {NoAI:1b}", "data get entity @e[tag=lure,limit=1] Pose"];
+/// Killed, it drops what it held.
+const LURE_KILLED: &[&str] = &["kill @e[tag=lure]", "execute if entity @e[type=minecraft:item,nbt={Item:{id:\"minecraft:wheat\"}}]"];
+
+pub fn compare_tuff_golems(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_scenarios((fabric, None), (ours, None), TUFF_GOLEMS_GROUP, &[(OPERATOR, tuff_golems)])
+}
+
+fn tuff_golems(session: &mut Session) {
+    session.transcript.confirm_teleports = true;
+    session.transcript.scattered_drops = true;
+    let golem = calcite_data::entity_type_id("friendsandfoes:tuff_golem").expect("the modpack has the tuff golem") as i32;
+    // Golems and the cow walk through the steps' ends, where the two servers' trackers send their moves a tick apart.
+    session.transcript.hidden_mover_kinds.push(golem);
+    session.transcript.hidden_mover_kinds.push(calcite_data::entity_type_id("minecraft:cow").expect("vanilla has cows") as i32);
+    session.transcript.attributes_last = true;
+    run(session, GOLEM_FIELD);
+    run(session, BUILT_GOLEM);
+    run(session, DESCRIBED_BUILT);
+    run(session, DISPENSED_GOLEM);
+    step_ticks_at_once(session, DISPENSE_TICKS);
+    run(session, DESCRIBED_DISPENSED);
+    run(session, SUMMONED_GOLEM);
+    run(session, DESCRIBED_SUMMONED);
+    let handled = summon_kind(session, "friendsandfoes:tuff_golem", &[HANDLED]);
+    for (what, slot) in [("mends it with tuff", TUFF), ("dyes it blue", BLUE_DYE), ("glues it", GOLEM_HONEYCOMB), ("scrapes it free", GOLEM_AXE), ("hands it a diamond", DIAMOND)] {
+        session.step(what, &[select(slot), use_on(handled[0])], GOLEM_SETTLE);
+        run(session, HANDLED_STATE);
+    }
+    session.step("asks for the diamond back while it raises it", &[select(EMPTY_GOLEM_HAND), use_on(handled[0])], GOLEM_SETTLE);
+    run(session, HANDLED_STATE);
+    step_ticks_at_once(session, TRANSITION_TICKS);
+    session.step("asks for the diamond back", &[use_on(handled[0])], GOLEM_SETTLE);
+    run(session, HANDLED_STATE);
+    step_ticks_at_once(session, TRANSITION_TICKS);
+    session.step("dyes it blue again, so it takes the dye", &[select(BLUE_DYE), use_on(handled[0])], GOLEM_SETTLE);
+    run(session, HANDLED_STATE);
+    run(session, &["kill @e[type=minecraft:item]"]);
+    run(session, &[SLEEPER, WALKER, LOST_WALKER]);
+    step_ticks_at_once(session, HOME_TICKS);
+    run(session, AT_HOME);
+    run(session, WOKEN);
+    step_ticks_at_once(session, WAKE_TICKS);
+    run(session, WOKE);
+    run(session, LURE);
+    step_ticks_at_once(session, LURE_TICKS);
+    run(session, LURED);
+    run(session, LURE_KILLED);
 }

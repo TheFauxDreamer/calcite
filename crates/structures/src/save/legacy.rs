@@ -90,7 +90,7 @@ fn save_room(room: &Room, tag: &mut Writer) {
             tag.boolean("rightHigh", *right_high);
         }
         Room::ChestCorridor { has_placed_chest } => tag.boolean("Chest", *has_placed_chest),
-        Room::Library { tall } => tag.boolean("Tall", *tall),
+        Room::Library { tall, .. } => tag.boolean("Tall", *tall),
         Room::PortalRoom { has_placed_spawner } => tag.boolean("Mob", *has_placed_spawner),
         Room::FillerCorridor { steps } => tag.int("Steps", *steps),
         Room::PrisonHall | Room::LeftTurn | Room::RightTurn | Room::StraightStairsDown => {}
@@ -190,7 +190,7 @@ fn stronghold_room(kind: PieceKind, tag: &Compound) -> Option<Room> {
         },
         PieceKind::StrongholdLeftTurn => Room::LeftTurn,
         PieceKind::StrongholdRightTurn => Room::RightTurn,
-        PieceKind::StrongholdLibrary => Room::Library { tall: flag(tag, "Tall") },
+        PieceKind::StrongholdLibrary => Room::Library { tall: flag(tag, "Tall"), tuff_golem: false },
         PieceKind::StrongholdPortalRoom => Room::PortalRoom { has_placed_spawner: flag(tag, "Mob") },
         PieceKind::StrongholdPrisonHall => Room::PrisonHall,
         PieceKind::StrongholdRoomCrossing => Room::RoomCrossing { room: int(tag, "Type") },

@@ -1203,6 +1203,15 @@ const GROUPS: &[Group] = &[
         },
     },
     Group {
+        name: friendsandfoes::TUFF_GOLEMS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            friendsandfoes::compare_tuff_golems(fabric, ours)
+        },
+    },
+    Group {
         name: friendsandfoes::GLARES_GROUP,
         mode: Mode::Offline,
         whitelisted: &[],

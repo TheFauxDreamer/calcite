@@ -4,6 +4,7 @@
 pub mod biomes;
 pub mod config;
 pub mod moobloom_variants;
+pub mod stronghold;
 pub mod villages;
 
 use std::sync::LazyLock;

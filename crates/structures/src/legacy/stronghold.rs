@@ -32,7 +32,8 @@ pub enum Room {
     StairsDown { source: bool },
     FiveCrossing { left_low: bool, left_high: bool, right_low: bool, right_high: bool },
     ChestCorridor { has_placed_chest: bool },
-    Library { tall: bool },
+    /// `tuff_golem`: Friends & Foes' mixin has placed its golem here (kept in memory only, as its field is).
+    Library { tall: bool, tuff_golem: bool },
     PortalRoom { has_placed_spawner: bool },
     FillerCorridor { steps: i32 },
 }
@@ -140,7 +141,7 @@ impl Builder<'_> {
                 Room::FiveCrossing { left_low, left_high, right_low, right_high }
             }
             StrongholdPiece::ChestCorridor => Room::ChestCorridor { has_placed_chest: false },
-            StrongholdPiece::Library => Room::Library { tall: bb.y_span() > LOW_LIBRARY_HEIGHT },
+            StrongholdPiece::Library => Room::Library { tall: bb.y_span() > LOW_LIBRARY_HEIGHT, tuff_golem: false },
             StrongholdPiece::PortalRoom => Room::PortalRoom { has_placed_spawner: false },
         };
         let data = StrongholdData { room, entry_door };
