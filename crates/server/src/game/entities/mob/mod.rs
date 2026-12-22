@@ -182,6 +182,7 @@ use crate::game::play::Located;
 pub use hurt::{Place, brain_hurt_by, dead_or_dying, hurt, in_entity_tag, hurt_with_clean_water, invulnerable_to, knock_back};
 pub use mooshroom::struck_by_lightning;
 pub use friendsandfoes::crab::{is_crab, set_jukebox_playing as set_crab_jukebox_playing, settle_home as settle_crab_home};
+pub use friendsandfoes::FnfCriterion;
 pub use interact::{EggBaby, EggOffspring, Held, egg_wasted, Interacted, Interactor, Swing, egg_offspring, held_is, interact, interactive, name_tag, sheared_by_dispenser, stack_of};
 pub use gear_shearing::shear_equipment;
 pub use wear::{equipment_broken, hurt_and_break};

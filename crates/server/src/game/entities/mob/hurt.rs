@@ -101,6 +101,9 @@ fn hurt_possibly_by_water(entity: &mut Entity, source: &DamageSource, (amount, c
     if let Some(hurt) = super::hostile::creaking_hurt(entity, source, place, effects) {
         return hurt;
     }
+    if let Some(hurt) = super::friendsandfoes::hurt(entity, source, effects) {
+        return hurt;
+    }
     hurt_server(entity, source, amount, place, effects)
 }
 

@@ -10,13 +10,15 @@ use super::super::thinker::Thinker;
 use super::super::view::MobCtx;
 use super::super::voice::Voice;
 use super::super::MobState;
-use super::{crab, crab_brain, penguin, penguin_brain};
+use super::super::ageable::Ageable;
+use super::{crab, crab_brain, penguin, penguin_brain, rascal, rascal_brain};
 use crate::game::entities::data::SynchedData;
 use crate::physics::Dimensions;
 
 pub enum Fnf {
     Crab(crab::Crab),
     Penguin(penguin::Penguin),
+    Rascal(rascal::Rascal),
 }
 
 impl Fnf {
@@ -25,6 +27,7 @@ impl Fnf {
         Some(match name {
             crab::CRAB => Fnf::Crab(crab::Crab::default()),
             penguin::PENGUIN => Fnf::Penguin(penguin::Penguin::default()),
+            rascal::RASCAL => Fnf::Rascal(rascal::Rascal::default()),
             _ => return None,
         })
     }
@@ -37,6 +40,7 @@ impl Fnf {
         match fnf {
             Fnf::Crab(_) => crab::constructed(mob),
             Fnf::Penguin(_) => penguin::constructed(mob),
+            Fnf::Rascal(_) => rascal::constructed(mob),
         }
     }
 
@@ -44,6 +48,7 @@ impl Fnf {
         match self {
             Fnf::Crab(crab) => Some(&crab.animal),
             Fnf::Penguin(penguin) => Some(&penguin.animal),
+            Fnf::Rascal(_) => None,
         }
     }
 
@@ -51,14 +56,31 @@ impl Fnf {
         match self {
             Fnf::Crab(crab) => Some(&mut crab.animal),
             Fnf::Penguin(penguin) => Some(&mut penguin.animal),
+            Fnf::Rascal(_) => None,
         }
     }
 
-    /// The animal and, for a crab, its state, for the brain's context at once.
-    pub fn split(&mut self) -> (Option<&mut Animal>, Option<&mut crab::CrabState>) {
+    /// The age of a mob that ages without being an animal (the rascal).
+    pub fn ageable(&self) -> Option<&Ageable> {
         match self {
-            Fnf::Crab(crab) => (Some(&mut crab.animal), Some(&mut crab.state)),
-            Fnf::Penguin(penguin) => (Some(&mut penguin.animal), None),
+            Fnf::Rascal(rascal) => Some(&rascal.ageable),
+            _ => self.animal().map(|animal| &animal.ageable),
+        }
+    }
+
+    pub fn ageable_mut(&mut self) -> Option<&mut Ageable> {
+        match self {
+            Fnf::Rascal(rascal) => Some(&mut rascal.ageable),
+            _ => self.animal_mut().map(|animal| &mut animal.ageable),
+        }
+    }
+
+    /// The animal and the mob's own state, for the brain's context at once.
+    pub fn split(&mut self) -> (Option<&mut Animal>, super::FnfParts<'_>) {
+        match self {
+            Fnf::Crab(crab) => (Some(&mut crab.animal), super::FnfParts { crab: Some(&mut crab.state), ..Default::default() }),
+            Fnf::Penguin(penguin) => (Some(&mut penguin.animal), super::FnfParts::default()),
+            Fnf::Rascal(rascal) => (None, super::FnfParts { rascal: Some(&mut rascal.state), ..Default::default() }),
         }
     }
 
@@ -77,11 +99,30 @@ impl Fnf {
         matches!(self, Fnf::Penguin(_))
     }
 
+    pub fn is_rascal(&self) -> bool {
+        matches!(self, Fnf::Rascal(_))
+    }
+
+    pub fn rascal_state(&self) -> Option<&rascal::RascalState> {
+        match self {
+            Fnf::Rascal(rascal) => Some(&rascal.state),
+            _ => None,
+        }
+    }
+
+    pub fn rascal_state_mut(&mut self) -> Option<&mut rascal::RascalState> {
+        match self {
+            Fnf::Rascal(rascal) => Some(&mut rascal.state),
+            _ => None,
+        }
+    }
+
     /// The class `LivingEntity.die` and friends name the mob by.
     pub fn class_name(&self) -> &'static str {
         match self {
             Fnf::Crab(_) => "CrabEntity",
             Fnf::Penguin(_) => "PenguinEntity",
+            Fnf::Rascal(_) => "RascalEntity",
         }
     }
 
@@ -89,6 +130,7 @@ impl Fnf {
         match self {
             Fnf::Crab(_) => crab::voice(voice),
             Fnf::Penguin(_) => penguin::voice(voice),
+            Fnf::Rascal(_) => rascal::voice(voice),
         }
     }
 
@@ -96,8 +138,29 @@ impl Fnf {
     pub fn ambient_volume(&self) -> Option<f32> {
         match self {
             Fnf::Penguin(_) => Some(penguin::AMBIENT_VOLUME),
-            Fnf::Crab(_) => None,
+            Fnf::Crab(_) | Fnf::Rascal(_) => None,
         }
+    }
+
+    /// The ambient sound of a mob that plays its own, without drawing a pitch from its random (the rascal).
+    pub fn own_ambient_sound(&self, data: &SynchedData, position: [f64; 3]) -> Option<Option<crate::game::entities::tick::Effect>> {
+        match self {
+            Fnf::Rascal(rascal) => Some(rascal::ambient_sound_of(&rascal.state, data, position)),
+            _ => None,
+        }
+    }
+
+    /// The hurt sound of a mob that plays its own, without drawing a pitch from its random (the rascal).
+    pub fn own_hurt_sound(&self, data: &SynchedData, position: [f64; 3]) -> Option<Option<crate::game::entities::tick::Effect>> {
+        match self {
+            Fnf::Rascal(_) => Some(rascal::hurt_sound_of(data, position)),
+            _ => None,
+        }
+    }
+
+    /// `removeWhenFarAway`: the animals stay, the rascal goes.
+    pub fn remove_when_far_away(&self) -> bool {
+        matches!(self, Fnf::Rascal(_))
     }
 
     /// Whether the mob keeps quiet this time it would make its ambient sound (a penguin under water does).
@@ -107,31 +170,43 @@ impl Fnf {
 
     /// `nextStep`'s stride, where the mob overrides it.
     pub fn stride(&self) -> Option<f32> {
-        Some(match self {
-            Fnf::Crab(_) => crab::STRIDE,
-            Fnf::Penguin(_) => penguin::STRIDE,
-        })
+        match self {
+            Fnf::Crab(_) => Some(crab::STRIDE),
+            Fnf::Penguin(_) => Some(penguin::STRIDE),
+            Fnf::Rascal(_) => None,
+        }
+    }
+
+    /// The step sound, which the crab and penguin play themselves after the move.
+    pub fn step_sound(&self) -> crate::game::play::body::StepSound {
+        match self {
+            Fnf::Rascal(rascal) => rascal::step_sound(&rascal.state),
+            _ => crate::game::play::body::StepSound::Deferred,
+        }
     }
 
     pub fn food_rule(&self) -> fn(u32) -> bool {
         match self {
             Fnf::Crab(_) => crab::is_food,
             Fnf::Penguin(_) => penguin::is_food,
+            Fnf::Rascal(_) => |_| false,
         }
     }
 
     /// `getSpeed`, where the mob ignores its move control's.
     pub fn speed(&self, baby: bool, under_water: bool) -> Option<f32> {
-        Some(match self {
-            Fnf::Crab(_) => crab::speed(baby),
-            Fnf::Penguin(_) => penguin::speed(baby, under_water),
-        })
+        match self {
+            Fnf::Crab(_) => Some(crab::speed(baby)),
+            Fnf::Penguin(_) => Some(penguin::speed(baby, under_water)),
+            Fnf::Rascal(_) => None,
+        }
     }
 
     pub fn dimensions(&self, adult: Dimensions, baby: bool, data: &SynchedData) -> Dimensions {
         match self {
             Fnf::Crab(_) => crab::dimensions(adult, baby, data),
             Fnf::Penguin(_) => penguin::dimensions(adult, baby),
+            Fnf::Rascal(_) => adult,
         }
     }
 
@@ -139,6 +214,7 @@ impl Fnf {
         match self {
             Fnf::Crab(crab) => crab.save(data, put),
             Fnf::Penguin(_) => penguin::Penguin::save(data, put),
+            Fnf::Rascal(_) => {}
         }
     }
 
@@ -146,6 +222,7 @@ impl Fnf {
         match self {
             Fnf::Crab(crab) => crab.load(tag, data, position),
             Fnf::Penguin(_) => penguin::Penguin::load(tag, data),
+            Fnf::Rascal(_) => {}
         }
     }
 
@@ -153,6 +230,7 @@ impl Fnf {
         match self {
             Fnf::Crab(_) => crab_brain::make_brain(packed, random),
             Fnf::Penguin(_) => penguin_brain::make_brain(packed, random),
+            Fnf::Rascal(_) => rascal_brain::make_brain(packed, random),
         }
     }
 
@@ -160,6 +238,7 @@ impl Fnf {
         match self {
             Fnf::Crab(_) => crab_brain::after_brain,
             Fnf::Penguin(_) => penguin_brain::after_brain,
+            Fnf::Rascal(_) => rascal_brain::after_brain,
         }
     }
 
@@ -167,7 +246,7 @@ impl Fnf {
     pub fn on_climbable(&self, data: &SynchedData) -> Option<bool> {
         match self {
             Fnf::Crab(crab) => Some(crab.state.on_climbable(data)),
-            Fnf::Penguin(_) => None,
+            Fnf::Penguin(_) | Fnf::Rascal(_) => None,
         }
     }
 

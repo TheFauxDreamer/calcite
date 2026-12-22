@@ -143,6 +143,15 @@ impl PlayerAdvancements {
         self.award_all(matched, rewards);
     }
 
+    /// Friends & Foes' `COMPLETE_HIDE_AND_SEEK_GAME`, for each reward a rascal throws.
+    pub fn hide_and_seek(&mut self, reward: &calcite_items::ItemStack, rascal: &Interaction, rewards: &mut Rewards) {
+        let place = (&rascal.entity, rascal.origin, rascal.level);
+        let matched = self.registered_matching(&self.set.listeners.hide_and_seek, rewards, |trigger| {
+            matches!(trigger, Trigger::HideAndSeek { rascal, item } if item_match(item, reward) && entity_conditions_hold(rascal, place))
+        });
+        self.award_all(matched, rewards);
+    }
+
     pub fn tame_animal(&mut self, tamed: &Interaction, rewards: &mut Rewards) {
         let place = (&tamed.entity, tamed.origin, tamed.level);
         let matched = self.registered_matching(&self.set.listeners.tame_animal, rewards, |trigger| {

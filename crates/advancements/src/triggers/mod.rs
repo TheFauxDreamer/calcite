@@ -170,6 +170,22 @@ fn typed<'a>(kind: &str, members: &'a Members, decoder: &LootDecoder) -> DataRes
         "summoned_entity" => {
             condition(&mut fields, members, "entity", decoder).map(|entity| Trigger::SummonedEntity(owned_slice(entity.into_iter().collect())))
         }
+        "friendsandfoes:tame_glare" => {
+            condition(&mut fields, members, "entity", decoder).map(|entity| Trigger::TameGlare(owned_slice(entity.into_iter().collect())))
+        }
+        "friendsandfoes:activate_zombie_horse_trap" => {
+            let lightning = condition(&mut fields, members, "lightning", decoder);
+            let bystander = condition(&mut fields, members, "bystander", decoder);
+            lightning.zip(bystander).map(|(lightning, bystander)| Trigger::ZombieHorseTrap {
+                lightning: owned_slice(lightning.into_iter().collect()),
+                bystander: owned_slice(bystander.into_iter().collect()),
+            })
+        }
+        "friendsandfoes:complete_hide_and_seek_game" => {
+            let rascal = condition(&mut fields, members, "rascal", decoder);
+            let item = fields.take(json::optional_field(members, "item", tool_test));
+            rascal.zip(item).map(|(rascal, item)| Trigger::HideAndSeek { rascal: owned_slice(rascal.into_iter().collect()), item })
+        }
         "player_killed_entity" | "entity_killed_player" | "kill_mob_near_sculk_catalyst" => {
             combat::kill(&mut fields, members, decoder).map(|criterion| match name {
                 "player_killed_entity" => Trigger::KilledEntity(criterion),

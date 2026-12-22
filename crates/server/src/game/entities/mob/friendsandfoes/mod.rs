@@ -15,6 +15,8 @@ pub mod moobloom;
 mod movement;
 pub mod penguin;
 pub mod penguin_brain;
+pub mod rascal;
+pub mod rascal_brain;
 
 /// Whether the entity is one of the mod's mobs behind `MobKind::Fnf`.
 pub fn is_fnf(entity: &Entity) -> bool {
@@ -43,6 +45,11 @@ pub fn egg_value(kind: usize) -> Option<(u8, EntityValue)> {
     }
 }
 
+/// `hurtServer` of a mob of the mod that overrides it: whether it was hurt, where it decides that itself.
+pub fn hurt(entity: &mut Entity, source: &crate::game::play::DamageSource, effects: &mut Vec<crate::game::entities::tick::Effect>) -> Option<bool> {
+    rascal::hurt(entity, source, effects)
+}
+
 /// The mob's own `getSpeed`, for this tick's navigation, as it is now under water or not.
 pub fn override_speed(entity: &mut Entity) {
     let under_water = entity.under_water();
@@ -51,4 +58,17 @@ pub fn override_speed(entity: &mut Entity) {
     {
         mob.living.speed_override = fnf.speed(mob.baby(), under_water);
     }
+}
+
+/// Friends & Foes' own advancement criteria, which its mobs fire for a player.
+pub enum FnfCriterion {
+    /// `COMPLETE_HIDE_AND_SEEK_GAME`, with the reward thrown.
+    HideAndSeek(calcite_items::ItemStack),
+}
+
+/// What a Friends & Foes mob keeps beyond its animal, lent to its brain.
+#[derive(Default)]
+pub struct FnfParts<'a> {
+    pub crab: Option<&'a mut crab::CrabState>,
+    pub rascal: Option<&'a mut rascal::RascalState>,
 }

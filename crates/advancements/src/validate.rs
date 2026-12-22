@@ -37,9 +37,10 @@ fn collect<'a>(name: &str, instance: &'a Instance, found: &mut Vec<Field<'a>>) {
         | Trigger::ThrownItemPickedUpByEntity { entity, .. }
         | Trigger::ThrownItemPickedUpByPlayer { entity, .. }
         | Trigger::ShearedEquipment { entity, .. } => held(name, "entity", ENTITY, entity.first(), found),
-        Trigger::TameAnimal(entity) | Trigger::SummonedEntity(entity) => held(name, "entity", ENTITY, entity.first(), found),
+        Trigger::TameAnimal(entity) | Trigger::SummonedEntity(entity) | Trigger::TameGlare(entity) => held(name, "entity", ENTITY, entity.first(), found),
+        Trigger::HideAndSeek { rascal, .. } => held(name, "rascal", ENTITY, rascal.first(), found),
         Trigger::VillagerTrade { villager, .. } => held(name, "villager", ENTITY, villager.first(), found),
-        Trigger::LightningStrike { lightning, bystander } => {
+        Trigger::LightningStrike { lightning, bystander } | Trigger::ZombieHorseTrap { lightning, bystander } => {
             held(name, "lightning", ENTITY, lightning.first(), found);
             held(name, "bystander", ENTITY, bystander.first(), found);
         }

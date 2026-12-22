@@ -147,7 +147,7 @@ places everything around them.
 
 **Until the mobs exist, don't run this build on the real world.** Calcite drops an entity it can't create when its
 chunk loads, and the chunk is saved without it. That covers F&F's mobs already in the world (penguins and the rest; the
-moobloom, crab and penguin are ported) as well as those in newly generated structures.
+moobloom, crab, penguin and rascal are ported) as well as those in newly generated structures.
 
 Not matched on purpose: F&F's citadel check throws on Fabric 26.4 wherever it meets solid ground (see
 [MODDED-CONTENT.md](MODDED-CONTENT.md)); Calcite does what F&F meant.
@@ -215,3 +215,23 @@ dispatch sites to `friendsandfoes/fnf.rs`. All 18 of F&F's memories and 9 activi
 `getSpeed()` overrides reach further than travel: vanilla's `PathNavigation` measures stuck and timed-out paths with
 `mob.getSpeed()`, so a penguin crawling to its egg spot gives up its path where Fabric's does only with that speed.
 `Living.speed_override` carries a mod mob's own speed for both.
+
+**Rascal (done 2026-12-22).** The `friendsandfoes-rascals` group matches the Fabric server:
+
+- **Hide and seek.** A player in survival or adventure within six blocks it sees has found it. Within five, it stops,
+  faces them, nods (20 ticks in), and after 91 ticks vanishes in a cloud, invisible for ten seconds, trying 64 spots among
+  a mineshaft's pieces to reappear more than ten blocks off, and runs from that player for ten seconds. The third time
+  the same rascal is found it throws F&F's good reward (a bundle by default) and leaves for good.
+- **Advancement.** Each reward fires `friendsandfoes:complete_hide_and_seek_game`; the advancement is won.
+- **Blows.** A player's blow only annoys a rascal without a name: a hurt sound, angry particles, and at the third it
+  vanishes. Anything else hurts it as usual.
+- **Sounds.** Silent while it hides or waits; all its own sounds take F&F's unseeded pitch, masked by the harness.
+- It is an `AgeableMob`, not an animal: it despawns far from players and calls every 80 ticks, not 120.
+
+F&F's three advancement triggers (`tame_glare`, `activate_zombie_horse_trap`, `complete_hide_and_seek_game`) are now
+parsed by `calcite-advancements`; before, their advancements loaded but could never be won. The other two fire with the
+glare and the zombie horse trap.
+
+The harness hides the moves of a mob still running or turning when a step ends (the rascal, the dancing crab), and
+reads its place from its data instead: each server's tracker keeps counting its 3-tick update phase through the frozen
+time between steps, so the two send such moves a tick or two apart.

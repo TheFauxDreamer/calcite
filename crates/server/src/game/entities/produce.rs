@@ -192,6 +192,41 @@ impl Game {
         self.throw_gifts(level, id, gifts, target);
     }
 
+    /// `RascalWaitForPlayerTask`'s reward: F&F's good reward table, rolled at the player, each item in a bundle if the
+    /// config asks, thrown to them, and each a hide and seek game won.
+    pub(super) fn rascal_reward(&mut self, level: usize, id: i32, player: u128, target: [f64; 3]) {
+        let Some(entity) = self.entities[level].get(id) else {
+            return;
+        };
+        let Some(table) = loot_table(mob::friendsandfoes::rascal_brain::GOOD_REWARD) else {
+            return;
+        };
+        let empty = ItemStack::new(0, 0, Patch::default());
+        let mut this = mob::loot_facts(entity, &self.shared.world.levels[level]);
+        self.complete_own_facts(level, id, &mut this);
+        let params = EntityParams { this, ..EntityParams::default() };
+        let rewards = crate::uncaught::uncaught(self.roll_entity_table(level, &table, 0, target, Some(&empty), &params));
+        let in_bundle = crate::modded::friendsandfoes::config::config().rascal_give_reward_in_bundle;
+        let bundle = calcite_data::registry("minecraft:item").and_then(|items| items.id_of("minecraft:bundle"));
+        for reward in rewards {
+            let thrown = match bundle {
+                Some(bundle) if in_bundle => {
+                    let mut wrapped = calcite_items::ItemStack::new(bundle as u32, 1, Patch::default());
+                    let Some(mut contents) = wrapped.bundle() else {
+                        break;
+                    };
+                    let mut inserted = reward.clone();
+                    let _ = contents.try_insert(&mut inserted);
+                    let _ = wrapped.set_bundle(contents);
+                    wrapped
+                }
+                _ => reward,
+            };
+            self.throw_gifts(level, id, vec![thrown.clone()], target);
+            self.trigger_fnf_criterion(level, id, player, &mob::FnfCriterion::HideAndSeek(thrown));
+        }
+    }
+
     pub(super) fn barter(&mut self, level: usize, id: i32, target: [f64; 3]) {
         let empty = ItemStack::new(0, 0, Patch::default());
         let Some((_, gifts)) = self.roll_produce(level, id, mob::nether::BARTERING_TABLE, &empty) else {

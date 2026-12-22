@@ -110,7 +110,8 @@ pub struct MobCtx<'a> {
     pub turtle: Option<&'a mut super::fauna::TurtleState>,
     pub breaks_doors: bool,
     pub bee: Option<&'a mut calcite_ai::BeeMind>,
-    pub crab: Option<&'a mut super::friendsandfoes::crab::CrabState>,
+    /// The state of a Friends & Foes mob beyond its animal, for its brain.
+    pub fnf: super::friendsandfoes::FnfParts<'a>,
     pub feline: Option<&'a mut super::fauna::Feline>,
     pub fox_crouch: Option<&'a mut f32>,
     pub bear_warning: Option<&'a mut i32>,
@@ -365,7 +366,7 @@ impl<'a> MobView for MobCtx<'a> {
             return;
         }
         // Friends & Foes' `CrabWallClimbNavigation`: a dancing crab's navigation rests.
-        if self.crab.is_some() && super::friendsandfoes::crab::dancing(self.data) {
+        if self.fnf.crab.is_some() && super::friendsandfoes::crab::dancing(self.data) {
             return;
         }
         self.navigate_own(|path, view, cache, walker| path.tick(view, Some(cache), walker));

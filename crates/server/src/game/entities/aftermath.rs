@@ -182,6 +182,7 @@ impl Game {
                     }
                 }
                 Effect::Tamed(owner) => self.trigger_tame_animal(level, id, owner),
+                Effect::RascalReward(player, target) => self.rascal_reward(level, id, player, target),
                 Effect::ShearedEquipment(player, stack) => self.trigger_sheared_equipment(level, id, player, &stack),
                 Effect::PlayerAttack(player, amount) => {
                     self.hurt_by_player_attack(level, id, player, amount);

@@ -21,6 +21,10 @@
 //! laying an egg on open ground; swimming up for air; keeping away from a pufferfish; breeding, which gives it an egg;
 //! and swimming beside a player's boat, which lends the player F&F's glide.
 //!
+//! `friendsandfoes-rascals`: the rascal. Its nod cooldown as spawned; found three times in a pen, nodding and hiding
+//! each time and then throwing the player its reward in a bundle, which wins F&F's hide and seek advancement; and three
+//! blows from a player, after which it vanishes.
+//!
 //! `friendsandfoes-structures`: the structures' pieces placed with `/place jigsaw` on the flat world, so every block,
 //! processor and entity is compared. Pools that hold one of F&F's own mobs (moobloom, wildfire, iceologer, illusioner)
 //! are left out until those mobs are ported: a mob that isn't there also skips the level random's draws for it.
@@ -48,6 +52,7 @@ pub const STRUCTURES_GROUP: &str = "friendsandfoes-structures";
 pub const MOOBLOOMS_GROUP: &str = "friendsandfoes-mooblooms";
 pub const CRABS_GROUP: &str = "friendsandfoes-crabs";
 pub const PENGUINS_GROUP: &str = "friendsandfoes-penguins";
+pub const RASCALS_GROUP: &str = "friendsandfoes-rascals";
 
 const FIELD: &[&str] = &[
     "gamerule random_tick_speed 0",
@@ -445,7 +450,11 @@ const DANCERS: &[&str] = &[
 const DANCE_TICKS: u64 = 40;
 const DANCING: &[&str] = &["data get entity @e[tag=dancer,limit=1] Pos", "setblock -4 -61 -3 minecraft:stone"];
 const STOP_DANCING_TICKS: u64 = 40;
-const DANCED: &[&str] = &["data merge entity @e[tag=dancer,limit=1] {NoAI:1b}"];
+const DANCED: &[&str] = &[
+    "data get entity @e[tag=dancer,limit=1] Pos",
+    "data get entity @e[tag=dancer,limit=1] Rotation",
+    "data merge entity @e[tag=dancer,limit=1] {NoAI:1b}",
+];
 const LOVERS: &[&str] = &[
     r#"summon friendsandfoes:crab -2.5 -60 -6.5 {InLove:600,Tags:["lover"],Brain:{memories:{"friendsandfoes:crab_wave_cooldown":{value:6000}}}}"#,
     r#"summon friendsandfoes:crab -1.5 -60 -6.5 {InLove:600,Tags:["lover"],Brain:{memories:{"friendsandfoes:crab_wave_cooldown":{value:6000}}}}"#,
@@ -489,13 +498,16 @@ fn crabs(session: &mut Session) {
     run(session, NESTING);
     step_ticks_at_once(session, NESTING_TICKS);
     run(session, NESTED);
-    run(session, DANCERS);
+    // Its head turns through the steps' ends, where the two servers' trackers send its turns a tick or two apart.
+    let dancer = summon_kind(session, "friendsandfoes:crab", DANCERS);
+    session.transcript.hidden_movers.extend(&dancer);
     let hand = Sequence::default();
     session.step("plays a disc in the jukebox", &[select(DISC), hand.click(MAIN_HAND, JUKEBOX, Direction::Up, [0.5, 1.0, 0.5])], CRAB_SETTLE);
     step_ticks_at_once(session, DANCE_TICKS);
     run(session, DANCING);
     step_ticks_at_once(session, STOP_DANCING_TICKS);
     run(session, DANCED);
+    session.transcript.hidden_movers.retain(|mover| !dancer.contains(mover));
     run(session, LOVERS);
     step_ticks_at_once(session, LOVE_TICKS);
     run(session, LOVED);
@@ -622,4 +634,61 @@ fn penguins(session: &mut Session) {
     run(session, BOATING);
     step_ticks_at_once(session, BOAT_TICKS);
     run(session, BOATED);
+}
+
+const RASCAL_FIELD: &[&str] = &[
+    "gamerule random_tick_speed 0",
+    "tp @s 0.5 -60 0.5 0 0",
+    "gamemode survival",
+    "clear @s",
+    "tick freeze",
+];
+const SPAWNED_RASCAL: &[&str] = &["summon friendsandfoes:rascal 12.5 -60 12.5", "execute as @e[type=friendsandfoes:rascal] run data merge entity @s {NoAI:1b,Tags:[\"spawned\"]}"];
+const DESCRIBED_RASCAL: &[&str] = &["data get entity @e[tag=spawned,limit=1] Brain"];
+/// A glass pen about the player, so a rascal that hides can't run far from the one who found it.
+const RASCAL_PEN: &[&str] = &["fill -4 -60 -4 4 -59 4 minecraft:glass", "fill -3 -60 -3 3 -59 3 minecraft:air"];
+/// Summoned from data, it has no nod cooldown, so the player beside it has found it at once.
+const HIDER: &[&str] = &[r#"summon friendsandfoes:rascal 2.5 -60 0.5 {Tags:["hider"]}"#];
+const FIRST_ROUND_TICKS: u64 = 120;
+const FIRST_ROUND: &[&str] = &[
+    "data get entity @e[tag=hider,limit=1] Brain",
+    "data get entity @e[tag=hider,limit=1] active_effects",
+    "data get entity @e[tag=hider,limit=1] Pos",
+];
+/// Two more rounds, each after ten seconds of hiding and ten of cooling down, in steps the harness can follow.
+const LAST_ROUNDS_STEPS: usize = 4;
+const LAST_ROUNDS_TICKS: u64 = 200;
+const LAST_ROUNDS: &[&str] = &["execute if entity @e[tag=hider]", "clear @s minecraft:bundle"];
+const PUNCHED: &[&str] = &[r#"summon friendsandfoes:rascal 1.5 -60 2.5 {Tags:["punched"],Brain:{memories:{"friendsandfoes:rascal_nod_cooldown":{value:6000}}}}"#];
+const PUNCH_SETTLE: Duration = Duration::from_millis(1500);
+
+pub fn compare_rascals(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_scenarios((fabric, None), (ours, None), RASCALS_GROUP, &[(OPERATOR, rascals)])
+}
+
+fn rascals(session: &mut Session) {
+    session.transcript.confirm_teleports = true;
+    session.transcript.scattered_drops = true;
+    run(session, RASCAL_FIELD);
+    run(session, SPAWNED_RASCAL);
+    run(session, DESCRIBED_RASCAL);
+    run(session, RASCAL_PEN);
+    // It runs about the pen through the steps' ends, where the two servers' trackers send its moves a tick apart: where
+    // it ends up is read from its data instead.
+    let hider = summon_kind(session, "friendsandfoes:rascal", HIDER);
+    session.transcript.hidden_movers.extend(&hider);
+    step_ticks_at_once(session, FIRST_ROUND_TICKS);
+    run(session, FIRST_ROUND);
+    for _ in 0..LAST_ROUNDS_STEPS {
+        step_ticks_at_once(session, LAST_ROUNDS_TICKS);
+    }
+    run(session, LAST_ROUNDS);
+    let punched = summon_kind(session, "friendsandfoes:rascal", PUNCHED);
+    // It turns to the player across the short steps' ends, which the two servers' trackers send a tick apart.
+    session.transcript.hidden_movers.extend(&punched);
+    for blow in 1..=3 {
+        session.step(&format!("punches the rascal ({blow})"), &[play::attack(punched[0]), super::sight::punch()], PUNCH_SETTLE);
+        step_ticks_at_once(session, 10);
+    }
+    run(session, &["execute if entity @e[tag=punched]"]);
 }

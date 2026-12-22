@@ -136,7 +136,7 @@ pub fn think_with(
     let mut hostile = None;
     let keeps_love_while_aging = super::fauna::keeps_love_while_aging(mob_kind);
     let mut shell = None;
-    let mut crab = None;
+    let mut fnf = super::friendsandfoes::FnfParts::default();
     let mut turtle = None;
     let mut bee = None;
     let mut feline = None;
@@ -192,9 +192,9 @@ pub fn think_with(
             shell = Some(&mut armadillo.shell);
             (Some(&mut armadillo.animal), None, None)
         }
-        MobKind::Fnf(fnf) => {
-            let (animal, state) = fnf.split();
-            crab = state;
+        MobKind::Fnf(kind) => {
+            let (animal, parts) = kind.split();
+            fnf = parts;
             (animal, None, None)
         }
         MobKind::Hostile(super::hostile::Hostile::Enderman(kind)) => {
@@ -329,7 +329,7 @@ pub fn think_with(
         turtle,
         breaks_doors,
         bee,
-        crab,
+        fnf,
         feline,
         fox_crouch,
         bear_warning,

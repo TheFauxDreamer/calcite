@@ -167,7 +167,8 @@ impl MobState {
             MobKind::Sniffer(_) => super::sniffer::step_sound(),
             MobKind::Allay(_) | MobKind::Nautilus(_) => StepSound::Silent,
             MobKind::Fauna(fauna) => fauna.step_sound(data, self.baby()),
-            MobKind::Equine(_) | MobKind::Fnf(_) => StepSound::Deferred,
+            MobKind::Equine(_) => StepSound::Deferred,
+            MobKind::Fnf(fnf) => fnf.step_sound(),
             MobKind::Aquatic(aquatic) => aquatic.step_sound(),
             MobKind::Guardian(_) | MobKind::Bat(_) | MobKind::HappyGhast(_) => StepSound::Silent,
             MobKind::Golem(golem) => golem.step_sound(data),
@@ -232,6 +233,9 @@ impl MobState {
             MobKind::Bat(_) => super::bat::ambient_voice(data, random)?.into(),
             MobKind::Zombie(super::zombie::Zombie { piglin: Some(piglin), .. }) => piglin.ambient_voice(moment.game_time).into(),
             MobKind::Fnf(fnf) => {
+                if let Some(sound) = fnf.own_ambient_sound(data, position) {
+                    return sound;
+                }
                 if fnf.ambient_muted(moment.under_water) {
                     return None;
                 }
@@ -248,6 +252,11 @@ impl MobState {
     pub fn make_hurt_sound(&self, data: &SynchedData, random: &mut LegacyRandom, (position, in_water): ([f64; 3], bool), source: &DamageSource) -> Option<Effect> {
         if source.is(NO_HURT_SOUND) {
             return None;
+        }
+        if let MobKind::Fnf(fnf) = &self.kind
+            && let Some(sound) = fnf.own_hurt_sound(data, position)
+        {
+            return sound;
         }
         let sound = if super::fauna::armor_absorbs(self, source) { super::fauna::armor_damage_sound().into() } else { self.voice(data, Voice::Hurt, in_water)? };
         self.speak(data, random, position, sound, &self.voicing())

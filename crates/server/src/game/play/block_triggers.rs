@@ -92,6 +92,12 @@ impl PlayListener {
         self.trigger(arena, |advancements, rewards| advancements.summoned_entity(&summoned, rewards));
     }
 
+    pub fn trigger_hide_and_seek(&mut self, reward: &calcite_items::ItemStack, rascal: calcite_loot::EntityFacts, arena: &mut Arena) {
+        let level = &arena.shared.world.levels[self.level];
+        let interaction = Interaction { entity: rascal, origin: self.movement.body.position, level };
+        self.trigger(arena, |advancements, rewards| advancements.hide_and_seek(reward, &interaction, rewards));
+    }
+
     pub fn trigger_tame_animal(&mut self, entity: calcite_loot::EntityFacts, arena: &mut Arena) {
         let level = &arena.shared.world.levels[self.level];
         let tamed = Interaction { entity, origin: self.movement.body.position, level };

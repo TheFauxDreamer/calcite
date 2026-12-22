@@ -140,6 +140,7 @@ impl MobKind {
             MobKind::Villager(villager) => Some(&villager.ageable),
             MobKind::Trader(trader) => Some(&trader.ageable),
             MobKind::Hostile(hostile) => hostile.ageable(),
+            MobKind::Fnf(fnf) => fnf.ageable(),
             _ => self.animal().map(|animal| &animal.ageable),
         }
     }
@@ -150,6 +151,7 @@ impl MobKind {
             MobKind::Villager(villager) => Some(&mut villager.ageable),
             MobKind::Trader(trader) => Some(&mut trader.ageable),
             MobKind::Hostile(hostile) => hostile.ageable_mut(),
+            MobKind::Fnf(fnf) => fnf.ageable_mut(),
             _ => self.animal_mut().map(|animal| &mut animal.ageable),
         }
     }
@@ -160,7 +162,6 @@ impl MobKind {
             | MobKind::Cow(_)
             | MobKind::Mooshroom(_)
             | MobKind::Moobloom(_)
-            | MobKind::Fnf(_)
             | MobKind::Sheep(_)
             | MobKind::Chicken(_)
             | MobKind::Rabbit(_)
@@ -171,6 +172,7 @@ impl MobKind {
             | MobKind::Fauna(_)
             | MobKind::HappyGhast(_) => super::fauna::ambient_interval(self),
             MobKind::Zombie(_) | MobKind::Hostile(_) | MobKind::Raider(_) | MobKind::Allay(_) => MOB_AMBIENT_INTERVAL,
+            MobKind::Fnf(fnf) => if fnf.animal().is_some() { super::fauna::ambient_interval(self) } else { MOB_AMBIENT_INTERVAL },
             MobKind::Aquatic(_) => aquatic::AMBIENT_INTERVAL,
             MobKind::Guardian(_) => super::guardian::AMBIENT_INTERVAL,
             MobKind::Golem(_) => super::golem::AMBIENT_INTERVAL,

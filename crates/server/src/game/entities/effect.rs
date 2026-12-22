@@ -22,6 +22,8 @@ pub enum Effect {
     SetBlock([i32; 3], calcite_data::BlockState, u32),
     /// Friends & Foes' `MoobloomEntity.transformToCow`: the moobloom goes, and a cow takes its place.
     MoobloomToCow,
+    /// A Friends & Foes rascal's reward for the player it names, thrown toward the place given.
+    RascalReward(u128, [f64; 3]),
     /// An item dropped as `spawnAtLocation` drops it, if mobs drop loot.
     DropWhenMobDrops(calcite_items::ItemStack, [f64; 3]),
     CompostAtJobSite,

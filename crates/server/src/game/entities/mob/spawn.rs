@@ -380,6 +380,9 @@ pub fn finalize_spawn_in(entity: &mut Entity, spawn: &Circumstances, random: &mu
     if super::friendsandfoes::penguin::is_penguin(entity) {
         super::friendsandfoes::penguin::finalize_spawn(entity);
     }
+    if super::friendsandfoes::rascal::is_rascal(entity) {
+        super::friendsandfoes::rascal::finalize_spawn(entity);
+    }
     super::nether::follow_boar_age(entity);
     super::hostile::size_sulfur_spawn(entity);
 }

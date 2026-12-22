@@ -24,6 +24,28 @@ impl Game {
         self.broadcast_from(origin, &others);
     }
 
+    /// Friends & Foes' criteria a mob of the mod fires for a player: a rascal's reward, or a glare tamed.
+    pub(super) fn trigger_fnf_criterion(&mut self, level: usize, id: i32, player: u128, criterion: &mob::FnfCriterion) {
+        let Some(origin) = self.player_by_profile(player) else {
+            return;
+        };
+        let Some(entity) = self.loot_facts(Target::Entity(level, id)) else {
+            return;
+        };
+        let mut others = Vec::new();
+        if let Some(peer) = self.peers.get_mut(&origin)
+            && let Listener::Play(player) = &mut peer.listener
+        {
+            let mut scores = Scores { board: &mut self.scoreboard, to_others: &mut others };
+            let mut arena = Arena { commands: &peer.commands, shared: &self.shared, scores: &mut scores };
+            match criterion {
+                mob::FnfCriterion::HideAndSeek(reward) => player.trigger_hide_and_seek(reward, entity, &mut arena),
+            }
+        }
+        self.flush_signals(origin);
+        self.broadcast_from(origin, &others);
+    }
+
     pub(super) fn trigger_sheared_equipment(&mut self, level: usize, id: i32, shearer: u128, stack: &calcite_items::ItemStack) {
         let Some(origin) = self.player_by_profile(shearer) else {
             return;

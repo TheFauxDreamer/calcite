@@ -174,7 +174,7 @@ pub fn after_brain(mob: &mut MobCtx<'_>) {
 
 impl MobCtx<'_> {
     fn crab_state(&self) -> &crab::CrabState {
-        self.crab.as_deref().expect("only crabs think as crabs")
+        self.fnf.crab.as_deref().expect("only crabs think as crabs")
     }
 
     pub fn crab_has_egg(&self) -> bool {

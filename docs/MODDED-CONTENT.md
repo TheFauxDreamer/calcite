@@ -443,3 +443,8 @@ What porting F&F's mobs taught (milestone 3):
   is stuck or its path has timed out, so a mod mob that overrides it (F&F's crab and penguin) needs it in both places.
 - **Unseeded randoms.** F&F draws some sound pitches, and the iceologer's ice chunk its timing, from its own
   `java.util.Random`. No two servers agree on those, Fabric included; the harness masks the pitches.
+- **Mods' advancement triggers.** A trigger type outside `minecraft` loads as unfired unless `calcite-advancements`
+  knows it; F&F's three are ported with the mobs that fire them.
+- **Tracker phase between steps.** A server's entity tracker keeps counting its update interval while the game is
+  frozen, so a mob still moving when a stepped run ends is sent a tick or two apart by two servers. Hide its moves for
+  that stretch and compare its place from data.

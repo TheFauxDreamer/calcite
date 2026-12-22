@@ -97,6 +97,7 @@ pub fn tick(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[P
     super::sniffer_view::tick_start(entity, (world, level), level_random, &mut effects);
     super::friendsandfoes::crab::tick_start(entity, |pos| world.levels[level].block(pos), &mut effects);
     super::friendsandfoes::penguin::tick_start(entity, &mut effects);
+    super::friendsandfoes::rascal::tick_start(entity, &mut effects);
     super::happy_ghast::follow_entity_age(entity);
     let above = super::happy_ghast::is_happy_ghast(entity) && super::happy_ghast_life::player_above(entity, store, players);
     super::happy_ghast_life::passengers_changed(entity, above, &mut effects);

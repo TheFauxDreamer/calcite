@@ -148,6 +148,12 @@ pub enum Trigger {
     ShearedEquipment { item: Option<ToolTest>, entity: Box<[LootCondition]> },
     VillagerTrade { item: Option<ToolTest>, villager: Box<[LootCondition]> },
     LightningStrike { lightning: Box<[LootCondition]>, bystander: Box<[LootCondition]> },
+    /// Friends & Foes' `friendsandfoes:tame_glare`, a `TameAnimalTrigger` of its own.
+    TameGlare(Box<[LootCondition]>),
+    /// Friends & Foes' `friendsandfoes:activate_zombie_horse_trap`, a `LightningStrikeTrigger` of its own.
+    ZombieHorseTrap { lightning: Box<[LootCondition]>, bystander: Box<[LootCondition]> },
+    /// Friends & Foes' `friendsandfoes:complete_hide_and_seek_game`: a rascal's reward.
+    HideAndSeek { rascal: Box<[LootCondition]>, item: Option<ToolTest> },
     Levitation { distance: Option<DistanceTest>, duration: IntBounds },
     EffectsChanged { effects: Option<Box<[EffectTest]>>, source: Box<[LootCondition]> },
     CuredZombieVillager { zombie: Box<[LootCondition]>, villager: Box<[LootCondition]> },
