@@ -430,3 +430,12 @@ What generating F&F's structures taught (milestone 2):
   rejects the spot). The parity groups leave the citadel's location out and check its pieces with `/place`.
 - **Village beekeeper areas.** F&F appends a rigid legacy element of its weight (2 by default) to the plains, savanna
   and taiga house pools at server start; `modded/friendsandfoes/villages.rs` does the same to the loaded pools.
+
+What porting F&F's mobs taught (milestone 3):
+
+- **Brains of a mod's own.** A mod's memory types and activities join `calcite_ai`'s `MemoryKind` and `Activity` under
+  their full ids (`friendsandfoes:crab_burrow_pos`), and a brain saves memories under full ids, as Java writes them.
+- **Mods' timing helpers.** F&F times its tasks from animation lengths, `ceil(seconds * 20) + 1` ticks: one more than
+  the seconds suggest.
+- **Game time.** The Fabric and Calcite servers in a parity run start at different game times. A task that acts on
+  `time % n` sends its packets on different ticks unless the clock is aligned first (`align_clock` in the harness).

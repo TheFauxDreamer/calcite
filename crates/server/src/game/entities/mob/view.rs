@@ -40,6 +40,8 @@ pub struct Breeding {
 pub enum Brood {
     Child,
     Egg,
+    /// A crab's egg: Friends & Foes drops the experience where the crab stood when it bred, before it moved that tick.
+    CrabEgg { at: [f64; 3] },
     Frogspawn,
     SnifferEgg { at: [f64; 3], plop: Option<crate::game::play::body::Footstep> },
 }
@@ -107,6 +109,7 @@ pub struct MobCtx<'a> {
     pub turtle: Option<&'a mut super::fauna::TurtleState>,
     pub breaks_doors: bool,
     pub bee: Option<&'a mut calcite_ai::BeeMind>,
+    pub crab: Option<&'a mut super::friendsandfoes::crab::CrabState>,
     pub feline: Option<&'a mut super::fauna::Feline>,
     pub fox_crouch: Option<&'a mut f32>,
     pub bear_warning: Option<&'a mut i32>,
@@ -360,6 +363,10 @@ impl<'a> MobView for MobCtx<'a> {
         if self.controls.frozen || self.bee.as_ref().is_some_and(|bee| bee.pollinating) {
             return;
         }
+        // Friends & Foes' `CrabWallClimbNavigation`: a dancing crab's navigation rests.
+        if self.crab.is_some() && super::friendsandfoes::crab::dancing(self.data) {
+            return;
+        }
         self.navigate_own(|path, view, cache, walker| path.tick(view, Some(cache), walker));
     }
 
@@ -480,7 +487,7 @@ impl<'a> MobView for MobCtx<'a> {
     }
 
     fn ground_navigation(&self) -> bool {
-        matches!(self.navigation.path.kind(), NavigationKind::Ground | NavigationKind::WallClimber | NavigationKind::Warden)
+        matches!(self.navigation.path.kind(), NavigationKind::Ground | NavigationKind::WallClimber | NavigationKind::ModWallClimber | NavigationKind::Warden)
     }
 }
 
@@ -668,6 +675,9 @@ impl AnimalView for MobCtx<'_> {
         if self.turtle.is_some() {
             return self.breed_turtle(partner);
         }
+        if self.crab.is_some() {
+            return self.breed_crab(partner);
+        }
         if calcite_data::entity_types()[self.kind].name == super::frog::FROG {
             return self.breed_frog(partner);
         }
@@ -723,6 +733,19 @@ impl MobCtx<'_> {
         let experience = self.mob_drops.then(|| self.random.next_int_bounded(BREEDING_EXPERIENCE) + 1);
         let brood = self.sniffer_egg();
         self.bred = Some(Breeding { partner, inherit: Inherit::Mother, love_cause, experience, sound: None, brood });
+    }
+
+    /// Friends & Foes' `CrabEntity.spawnChildFromBreeding`, with `CrabBreedTask`: no young, but an egg to lay, as a turtle.
+    fn breed_crab(&mut self, partner: i32) {
+        let love_cause = self.animal.as_deref().and_then(|animal| animal.love_cause);
+        self.synched.push(super::friendsandfoes::crab::has_egg_value(true));
+        if let Some(animal) = self.animal.as_deref_mut() {
+            animal.ageable.age = PARENT_AGE_AFTER_BREEDING;
+            animal.in_love = 0;
+        }
+        let experience = self.mob_drops.then(|| self.random.next_int_bounded(BREEDING_EXPERIENCE) + 1);
+        let at = self.me.body.position;
+        self.bred = Some(Breeding { partner, inherit: Inherit::Mother, love_cause, experience, sound: None, brood: Brood::CrabEgg { at } });
     }
 
     fn breed_turtle(&mut self, partner: i32) {

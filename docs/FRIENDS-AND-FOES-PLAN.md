@@ -146,8 +146,8 @@ the wildfire in the citadel, the iceologer, and F&F's illusioner in the shack an
 places everything around them.
 
 **Until the mobs exist, don't run this build on the real world.** Calcite drops an entity it can't create when its
-chunk loads, and the chunk is saved without it. That covers F&F's mobs already in the world (crabs, penguins and the
-rest; the moobloom is ported) as well as those in newly generated structures.
+chunk loads, and the chunk is saved without it. That covers F&F's mobs already in the world (penguins and the rest; the
+moobloom and crab are ported) as well as those in newly generated structures.
 
 Not matched on purpose: F&F's citadel check throws on Fabric 26.4 wherever it meets solid ground (see
 [MODDED-CONTENT.md](MODDED-CONTENT.md)); Calcite does what F&F meant.
@@ -168,3 +168,29 @@ Not matched on purpose: F&F's citadel check throws on Fabric 26.4 wherever it me
 The mob is `MobKind::Moobloom`, under `crates/server/src/game/entities/mob/friendsandfoes/`, and reuses the cow's goals
 and the mooshroom's sounds. Its variant's place in the entity data is looked up by name, as the data ids are a modpack
 build's own. A hurt bee sets a flag that ends the pollination goal, where `BeeEntityMixin` cancels it.
+
+**Crab (done 2026-12-22).** The `friendsandfoes-crabs` group matches the Fabric server:
+
+- **Spawning.** A spawned crab takes a size from the level's random, its place as home, and a wave cooldown of 20 to 40
+  seconds from its own random.
+- **Waving.** A crab with no cooldown stops, turns to the nearest player it sees and waves for 41 ticks, then draws its
+  next cooldown.
+- **Eggs.** A crab with an egg goes home, picks a burrow on sand or mud within 16 blocks, walks to it and lays 1 to 4
+  eggs over 100 ticks, sending dig particles every 5 game ticks. Then it is in love for 600 ticks.
+- **Dancing.** A crab near a jukebox that starts playing dances until the music stops, checked every 20 ticks.
+- **Breeding.** Kelp tempts and feeds it. Two crabs in love give the one that breeds an egg and experience, and no young.
+- **Growing up.** A baby drops a claw when it grows up. Hatched crabs take their place as home.
+- **Moving.** It walks up walls (`ModWallClimber` navigation), makes a step sound every 0.175 of its stride, and its look control
+  rests while it climbs.
+
+The mob is `MobKind::Crab` with a brain of its own: `friendsandfoes/crab.rs` and `crab_brain.rs`. F&F's four memories
+and three activities join `calcite_ai`'s lists under their `friendsandfoes:` ids, and brains are saved under full ids.
+
+Three things the group found, which the other mobs will meet too:
+
+- `AnimationMath.toLengthInTicks(seconds)` is `ceil(seconds * 20) + 1`: a 2-second wave lasts 41 ticks.
+- `isCloseToHomePos(d)` compares the squared distance with `d` itself.
+- F&F spawns breeding experience where the crab stood when it bred, before it moved that tick.
+
+The harness gained `align_clock`: the two servers' game times differ, so a task that acts on multiples of the game
+time is stepped to a shared phase first, out of the transcript and the console.

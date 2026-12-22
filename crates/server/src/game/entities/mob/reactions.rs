@@ -65,6 +65,9 @@ pub fn grew_up(entity: &Entity, was_baby: bool) -> Vec<crate::game::entities::ti
     if fauna::is_turtle(entity) {
         effects.push(crate::game::entities::tick::Effect::Gift(fauna::TURTLE_GROW_TABLE));
     }
+    if super::friendsandfoes::crab::is_crab(entity) {
+        effects.extend(super::friendsandfoes::crab::grew_up(entity));
+    }
     effects
 }
 

@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use super::{MANIFEST_DIR, chunky, clumps, copper_rails, friendsandfoes, shulker_box_tooltip, xaero};
 
 /// Groups that run against the modpack's Fabric server, each with the jar its mod comes in.
-const FABRIC_GROUPS: [(&str, &str); 13] = [
+const FABRIC_GROUPS: [(&str, &str); 14] = [
     (copper_rails::GROUP, "copper_rails-"),
     (clumps::GROUP, "Clumps-"),
     (shulker_box_tooltip::GROUP, "shulkerboxtooltip-"),
@@ -25,8 +25,9 @@ const FABRIC_GROUPS: [(&str, &str); 13] = [
     (friendsandfoes::WORLD_GROUP, "friendsandfoes-"),
     (friendsandfoes::STRUCTURES_GROUP, "friendsandfoes-"),
     (friendsandfoes::MOOBLOOMS_GROUP, "friendsandfoes-"),
+    (friendsandfoes::CRABS_GROUP, "friendsandfoes-"),
 ];
-pub const GROUPS: [&str; 13] = [
+pub const GROUPS: [&str; 14] = [
     FABRIC_GROUPS[0].0,
     FABRIC_GROUPS[1].0,
     FABRIC_GROUPS[2].0,
@@ -40,6 +41,7 @@ pub const GROUPS: [&str; 13] = [
     FABRIC_GROUPS[10].0,
     FABRIC_GROUPS[11].0,
     FABRIC_GROUPS[12].0,
+    FABRIC_GROUPS[13].0,
 ];
 /// Each ported mod, by the start of the jar's file name and the port's id.
 /// XaeroLib comes nested in both of Xaero's map mods.

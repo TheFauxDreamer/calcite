@@ -13,6 +13,10 @@
 //! milk and feeding; shears, which turn it into a cow and drop its flowers; a spawn egg; the flowers adults plant over
 //! a long stretch of ticks; and a bee pollinating one.
 //!
+//! `friendsandfoes-crabs`: the crab. Its size, home and first wave cooldown as spawned; waving at the player; the trip
+//! home to lay an egg in sand; dancing to a jukebox and stopping; breeding, which gives it an egg and no young; and a
+//! baby growing up, which drops a claw; and climbing out of a pit to go home.
+//!
 //! `friendsandfoes-structures`: the structures' pieces placed with `/place jigsaw` on the flat world, so every block,
 //! processor and entity is compared. Pools that hold one of F&F's own mobs (moobloom, wildfire, iceologer, illusioner)
 //! are left out until those mobs are ported: a mob that isn't there also skips the level random's draws for it.
@@ -38,6 +42,7 @@ pub const BLOCKS_GROUP: &str = "friendsandfoes-blocks";
 pub const WORLD_GROUP: &str = "friendsandfoes-world";
 pub const STRUCTURES_GROUP: &str = "friendsandfoes-structures";
 pub const MOOBLOOMS_GROUP: &str = "friendsandfoes-mooblooms";
+pub const CRABS_GROUP: &str = "friendsandfoes-crabs";
 
 const FIELD: &[&str] = &[
     "gamerule random_tick_speed 0",
@@ -382,4 +387,139 @@ fn mooblooms(session: &mut Session) {
     let hand = Sequence::default();
     session.step("hatches a moobloom from a spawn egg", &[select(SPAWN_EGG), hand.place_on_top([-1, -61, -2])], MOOBLOOM_SETTLE);
     run(session, HATCHED);
+}
+
+const CRAB_SETTLE: Duration = Duration::from_millis(1500);
+const CRAB_FIELD: &[&str] = &[
+    "gamerule random_tick_speed 0",
+    "tp @s 0.5 -60 0.5 0 0",
+    "gamemode survival",
+    "clear @s",
+    "give @s minecraft:kelp 2",
+    "give @s minecraft:music_disc_13",
+    "tick freeze",
+];
+/// The first is finalized, so it takes a size, a home and a wave cooldown; the others are read from their data.
+const SPAWNED_CRABS: &[&str] = &[
+    "summon friendsandfoes:crab 6.5 -60 6.5",
+    r#"summon friendsandfoes:crab -6.5 -60 6.5 {NoAI:1b,Size:"small",HasEgg:1b,Home:{x:1.5d,y:-60d,z:2.5d}}"#,
+];
+const DESCRIBED_CRABS: &[&str] = &[
+    "execute as @e[type=friendsandfoes:crab,nbt=!{NoAI:1b}] run data merge entity @s {NoAI:1b,Tags:[\"spawned\"]}",
+    "data get entity @e[tag=spawned,limit=1] Size",
+    "data get entity @e[tag=spawned,limit=1] Home",
+    "data get entity @e[tag=spawned,limit=1] Brain",
+    "data get entity @e[type=friendsandfoes:crab,nbt={Size:\"small\"},limit=1] Home",
+];
+const KELP: i16 = 0;
+const DISC: i16 = 1;
+/// Summoned from data, it has no wave cooldown, so it waves at the first player it sees.
+const WAVER: &[&str] = &[r#"summon friendsandfoes:crab 2.5 -60 3.5 {Size:"medium",Tags:["waver"],Rotation:[180f,0f]}"#];
+const WAVE_TICKS: u64 = 60;
+const WAVED: &[&str] = &["data get entity @e[tag=waver,limit=1] Brain", "data merge entity @e[tag=waver,limit=1] {NoAI:1b}"];
+/// A crab with an egg, home on a patch of sand: it looks for a burrow there, walks to it and lays.
+const NESTING: &[&str] = &[
+    "fill 8 -61 -6 12 -61 -2 minecraft:sand",
+    r#"summon friendsandfoes:crab 10.5 -60 -4.5 {HasEgg:1b,Home:{x:10.5d,y:-60d,z:-4.5d},Tags:["nester"]}"#,
+];
+const NESTING_TICKS: u64 = 240;
+const LAYING_PARTICLES_EVERY: i64 = 5;
+/// A translation's `with` list holding one long, as `time query gametime` replies.
+const LONG_ARGUMENT: &str = "090004776974680400000001";
+const NESTED: &[&str] = &[
+    "data get entity @e[tag=nester,limit=1] HasEgg",
+    "execute if block 9 -60 -5 friendsandfoes:crab_egg",
+    "data merge entity @e[tag=nester,limit=1] {NoAI:1b}",
+];
+const JUKEBOX: [i32; 3] = [-4, -61, -3];
+const DANCERS: &[&str] = &[
+    "setblock -4 -61 -3 minecraft:jukebox",
+    r#"summon friendsandfoes:crab -6.5 -60 -1.5 {Tags:["dancer"],Brain:{memories:{"friendsandfoes:crab_wave_cooldown":{value:6000}}}}"#,
+];
+const DANCE_TICKS: u64 = 40;
+const DANCING: &[&str] = &["data get entity @e[tag=dancer,limit=1] Pos", "setblock -4 -61 -3 minecraft:stone"];
+const STOP_DANCING_TICKS: u64 = 40;
+const DANCED: &[&str] = &["data merge entity @e[tag=dancer,limit=1] {NoAI:1b}"];
+const LOVERS: &[&str] = &[
+    r#"summon friendsandfoes:crab -2.5 -60 -6.5 {InLove:600,Tags:["lover"],Brain:{memories:{"friendsandfoes:crab_wave_cooldown":{value:6000}}}}"#,
+    r#"summon friendsandfoes:crab -1.5 -60 -6.5 {InLove:600,Tags:["lover"],Brain:{memories:{"friendsandfoes:crab_wave_cooldown":{value:6000}}}}"#,
+];
+const LOVE_TICKS: u64 = 160;
+const LOVED: &[&str] = &[
+    "execute if entity @e[tag=lover,nbt={HasEgg:1b}]",
+    "execute as @e[tag=lover] run data merge entity @s {NoAI:1b}",
+];
+const GROWING: &[&str] = &[r#"summon friendsandfoes:crab 4.5 -60 -6.5 {NoAI:1b,Age:-3,Tags:["grower"]}"#];
+const GROWING_TICKS: u64 = 5;
+const GROWN: &[&str] = &["execute if entity @e[type=minecraft:item,nbt={Item:{id:\"friendsandfoes:crab_claw\"}}]"];
+/// A crab in a walled pit, its home outside and an egg to lay there: it climbs out to go home.
+const CLIMBER: &[&str] = &[
+    "fill 18 -60 -2 22 -59 2 minecraft:stone",
+    "fill 19 -60 -1 21 -59 1 minecraft:air",
+    r#"summon friendsandfoes:crab 20.5 -60 0.5 {HasEgg:1b,Home:{x:25.5d,y:-60d,z:0.5d},Tags:["climber"],Brain:{memories:{"friendsandfoes:crab_wave_cooldown":{value:6000}}}}"#,
+];
+const CLIMBING_TICKS: u64 = 120;
+const CLIMBED: &[&str] = &["data get entity @e[tag=climber,limit=1] Pos", "data get entity @e[tag=climber,limit=1] HasEgg"];
+
+pub fn compare_crabs(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_scenarios((fabric, None), (ours, None), CRABS_GROUP, &[(OPERATOR, crabs)])
+}
+
+fn crabs(session: &mut Session) {
+    session.transcript.confirm_teleports = true;
+    session.transcript.scattered_drops = true;
+    run(session, CRAB_FIELD);
+    let spawned = summon_kind(session, "friendsandfoes:crab", SPAWNED_CRABS);
+    run(session, DESCRIBED_CRABS);
+    session.step("feeds a crab kelp", &[select(KELP), use_on(spawned[0])], CRAB_SETTLE);
+    run(session, &["data get entity @e[tag=spawned,limit=1] InLove"]);
+    run(session, WAVER);
+    step_ticks_at_once(session, WAVE_TICKS);
+    run(session, WAVED);
+    // Laying sends particles on game ticks that are multiples of 5, and the two servers' clocks differ.
+    align_clock(session, LAYING_PARTICLES_EVERY);
+    run(session, NESTING);
+    step_ticks_at_once(session, NESTING_TICKS);
+    run(session, NESTED);
+    run(session, DANCERS);
+    let hand = Sequence::default();
+    session.step("plays a disc in the jukebox", &[select(DISC), hand.click(MAIN_HAND, JUKEBOX, Direction::Up, [0.5, 1.0, 0.5])], CRAB_SETTLE);
+    step_ticks_at_once(session, DANCE_TICKS);
+    run(session, DANCING);
+    step_ticks_at_once(session, STOP_DANCING_TICKS);
+    run(session, DANCED);
+    run(session, LOVERS);
+    step_ticks_at_once(session, LOVE_TICKS);
+    run(session, LOVED);
+    run(session, GROWING);
+    step_ticks_at_once(session, GROWING_TICKS);
+    run(session, GROWN);
+    run(session, CLIMBER);
+    step_ticks_at_once(session, CLIMBING_TICKS);
+    run(session, CLIMBED);
+}
+
+/// Steps the clock to the next multiple of `period`, which the two servers do not share, and leaves the steps out of
+/// the transcript and the console. Freezing again reseeds the level's random in a seeded scene, as the steps drew from
+/// it.
+fn align_clock(session: &mut Session, period: i64) {
+    let before = session.transcript.packets.len();
+    run(session, &["gamerule log_admin_commands false", "time query gametime"]);
+    let time = session.transcript.packets[before..]
+        .iter()
+        .find_map(|packet| packet.find(LONG_ARGUMENT).map(|at| &packet[at + LONG_ARGUMENT.len()..][..16]))
+        .and_then(|value| i64::from_str_radix(value, 16).ok())
+        .expect("the server tells the game time");
+    let ticks = period + (period - time % period) % period;
+    step_ticks_at_once(session, ticks as u64);
+    run(session, &["tick freeze", "gamerule log_admin_commands true"]);
+    session.transcript.packets.truncate(before);
+}
+
+/// Runs the commands, and gives the ids of the entities of that type they summon, in order.
+fn summon_kind(session: &mut Session, kind: &str, commands: &[&str]) -> Vec<i32> {
+    let kind = calcite_data::entity_type_id(kind).expect("the modpack has the mob") as i32;
+    let before = session.transcript.spawned.len();
+    run(session, commands);
+    session.transcript.spawned[before..].iter().filter(|(_, spawned)| *spawned == kind).map(|(id, _)| *id).collect()
 }

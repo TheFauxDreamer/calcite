@@ -136,6 +136,7 @@ pub fn think_with(
     let mut hostile = None;
     let keeps_love_while_aging = super::fauna::keeps_love_while_aging(mob_kind);
     let mut shell = None;
+    let mut crab = None;
     let mut turtle = None;
     let mut bee = None;
     let mut feline = None;
@@ -190,6 +191,10 @@ pub fn think_with(
         MobKind::Armadillo(armadillo) => {
             shell = Some(&mut armadillo.shell);
             (Some(&mut armadillo.animal), None, None)
+        }
+        MobKind::Crab(kind) => {
+            crab = Some(&mut kind.state);
+            (Some(&mut kind.animal), None, None)
         }
         MobKind::Hostile(super::hostile::Hostile::Enderman(kind)) => {
             anger = Some(super::fauna::AngerCtx { anger: &mut kind.anger, slot: None, forget_hurt_by: false, calm_kin: None });
@@ -323,6 +328,7 @@ pub fn think_with(
         turtle,
         breaks_doors,
         bee,
+        crab,
         feline,
         fox_crouch,
         bear_warning,
@@ -422,6 +428,7 @@ fn after_brain_of(kind: &MobKind) -> fn(&mut MobCtx<'_>) {
     match kind {
         MobKind::Villager(_) => super::villager::after_brain,
         MobKind::Armadillo(_) => super::armadillo_view::after_brain,
+        MobKind::Crab(_) => super::friendsandfoes::crab_brain::after_brain,
         MobKind::Goat(_) => super::goat_view::after_brain,
         MobKind::Equine(equine) if equine.breed.camel() => super::equine::camel_after_brain,
         MobKind::Frog(_) => super::frog_view::after_brain,

@@ -78,6 +78,7 @@ impl MobState {
         match &self.kind {
             MobKind::Mooshroom(mooshroom) => mooshroom.save(data, put),
             MobKind::Moobloom(moobloom) => moobloom.save(data, put),
+            MobKind::Crab(crab) => crab.save(data, put),
             MobKind::Sheep(_) => super::sheep::save(data, put),
             MobKind::Chicken(chicken) => chicken.save(put),
             MobKind::Rabbit(rabbit) => rabbit.save(data, put),
@@ -110,7 +111,7 @@ impl MobState {
         super::steering::save(&self.kind, data, put);
     }
 
-    pub fn load(&mut self, (tick_count, block): (i32, [i32; 3]), tag: &Compound, data: &mut SynchedData, random: &mut LegacyRandom) {
+    pub fn load(&mut self, (tick_count, block, position): (i32, [i32; 3], [f64; 3]), tag: &Compound, data: &mut SynchedData, random: &mut LegacyRandom) {
         let saved: Vec<SavedAttribute> = tag.list("attributes").unwrap_or_default().iter().filter_map(SavedAttribute::parse).collect();
         if let MobKind::Hostile(hostile) = &mut self.kind {
             hostile.load_size(tag, data, &mut self.living.attributes);
@@ -186,6 +187,7 @@ impl MobState {
         match &mut self.kind {
             MobKind::Mooshroom(mooshroom) => mooshroom.load(tag, data),
             MobKind::Moobloom(moobloom) => moobloom.load(tag, data),
+            MobKind::Crab(crab) => crab.load(tag, data, position),
             MobKind::Sheep(_) => super::sheep::load(tag, data),
             MobKind::Chicken(chicken) => chicken.load(tag),
             MobKind::Rabbit(rabbit) => rabbit.load(tag, data),

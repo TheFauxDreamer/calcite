@@ -38,7 +38,7 @@ impl PathNavigation {
         reach_range: i32,
     ) -> Option<Path> {
         if let NavigationKind::Ground | NavigationKind::WallClimber = self.kind.base() {
-            if self.kind == NavigationKind::WallClimber {
+            if self.kind.base() == NavigationKind::WallClimber {
                 self.path_to_position = Some(target);
             }
             if !level.has_chunk(target[0] >> 4, target[2] >> 4) {
@@ -168,7 +168,7 @@ impl PathNavigation {
         entity_block: [i32; 3],
         speed_modifier: f64,
     ) -> bool {
-        if self.kind != NavigationKind::WallClimber {
+        if self.kind.base() != NavigationKind::WallClimber {
             return self.move_to_entity_within(level, cache, mob, entity_block, 1, speed_modifier);
         }
         let path = self.create_path_to_entity(level, cache, mob, entity_block, 0);

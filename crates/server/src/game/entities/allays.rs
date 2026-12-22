@@ -86,6 +86,14 @@ impl Game {
                     mob::set_jukebox_playing(entity, jukebox, false);
                 }
             }
+            EntityListener::CrabJukebox => {
+                let jukebox = containing(posted.position);
+                if posted.event == GameEvent::named(JUKEBOX_PLAY) {
+                    mob::set_crab_jukebox_playing(entity, jukebox, true);
+                } else if posted.event == GameEvent::named(JUKEBOX_STOP_PLAY) {
+                    mob::set_crab_jukebox_playing(entity, jukebox, false);
+                }
+            }
         }
     }
 

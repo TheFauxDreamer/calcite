@@ -21,6 +21,9 @@ use crate::world::PathWorld;
 pub enum NavigationKind {
     Ground,
     WallClimber,
+    /// Friends & Foes' `WallClimbNavigation`: a wall climber that, with no path, heads for its target within its width
+    /// or a block, whichever is more, at half speed.
+    ModWallClimber,
     WaterBound { allow_breaching: bool },
     Flying,
     Amphibious,
@@ -39,6 +42,7 @@ impl NavigationKind {
             NavigationKind::Strider | NavigationKind::Creaking | NavigationKind::Warden => NavigationKind::Ground,
             NavigationKind::Turtle | NavigationKind::Frog => NavigationKind::Amphibious,
             NavigationKind::Bee | NavigationKind::BabyHappyGhast => NavigationKind::Flying,
+            NavigationKind::ModWallClimber => NavigationKind::WallClimber,
             kind => kind,
         }
     }

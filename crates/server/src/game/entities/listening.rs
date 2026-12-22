@@ -8,6 +8,7 @@ use super::entity::Entity;
 const JUKEBOX_PLAY: &str = "minecraft:jukebox_play";
 const ALLAY_LISTENERS: [EntityListener; 2] = [EntityListener::AllayVibration, EntityListener::AllayJukebox];
 const WARDEN_LISTENERS: [EntityListener; 1] = [EntityListener::WardenVibration];
+const CRAB_LISTENERS: [EntityListener; 1] = [EntityListener::CrabJukebox];
 
 type Section = (i32, i32, i32);
 
@@ -16,13 +17,15 @@ pub enum EntityListener {
     AllayVibration,
     AllayJukebox,
     WardenVibration,
+    /// Friends & Foes' crab, which dances to jukeboxes.
+    CrabJukebox,
 }
 
 impl EntityListener {
     pub fn radius(self) -> i32 {
         match self {
             EntityListener::AllayVibration => super::mob::ALLAY_VIBRATION_RADIUS,
-            EntityListener::AllayJukebox => GameEvent::named(JUKEBOX_PLAY).notification_radius(),
+            EntityListener::AllayJukebox | EntityListener::CrabJukebox => GameEvent::named(JUKEBOX_PLAY).notification_radius(),
             EntityListener::WardenVibration => super::mob::WARDEN_VIBRATION_RADIUS,
         }
     }
@@ -40,6 +43,8 @@ fn listeners_of(entity: &Entity) -> &'static [EntityListener] {
         &ALLAY_LISTENERS
     } else if super::mob::is_warden(entity) {
         &WARDEN_LISTENERS
+    } else if super::mob::is_crab(entity) {
+        &CRAB_LISTENERS
     } else {
         &[]
     }

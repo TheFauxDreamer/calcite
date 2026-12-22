@@ -125,7 +125,7 @@ impl Entity {
                 mob.set_head(&mut self.body, y_rot);
                 mob.living.y_body_rot = self.body.rotation[0];
                 super::mob_problems::report(self.kind, mob, input);
-                mob.load((self.tick_count, self.body.block_position()), tag, &mut self.data, &mut self.random);
+                mob.load((self.tick_count, self.body.block_position(), self.body.position), tag, &mut self.data, &mut self.random);
                 match &mut mob.kind {
                     super::mob::MobKind::ArmorStand(stand) => return stand.load(tag, &mut self.data, &mut self.no_physics),
                     super::mob::MobKind::Mannequin(mannequin) => return mannequin.load(tag, &mut self.data),

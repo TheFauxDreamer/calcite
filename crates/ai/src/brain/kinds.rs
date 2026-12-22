@@ -115,6 +115,11 @@ pub enum MemoryKind {
     BreezeJumpInhaling,
     BreezeJumpTarget,
     BreezeLeavingWater,
+    // Friends & Foes, for a modpack build that has it. Their names carry their namespace.
+    CrabHasEgg,
+    CrabIsDancing,
+    CrabBurrowPos,
+    CrabWaveCooldown,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -129,7 +134,7 @@ pub enum MemoryCodec {
     Uuid,
 }
 
-static NAMES: [&str; 115] = [
+static NAMES: [&str; 119] = [
     "dummy",
     "home",
     "job_site",
@@ -245,12 +250,16 @@ static NAMES: [&str; 115] = [
     "breeze_jump_inhaling",
     "breeze_jump_target",
     "breeze_leaving_water",
+    "friendsandfoes:crab_has_egg",
+    "friendsandfoes:crab_is_dancing",
+    "friendsandfoes:crab_burrow_pos",
+    "friendsandfoes:crab_wave_cooldown",
 ];
 
 impl MemoryKind {
-    pub const COUNT: usize = 115;
+    pub const COUNT: usize = 119;
 
-    pub const ALL: [MemoryKind; 115] = [
+    pub const ALL: [MemoryKind; 119] = [
         MemoryKind::Dummy,
         MemoryKind::Home,
         MemoryKind::JobSite,
@@ -366,6 +375,10 @@ impl MemoryKind {
         MemoryKind::BreezeJumpInhaling,
         MemoryKind::BreezeJumpTarget,
         MemoryKind::BreezeLeavingWater,
+        MemoryKind::CrabHasEgg,
+        MemoryKind::CrabIsDancing,
+        MemoryKind::CrabBurrowPos,
+        MemoryKind::CrabWaveCooldown,
     ];
 
     pub fn name(self) -> &'static str {
@@ -373,13 +386,21 @@ impl MemoryKind {
     }
 
     pub fn named(name: &str) -> Option<MemoryKind> {
-        let path = name.strip_prefix("minecraft:")?;
+        let path = name.strip_prefix("minecraft:").unwrap_or(name);
         NAMES.iter().position(|candidate| *candidate == path).map(|index| MemoryKind::ALL[index])
+    }
+
+    /// The memory's registry id: a vanilla memory's name in `minecraft`, a mod's as it is.
+    pub fn id(self) -> String {
+        let name = self.name();
+        if name.contains(':') { name.to_owned() } else { format!("minecraft:{name}") }
     }
 
     pub fn codec(self) -> Option<MemoryCodec> {
         match self {
-            MemoryKind::Home | MemoryKind::JobSite | MemoryKind::PotentialJobSite | MemoryKind::MeetingPoint | MemoryKind::LikedNoteblock => Some(MemoryCodec::GlobalPos),
+            MemoryKind::Home | MemoryKind::JobSite | MemoryKind::PotentialJobSite | MemoryKind::MeetingPoint | MemoryKind::LikedNoteblock | MemoryKind::CrabBurrowPos => Some(MemoryCodec::GlobalPos),
+            MemoryKind::CrabHasEgg | MemoryKind::CrabIsDancing => Some(MemoryCodec::Bool),
+            MemoryKind::CrabWaveCooldown => Some(MemoryCodec::Int),
             MemoryKind::GolemDetectedRecently | MemoryKind::DangerDetectedRecently | MemoryKind::HasHuntingCooldown | MemoryKind::IsPanicking | MemoryKind::UniversalAnger | MemoryKind::AdmiringItem | MemoryKind::AdmiringDisabled | MemoryKind::HuntedRecently => Some(MemoryCodec::Bool),
             MemoryKind::LastSlept | MemoryKind::LastWoken | MemoryKind::LastWorkedAtPoi => Some(MemoryCodec::Long),
             MemoryKind::PlayDeadTicks | MemoryKind::TemptationCooldownTicks | MemoryKind::GazeCooldownTicks | MemoryKind::LongJumpCoolingDown | MemoryKind::RamCooldownTicks | MemoryKind::ChargeCooldownTicks | MemoryKind::AttackTargetCooldown | MemoryKind::LikedNoteblockCooldownTicks | MemoryKind::ItemPickupCooldownTicks => Some(MemoryCodec::Int),

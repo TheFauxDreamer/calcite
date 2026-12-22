@@ -32,6 +32,11 @@ impl Game {
                 Effect::DestroyBlock(block) => self.destroy_block_by_mob(level, id, block),
                 Effect::Wield(slot, stack) => self.wield(level, id, slot, stack),
                 Effect::MoobloomToCow => self.moobloom_to_cow(level, id),
+                Effect::DropWhenMobDrops(stack, at) => {
+                    if self.shared.world.rules.boolean(calcite_data::game_rule_ids::MOB_DROPS) {
+                        self.spawn_at_location(level, stack, at);
+                    }
+                }
                 Effect::SetBlock(block, state, flags) => {
                     self.shared.world.levels[level].set_block(block, state, flags);
                     self.send_level_events(level);

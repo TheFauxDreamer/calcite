@@ -23,6 +23,7 @@ pub fn make_brain(mob: &super::MobState, data: &crate::game::entities::data::Syn
             super::villager_brain::make_brain(packed, random, profession, villager.ageable.age < 0)
         }
         MobKind::Armadillo(_) => super::armadillo::make_brain(packed, random),
+        MobKind::Crab(_) => super::friendsandfoes::crab_brain::make_brain(packed, random),
         MobKind::Goat(_) => super::goat::make_brain(packed, random),
         MobKind::Equine(equine) if equine.breed.camel() => super::equine::make_camel_brain(packed, random),
         MobKind::Frog(_) => super::frog::make_brain(packed, random),
@@ -111,7 +112,7 @@ pub fn save(thinker: Option<&Thinker>, put: &mut impl FnMut(&str, Tag)) {
     let mut memories = Compound::new();
     for memory in thinker.map(|thinker| thinker.mind.memories.pack()).unwrap_or_default() {
         if let Some(tag) = memory_tag(&memory) {
-            memories.insert(format!("minecraft:{}", memory.kind.name()), tag);
+            memories.insert(memory.kind.id(), tag);
         }
     }
     let mut brain = Compound::new();

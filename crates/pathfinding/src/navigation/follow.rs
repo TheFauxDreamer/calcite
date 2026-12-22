@@ -32,6 +32,9 @@ fn bottom_center([x, y, z]: [i32; 3]) -> [f64; 3] {
     [f64::from(x) + 0.5, f64::from(y), f64::from(z) + 0.5]
 }
 
+const MOD_CLIMBER_MIN_REACH: f64 = 1.0;
+const MOD_CLIMBER_SPEED: f64 = 0.5;
+
 fn closer_to_center([x, y, z]: [i32; 3], position: [f64; 3], distance: f64) -> bool {
     let delta = [f64::from(x) + 0.5 - position[0], f64::from(y) + 0.5 - position[1], f64::from(z) + 0.5 - position[2]];
     length_sqr(delta) < distance * distance
@@ -39,7 +42,7 @@ fn closer_to_center([x, y, z]: [i32; 3], position: [f64; 3], distance: f64) -> b
 
 impl PathNavigation {
     pub fn tick<L: NavigationLevel, M: NavigationMob>(&mut self, level: &L, cache: Option<&mut PathTypeCache>, mob: &mut M) {
-        if self.kind == NavigationKind::WallClimber && self.is_done() {
+        if self.kind.base() == NavigationKind::WallClimber && self.is_done() {
             self.climb_toward_target(mob);
             return;
         }
@@ -81,12 +84,13 @@ impl PathNavigation {
             return;
         };
         let body = mob.path_body();
-        let width = f64::from(body.width);
+        let modded = self.kind == NavigationKind::ModWallClimber;
+        let width = if modded { f64::from(body.width).max(MOD_CLIMBER_MIN_REACH) } else { f64::from(body.width) };
         let near = closer_to_center(target, body.position, width);
         let above = body.position[1] > f64::from(target[1]);
         let near_column = closer_to_center([target[0], floor(body.position[1]), target[2]], body.position, width);
         if !near && (!above || !near_column) {
-            mob.set_wanted_position(target.map(f64::from), self.speed_modifier);
+            mob.set_wanted_position(target.map(f64::from), if modded { MOD_CLIMBER_SPEED } else { self.speed_modifier });
         } else {
             self.path_to_position = None;
         }

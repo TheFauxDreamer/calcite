@@ -181,6 +181,7 @@ pub use villager_offers::awaits_trades;
 use crate::game::play::Located;
 pub use hurt::{Place, brain_hurt_by, dead_or_dying, hurt, in_entity_tag, hurt_with_clean_water, invulnerable_to, knock_back};
 pub use mooshroom::struck_by_lightning;
+pub use friendsandfoes::crab::{is_crab, set_jukebox_playing as set_crab_jukebox_playing, settle_home as settle_crab_home};
 pub use interact::{EggBaby, EggOffspring, Held, egg_wasted, Interacted, Interactor, Swing, egg_offspring, held_is, interact, interactive, name_tag, sheared_by_dispenser, stack_of};
 pub use gear_shearing::shear_equipment;
 pub use wear::{equipment_broken, hurt_and_break};
@@ -258,6 +259,7 @@ pub enum MobKind {
     Cow(cow::Cow),
     Mooshroom(mooshroom::Mooshroom),
     Moobloom(friendsandfoes::moobloom::Moobloom),
+    Crab(friendsandfoes::crab::Crab),
     Sheep(sheep::Sheep),
     Chicken(chicken::Chicken),
     Rabbit(rabbit::Rabbit),
@@ -416,6 +418,7 @@ impl MobState {
             MobKind::Aquatic(fish @ aquatic::Aquatic::Fish(_)) => return fish.dimensions(adult, data),
             MobKind::Hostile(hostile) if let Some(scaled) = hostile.dimensions(adult, data) => return scaled,
             MobKind::Golem(golem::Golem::Shulker(shulker)) => return shulker.dimensions(adult, data),
+            MobKind::Crab(_) => return friendsandfoes::crab::dimensions(adult, self.baby(), data),
             _ => {}
         }
         if !self.baby() {
@@ -424,6 +427,7 @@ impl MobState {
         match &self.kind {
             MobKind::Pig(_) => pig::BABY_DIMENSIONS,
             MobKind::Cow(_) | MobKind::Mooshroom(_) | MobKind::Moobloom(_) => cow::BABY_DIMENSIONS,
+            MobKind::Crab(_) => adult,
             MobKind::Sheep(_) => sheep::BABY_DIMENSIONS,
             MobKind::Chicken(_) => chicken::BABY_DIMENSIONS,
             MobKind::Rabbit(_) => rabbit::BABY_DIMENSIONS,

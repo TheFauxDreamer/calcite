@@ -95,6 +95,7 @@ pub fn tick(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[P
     super::hostile::creaking_tick_start(entity, &world.levels[level]);
     super::nether::tick_start(entity, store, (world, level), &mut effects);
     super::sniffer_view::tick_start(entity, (world, level), level_random, &mut effects);
+    super::friendsandfoes::crab::tick_start(entity, |pos| world.levels[level].block(pos), &mut effects);
     super::happy_ghast::follow_entity_age(entity);
     let above = super::happy_ghast::is_happy_ghast(entity) && super::happy_ghast_life::player_above(entity, store, players);
     super::happy_ghast_life::passengers_changed(entity, above, &mut effects);
@@ -519,7 +520,8 @@ fn act_step(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[P
     let physique = physique(entity).controlled_by_passenger(crate::game::entities::controlling::controlling_mob(entity, store).is_some());
     let mob = mob_mut(&mut entity.behavior);
     let place = Place { world, level, size };
-    let (input, speed) = ([mob.living.xxa, mob.living.yya, mob.living.zza], mob.living.speed);
+    let speed = if let MobKind::Crab(_) = mob.kind { super::friendsandfoes::crab::speed(mob.baby()) } else { mob.living.speed };
+    let (input, speed) = ([mob.living.xxa, mob.living.yya, mob.living.zza], speed);
     effects.extend(swimming::jump(entity, &place, &physique));
     super::gliding::update_fall_flying(entity, &HurtPlace { world, level, store: Some(store) }, effects);
     let physique = physique.gliding_by_flag(super::gliding::gliding(&entity.data));
@@ -616,6 +618,7 @@ fn act_step(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[P
         let here = &world.levels[level];
         effects.extend(super::friendsandfoes::moobloom::ai_step(entity, baby, |pos| here.block(pos)));
     }
+    super::friendsandfoes::crab::ai_step(entity, |pos| world.levels[level].block(pos));
     let MobState { living, kind, .. } = mob_mut(&mut entity.behavior);
     if let MobKind::Rabbit(rabbit) = kind
         && rabbit.hops.count_jump()

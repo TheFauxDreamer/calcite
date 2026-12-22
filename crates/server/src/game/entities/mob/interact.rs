@@ -216,7 +216,7 @@ fn family_interact(entity: &mut Entity, player: &Interactor) -> Option<Interacte
             .or_else(|| super::aquatic::bucket_pickup(entity, player))
             .or_else(|| super::aquatic::dolphin_interact(entity, player)),
         MobKind::Zombie(_) => super::zombie_villager::interact(entity, player),
-        MobKind::Chicken(_) | MobKind::Rabbit(_) | MobKind::Frog(_) | MobKind::Sniffer(_) | MobKind::Guardian(_) | MobKind::Bat(_) | MobKind::Villager(_) | MobKind::Trader(_) | MobKind::ArmorStand(_) | MobKind::Mannequin(_) => None,
+        MobKind::Crab(_) | MobKind::Chicken(_) | MobKind::Rabbit(_) | MobKind::Frog(_) | MobKind::Sniffer(_) | MobKind::Guardian(_) | MobKind::Bat(_) | MobKind::Villager(_) | MobKind::Trader(_) | MobKind::ArmorStand(_) | MobKind::Mannequin(_) => None,
         MobKind::Cow(_) => cow::milk(mob.baby(), player),
         MobKind::Mooshroom(_) => {
             let baby = mob.baby();
@@ -251,6 +251,7 @@ fn is_food(kind: &MobKind, data: &crate::game::entities::data::SynchedData, stac
             MobKind::Nautilus(nautilus) => nautilus.eats(data, stack.item),
             MobKind::Pig(_) => super::pig::is_food(stack.item),
             MobKind::Cow(_) | MobKind::Mooshroom(_) | MobKind::Moobloom(_) => cow::is_food(stack.item),
+            MobKind::Crab(_) => super::friendsandfoes::crab::is_food(stack.item),
             MobKind::Sheep(_) => super::sheep::is_food(stack.item),
             MobKind::Chicken(_) => super::chicken::is_food(stack.item),
             MobKind::Rabbit(_) => super::rabbit::is_food(stack.item),

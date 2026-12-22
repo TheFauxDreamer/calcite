@@ -18,6 +18,7 @@ impl Game {
         };
         mob::hatched(&mut entity, hatchling.baby, hatchling.home, hatchling.persistent);
         entity.snap_to(hatchling.position);
+        mob::settle_crab_home(&mut entity);
         entity.body.rotation = [hatchling.y_rot, 0.0];
         if hatchling.turns_head {
             entity.body.head = hatchling.y_rot;

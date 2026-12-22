@@ -67,6 +67,7 @@ impl MobState {
             | MobKind::Cow(_)
             | MobKind::Mooshroom(_)
             | MobKind::Moobloom(_)
+            | MobKind::Crab(_)
             | MobKind::Sheep(_)
             | MobKind::Chicken(_)
             | MobKind::Rabbit(_)
@@ -103,7 +104,7 @@ impl MobState {
             | MobKind::Villager(_)
             | MobKind::Trader(_)
             | MobKind::Golem(_)
-            | MobKind::ArmorStand(_) | MobKind::Mannequin(_) => VOLUME,
+            | MobKind::ArmorStand(_) | MobKind::Mannequin(_) | MobKind::Crab(_) => VOLUME,
             MobKind::Nether(ref nether) => nether.sound_volume().unwrap_or(VOLUME),
             MobKind::Hostile(ref hostile) => hostile.sound_volume().unwrap_or(VOLUME),
             MobKind::Cow(_) | MobKind::Mooshroom(_) | MobKind::Moobloom(_) => super::cow::SOUND_VOLUME,
@@ -125,6 +126,7 @@ impl MobState {
             MobKind::Raider(raider) => raider.voice(voice).map(SoundEvent::from),
             MobKind::Mooshroom(_) | MobKind::Moobloom(_) => super::mooshroom::voice(self.baby(), voice),
             MobKind::Sheep(_) => super::sheep::voice(voice).map(SoundEvent::from),
+            MobKind::Crab(_) => super::friendsandfoes::crab::voice(voice).map(SoundEvent::from),
             MobKind::Rabbit(_) => super::rabbit::voice(voice).map(SoundEvent::from),
             MobKind::Armadillo(armadillo) => super::armadillo::voice(&armadillo.shell, voice).map(SoundEvent::from),
             MobKind::Goat(_) => super::goat::voice(data, voice).map(SoundEvent::from),
@@ -165,7 +167,7 @@ impl MobState {
             MobKind::Sniffer(_) => super::sniffer::step_sound(),
             MobKind::Allay(_) | MobKind::Nautilus(_) => StepSound::Silent,
             MobKind::Fauna(fauna) => fauna.step_sound(data, self.baby()),
-            MobKind::Equine(_) => StepSound::Deferred,
+            MobKind::Equine(_) | MobKind::Crab(_) => StepSound::Deferred,
             MobKind::Aquatic(aquatic) => aquatic.step_sound(),
             MobKind::Guardian(_) | MobKind::Bat(_) | MobKind::HappyGhast(_) => StepSound::Silent,
             MobKind::Golem(golem) => golem.step_sound(data),

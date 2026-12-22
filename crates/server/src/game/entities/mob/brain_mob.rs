@@ -265,6 +265,7 @@ impl BrainMob for MobCtx<'_> {
 pub fn kind_tempts(kind: &MobKind) -> fn(u32) -> bool {
     match kind {
         MobKind::Armadillo(_) => super::armadillo::is_food,
+        MobKind::Crab(_) => super::friendsandfoes::crab::is_food,
         MobKind::Goat(_) => super::goat::is_food,
         MobKind::Frog(_) => super::frog::is_food,
         MobKind::Axolotl(_) => super::axolotl::is_food,

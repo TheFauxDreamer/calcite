@@ -43,6 +43,9 @@ pub fn motion_effects(entity: &mut Entity) -> Vec<Effect> {
     for motion in motions {
         match motion {
             Motion::Stepped(step) if !silent => effects.push(Effect::Sound(step, source)),
+            Motion::SteppedOn { state, position, .. } if super::friendsandfoes::crab::is_crab(entity) => {
+                effects.extend(super::friendsandfoes::crab::step(entity, state, position).filter(|_| !silent).map(|step| Effect::Sound(step, source)));
+            }
             Motion::SteppedOn { state, above, position } => {
                 let steps = super::equine::step_sounds(entity, state, above, position);
                 effects.extend(steps.into_iter().filter(|_| !silent).map(|step| Effect::Sound(step, source)));
@@ -89,7 +92,7 @@ fn own_physique(entity: &Entity) -> Physique {
         .colliding(entity.collider())
         .after_powder_snow(entity.was_in_powder_snow)
         .jumping_by_flag(mob.living.jumping)
-        .striding(super::fauna::stride(&mob.kind).or_else(|| super::nether::stride(&mob.kind)).or_else(|| super::hostile::stride(&mob.kind)))
+        .striding(super::fauna::stride(&mob.kind).or_else(|| super::nether::stride(&mob.kind)).or_else(|| super::hostile::stride(&mob.kind)).or_else(|| matches!(mob.kind, MobKind::Crab(_)).then_some(super::friendsandfoes::crab::STRIDE)))
         .crouched(is_crouching(entity))
         .sprinting_by_flag(entity.data.sprinting())
         .swimming_by_flag(entity.data.swimming())
@@ -144,6 +147,7 @@ fn climbing(entity: &Entity, kind: &MobKind) -> Option<bool> {
     match kind {
         MobKind::Hostile(hostile) if hostile.climbs() => return Some(super::hostile::climbing(&entity.data)),
         MobKind::Hostile(super::hostile::Hostile::Phantom(_)) => return Some(false),
+        MobKind::Crab(crab) => return Some(crab.state.on_climbable(&entity.data)),
         _ => {}
     }
     let own_flight = super::hostile::sulfur_swallowed(entity) || super::allay::is_allay(entity) || matches!(kind, MobKind::Fauna(super::fauna::Fauna::Parrot(_))) || super::fauna::flaps(entity);

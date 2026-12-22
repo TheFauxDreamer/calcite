@@ -374,6 +374,9 @@ pub fn finalize_spawn_in(entity: &mut Entity, spawn: &Circumstances, random: &mu
     if goat {
         super::goat::follow_age(entity);
     }
+    if super::friendsandfoes::crab::is_crab(entity) {
+        super::friendsandfoes::crab::finalize_spawn(entity, random);
+    }
     super::nether::follow_boar_age(entity);
     super::hostile::size_sulfur_spawn(entity);
 }

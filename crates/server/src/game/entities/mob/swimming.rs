@@ -43,6 +43,9 @@ pub fn jump(entity: &mut Entity, place: &Place, physique: &Physique) -> Option<E
     let living = &mut mob_mut(&mut entity.behavior).living;
     if on_ground && living.no_jump_delay == 0 {
         living.no_jump_delay = JUMP_DELAY;
+        if super::friendsandfoes::crab::is_crab(entity) {
+            return None;
+        }
         if super::sniffer::is_sniffer(entity) {
             super::sniffer::jump_from_ground(entity, place, physique);
             return None;
