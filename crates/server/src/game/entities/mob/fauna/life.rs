@@ -39,7 +39,10 @@ pub fn hurt_server(entity: &mut Entity) {
     match &mut mob_mut(&mut entity.behavior).kind {
         MobKind::Fauna(Fauna::Wolf(wolf)) => wolf.pet.ordered_to_sit = false,
         MobKind::Fauna(Fauna::Parrot(parrot)) => parrot.pet.ordered_to_sit = false,
-        MobKind::Fauna(Fauna::Bee(bee)) => bee.mind.pollinating = false,
+        MobKind::Fauna(Fauna::Bee(bee)) => {
+            bee.mind.pollinating = false;
+            bee.mind.hurt_since_check = true;
+        }
         _ => {}
     }
 }

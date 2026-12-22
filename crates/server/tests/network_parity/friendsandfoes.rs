@@ -9,6 +9,10 @@
 //! pieces and all. The citadel is left out: on Fabric, `/locate` for it throws (see `CitadelStructure` in the
 //! modded-content notes).
 //!
+//! `friendsandfoes-mooblooms`: the moobloom. Its variant as spawned, from the data, and from a flower fed to it; stew,
+//! milk and feeding; shears, which turn it into a cow and drop its flowers; a spawn egg; the flowers adults plant over
+//! a long stretch of ticks; and a bee pollinating one.
+//!
 //! `friendsandfoes-structures`: the structures' pieces placed with `/place jigsaw` on the flat world, so every block,
 //! processor and entity is compared. Pools that hold one of F&F's own mobs (moobloom, wildfire, iceologer, illusioner)
 //! are left out until those mobs are ported: a mob that isn't there also skips the level random's draws for it.
@@ -22,7 +26,8 @@ use calcite_data::packets::play::clientbound as play_out;
 use calcite_protocol::play;
 
 use super::commands::{resave_chunks, run, step_ticks_at_once};
-use super::interaction::{MAIN_HAND, Sequence};
+use super::interaction::{MAIN_HAND, Sequence, select};
+use super::mobs::use_on;
 use super::join::Session;
 use super::normalize::hex;
 use super::players::OPERATOR;
@@ -32,6 +37,7 @@ use super::waits::STEP;
 pub const BLOCKS_GROUP: &str = "friendsandfoes-blocks";
 pub const WORLD_GROUP: &str = "friendsandfoes-world";
 pub const STRUCTURES_GROUP: &str = "friendsandfoes-structures";
+pub const MOOBLOOMS_GROUP: &str = "friendsandfoes-mooblooms";
 
 const FIELD: &[&str] = &[
     "gamerule random_tick_speed 0",
@@ -247,4 +253,133 @@ fn place_with_old_anger(session: &mut Session, placed: &str, kind: &str, slot: u
     session.transcript.hide_system_chat = false;
     run(session, &["scoreboard objectives remove anger"]);
     session.transcript.dropped_data = Vec::new();
+}
+
+const MOOBLOOM_SETTLE: Duration = Duration::from_millis(1500);
+const BOWLS: i16 = 0;
+const SHEARS: i16 = 1;
+const BUCKET: i16 = 2;
+const DANDELIONS: i16 = 3;
+const WHEAT: i16 = 4;
+const SPAWN_EGG: i16 = 5;
+const MOOBLOOM: i32 = 0;
+const HERD: &[&str] = &[
+    "gamerule random_tick_speed 0",
+    "tp @s 0.5 -60 0.5 0 0",
+    "gamemode survival",
+    "clear @s",
+    "give @s minecraft:bowl 2",
+    "give @s minecraft:shears",
+    "give @s minecraft:bucket",
+    "give @s minecraft:dandelion 2",
+    "give @s minecraft:wheat 2",
+    "give @s friendsandfoes:moobloom_spawn_egg",
+    "tick freeze",
+];
+/// The first is finalized, so its variant comes from the biome; the others are read from their data.
+const MOOBLOOMS: &[&str] = &[
+    "summon friendsandfoes:moobloom 4.5 -60 1.5",
+    r#"summon friendsandfoes:moobloom 4.5 -60 -1.5 {NoAI:1b,Variant:"poppy",Age:-24000}"#,
+    r#"summon friendsandfoes:moobloom 1.7 -60 0.5 {NoAI:1b,Variant:"lilac",CustomName:"Bloom",Health:7f,PersistenceRequired:1b,Invulnerable:1b,Rotation:[30f,5f]}"#,
+    r#"summon friendsandfoes:moobloom -1.5 -60 2.5 {NoAI:1b,Variant:"nosuch"}"#,
+];
+const DESCRIBED: &[&str] = &[
+    "execute as @e[type=friendsandfoes:moobloom,nbt=!{NoAI:1b}] run data merge entity @s {NoAI:1b,Tags:[\"drawn\"]}",
+    "data get entity @e[tag=drawn,limit=1] Variant",
+    "data get entity @e[tag=drawn,limit=1] Flower",
+    "data get entity @e[type=friendsandfoes:moobloom,nbt={Variant:\"buttercup\"},limit=1] Flower",
+];
+const SHORN: &[&str] = &[
+    "data get entity @e[type=minecraft:cow,limit=1] Health",
+    "data get entity @e[type=minecraft:cow,limit=1] CustomName",
+    "data get entity @e[type=minecraft:cow,limit=1] Invulnerable",
+    "data get entity @e[type=minecraft:cow,limit=1] PersistenceRequired",
+    "data get entity @e[type=minecraft:cow,limit=1] Rotation",
+    "execute if entity @e[type=minecraft:item,nbt={Item:{id:\"minecraft:lilac\",count:1}}]",
+    // The cow has a cow's AI, which, over ticks run as fast as they go, looks at the player as the player's packets
+    // happen to land: different from run to run on either server.
+    "data merge entity @e[type=minecraft:cow,limit=1] {NoAI:1b}",
+];
+const HATCHED: &[&str] = &[
+    "execute as @e[type=friendsandfoes:moobloom,nbt=!{NoAI:1b}] run data merge entity @s {NoAI:1b,Tags:[\"hatched\"]}",
+    "data get entity @e[tag=hatched,limit=1] Variant",
+    "data get entity @e[tag=drawn,limit=1] InLove",
+];
+/// Mooblooms out of sight, so that no mob's tracker sends during the sprint: which of its ticks one sends in depends on
+/// when the step lands. A flower, a tall flower, and a calf, which plants nothing.
+const PLANTERS: &[&str] = &[
+    "forceload add 384 -16 431 31",
+    r#"summon friendsandfoes:moobloom 400.5 -60 0.5 {NoAI:1b,Variant:"dandelion"}"#,
+    r#"summon friendsandfoes:moobloom 403.5 -60 0.5 {NoAI:1b,Variant:"lilac"}"#,
+    r#"summon friendsandfoes:moobloom 406.5 -60 0.5 {NoAI:1b,Variant:"poppy",Age:-24000}"#,
+    "tick rate 10000",
+];
+/// About three times the ticks an adult takes, on average, to plant its flower.
+const PLANTING_TICKS: u64 = 18000;
+const PLANTED: &[&str] = &[
+    "tick rate 20",
+    "execute if block 400 -60 0 minecraft:dandelion",
+    "execute if block 403 -60 0 minecraft:lilac[half=lower]",
+    "execute if block 403 -59 0 minecraft:lilac[half=upper]",
+    "execute if block 406 -60 0 minecraft:air",
+    "gamerule mob_drops false",
+    "kill @e[type=friendsandfoes:moobloom]",
+];
+/// A bee beside an adult moobloom, out of sight as the planters were: F&F gives every bee a goal to pollinate the
+/// nearest adult moobloom.
+const POLLINATORS: &[&str] = &[
+    r#"summon friendsandfoes:moobloom 410.5 -60 16.5 {NoAI:1b,Variant:"dandelion",Tags:["pollinated"]}"#,
+    r#"summon minecraft:bee 413.5 -58 16.5 {Tags:["pollinator"]}"#,
+    "tick rate 10000",
+];
+const POLLINATING_TICKS: u64 = 1200;
+const POLLINATED: &[&str] = &[
+    "tick rate 20",
+    "data get entity @e[tag=pollinator,limit=1] HasNectar",
+    "data get entity @e[tag=pollinator,limit=1] Pos",
+    "kill @e[tag=pollinator]",
+    "kill @e[tag=pollinated]",
+    "forceload remove 384 -16 431 31",
+];
+
+pub fn compare_mooblooms(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_scenarios((fabric, None), (ours, None), MOOBLOOMS_GROUP, &[(OPERATOR, mooblooms)])
+}
+
+/// Runs the commands, and gives the ids of the mooblooms they summon, in order.
+fn summon(session: &mut Session, commands: &[&str]) -> Vec<i32> {
+    let kind = calcite_data::entity_type_id("friendsandfoes:moobloom").expect("the modpack has the moobloom") as i32;
+    let before = session.transcript.spawned.len();
+    run(session, commands);
+    session.transcript.spawned[before..].iter().filter(|(_, spawned)| *spawned == kind).map(|(id, _)| *id).collect()
+}
+
+fn use_on_moobloom(session: &mut Session, label: &str, slot: i16, target: i32) {
+    session.step(label, &[select(slot), use_on(target)], MOOBLOOM_SETTLE);
+}
+
+fn mooblooms(session: &mut Session) {
+    session.transcript.confirm_teleports = true;
+    session.transcript.scattered_drops = true;
+    run(session, HERD);
+    run(session, PLANTERS);
+    step_ticks_at_once(session, PLANTING_TICKS);
+    run(session, PLANTED);
+    run(session, POLLINATORS);
+    step_ticks_at_once(session, POLLINATING_TICKS);
+    run(session, POLLINATED);
+    let herd = summon(session, MOOBLOOMS);
+    run(session, DESCRIBED);
+    use_on_moobloom(session, "feeds a dandelion to a moobloom of no known variant", DANDELIONS, herd[3]);
+    use_on_moobloom(session, "feeds another dandelion to the dandelion moobloom", DANDELIONS, herd[3]);
+    use_on_moobloom(session, "milks stew from a moobloom with a bowl", BOWLS, herd[MOOBLOOM as usize]);
+    use_on_moobloom(session, "can't milk stew from a calf", BOWLS, herd[1]);
+    use_on_moobloom(session, "milks a moobloom with a bucket", BUCKET, herd[MOOBLOOM as usize]);
+    use_on_moobloom(session, "can't shear a calf", SHEARS, herd[1]);
+    use_on_moobloom(session, "shears a named moobloom into a cow", SHEARS, herd[2]);
+    run(session, SHORN);
+    use_on_moobloom(session, "feeds a moobloom wheat", WHEAT, herd[MOOBLOOM as usize]);
+    let hand = Sequence::default();
+    session.step("hatches a moobloom from a spawn egg", &[select(SPAWN_EGG), hand.place_on_top([-1, -61, -2])], MOOBLOOM_SETTLE);
+    run(session, HATCHED);
 }

@@ -17,6 +17,7 @@ pub fn create_mob(kind: usize, id: i32) -> Option<Entity> {
         pig::PIG => MobKind::Pig(Pig::new()),
         cow::COW => MobKind::Cow(cow::Cow::default()),
         mooshroom::MOOSHROOM => MobKind::Mooshroom(mooshroom::Mooshroom::default()),
+        super::friendsandfoes::moobloom::MOOBLOOM => MobKind::Moobloom(super::friendsandfoes::moobloom::Moobloom::default()),
         sheep::SHEEP => MobKind::Sheep(sheep::Sheep::default()),
         chicken::CHICKEN => MobKind::Chicken(chicken::Chicken::default()),
         rabbit::RABBIT => MobKind::Rabbit(rabbit::Rabbit::default()),
@@ -80,7 +81,7 @@ pub fn create_mob(kind: usize, id: i32) -> Option<Entity> {
     };
     match &mob.kind {
         MobKind::Pig(_) => pig::register_goals(&mut mob),
-        MobKind::Cow(_) | MobKind::Mooshroom(_) => cow::register_goals(&mut mob),
+        MobKind::Cow(_) | MobKind::Mooshroom(_) | MobKind::Moobloom(_) => cow::register_goals(&mut mob),
         MobKind::Sheep(_) => sheep::register_goals(&mut mob),
         MobKind::Chicken(_) => chicken::register_goals(&mut mob),
         MobKind::Rabbit(_) => rabbit::register_goals(&mut mob),

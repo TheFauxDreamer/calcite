@@ -603,7 +603,7 @@ fn act_step(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[P
         effects.extend(crate::game::entities::leash::drop_leash(entity, true, false).map(Effect::Unleashed));
         effects.push(Effect::Discard);
     }
-    let MobState { living, kind, .. } = mob_mut(&mut entity.behavior);
+    let MobState { kind, .. } = mob_mut(&mut entity.behavior);
     if let MobKind::Chicken(chicken) = kind {
         chicken.flap_speed = super::chicken::flap_speed(chicken.flap_speed, !entity.body.on_ground);
         super::chicken::slow_fall(entity.body.on_ground, &mut entity.body.delta);
@@ -611,6 +611,12 @@ fn act_step(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[P
             effects.push(Effect::Lay);
         }
     }
+    if let MobKind::Moobloom(_) = kind {
+        let baby = super::state(entity).is_some_and(MobState::baby);
+        let here = &world.levels[level];
+        effects.extend(super::friendsandfoes::moobloom::ai_step(entity, baby, |pos| here.block(pos)));
+    }
+    let MobState { living, kind, .. } = mob_mut(&mut entity.behavior);
     if let MobKind::Rabbit(rabbit) = kind
         && rabbit.hops.count_jump()
     {

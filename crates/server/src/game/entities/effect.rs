@@ -20,6 +20,8 @@ pub enum Effect {
     Roar,
     Wield(calcite_items::EquipmentSlot, Option<calcite_items::ItemStack>),
     SetBlock([i32; 3], calcite_data::BlockState, u32),
+    /// Friends & Foes' `MoobloomEntity.transformToCow`: the moobloom goes, and a cow takes its place.
+    MoobloomToCow,
     CompostAtJobSite,
     EnsureOffers,
     CatchUpDemand(i32),

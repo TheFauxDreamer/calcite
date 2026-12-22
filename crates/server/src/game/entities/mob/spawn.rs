@@ -332,6 +332,9 @@ pub fn finalize_spawn_in(entity: &mut Entity, spawn: &Circumstances, random: &mu
     if let MobKind::Sheep(_) = mob.kind {
         super::sheep::finalize_spawn(&mut entity.data, biome, random);
     }
+    if let MobKind::Moobloom(_) = mob.kind {
+        super::friendsandfoes::moobloom::finalize_spawn(&mut entity.data, biome, random);
+    }
     if let MobKind::Villager(_) = mob.kind {
         super::villager::finalize_spawn(&mut entity.data, biome);
     }

@@ -146,8 +146,25 @@ the wildfire in the citadel, the iceologer, and F&F's illusioner in the shack an
 places everything around them.
 
 **Until the mobs exist, don't run this build on the real world.** Calcite drops an entity it can't create when its
-chunk loads, and the chunk is saved without it. That covers F&F's mobs already in the world (mooblooms, crabs, penguins
-and the rest) as well as those in newly generated structures.
+chunk loads, and the chunk is saved without it. That covers F&F's mobs already in the world (crabs, penguins and the
+rest; the moobloom is ported) as well as those in newly generated structures.
 
 Not matched on purpose: F&F's citadel check throws on Fabric 26.4 wherever it meets solid ground (see
 [MODDED-CONTENT.md](MODDED-CONTENT.md)); Calcite does what F&F meant.
+
+### Milestone 3: passive mobs (in progress)
+
+**Moobloom (done 2026-12-22).** The `friendsandfoes-mooblooms` group matches the Fabric server:
+
+- **Variants.** A spawned moobloom takes a variant from those whose biome tag holds its biome; one loaded with an
+  unknown variant becomes the buttercup. Feeding it another variant's flower changes it.
+- **Interactions.** Suspicious stew from a bowl, milk from a bucket, wheat. A spawn egg hatches one.
+- **Shears.** F&F's own `transformToCow` makes a plain cow with the moobloom's health, place, turn, name, persistence and
+  invulnerability, then drops five flowers.
+- **Flowers.** Adults plant their flower, a tall one in two halves, over many ticks.
+- **Bees.** F&F gives every bee a goal to pollinate the nearest adult moobloom, so bees draw for it from their random
+  whether or not one is near.
+
+The mob is `MobKind::Moobloom`, under `crates/server/src/game/entities/mob/friendsandfoes/`, and reuses the cow's goals
+and the mooshroom's sounds. Its variant's place in the entity data is looked up by name, as the data ids are a modpack
+build's own. A hurt bee sets a flag that ends the pollination goal, where `BeeEntityMixin` cancels it.

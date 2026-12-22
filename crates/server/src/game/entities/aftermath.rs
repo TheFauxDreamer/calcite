@@ -31,6 +31,7 @@ impl Game {
                 Effect::ToTrackers(packet) => self.send_to_entity_trackers(level, id, &packet),
                 Effect::DestroyBlock(block) => self.destroy_block_by_mob(level, id, block),
                 Effect::Wield(slot, stack) => self.wield(level, id, slot, stack),
+                Effect::MoobloomToCow => self.moobloom_to_cow(level, id),
                 Effect::SetBlock(block, state, flags) => {
                     self.shared.world.levels[level].set_block(block, state, flags);
                     self.send_level_events(level);

@@ -36,6 +36,7 @@ impl MobKind {
             MobKind::Hostile(super::hostile::Hostile::Cube(cube)) if cube.sulfur().is_some() => grown_body_slot(slot, alive, baby),
             MobKind::Cow(_)
             | MobKind::Mooshroom(_)
+            | MobKind::Moobloom(_)
             | MobKind::Sheep(_)
             | MobKind::Chicken(_)
             | MobKind::Rabbit(_)
@@ -67,6 +68,7 @@ impl MobKind {
             MobKind::Hostile(super::hostile::Hostile::Cube(cube)) if cube.sulfur().is_some() => slot == EquipmentSlot::Body,
             MobKind::Cow(_)
             | MobKind::Mooshroom(_)
+            | MobKind::Moobloom(_)
             | MobKind::Sheep(_)
             | MobKind::Chicken(_)
             | MobKind::Rabbit(_)
@@ -89,6 +91,7 @@ impl MobKind {
             MobKind::Equine(equine) => super::equine::equip_sound(equine.breed, slot),
             MobKind::Cow(_)
             | MobKind::Mooshroom(_)
+            | MobKind::Moobloom(_)
             | MobKind::Sheep(_)
             | MobKind::Chicken(_)
             | MobKind::Rabbit(_)
@@ -301,6 +304,7 @@ pub(super) fn loot_rule(kind: &MobKind) -> fn(&ItemStack) -> bool {
         | MobKind::Pig(_)
         | MobKind::Cow(_)
         | MobKind::Mooshroom(_)
+        | MobKind::Moobloom(_)
         | MobKind::Sheep(_)
         | MobKind::Chicken(_)
         | MobKind::Rabbit(_)

@@ -78,6 +78,7 @@ impl Entity {
             MobKind::Cow(_) => COW,
             MobKind::Chicken(_) => CHICKEN,
             MobKind::Mooshroom(_) => return self.apply_mooshroom_variant(stack),
+            MobKind::Moobloom(_) => return,
             MobKind::Rabbit(_) => return self.apply_rabbit_variant(stack),
             MobKind::Sheep(_) => return self.apply_sheep_color(stack),
             MobKind::Villager(_) => return self.apply_villager_variant(stack),

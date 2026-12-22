@@ -23,7 +23,8 @@ pub struct Variant {
     pub biomes: String,
 }
 
-fn buttercup() -> Variant {
+/// `MoobloomVariantManager.DEFAULT_MOOBLOOM_VARIANT`.
+pub fn default_variant() -> Variant {
     Variant { name: "buttercup".to_owned(), flower: "friendsandfoes:buttercup".to_owned(), biomes: "friendsandfoes:has_moobloom/any".to_owned() }
 }
 
@@ -32,7 +33,7 @@ static VARIANTS: RwLock<Vec<Variant>> = RwLock::new(Vec::new());
 /// The variants, the buttercup first.
 pub fn variants() -> Vec<Variant> {
     let loaded = VARIANTS.read().expect("the variants lock is never poisoned");
-    if loaded.is_empty() { vec![buttercup()] } else { loaded.clone() }
+    if loaded.is_empty() { vec![default_variant()] } else { loaded.clone() }
 }
 
 /// `MoobloomVariant.CODEC`: a name, a flower block that exists, and a `#` biome tag.
@@ -70,7 +71,7 @@ pub fn load(resources: &Resources, thread: &str) {
         }
     }
     let hashes: Vec<i32> = parsed.iter().map(|(id, _)| calcite_java::identifier_hash(id)).collect();
-    let mut variants = vec![buttercup()];
+    let mut variants = vec![default_variant()];
     variants.extend(calcite_java::hash_map_order(&hashes).into_iter().map(|index| parsed[index].1.clone()));
     log::info_from(thread, &format!("Loaded {} moobloom variants", variants.len()));
     *VARIANTS.write().expect("the variants lock is never poisoned") = variants;

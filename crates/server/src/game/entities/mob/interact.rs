@@ -124,6 +124,7 @@ pub fn sheared_by_dispenser(entity: &mut Entity, tool: &ItemStack) -> Option<Vec
     match &mob.kind {
         MobKind::Sheep(_) if !super::sheep::sheared(&entity.data) => Some(super::sheep::shear_effects(entity, SOUND_SOURCE_BLOCKS, tool)),
         MobKind::Mooshroom(_) => Some(super::mooshroom::shear_effects(entity, SOUND_SOURCE_BLOCKS, tool)),
+        MobKind::Moobloom(_) => Some(super::friendsandfoes::moobloom::shear_effects(entity, SOUND_SOURCE_BLOCKS)),
         _ => None,
     }
 }
@@ -221,6 +222,10 @@ fn family_interact(entity: &mut Entity, player: &Interactor) -> Option<Interacte
             let baby = mob.baby();
             super::mooshroom::interact(entity, baby, player).or_else(|| cow::milk(baby, player))
         }
+        MobKind::Moobloom(_) => {
+            let baby = mob.baby();
+            super::friendsandfoes::moobloom::interact(entity, baby, player).or_else(|| cow::milk(baby, player))
+        }
         MobKind::Sheep(_) => super::sheep::shear(entity, mob.baby(), player).or_else(|| super::sheep::dye(entity, player)),
     }
 }
@@ -245,7 +250,7 @@ fn is_food(kind: &MobKind, data: &crate::game::entities::data::SynchedData, stac
         && match kind {
             MobKind::Nautilus(nautilus) => nautilus.eats(data, stack.item),
             MobKind::Pig(_) => super::pig::is_food(stack.item),
-            MobKind::Cow(_) | MobKind::Mooshroom(_) => cow::is_food(stack.item),
+            MobKind::Cow(_) | MobKind::Mooshroom(_) | MobKind::Moobloom(_) => cow::is_food(stack.item),
             MobKind::Sheep(_) => super::sheep::is_food(stack.item),
             MobKind::Chicken(_) => super::chicken::is_food(stack.item),
             MobKind::Rabbit(_) => super::rabbit::is_food(stack.item),

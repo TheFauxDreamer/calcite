@@ -83,6 +83,7 @@ mod merging;
 pub(in crate::game::entities) mod mannequin;
 mod monster;
 pub(super) mod mooshroom;
+pub(super) mod friendsandfoes;
 pub mod nautilus;
 mod navigation;
 pub mod nether;
@@ -256,6 +257,7 @@ pub enum MobKind {
     Pig(Pig),
     Cow(cow::Cow),
     Mooshroom(mooshroom::Mooshroom),
+    Moobloom(friendsandfoes::moobloom::Moobloom),
     Sheep(sheep::Sheep),
     Chicken(chicken::Chicken),
     Rabbit(rabbit::Rabbit),
@@ -421,7 +423,7 @@ impl MobState {
         }
         match &self.kind {
             MobKind::Pig(_) => pig::BABY_DIMENSIONS,
-            MobKind::Cow(_) | MobKind::Mooshroom(_) => cow::BABY_DIMENSIONS,
+            MobKind::Cow(_) | MobKind::Mooshroom(_) | MobKind::Moobloom(_) => cow::BABY_DIMENSIONS,
             MobKind::Sheep(_) => sheep::BABY_DIMENSIONS,
             MobKind::Chicken(_) => chicken::BABY_DIMENSIONS,
             MobKind::Rabbit(_) => rabbit::BABY_DIMENSIONS,

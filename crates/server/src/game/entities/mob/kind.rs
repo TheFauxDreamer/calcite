@@ -55,6 +55,7 @@ impl MobKind {
             MobKind::Pig(pig) => Some(&pig.animal),
             MobKind::Cow(cow) => Some(&cow.animal),
             MobKind::Mooshroom(mooshroom) => Some(&mooshroom.animal),
+            MobKind::Moobloom(moobloom) => Some(&moobloom.animal),
             MobKind::Sheep(sheep) => Some(&sheep.animal),
             MobKind::Chicken(chicken) => Some(&chicken.animal),
             MobKind::Rabbit(rabbit) => Some(&rabbit.animal),
@@ -81,6 +82,7 @@ impl MobKind {
             MobKind::Pig(_)
             | MobKind::Cow(_)
             | MobKind::Mooshroom(_)
+            | MobKind::Moobloom(_)
             | MobKind::Sheep(_)
             | MobKind::Chicken(_)
             | MobKind::Rabbit(_)
@@ -155,6 +157,7 @@ impl MobKind {
             MobKind::Pig(_)
             | MobKind::Cow(_)
             | MobKind::Mooshroom(_)
+            | MobKind::Moobloom(_)
             | MobKind::Sheep(_)
             | MobKind::Chicken(_)
             | MobKind::Rabbit(_)
@@ -180,6 +183,7 @@ impl MobKind {
             MobKind::Pig(pig) => Some(&mut pig.animal),
             MobKind::Cow(cow) => Some(&mut cow.animal),
             MobKind::Mooshroom(mooshroom) => Some(&mut mooshroom.animal),
+            MobKind::Moobloom(moobloom) => Some(&mut moobloom.animal),
             MobKind::Sheep(sheep) => Some(&mut sheep.animal),
             MobKind::Chicken(chicken) => Some(&mut chicken.animal),
             MobKind::Rabbit(rabbit) => Some(&mut rabbit.animal),
@@ -204,6 +208,7 @@ impl MobKind {
             MobKind::Chicken(_) => Some(&chicken::VARIANTS),
             MobKind::Fauna(fauna) => fauna.variants(),
             MobKind::Mooshroom(_)
+            | MobKind::Moobloom(_)
             | MobKind::Sheep(_)
             | MobKind::Rabbit(_)
             | MobKind::Armadillo(_)

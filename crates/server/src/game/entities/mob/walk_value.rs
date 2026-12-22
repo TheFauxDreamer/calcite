@@ -8,6 +8,7 @@ pub fn walk_target(kind: &MobKind) -> fn(&dyn SpawnView, [i32; 3]) -> f32 {
         MobKind::Fauna(super::fauna::Fauna::Turtle(_)) => super::fauna::turtle_walk_target_value,
         MobKind::Pig(_)
         | MobKind::Cow(_)
+        | MobKind::Moobloom(_)
         | MobKind::Sheep(_)
         | MobKind::Chicken(_)
         | MobKind::Rabbit(_)

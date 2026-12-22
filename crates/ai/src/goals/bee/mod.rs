@@ -65,6 +65,8 @@ pub struct BeeMind {
     pub drowning: bool,
     pub dying: bool,
     pub entering_hive: Option<([i32; 3], Option<[i32; 3]>)>,
+    /// Set when the bee is hurt, for a goal a mod adds that ends then (Friends & Foes' moobloom pollination).
+    pub hurt_since_check: bool,
 }
 
 impl BeeMind {

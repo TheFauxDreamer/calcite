@@ -45,6 +45,7 @@ pub fn draw(kind: &MobKind) -> Draw {
         | MobKind::ArmorStand(_)
         | MobKind::Mannequin(_) => either_parent,
         MobKind::Mooshroom(_) => mooshroom::offspring,
+        MobKind::Moobloom(_) => either_parent,
         MobKind::Sheep(_) | MobKind::Nether(_) => mixed,
         MobKind::Rabbit(_) => rabbit::offspring,
         MobKind::Armadillo(_) => either_parent,
@@ -64,6 +65,7 @@ pub fn pass_on(child: &mut Entity, (mother, father): (&Entity, &Entity), (inheri
     };
     match mob.kind {
         MobKind::Mooshroom(_) => return mooshroom::pass_on(&mut child.data, &mother.data, &father.data, inherit),
+        MobKind::Moobloom(_) => return super::friendsandfoes::moobloom::pass_on(&mut child.data, &mother.data, &father.data, inherit),
         MobKind::Sheep(_) => {
             let color = sheep::mixed_color(&mother.data, &father.data, random);
             return sheep::set_color(&mut child.data, color);

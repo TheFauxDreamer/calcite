@@ -88,6 +88,9 @@ pub fn register_goals(mob: &mut MobState) {
     goals.add_goal(1, Box::new(BeeEnterHiveGoal));
     goals.add_goal(2, Box::new(BreedGoal::new(BREED_SPEED)));
     goals.add_goal(3, Box::new(TemptGoal::new(TEMPT_SPEED, Box::new(is_food), false)));
+    if crate::modded::friendsandfoes::present() {
+        goals.add_goal(3, Box::new(super::super::friendsandfoes::bee_pollination::BeePollinateMoobloomGoal::default()));
+    }
     goals.add_goal(3, Box::new(ValidateHiveGoal::default()));
     goals.add_goal(3, Box::new(ValidateFlowerGoal::default()));
     goals.add_goal(4, Box::new(BeePollinateGoal::default()));

@@ -66,6 +66,7 @@ impl MobState {
             MobKind::Pig(_)
             | MobKind::Cow(_)
             | MobKind::Mooshroom(_)
+            | MobKind::Moobloom(_)
             | MobKind::Sheep(_)
             | MobKind::Chicken(_)
             | MobKind::Rabbit(_)
@@ -105,7 +106,7 @@ impl MobState {
             | MobKind::ArmorStand(_) | MobKind::Mannequin(_) => VOLUME,
             MobKind::Nether(ref nether) => nether.sound_volume().unwrap_or(VOLUME),
             MobKind::Hostile(ref hostile) => hostile.sound_volume().unwrap_or(VOLUME),
-            MobKind::Cow(_) | MobKind::Mooshroom(_) => super::cow::SOUND_VOLUME,
+            MobKind::Cow(_) | MobKind::Mooshroom(_) | MobKind::Moobloom(_) => super::cow::SOUND_VOLUME,
             MobKind::Allay(_) => super::allay::SOUND_VOLUME,
             MobKind::Aquatic(ref aquatic) => aquatic.sound_volume(),
             MobKind::Fauna(ref fauna) => fauna.sound_volume(),
@@ -122,7 +123,7 @@ impl MobState {
             MobKind::Golem(golem) => golem.voice(data, voice).map(SoundEvent::from),
             MobKind::Nether(nether) => super::nether::voice(self, nether, voice).map(SoundEvent::from),
             MobKind::Raider(raider) => raider.voice(voice).map(SoundEvent::from),
-            MobKind::Mooshroom(_) => super::mooshroom::voice(self.baby(), voice),
+            MobKind::Mooshroom(_) | MobKind::Moobloom(_) => super::mooshroom::voice(self.baby(), voice),
             MobKind::Sheep(_) => super::sheep::voice(voice).map(SoundEvent::from),
             MobKind::Rabbit(_) => super::rabbit::voice(voice).map(SoundEvent::from),
             MobKind::Armadillo(armadillo) => super::armadillo::voice(&armadillo.shell, voice).map(SoundEvent::from),
@@ -155,7 +156,7 @@ impl MobState {
             MobKind::Pig(_) | MobKind::Cow(_) | MobKind::Chicken(_) => {
                 self.kind.variants().expect("variant families have variants").step_sound(data, self.baby())
             }
-            MobKind::Mooshroom(_) => super::mooshroom::step_sound(self.baby()),
+            MobKind::Mooshroom(_) | MobKind::Moobloom(_) => super::mooshroom::step_sound(self.baby()),
             MobKind::Sheep(_) => super::sheep::step_sound(),
             MobKind::Hostile(hostile) => hostile.step_sound(),
             MobKind::Armadillo(_) => super::armadillo::step_sound(),
