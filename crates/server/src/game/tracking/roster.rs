@@ -9,10 +9,12 @@ pub struct Row {
     pub slot: u32,
     pub owner: Owner,
     pub section: [i32; 3],
+    range: i32,
 }
 
 const ANYWHERE: [f64; 2] = [f64::NAN; 2];
 const NOWHERE: [f64; 2] = [f64::INFINITY; 2];
+const BATCH: usize = 8;
 
 impl Row {
     fn place(&self, entities: &Entities) -> [f64; 2] {
@@ -46,7 +48,7 @@ impl Roster {
             return;
         }
         self.rows.clear();
-        self.rows.extend(tracked.iter().map(|(&id, tracked)| Row { id, slot: if tracked.owner == Owner::Entity { tracked.slot } else { NO_SLOT }, owner: tracked.owner, section: tracked.last_section }));
+        self.rows.extend(tracked.iter().map(|(&id, tracked)| Row { id, slot: if tracked.owner == Owner::Entity { tracked.slot } else { NO_SLOT }, owner: tracked.owner, section: tracked.last_section, range: tracked.range }));
         self.current = true;
         self.placed = None;
     }
@@ -68,12 +70,30 @@ impl Roster {
             places.extend(rows.iter().map(|row| row.place(entities)));
             *placed = Some(entities.stirs());
         }
-        let near = |place: &[f64; 2]| !sight.is_beyond_view(*place);
+        let mut met = 0;
+        let changes = |row: &Row, place: [f64; 2], seen: bool| place[0].is_nan() || sight.shows(row.range, place) != seen;
         concerned.clear();
-        concerned.extend(rows.iter().zip(&*places).filter(|(_, place)| near(place)).map(|(row, _)| row.id));
-        if concerned.iter().filter(|id| seen.contains(id)).count() < seen.len() {
+        for (rows, places) in rows.chunks(BATCH).zip(places.chunks(BATCH)) {
+            let mut near = places.iter().enumerate().fold(0u32, |near, (at, &place)| near | u32::from(!sight.is_beyond_view(place)) << at);
+            while near != 0 {
+                let at = near.trailing_zeros() as usize;
+                near &= near - 1;
+                let (row, place) = (&rows[at], places[at]);
+                let seen = seen.contains(&row.id);
+                met += usize::from(seen);
+                if changes(row, place, seen) {
+                    concerned.push(row.id);
+                }
+            }
+        }
+        if met < seen.len() {
             concerned.clear();
-            concerned.extend(rows.iter().zip(&*places).filter(|(row, place)| near(place) || seen.contains(&row.id)).map(|(row, _)| row.id));
+            for (row, &place) in rows.iter().zip(&*places) {
+                let seen = seen.contains(&row.id);
+                if (seen || !sight.is_beyond_view(place)) && changes(row, place, seen) {
+                    concerned.push(row.id);
+                }
+            }
         }
         concerned
     }

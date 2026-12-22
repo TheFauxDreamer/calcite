@@ -39,7 +39,7 @@ pub use advancement_file::{
     AdvancementFile, AdvancementFileError, ProgressSnapshot, SavedProgress, advancements_path,
     load_advancements, save_advancements,
 };
-pub use chunk::{Chunk, HeightmapKind, Kept, Loaded, Recoverable, STATUS, Section, biome_registry, parse, parse_partial};
+pub use chunk::{Chunk, HeightmapKind, Kept, Loaded, PlannedTick, PlannedTicks, Recoverable, STATUS, Section, biome_registry, parse, parse_partial};
 pub use chunk_edit::SetBlock;
 pub use height_packing::HeightPacking;
 pub use chunk_save::{SavedParts, block_state, serialize};

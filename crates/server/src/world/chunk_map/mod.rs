@@ -244,7 +244,7 @@ impl ChunkMap {
     }
 
     fn add_now(&mut self, pos: ChunkPos, ticket: Ticket) -> bool {
-        let simulated = self.tickets.lowest(pos, true);
+        let simulated = self.tickets.lowest_simulating(pos);
         if !self.tickets.add(pos, ticket) {
             return false;
         }
@@ -267,22 +267,22 @@ impl ChunkMap {
     }
 
     fn refresh_loading(&mut self, pos: ChunkPos) {
-        self.loading.set_source(pos, self.tickets.lowest(pos, false).unwrap_or(RULES.max_level + 1));
+        self.loading.set_source(pos, self.tickets.lowest_loading(pos).unwrap_or(RULES.max_level + 1));
     }
 
     fn simulation_lost(&mut self, pos: ChunkPos) {
-        let left = self.tickets.lowest(pos, true).map_or(no_ticket_level(), i32::from);
+        let left = self.tickets.lowest_simulating(pos).map_or(no_ticket_level(), i32::from);
         self.update_simulation(pos, left, false);
     }
 
     fn run_simulation(&mut self) {
         let tickets = &self.tickets;
-        self.simulation.run_all_updates(&|pos| tickets.lowest(pos, true).map_or(no_ticket_level(), i32::from));
+        self.simulation.run_all_updates(&|pos| tickets.lowest_simulating(pos).map_or(no_ticket_level(), i32::from));
     }
 
     fn update_simulation(&mut self, pos: ChunkPos, level: i32, only_decreased: bool) {
         let tickets = &self.tickets;
-        self.simulation.update(pos, level, only_decreased, &|pos| tickets.lowest(pos, true).map_or(no_ticket_level(), i32::from));
+        self.simulation.update(pos, level, only_decreased, &|pos| tickets.lowest_simulating(pos).map_or(no_ticket_level(), i32::from));
     }
 
     pub fn purge_tickets(&mut self) {

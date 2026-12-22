@@ -31,9 +31,9 @@ baseline = 30.5
 worse-percent = 25
 
 [figures.cpu]
-baseline = 78
+baseline = 67
 worse-percent = 10
 
 [figures.memory]
-baseline = 442
+baseline = 300
 worse-percent = 10

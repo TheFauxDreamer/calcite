@@ -29,6 +29,7 @@ impl Ticket {
 pub struct Tickets {
     chunks: crate::world::pos_hash::PosMap<ChunkPos, Vec<Ticket>>,
     timed: crate::world::pos_hash::PosSet<ChunkPos>,
+    simulated: crate::world::pos_hash::PosMap<ChunkPos, u8>,
     pub dirty: bool,
 }
 
@@ -44,7 +45,20 @@ impl Tickets {
         if RULES.ticket_type(ticket.kind).timeout != 0 {
             self.timed.insert(pos);
         }
+        self.follow_simulation(pos);
         true
+    }
+
+    fn follow_simulation(&mut self, pos: ChunkPos) {
+        let lowest = self.chunks.get(&pos).and_then(|tickets| tickets.iter().filter(|ticket| RULES.ticket_type(ticket.kind).simulates).map(|ticket| ticket.level).min());
+        match lowest {
+            Some(level) => {
+                self.simulated.insert(pos, level);
+            }
+            None => {
+                self.simulated.remove(&pos);
+            }
+        }
     }
 
     pub fn remove(&mut self, pos: ChunkPos, ticket: Ticket) -> bool {
@@ -58,6 +72,7 @@ impl Tickets {
         if tickets.is_empty() {
             self.chunks.remove(&pos);
         }
+        self.follow_simulation(pos);
         self.dirty = true;
         true
     }
@@ -75,14 +90,15 @@ impl Tickets {
             .collect()
     }
 
-    pub fn lowest(&self, pos: ChunkPos, simulation: bool) -> Option<u8> {
+    pub fn lowest_simulating(&self, pos: ChunkPos) -> Option<u8> {
+        self.simulated.get(&pos).copied()
+    }
+
+    pub fn lowest_loading(&self, pos: ChunkPos) -> Option<u8> {
         self.chunks
             .get(&pos)?
             .iter()
-            .filter(|ticket| {
-                let kind = RULES.ticket_type(ticket.kind);
-                if simulation { kind.simulates } else { kind.loads }
-            })
+            .filter(|ticket| RULES.ticket_type(ticket.kind).loads)
             .map(|ticket| ticket.level)
             .min()
     }
@@ -116,6 +132,7 @@ impl Tickets {
                 if tickets.is_empty() {
                     self.chunks.remove(&pos);
                 }
+                self.follow_simulation(pos);
             }
         }
         self.dirty = true;

@@ -321,7 +321,7 @@ impl Game {
         let minecart_steps = self.experimental_carts();
         let Sightlines { entities, roster, .. } = &mut self.sights[level];
         let rows = roster.lend(entities);
-        for &Row { id: entity, slot, section: [x, _, z], owner } in &rows {
+        for &Row { id: entity, slot, section: [x, _, z], owner, .. } in &rows {
             let steady = owner == Owner::Entity && self.entities[level].facts_in_slot(entity, slot).is_some_and(|facts| facts.steady);
             let ticking = steady && self.entity_ticking(level, (x, z));
             let Some(tracked) = self.sights[level].entities.get_mut(&entity) else {
@@ -562,6 +562,15 @@ impl Sight<'_> {
         dx * dx + dz * dz <= range * range
     }
 
+    fn reach(&self, range: i32) -> i32 {
+        self.shared.scaled_tracking_range(range).min(self.view_blocks())
+    }
+
+    fn shows(&self, range: i32, [x, z]: [f64; 2]) -> bool {
+        let position = [x, 0.0, z];
+        self.within(self.reach(range), position) && !self.watcher.removed && self.watching.tracks_chunk(chunk_of(position))
+    }
+
     fn is_beyond_view(&self, [x, z]: [f64; 2]) -> bool {
         let range = f64::from(self.view_blocks());
         let dx = self.watcher.position[0] - x;
@@ -591,7 +600,7 @@ fn refresh_sight(sight: &Sight, (level, entity, tracked): (usize, i32, &mut Trac
     };
     let watcher = &sight.watcher;
     let effective_range = if carrying { tracked.range.max(entities[level].widest_passenger_range(entity) * BLOCKS_PER_CHUNK) } else { tracked.range };
-    let near = sight.within(sight.shared.scaled_tracking_range(effective_range).min(sight.view_blocks()), position);
+    let near = sight.within(sight.reach(effective_range), position);
     let seen = if tracked.seen_by.is_empty() {
         false
     } else if tracked.seen_by.len() <= 4 {

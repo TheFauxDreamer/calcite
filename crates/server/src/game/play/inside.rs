@@ -99,6 +99,9 @@ impl PlayListener {
         apply_block_effects(&mut insider, &around, survey);
         let entered = insider.entered;
         for (slid, state) in entered {
+            if !slid && !self.advancements.watches_entering(state) {
+                continue;
+            }
             let (advancements, mut rewards) = self.rewards(arena.commands, shared, arena.scores.board, announcements);
             if slid {
                 advancements.slide_down_block(state, &mut rewards);

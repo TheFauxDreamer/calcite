@@ -2,7 +2,7 @@ use std::cell::Cell;
 
 use calcite_data::attribute_ids::{
     AIR_DRAG_MODIFIER, BLOCK_INTERACTION_RANGE, BOUNCINESS, ENTITY_INTERACTION_RANGE, FRICTION_MODIFIER, GRAVITY, JUMP_STRENGTH, MOVEMENT_EFFICIENCY, MOVEMENT_SPEED, SCALE, STEP_HEIGHT,
-    WATER_MOVEMENT_EFFICIENCY, WAYPOINT_TRANSMIT_RANGE,
+    WATER_MOVEMENT_EFFICIENCY, WAYPOINT_RECEIVE_RANGE, WAYPOINT_TRANSMIT_RANGE,
 };
 use calcite_data::{attribute_supplier, attributes, entity_type_id};
 use calcite_protocol::play::{self, AttributeModifier, AttributeSnapshot};
@@ -30,6 +30,14 @@ const GAIT_ATTRIBUTES: u64 = 1 << GRAVITY
     | 1 << MOVEMENT_SPEED
     | 1 << WATER_MOVEMENT_EFFICIENCY;
 
+const SIGNAL_ATTRIBUTES: u64 = 1 << WAYPOINT_TRANSMIT_RANGE | 1 << WAYPOINT_RECEIVE_RANGE;
+
+#[derive(Clone, Copy)]
+pub struct SignalRanges {
+    pub transmit: f64,
+    pub receive: f64,
+}
+
 #[derive(Clone, Copy)]
 pub struct Gait {
     pub gravity: f64,
@@ -45,6 +53,7 @@ pub struct Gait {
 
 pub struct Attributes {
     gait: Cell<Option<Gait>>,
+    signal_ranges: Cell<Option<SignalRanges>>,
     instances: Instances,
     bases: &'static [Option<f64>],
     may_sync: u64,
@@ -65,6 +74,7 @@ impl Attributes {
             may_sync: 0,
             may_update: 0,
             gait: Cell::new(None),
+            signal_ranges: Cell::new(None),
         };
         loaded.overlay(saved);
         loaded
@@ -95,6 +105,7 @@ impl Attributes {
             may_sync: 0,
             may_update: 0,
             gait: Cell::new(None),
+            signal_ranges: Cell::new(None),
         };
         for (id, old) in self.instances.present() {
             fresh.set_base(id, old.base);
@@ -115,9 +126,7 @@ impl Attributes {
     }
 
     fn instance(&mut self, id: usize) -> Option<&mut Instance> {
-        if GAIT_ATTRIBUTES >> id & 1 != 0 {
-            self.gait.set(None);
-        }
+        self.forget_reads(id);
         self.summoned(id)
     }
 
@@ -159,6 +168,24 @@ impl Attributes {
         gait
     }
 
+    pub fn signal_ranges(&self) -> SignalRanges {
+        if let Some(ranges) = self.signal_ranges.get() {
+            return ranges;
+        }
+        let ranges = SignalRanges { transmit: self.value(WAYPOINT_TRANSMIT_RANGE), receive: self.value(WAYPOINT_RECEIVE_RANGE) };
+        self.signal_ranges.set(Some(ranges));
+        ranges
+    }
+
+    fn forget_reads(&self, id: usize) {
+        if GAIT_ATTRIBUTES >> id & 1 != 0 {
+            self.gait.set(None);
+        }
+        if SIGNAL_ATTRIBUTES >> id & 1 != 0 {
+            self.signal_ranges.set(None);
+        }
+    }
+
     pub fn set_base(&mut self, id: usize, base: f64) {
         if let Some(instance) = self.instance(id)
             && instance.base != base
@@ -173,7 +200,7 @@ impl Attributes {
     }
 
     pub fn ensure(&mut self, id: usize) -> bool {
-        self.summoned(id).is_some()
+        self.instances.get(id).is_some_and(Instance::is_settled) || self.summoned(id).is_some()
     }
 
     pub fn base(&self, id: usize) -> f64 {
@@ -195,6 +222,7 @@ impl Attributes {
             instance.base = base;
             instance.dirty();
             self.gait.set(None);
+            self.signal_ranges.set(None);
             self.watch(id);
         }
         true
@@ -288,9 +316,12 @@ impl Attributes {
     }
 
     pub fn remove_modifier(&mut self, attribute: usize, id: &str) -> bool {
+        if self.instances.get(attribute).is_some_and(|instance| instance.is_settled() && !instance.has_modifier(id)) {
+            return false;
+        }
         let removed = self.summoned(attribute).is_some_and(|instance| instance.remove(id));
-        if removed && GAIT_ATTRIBUTES >> attribute & 1 != 0 {
-            self.gait.set(None);
+        if removed {
+            self.forget_reads(attribute);
         }
         removed
     }
@@ -339,7 +370,7 @@ impl Attributes {
             return None;
         }
         let mut changed_ids = Vec::new();
-        for id in (0..self.instances.len()).filter(|id| watched >> id & 1 != 0) {
+        for id in set_bits(watched) {
             if let Some(instance) = self.instances.get_mut(id)
                 && instance.to_sync
             {
@@ -366,7 +397,7 @@ impl Attributes {
         if watched == 0 {
             return updated;
         }
-        for id in (0..self.instances.len()).filter(|id| watched >> id & 1 != 0) {
+        for id in set_bits(watched) {
             if let Some(instance) = self.instances.get_mut(id)
                 && instance.to_update
             {
@@ -376,6 +407,14 @@ impl Attributes {
         }
         updated
     }
+}
+
+fn set_bits(mut bits: u64) -> impl Iterator<Item = usize> {
+    std::iter::from_fn(move || {
+        let bit = (bits != 0).then(|| bits.trailing_zeros() as usize)?;
+        bits &= bits - 1;
+        Some(bit)
+    })
 }
 
 fn snapshot(entity_id: i32, changed: &[(usize, &Instance)]) -> Option<Vec<u8>> {

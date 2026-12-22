@@ -12,10 +12,10 @@ pub(crate) struct Conductors {
 impl Conductors {
     pub(crate) fn of(blocks: &Container) -> Conductors {
         let mut conductors = Conductors::default();
-        match &blocks.palette {
-            Palette::Single(value) => conductors.learn(0, state(*value)),
+        match blocks.palette() {
+            Palette::Single(value) => conductors.learn(0, state(value)),
             Palette::Indirect(entries) => {
-                for (id, &value) in (0..u16::BITS).zip(entries) {
+                for (id, value) in (0..u16::BITS).zip(entries.iter()) {
                     conductors.learn(id, state(value));
                 }
             }
@@ -33,7 +33,7 @@ impl Conductors {
     }
 
     fn fill(self, blocks: &Container) -> bool {
-        match &blocks.palette {
+        match blocks.palette() {
             Palette::Single(_) => self.conducting == 1,
             Palette::Indirect(entries) => entries.len() <= u16::BITS as usize && self.conducting.count_ones() as usize == entries.len(),
             Palette::Global => false,
@@ -49,7 +49,7 @@ impl Conductors {
 impl Section {
     pub fn conducts_redstone(&self, index: usize) -> Option<bool> {
         let conductors = self.ticking_ids.conductors;
-        if matches!(self.blocks.palette, Palette::Global) {
+        if matches!(self.blocks.palette(), Palette::Global) {
             return None;
         }
         if conductors.fill(&self.blocks) {

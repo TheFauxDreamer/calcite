@@ -37,6 +37,7 @@ pub(super) struct Kept<'a> {
     pub unsaved: &'a mut bool,
     pub imposter: &'a mut bool,
     pub worldgen_heights: &'a mut worldgen_heights::WorldgenHeights,
+    pub inhabited_time: i64,
 }
 
 impl Default for ChunkSlots {
@@ -89,9 +90,15 @@ impl ChunkSlots {
         self.map.get_mut(pos)
     }
 
+    pub fn compact(&mut self, pos: &ChunkPos) {
+        if let Some(chunk) = self.map.get_mut(pos).and_then(|slot| Arc::get_mut(&mut slot.chunk)) {
+            chunk.compact();
+        }
+    }
+
     pub fn inhabit(&mut self, pos: &ChunkPos) {
-        if let Some(Slot { chunk, .. }) = self.map.get_mut(pos) {
-            Arc::make_mut(chunk).kept.inhabited_time += 1;
+        if let Some(Slot { inhabited_time, .. }) = self.map.get_mut(pos) {
+            *inhabited_time += 1;
         }
     }
 
@@ -146,6 +153,6 @@ fn packed([x, y, z]: Pos) -> u64 {
 }
 
 fn kept(slot: &mut Slot) -> Kept<'_> {
-    let Slot { chunk, entities, packet, unsaved, imposter, worldgen_heights } = slot;
-    Kept { chunk, entities, packet, unsaved, imposter, worldgen_heights }
+    let Slot { chunk, entities, packet, unsaved, imposter, worldgen_heights, inhabited_time } = slot;
+    Kept { chunk, entities, packet, unsaved, imposter, worldgen_heights, inhabited_time: *inhabited_time }
 }

@@ -105,6 +105,7 @@ mod proto;
 pub mod random_ticks;
 pub mod redstone;
 pub mod respawn;
+mod held_saves;
 mod save_pacing;
 mod workers;
 mod saving;
@@ -221,6 +222,7 @@ struct Slot {
     unsaved: bool,
     imposter: bool,
     worldgen_heights: worldgen_heights::WorldgenHeights,
+    inhabited_time: i64,
 }
 
 pub enum ChunkState<'a> {
@@ -279,8 +281,8 @@ pub struct Level {
     drops: Drops,
     pub chunk_map: ChunkMap,
     generator: Generator,
-    protos: crate::world::pos_hash::PosMap<(i32, i32), Proto>,
-    drafts: crate::world::pos_hash::PosMap<(i32, i32), Draft>,
+    protos: crate::world::pos_hash::PosMap<(i32, i32), Box<Proto>>,
+    drafts: crate::world::pos_hash::PosMap<(i32, i32), Box<Draft>>,
     lent_noise: generation::LentNoise,
     blending: generation::BlendingCache,
     worldgen_entities: WorldgenEntities,
@@ -708,6 +710,10 @@ impl Level {
 
     pub fn increment_inhabited_time(&mut self, pos: (i32, i32)) {
         self.chunks.inhabit(&pos);
+    }
+
+    pub fn inhabited_time(&self, pos: (i32, i32)) -> Option<i64> {
+        self.chunks.get(&pos).map(|slot| slot.inhabited_time)
     }
 
     pub fn chunk_writes(&self) -> u64 {
