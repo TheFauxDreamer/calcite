@@ -192,9 +192,10 @@ pub fn think_with(
             shell = Some(&mut armadillo.shell);
             (Some(&mut armadillo.animal), None, None)
         }
-        MobKind::Crab(kind) => {
-            crab = Some(&mut kind.state);
-            (Some(&mut kind.animal), None, None)
+        MobKind::Fnf(fnf) => {
+            let (animal, state) = fnf.split();
+            crab = state;
+            (animal, None, None)
         }
         MobKind::Hostile(super::hostile::Hostile::Enderman(kind)) => {
             anger = Some(super::fauna::AngerCtx { anger: &mut kind.anger, slot: None, forget_hurt_by: false, calm_kin: None });
@@ -428,7 +429,7 @@ fn after_brain_of(kind: &MobKind) -> fn(&mut MobCtx<'_>) {
     match kind {
         MobKind::Villager(_) => super::villager::after_brain,
         MobKind::Armadillo(_) => super::armadillo_view::after_brain,
-        MobKind::Crab(_) => super::friendsandfoes::crab_brain::after_brain,
+        MobKind::Fnf(fnf) => fnf.after_brain(),
         MobKind::Goat(_) => super::goat_view::after_brain,
         MobKind::Equine(equine) if equine.breed.camel() => super::equine::camel_after_brain,
         MobKind::Frog(_) => super::frog_view::after_brain,

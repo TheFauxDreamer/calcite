@@ -96,6 +96,7 @@ pub fn tick(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[P
     super::nether::tick_start(entity, store, (world, level), &mut effects);
     super::sniffer_view::tick_start(entity, (world, level), level_random, &mut effects);
     super::friendsandfoes::crab::tick_start(entity, |pos| world.levels[level].block(pos), &mut effects);
+    super::friendsandfoes::penguin::tick_start(entity, &mut effects);
     super::happy_ghast::follow_entity_age(entity);
     let above = super::happy_ghast::is_happy_ghast(entity) && super::happy_ghast_life::player_above(entity, store, players);
     super::happy_ghast_life::passengers_changed(entity, above, &mut effects);
@@ -457,6 +458,7 @@ fn think_step(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&
     super::guardian::ai_step_start(entity);
     super::nether::ai_step_start(entity);
     super::happy_ghast_life::ai_step_start(entity);
+    super::friendsandfoes::override_speed(entity);
     let controller = controller_of(entity, players);
     let travels = effective_ai(entity) && controller.is_none();
     let thinking = travels && super::is_mob(entity);
@@ -518,9 +520,17 @@ fn act_step(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[P
     let Thought { bred, controller, travels, dead, .. } = thought;
     let size = entity.size();
     let physique = physique(entity).controlled_by_passenger(crate::game::entities::controlling::controlling_mob(entity, store).is_some());
+    let under_water = entity.under_water();
     let mob = mob_mut(&mut entity.behavior);
     let place = Place { world, level, size };
-    let speed = if let MobKind::Crab(_) = mob.kind { super::friendsandfoes::crab::speed(mob.baby()) } else { mob.living.speed };
+    let speed = match &mob.kind {
+        MobKind::Fnf(fnf) => fnf.speed(mob.baby(), under_water).unwrap_or(mob.living.speed),
+        _ => mob.living.speed,
+    };
+    mob.living.speed_override = match &mob.kind {
+        MobKind::Fnf(fnf) => fnf.speed(mob.baby(), under_water),
+        _ => None,
+    };
     let (input, speed) = ([mob.living.xxa, mob.living.yya, mob.living.zza], speed);
     effects.extend(swimming::jump(entity, &place, &physique));
     super::gliding::update_fall_flying(entity, &HurtPlace { world, level, store: Some(store) }, effects);
@@ -545,6 +555,7 @@ fn act_step(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[P
                 && !super::aquatic::travel(entity, (store, players), &place, &physique, (input, speed))
                 && !super::fauna::turtle_travel(entity, (store, players), &place, &physique, (input, speed))
                 && !super::frog::travel(entity, &place, &physique, (input, speed))
+                && !super::friendsandfoes::penguin::travel(entity, &place, &physique, (input, speed))
                 && !super::guardian::travel(entity, (store, players), &place, &physique, input)
                 && !super::nether::travel(entity, &place, &physique, input)
                 && !super::hostile::travel(entity, &place, &physique, input)

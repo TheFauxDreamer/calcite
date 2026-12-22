@@ -63,7 +63,7 @@ impl Game {
         if matches!(breeding.brood, Brood::Frogspawn | Brood::SnifferEgg { .. }) {
             self.send_to_entity_trackers(level, parent, &play::entity_event(parent, LOVE_EVENT));
         }
-        let position = if let Brood::CrabEgg { at } = breeding.brood { at } else { position };
+        let position = if let Brood::ModEgg { at } = breeding.brood { at } else { position };
         self.spawn_breeding_experience(level, position, breeding.experience);
         if let Brood::SnifferEgg { at, plop } = breeding.brood {
             if let Some(plop) = plop {

@@ -120,6 +120,23 @@ pub enum MemoryKind {
     CrabIsDancing,
     CrabBurrowPos,
     CrabWaveCooldown,
+    BarnacleTentacleAttackCooldown,
+    BarnacleHidingSpotPos,
+    BarnacleHidingSpotLocatingCooldown,
+    GlareDarkSpotPos,
+    GlareGlowBerriesPos,
+    GlareIsIdle,
+    GlareIsTamed,
+    GlareDarkSpotLocatingCooldown,
+    GlareLocatingGlowBerriesCooldown,
+    PenguinEggPos,
+    PenguinHasEgg,
+    PenguinWingFlapCooldown,
+    WildfireBarrageAttackCooldown,
+    WildfireShockwaveAttackCooldown,
+    WildfireSummonBlazesCooldown,
+    TuffGolemSleepCooldown,
+    RascalNodCooldown,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -134,7 +151,7 @@ pub enum MemoryCodec {
     Uuid,
 }
 
-static NAMES: [&str; 119] = [
+static NAMES: [&str; 136] = [
     "dummy",
     "home",
     "job_site",
@@ -254,12 +271,29 @@ static NAMES: [&str; 119] = [
     "friendsandfoes:crab_is_dancing",
     "friendsandfoes:crab_burrow_pos",
     "friendsandfoes:crab_wave_cooldown",
+    "friendsandfoes:barnacle_tentacle_attack_cooldown",
+    "friendsandfoes:barnacle_hiding_spot_pos",
+    "friendsandfoes:barnacle_hiding_spot_locating_cooldown",
+    "friendsandfoes:glare_dark_spot_pos",
+    "friendsandfoes:glare_glow_berries_pos",
+    "friendsandfoes:glare_is_idle",
+    "friendsandfoes:glare_is_tamed",
+    "friendsandfoes:glare_dark_spot_locating_cooldown",
+    "friendsandfoes:glare_locating_glow_berries_cooldown",
+    "friendsandfoes:penguin_egg_pos",
+    "friendsandfoes:penguin_has_egg",
+    "friendsandfoes:penguin_wing_flap_cooldown",
+    "friendsandfoes:wildfire_barrage_attack_cooldown",
+    "friendsandfoes:wildfire_shockwave_attack_cooldown",
+    "friendsandfoes:wildfire_summon_blazes_cooldown",
+    "friendsandfoes:tuff_golem_sleep_cooldown",
+    "friendsandfoes:rascal_nod_cooldown",
 ];
 
 impl MemoryKind {
-    pub const COUNT: usize = 119;
+    pub const COUNT: usize = 136;
 
-    pub const ALL: [MemoryKind; 119] = [
+    pub const ALL: [MemoryKind; 136] = [
         MemoryKind::Dummy,
         MemoryKind::Home,
         MemoryKind::JobSite,
@@ -379,6 +413,23 @@ impl MemoryKind {
         MemoryKind::CrabIsDancing,
         MemoryKind::CrabBurrowPos,
         MemoryKind::CrabWaveCooldown,
+        MemoryKind::BarnacleTentacleAttackCooldown,
+        MemoryKind::BarnacleHidingSpotPos,
+        MemoryKind::BarnacleHidingSpotLocatingCooldown,
+        MemoryKind::GlareDarkSpotPos,
+        MemoryKind::GlareGlowBerriesPos,
+        MemoryKind::GlareIsIdle,
+        MemoryKind::GlareIsTamed,
+        MemoryKind::GlareDarkSpotLocatingCooldown,
+        MemoryKind::GlareLocatingGlowBerriesCooldown,
+        MemoryKind::PenguinEggPos,
+        MemoryKind::PenguinHasEgg,
+        MemoryKind::PenguinWingFlapCooldown,
+        MemoryKind::WildfireBarrageAttackCooldown,
+        MemoryKind::WildfireShockwaveAttackCooldown,
+        MemoryKind::WildfireSummonBlazesCooldown,
+        MemoryKind::TuffGolemSleepCooldown,
+        MemoryKind::RascalNodCooldown,
     ];
 
     pub fn name(self) -> &'static str {
@@ -401,6 +452,9 @@ impl MemoryKind {
             MemoryKind::Home | MemoryKind::JobSite | MemoryKind::PotentialJobSite | MemoryKind::MeetingPoint | MemoryKind::LikedNoteblock | MemoryKind::CrabBurrowPos => Some(MemoryCodec::GlobalPos),
             MemoryKind::CrabHasEgg | MemoryKind::CrabIsDancing => Some(MemoryCodec::Bool),
             MemoryKind::CrabWaveCooldown => Some(MemoryCodec::Int),
+            MemoryKind::BarnacleHidingSpotPos | MemoryKind::GlareDarkSpotPos | MemoryKind::GlareGlowBerriesPos | MemoryKind::PenguinEggPos => Some(MemoryCodec::GlobalPos),
+            MemoryKind::GlareIsIdle | MemoryKind::GlareIsTamed | MemoryKind::PenguinHasEgg => Some(MemoryCodec::Bool),
+            MemoryKind::BarnacleTentacleAttackCooldown | MemoryKind::BarnacleHidingSpotLocatingCooldown | MemoryKind::GlareDarkSpotLocatingCooldown | MemoryKind::GlareLocatingGlowBerriesCooldown | MemoryKind::PenguinWingFlapCooldown | MemoryKind::WildfireBarrageAttackCooldown | MemoryKind::WildfireShockwaveAttackCooldown | MemoryKind::WildfireSummonBlazesCooldown | MemoryKind::TuffGolemSleepCooldown | MemoryKind::RascalNodCooldown => Some(MemoryCodec::Int),
             MemoryKind::GolemDetectedRecently | MemoryKind::DangerDetectedRecently | MemoryKind::HasHuntingCooldown | MemoryKind::IsPanicking | MemoryKind::UniversalAnger | MemoryKind::AdmiringItem | MemoryKind::AdmiringDisabled | MemoryKind::HuntedRecently => Some(MemoryCodec::Bool),
             MemoryKind::LastSlept | MemoryKind::LastWoken | MemoryKind::LastWorkedAtPoi => Some(MemoryCodec::Long),
             MemoryKind::PlayDeadTicks | MemoryKind::TemptationCooldownTicks | MemoryKind::GazeCooldownTicks | MemoryKind::LongJumpCoolingDown | MemoryKind::RamCooldownTicks | MemoryKind::ChargeCooldownTicks | MemoryKind::AttackTargetCooldown | MemoryKind::LikedNoteblockCooldownTicks | MemoryKind::ItemPickupCooldownTicks => Some(MemoryCodec::Int),

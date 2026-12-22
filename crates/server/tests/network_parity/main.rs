@@ -1203,6 +1203,15 @@ const GROUPS: &[Group] = &[
         },
     },
     Group {
+        name: friendsandfoes::PENGUINS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            friendsandfoes::compare_penguins(fabric, ours)
+        },
+    },
+    Group {
         name: friendsandfoes::CRABS_GROUP,
         mode: Mode::Offline,
         whitelisted: &[],

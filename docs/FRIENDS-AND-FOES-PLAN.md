@@ -147,7 +147,7 @@ places everything around them.
 
 **Until the mobs exist, don't run this build on the real world.** Calcite drops an entity it can't create when its
 chunk loads, and the chunk is saved without it. That covers F&F's mobs already in the world (penguins and the rest; the
-moobloom and crab are ported) as well as those in newly generated structures.
+moobloom, crab and penguin are ported) as well as those in newly generated structures.
 
 Not matched on purpose: F&F's citadel check throws on Fabric 26.4 wherever it meets solid ground (see
 [MODDED-CONTENT.md](MODDED-CONTENT.md)); Calcite does what F&F meant.
@@ -194,3 +194,24 @@ Three things the group found, which the other mobs will meet too:
 
 The harness gained `align_clock`: the two servers' game times differ, so a task that acts on multiples of the game
 time is stepped to a shared phase first, out of the transcript and the console.
+
+**Penguin (done 2026-12-22).** The `friendsandfoes-penguins` group matches the Fabric server:
+
+- **Spawning.** A spawned penguin holds 36 seconds of breath (720) and waits 15 to 60 seconds before it first flaps.
+- **Flapping.** It stops, faces the nearest player it sees, and flaps for 37 ticks, now and then dropping a feather. Its
+  move control rests meanwhile. F&F plays the flap at a pitch from an unseeded `java.util.Random`, so the harness masks
+  that pitch.
+- **Eggs.** A penguin with an egg picks any spot within 16 blocks it could stand on, walks there, and lays at once.
+- **Breath.** Short of air (below 140) it swims for the nearest open block above; out of water its breath refills at once.
+  Under water it swims at 1.25 times its speed with its own drag, and sinks slowly while it has no target.
+- **Avoiding.** It keeps away from a pufferfish or drowned it sees, for 5 to 10 seconds.
+- **Breeding.** Fish tempts and feeds it; two in love give one an egg.
+- **Boats.** In water beside a player in a boat, it keeps them company and gives them `penguins_glide`. The boat's speed-up
+  from that effect is the client's doing (`AbstractBoatMixin.controlBoat`): the client drives its own boat.
+
+F&F's mobs other than the moobloom now live behind one arm of `MobKind`, `MobKind::Fnf`, which hands each of Calcite's
+dispatch sites to `friendsandfoes/fnf.rs`. All 18 of F&F's memories and 9 activities are in `calcite_ai`'s lists.
+
+`getSpeed()` overrides reach further than travel: vanilla's `PathNavigation` measures stuck and timed-out paths with
+`mob.getSpeed()`, so a penguin crawling to its egg spot gives up its path where Fabric's does only with that speed.
+`Living.speed_override` carries a mod mob's own speed for both.

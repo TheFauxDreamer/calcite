@@ -99,7 +99,7 @@ fn class_name(kind: &MobKind) -> &'static str {
         MobKind::Cow(_) => "Cow",
         MobKind::Mooshroom(_) => "MushroomCow",
         MobKind::Moobloom(_) => "MoobloomEntity",
-        MobKind::Crab(_) => "CrabEntity",
+        MobKind::Fnf(fnf) => fnf.class_name(),
         MobKind::Sheep(_) => "Sheep",
         MobKind::Chicken(_) => "Chicken",
         MobKind::Rabbit(_) => "Rabbit",
@@ -135,7 +135,7 @@ fn base_experience(mob: &MobState, random: &mut impl RandomSource) -> i32 {
         | MobKind::Cow(_)
         | MobKind::Mooshroom(_)
         | MobKind::Moobloom(_)
-        | MobKind::Crab(_)
+        | MobKind::Fnf(_)
         | MobKind::Sheep(_)
         | MobKind::Chicken(_)
         | MobKind::Rabbit(_)

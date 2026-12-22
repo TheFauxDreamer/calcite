@@ -20,6 +20,7 @@ use super::super::brain_build::{timed, type_id};
 use super::super::thinker::Thinker;
 use super::super::view::MobCtx;
 use super::super::{MobBehavior, MobSensor as BoxedSensor};
+use super::eggs::{closer_to_center, spots_around};
 use super::crab::{self, BURROW, CRAB, DANCING_MEMORY, HAS_EGG_MEMORY, Pose, WAVE_COOLDOWN_MEMORY};
 use crate::game::entities::tick::Effect;
 use crate::game::play::body::Footstep;
@@ -177,7 +178,7 @@ impl MobCtx<'_> {
     }
 
     pub fn crab_has_egg(&self) -> bool {
-        self.synched.iter().rev().find(|(slot, _)| *slot == crab::has_egg_value(false).0).map_or_else(|| crab::has_egg(self.data), |(_, value)| matches!(value, calcite_protocol::play::EntityValue::Bool(true)))
+        matches!(self.pending(crab::has_egg_value(false).0), calcite_protocol::play::EntityValue::Bool(true))
     }
 
     fn crab_dancing(&self) -> bool {
@@ -194,12 +195,6 @@ impl MobCtx<'_> {
 
     fn set_crab_pose(&mut self, pose: Pose) {
         self.synched.push(crab::pose_value(pose));
-    }
-
-    fn set_in_love_time(&mut self, ticks: i32) {
-        if let Some(animal) = self.animal.as_deref_mut() {
-            animal.in_love = ticks;
-        }
     }
 
     fn home(&self) -> [f64; 3] {
@@ -235,43 +230,8 @@ impl MobCtx<'_> {
         }
     }
 
-    fn navigating(&self) -> bool {
-        !self.navigation_done()
-    }
-
     fn passenger(&self) -> bool {
         self.vehicle.is_some()
-    }
-
-    /// F&F's `MovementUtil.stopMovement`: the crab stands still, forgets where it was going, and its move and look
-    /// controls tick at once, the look turned to the world's origin.
-    fn stop_movement(&mut self) {
-        self.me.living.jumping = false;
-        self.me.living.xxa = 0.0;
-        self.me.living.yya = 0.0;
-        self.me.living.speed = 0.0;
-        for kind in [MemoryKind::Path, MemoryKind::AvoidTarget, MemoryKind::WalkTarget, MemoryKind::LookTarget] {
-            self.memories_mut().erase(kind);
-        }
-        let position = self.me.body.position;
-        let navigating = self.navigating();
-        let (body, controls) = self.parts();
-        controls.movement.set_wanted_position(position, 0.0);
-        controls.movement.tick(body, &mut controls.jump, navigating);
-        controls.look.set_look_at(body, [0.0; 3]);
-        self.tick_crab_look();
-        self.navigation.path.set_speed_modifier(0.0);
-        self.stop_navigation();
-    }
-
-    /// `CrabLookControl.tick`: it rests while the crab climbs.
-    fn tick_crab_look(&mut self) {
-        if self.crab_on_climbable() {
-            return;
-        }
-        let navigating = self.navigating();
-        let (body, controls) = self.parts();
-        controls.look.tick(body, navigating);
     }
 }
 
@@ -295,7 +255,7 @@ impl<'a> Task<MobCtx<'a>> for GoToHome {
     }
 
     fn tick(&mut self, mob: &mut MobCtx<'a>, _time: i64) {
-        if !mob.navigating() {
+        if !mob.fnf_navigating() {
             mob.walk_home();
         }
     }
@@ -308,11 +268,6 @@ impl<'a> Task<MobCtx<'a>> for GoToHome {
 
 struct LocateBurrowSpot;
 
-/// The order `findBurrowSpots` tries: each of y, then 1, -1, 2, -2..., outwards ring by ring, as it alternates sides.
-fn alternating(limit: i32) -> impl Iterator<Item = i32> {
-    std::iter::successors(Some(0), |&step| Some(if step > 0 { -step } else { 1 - step })).take_while(move |&step| step <= limit)
-}
-
 impl<'a> Task<MobCtx<'a>> for LocateBurrowSpot {
     fn entry_condition(&self) -> &Conditions {
         &LOCATE_ENTRY
@@ -324,26 +279,10 @@ impl<'a> Task<MobCtx<'a>> for LocateBurrowSpot {
 
     fn start(&mut self, mob: &mut MobCtx<'a>, _time: i64) {
         let origin = mob.me.body.block_position();
-        let mut spots = Vec::new();
-        for y in alternating(BURROW_SEARCH) {
-            for radius in 0..BURROW_SEARCH {
-                for x in alternating(radius) {
-                    let first = if x < radius && x > -radius { radius } else { 0 };
-                    let mut z = first;
-                    while z <= radius {
-                        let spot = [origin[0] + x, origin[1] + y - 1, origin[2] + z];
-                        let distance: i64 = (0..3).map(|axis| i64::from(spot[axis] - origin[axis]).pow(2)).sum();
-                        if distance < i64::from(BURROW_SEARCH * BURROW_SEARCH) && mob.burrow_accessible(spot) {
-                            spots.push(spot);
-                        }
-                        z = if z > 0 { -z } else { 1 - z };
-                    }
-                }
-            }
-        }
+        let spots = spots_around(origin, BURROW_SEARCH, |spot| mob.burrow_accessible(spot));
         if spots.is_empty() {
             mob.set_crab_has_egg(false);
-            mob.set_in_love_time(IN_LOVE_AFTER_EGG);
+            mob.set_fnf_in_love_time(IN_LOVE_AFTER_EGG);
             return;
         }
         let spot = spots[mob.random().next_int_bounded(spots.len() as i32) as usize];
@@ -372,7 +311,7 @@ impl<'a> Task<MobCtx<'a>> for TravelToBurrowSpot {
     }
 
     fn tick(&mut self, mob: &mut MobCtx<'a>, _time: i64) {
-        if !mob.navigating() {
+        if !mob.fnf_navigating() {
             mob.walk_to_burrow();
         }
     }
@@ -384,15 +323,10 @@ impl<'a> Task<MobCtx<'a>> for TravelToBurrowSpot {
         };
         if !closer_to_center(burrow, mob.me.body.position, AT_BURROW) || !mob.burrow_accessible(burrow) {
             mob.set_crab_has_egg(false);
-            mob.set_in_love_time(IN_LOVE_AFTER_EGG);
+            mob.set_fnf_in_love_time(IN_LOVE_AFTER_EGG);
             mob.memories_mut().erase(MemoryKind::CrabBurrowPos);
         }
     }
-}
-
-fn closer_to_center(block: [i32; 3], position: [f64; 3], distance: f64) -> bool {
-    let squared: f64 = (0..3).map(|axis| (f64::from(block[axis]) + 0.5 - position[axis]).powi(2)).sum();
-    squared < distance * distance
 }
 
 struct LayEgg;
@@ -403,7 +337,7 @@ impl<'a> Task<MobCtx<'a>> for LayEgg {
     }
 
     fn check_extra_start_conditions(&mut self, mob: &mut MobCtx<'a>) -> bool {
-        mob.burrow().is_some_and(|burrow| mob.burrow_accessible(burrow) && closer_to_center(burrow, mob.me.body.position, LAYING_REACH)) && !mob.navigating()
+        mob.burrow().is_some_and(|burrow| mob.burrow_accessible(burrow) && closer_to_center(burrow, mob.me.body.position, LAYING_REACH)) && !mob.fnf_navigating()
     }
 
     fn can_still_use(&mut self, _mob: &mut MobCtx<'a>, _time: i64) -> bool {
@@ -432,7 +366,7 @@ impl<'a> Task<MobCtx<'a>> for LayEgg {
             }
         }
         mob.set_crab_has_egg(false);
-        mob.set_in_love_time(IN_LOVE_AFTER_EGG);
+        mob.set_fnf_in_love_time(IN_LOVE_AFTER_EGG);
         mob.memories_mut().erase(MemoryKind::CrabBurrowPos);
     }
 }
@@ -449,7 +383,7 @@ impl<'a> Task<MobCtx<'a>> for Wave {
     }
 
     fn check_extra_start_conditions(&mut self, mob: &mut MobCtx<'a>) -> bool {
-        if mob.navigating() {
+        if mob.fnf_navigating() {
             return false;
         }
         self.target = mob.memories().get_copy(NEAREST_VISIBLE_PLAYER).map(|player| player.0);
@@ -457,7 +391,7 @@ impl<'a> Task<MobCtx<'a>> for Wave {
     }
 
     fn start(&mut self, mob: &mut MobCtx<'a>, _time: i64) {
-        mob.stop_movement();
+        mob.fnf_stop_movement(mob.crab_on_climbable());
         let Some(target) = self.target else {
             return;
         };
@@ -466,7 +400,7 @@ impl<'a> Task<MobCtx<'a>> for Wave {
             let (body, controls) = mob.parts();
             controls.look.set_look_at(body, [seen.position[0], seen.eye_y, seen.position[2]]);
         }
-        mob.tick_crab_look();
+        mob.tick_fnf_look(mob.crab_on_climbable());
         self.ticks = 0;
         mob.set_crab_pose(Pose::Wave);
     }
@@ -498,7 +432,7 @@ impl<'a> Task<MobCtx<'a>> for Dance {
     }
 
     fn start(&mut self, mob: &mut MobCtx<'a>, _time: i64) {
-        mob.stop_movement();
+        mob.fnf_stop_movement(mob.crab_on_climbable());
         mob.set_crab_pose(Pose::Dance);
     }
 

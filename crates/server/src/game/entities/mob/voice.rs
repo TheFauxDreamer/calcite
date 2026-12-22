@@ -67,7 +67,7 @@ impl MobState {
             | MobKind::Cow(_)
             | MobKind::Mooshroom(_)
             | MobKind::Moobloom(_)
-            | MobKind::Crab(_)
+            | MobKind::Fnf(_)
             | MobKind::Sheep(_)
             | MobKind::Chicken(_)
             | MobKind::Rabbit(_)
@@ -104,7 +104,7 @@ impl MobState {
             | MobKind::Villager(_)
             | MobKind::Trader(_)
             | MobKind::Golem(_)
-            | MobKind::ArmorStand(_) | MobKind::Mannequin(_) | MobKind::Crab(_) => VOLUME,
+            | MobKind::ArmorStand(_) | MobKind::Mannequin(_) | MobKind::Fnf(_) => VOLUME,
             MobKind::Nether(ref nether) => nether.sound_volume().unwrap_or(VOLUME),
             MobKind::Hostile(ref hostile) => hostile.sound_volume().unwrap_or(VOLUME),
             MobKind::Cow(_) | MobKind::Mooshroom(_) | MobKind::Moobloom(_) => super::cow::SOUND_VOLUME,
@@ -126,7 +126,7 @@ impl MobState {
             MobKind::Raider(raider) => raider.voice(voice).map(SoundEvent::from),
             MobKind::Mooshroom(_) | MobKind::Moobloom(_) => super::mooshroom::voice(self.baby(), voice),
             MobKind::Sheep(_) => super::sheep::voice(voice).map(SoundEvent::from),
-            MobKind::Crab(_) => super::friendsandfoes::crab::voice(voice).map(SoundEvent::from),
+            MobKind::Fnf(fnf) => fnf.voice(voice).map(SoundEvent::from),
             MobKind::Rabbit(_) => super::rabbit::voice(voice).map(SoundEvent::from),
             MobKind::Armadillo(armadillo) => super::armadillo::voice(&armadillo.shell, voice).map(SoundEvent::from),
             MobKind::Goat(_) => super::goat::voice(data, voice).map(SoundEvent::from),
@@ -167,7 +167,7 @@ impl MobState {
             MobKind::Sniffer(_) => super::sniffer::step_sound(),
             MobKind::Allay(_) | MobKind::Nautilus(_) => StepSound::Silent,
             MobKind::Fauna(fauna) => fauna.step_sound(data, self.baby()),
-            MobKind::Equine(_) | MobKind::Crab(_) => StepSound::Deferred,
+            MobKind::Equine(_) | MobKind::Fnf(_) => StepSound::Deferred,
             MobKind::Aquatic(aquatic) => aquatic.step_sound(),
             MobKind::Guardian(_) | MobKind::Bat(_) | MobKind::HappyGhast(_) => StepSound::Silent,
             MobKind::Golem(golem) => golem.step_sound(data),
@@ -231,6 +231,13 @@ impl MobState {
             MobKind::Equine(equine) => equine.breed.voice(self.baby(), Voice::Ambient, moment.eye_in_water)?.into(),
             MobKind::Bat(_) => super::bat::ambient_voice(data, random)?.into(),
             MobKind::Zombie(super::zombie::Zombie { piglin: Some(piglin), .. }) => piglin.ambient_voice(moment.game_time).into(),
+            MobKind::Fnf(fnf) => {
+                if fnf.ambient_muted(moment.under_water) {
+                    return None;
+                }
+                volume = fnf.ambient_volume();
+                fnf.voice(Voice::Ambient)?.into()
+            }
             _ => self.voice(data, Voice::Ambient, moment.in_water)?,
         };
         let mut voicing = self.voicing();

@@ -439,3 +439,7 @@ What porting F&F's mobs taught (milestone 3):
   the seconds suggest.
 - **Game time.** The Fabric and Calcite servers in a parity run start at different game times. A task that acts on
   `time % n` sends its packets on different ticks unless the clock is aligned first (`align_clock` in the harness).
+- **`getSpeed()` overrides.** Vanilla reads `mob.getSpeed()` when a mob travels and when its navigation checks whether it
+  is stuck or its path has timed out, so a mod mob that overrides it (F&F's crab and penguin) needs it in both places.
+- **Unseeded randoms.** F&F draws some sound pitches, and the iceologer's ice chunk its timing, from its own
+  `java.util.Random`. No two servers agree on those, Fabric included; the harness masks the pitches.

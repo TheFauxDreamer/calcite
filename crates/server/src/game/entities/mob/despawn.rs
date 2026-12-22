@@ -12,7 +12,7 @@ pub fn remove_when_far_away(kind: &MobKind, (data, tick_count): (&SynchedData, i
     match kind {
         MobKind::Raider(raider) => raider.raid.is_none() && raider.patrol.remove_when_far_away(distance_sqr),
         MobKind::Fauna(fauna) => fauna.remove_when_far_away(data, tick_count),
-        MobKind::Pig(_) | MobKind::Cow(_) | MobKind::Mooshroom(_) | MobKind::Moobloom(_) | MobKind::Crab(_) | MobKind::Sheep(_) | MobKind::Rabbit(_) | MobKind::Armadillo(_) | MobKind::Goat(_) | MobKind::Sniffer(_) | MobKind::Frog(_) | MobKind::Villager(_) | MobKind::Trader(_) | MobKind::HappyGhast(_) => false,
+        MobKind::Pig(_) | MobKind::Cow(_) | MobKind::Mooshroom(_) | MobKind::Moobloom(_) | MobKind::Fnf(_) | MobKind::Sheep(_) | MobKind::Rabbit(_) | MobKind::Armadillo(_) | MobKind::Goat(_) | MobKind::Sniffer(_) | MobKind::Frog(_) | MobKind::Villager(_) | MobKind::Trader(_) | MobKind::HappyGhast(_) => false,
         MobKind::Chicken(chicken) => chicken.jockey,
         MobKind::Equine(equine) => equine.breed.mob_controllable(),
         MobKind::Aquatic(_) | MobKind::Axolotl(_) | MobKind::Nautilus(_) => true,

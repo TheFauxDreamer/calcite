@@ -78,7 +78,7 @@ impl MobState {
         match &self.kind {
             MobKind::Mooshroom(mooshroom) => mooshroom.save(data, put),
             MobKind::Moobloom(moobloom) => moobloom.save(data, put),
-            MobKind::Crab(crab) => crab.save(data, put),
+            MobKind::Fnf(fnf) => fnf.save(data, put),
             MobKind::Sheep(_) => super::sheep::save(data, put),
             MobKind::Chicken(chicken) => chicken.save(put),
             MobKind::Rabbit(rabbit) => rabbit.save(data, put),
@@ -187,7 +187,7 @@ impl MobState {
         match &mut self.kind {
             MobKind::Mooshroom(mooshroom) => mooshroom.load(tag, data),
             MobKind::Moobloom(moobloom) => moobloom.load(tag, data),
-            MobKind::Crab(crab) => crab.load(tag, data, position),
+            MobKind::Fnf(fnf) => fnf.load(tag, data, position),
             MobKind::Sheep(_) => super::sheep::load(tag, data),
             MobKind::Chicken(chicken) => chicken.load(tag),
             MobKind::Rabbit(rabbit) => rabbit.load(tag, data),

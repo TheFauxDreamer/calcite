@@ -194,7 +194,7 @@ pub fn step(entity: &mut Entity, state: BlockState, position: [f64; 3]) -> Optio
 fn crab_mut(entity: &mut Entity) -> Option<&mut Crab> {
     match &mut entity.behavior {
         Behavior::Mob(mob) => match &mut mob.kind {
-            super::super::MobKind::Crab(crab) => Some(crab),
+            super::super::MobKind::Fnf(fnf) => fnf.crab_mut(),
             _ => None,
         },
         _ => None,
@@ -202,7 +202,7 @@ fn crab_mut(entity: &mut Entity) -> Option<&mut Crab> {
 }
 
 pub fn is_crab(entity: &Entity) -> bool {
-    matches!(&entity.behavior, Behavior::Mob(mob) if matches!(mob.kind, super::super::MobKind::Crab(_)))
+    matches!(&entity.behavior, Behavior::Mob(mob) if matches!(&mob.kind, super::super::MobKind::Fnf(fnf) if fnf.is_crab()))
 }
 
 impl Crab {
@@ -240,7 +240,9 @@ pub fn finalize_spawn(entity: &mut Entity, random: &mut impl RandomSource) {
     let Behavior::Mob(mob) = &mut entity.behavior else {
         return;
     };
-    if let super::super::MobKind::Crab(crab) = &mut mob.kind {
+    if let super::super::MobKind::Fnf(fnf) = &mut mob.kind
+        && let Some(crab) = fnf.crab_mut()
+    {
         crab.state.home = position;
     }
     if let Some(thinker) = mob.thinker.as_mut() {

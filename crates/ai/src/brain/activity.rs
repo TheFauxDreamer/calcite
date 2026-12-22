@@ -32,12 +32,18 @@ pub enum Activity {
     CrabDance,
     CrabWave,
     CrabLayEgg,
+    PenguinLayEgg,
+    BarnacleHide,
+    GlareEatGlowBerries,
+    GlareShowDarkSpot,
+    TuffGolemHome,
+    RascalWait,
 }
 
-const NAMES: [&str; 29] = ["core", "idle", "work", "play", "rest", "meet", "panic", "raid", "pre_raid", "hide", "fight", "celebrate", "admire_item", "avoid", "ride", "play_dead", "long_jump", "ram", "tongue", "swim", "lay_spawn", "sniff", "investigate", "roar", "emerge", "dig", "crab_dance", "crab_wave", "crab_lay_egg"];
+const NAMES: [&str; 35] = ["core", "idle", "work", "play", "rest", "meet", "panic", "raid", "pre_raid", "hide", "fight", "celebrate", "admire_item", "avoid", "ride", "play_dead", "long_jump", "ram", "tongue", "swim", "lay_spawn", "sniff", "investigate", "roar", "emerge", "dig", "crab_dance", "crab_wave", "crab_lay_egg", "penguin_lay_egg", "barnacle_hide", "glare_eat_glow_berries", "glare_dark_spot", "tuff_golem_home", "rascal_wait"];
 
 impl Activity {
-    pub const ALL: [Activity; 29] = [Activity::Core, Activity::Idle, Activity::Work, Activity::Play, Activity::Rest, Activity::Meet, Activity::Panic, Activity::Raid, Activity::PreRaid, Activity::Hide, Activity::Fight, Activity::Celebrate, Activity::AdmireItem, Activity::Avoid, Activity::Ride, Activity::PlayDead, Activity::LongJump, Activity::Ram, Activity::Tongue, Activity::Swim, Activity::LaySpawn, Activity::Sniff, Activity::Investigate, Activity::Roar, Activity::Emerge, Activity::Dig, Activity::CrabDance, Activity::CrabWave, Activity::CrabLayEgg];
+    pub const ALL: [Activity; 35] = [Activity::Core, Activity::Idle, Activity::Work, Activity::Play, Activity::Rest, Activity::Meet, Activity::Panic, Activity::Raid, Activity::PreRaid, Activity::Hide, Activity::Fight, Activity::Celebrate, Activity::AdmireItem, Activity::Avoid, Activity::Ride, Activity::PlayDead, Activity::LongJump, Activity::Ram, Activity::Tongue, Activity::Swim, Activity::LaySpawn, Activity::Sniff, Activity::Investigate, Activity::Roar, Activity::Emerge, Activity::Dig, Activity::CrabDance, Activity::CrabWave, Activity::CrabLayEgg, Activity::PenguinLayEgg, Activity::BarnacleHide, Activity::GlareEatGlowBerries, Activity::GlareShowDarkSpot, Activity::TuffGolemHome, Activity::RascalWait];
 
     pub fn name(self) -> &'static str {
         NAMES[self as usize]

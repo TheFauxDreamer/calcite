@@ -259,7 +259,8 @@ pub enum MobKind {
     Cow(cow::Cow),
     Mooshroom(mooshroom::Mooshroom),
     Moobloom(friendsandfoes::moobloom::Moobloom),
-    Crab(friendsandfoes::crab::Crab),
+    /// Friends & Foes' mobs but the moobloom.
+    Fnf(friendsandfoes::fnf::Fnf),
     Sheep(sheep::Sheep),
     Chicken(chicken::Chicken),
     Rabbit(rabbit::Rabbit),
@@ -418,7 +419,7 @@ impl MobState {
             MobKind::Aquatic(fish @ aquatic::Aquatic::Fish(_)) => return fish.dimensions(adult, data),
             MobKind::Hostile(hostile) if let Some(scaled) = hostile.dimensions(adult, data) => return scaled,
             MobKind::Golem(golem::Golem::Shulker(shulker)) => return shulker.dimensions(adult, data),
-            MobKind::Crab(_) => return friendsandfoes::crab::dimensions(adult, self.baby(), data),
+            MobKind::Fnf(fnf) => return fnf.dimensions(adult, self.baby(), data),
             _ => {}
         }
         if !self.baby() {
@@ -427,7 +428,7 @@ impl MobState {
         match &self.kind {
             MobKind::Pig(_) => pig::BABY_DIMENSIONS,
             MobKind::Cow(_) | MobKind::Mooshroom(_) | MobKind::Moobloom(_) => cow::BABY_DIMENSIONS,
-            MobKind::Crab(_) => adult,
+            MobKind::Fnf(_) => adult,
             MobKind::Sheep(_) => sheep::BABY_DIMENSIONS,
             MobKind::Chicken(_) => chicken::BABY_DIMENSIONS,
             MobKind::Rabbit(_) => rabbit::BABY_DIMENSIONS,

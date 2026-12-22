@@ -17,6 +17,10 @@
 //! home to lay an egg in sand; dancing to a jukebox and stopping; breeding, which gives it an egg and no young; and a
 //! baby growing up, which drops a claw; and climbing out of a pit to go home.
 //!
+//! `friendsandfoes-penguins`: the penguin. Its breath and wing-flap cooldown as spawned; flapping at the player;
+//! laying an egg on open ground; swimming up for air; keeping away from a pufferfish; breeding, which gives it an egg;
+//! and swimming beside a player's boat, which lends the player F&F's glide.
+//!
 //! `friendsandfoes-structures`: the structures' pieces placed with `/place jigsaw` on the flat world, so every block,
 //! processor and entity is compared. Pools that hold one of F&F's own mobs (moobloom, wildfire, iceologer, illusioner)
 //! are left out until those mobs are ported: a mob that isn't there also skips the level random's draws for it.
@@ -43,6 +47,7 @@ pub const WORLD_GROUP: &str = "friendsandfoes-world";
 pub const STRUCTURES_GROUP: &str = "friendsandfoes-structures";
 pub const MOOBLOOMS_GROUP: &str = "friendsandfoes-mooblooms";
 pub const CRABS_GROUP: &str = "friendsandfoes-crabs";
+pub const PENGUINS_GROUP: &str = "friendsandfoes-penguins";
 
 const FIELD: &[&str] = &[
     "gamerule random_tick_speed 0",
@@ -401,7 +406,7 @@ const CRAB_FIELD: &[&str] = &[
 ];
 /// The first is finalized, so it takes a size, a home and a wave cooldown; the others are read from their data.
 const SPAWNED_CRABS: &[&str] = &[
-    "summon friendsandfoes:crab 6.5 -60 6.5",
+    "summon friendsandfoes:crab 1.5 -60 2.5",
     r#"summon friendsandfoes:crab -6.5 -60 6.5 {NoAI:1b,Size:"small",HasEgg:1b,Home:{x:1.5d,y:-60d,z:2.5d}}"#,
 ];
 const DESCRIBED_CRABS: &[&str] = &[
@@ -413,8 +418,9 @@ const DESCRIBED_CRABS: &[&str] = &[
 ];
 const KELP: i16 = 0;
 const DISC: i16 = 1;
+const EMPTY_CRAB_HAND: i16 = 2;
 /// Summoned from data, it has no wave cooldown, so it waves at the first player it sees.
-const WAVER: &[&str] = &[r#"summon friendsandfoes:crab 2.5 -60 3.5 {Size:"medium",Tags:["waver"],Rotation:[180f,0f]}"#];
+const WAVER: &[&str] = &[r#"summon friendsandfoes:crab 4.5 -60 -1.5 {Size:"medium",Tags:["waver"],Rotation:[90f,0f]}"#];
 const WAVE_TICKS: u64 = 60;
 const WAVED: &[&str] = &["data get entity @e[tag=waver,limit=1] Brain", "data merge entity @e[tag=waver,limit=1] {NoAI:1b}"];
 /// A crab with an egg, home on a patch of sand: it looks for a burrow there, walks to it and lays.
@@ -473,6 +479,8 @@ fn crabs(session: &mut Session) {
     run(session, DESCRIBED_CRABS);
     session.step("feeds a crab kelp", &[select(KELP), use_on(spawned[0])], CRAB_SETTLE);
     run(session, &["data get entity @e[tag=spawned,limit=1] InLove"]);
+    // Kelp in hand would draw every crab to the player, where they would push each other on every tick.
+    session.step("empties its hand", &[select(EMPTY_CRAB_HAND)], CRAB_SETTLE);
     run(session, WAVER);
     step_ticks_at_once(session, WAVE_TICKS);
     run(session, WAVED);
@@ -522,4 +530,96 @@ fn summon_kind(session: &mut Session, kind: &str, commands: &[&str]) -> Vec<i32>
     let before = session.transcript.spawned.len();
     run(session, commands);
     session.transcript.spawned[before..].iter().filter(|(_, spawned)| *spawned == kind).map(|(id, _)| *id).collect()
+}
+
+const PENGUIN_FIELD: &[&str] = &[
+    "gamerule random_tick_speed 0",
+    "tp @s 0.5 -60 0.5 0 0",
+    "gamemode survival",
+    "clear @s",
+    "give @s minecraft:cod 2",
+    "tick freeze",
+];
+/// Within reach, to be fed.
+const SPAWNED_PENGUINS: &[&str] = &["summon friendsandfoes:penguin 1.5 -60 2.5"];
+const DESCRIBED_PENGUINS: &[&str] = &[
+    "execute as @e[type=friendsandfoes:penguin,nbt=!{NoAI:1b}] run data merge entity @s {NoAI:1b,Tags:[\"spawned\"]}",
+    "data get entity @e[tag=spawned,limit=1] Brain",
+    "data get entity @e[tag=spawned,limit=1] Air",
+];
+const COD: i16 = 0;
+const EMPTY_HAND: i16 = 1;
+const COOLED: &str = r#"Brain:{memories:{"friendsandfoes:penguin_wing_flap_cooldown":{value:6000}}}"#;
+/// Summoned from data, it has no cooldown, so it flaps at the first player it sees who isn't holding fish.
+const FLAPPER: &[&str] = &[r#"summon friendsandfoes:penguin 4.5 -60 1.5 {Tags:["flapper"],Rotation:[90f,0f]}"#];
+const FLAP_TICKS: u64 = 120;
+const FLAPPED: &[&str] = &["data get entity @e[tag=flapper,limit=1] Brain", "data merge entity @e[tag=flapper,limit=1] {NoAI:1b}"];
+/// A roof of cobwebs leaves no spot to lay on, but a patch beside the penguin: penguins walk slowly to their spot.
+const NESTING_ROOF: &[&str] = &["fill -6 -59 -21 27 -59 12 minecraft:cobweb", "fill 9 -59 -6 11 -59 -4 minecraft:air"];
+const PENGUIN_NESTING_TICKS: u64 = 300;
+const PENGUIN_NESTED: &[&str] = &[
+    "data get entity @e[tag=nester,limit=1] HasEgg",
+    "data get entity @e[tag=nester,limit=1] InLove",
+    "fill 9 -60 -6 11 -60 -4 minecraft:air replace friendsandfoes:penguin_egg",
+    "data merge entity @e[tag=nester,limit=1] {NoAI:1b}",
+    "fill -6 -59 -21 27 -59 12 minecraft:air replace minecraft:cobweb",
+];
+const SWIMMER_POOL: &[&str] = &["fill 12 -63 8 16 -61 12 minecraft:water"];
+const SWIM_TICKS: u64 = 80;
+const SWUM: &[&str] = &["data get entity @e[tag=swimmer,limit=1] Air", "data get entity @e[tag=swimmer,limit=1] Pos", "data merge entity @e[tag=swimmer,limit=1] {NoAI:1b}"];
+/// A drowned in the shade, so the sun doesn't burn it, in plain sight of the penguin.
+const SHADED_DROWNED: &[&str] = &["setblock -5 -58 8 minecraft:stone", r#"summon minecraft:drowned -4.5 -60 8.5 {NoAI:1b,PersistenceRequired:1b}"#];
+const AVOID_TICKS: u64 = 60;
+const AVOIDED: &[&str] = &["data get entity @e[tag=avoider,limit=1] Pos", "data merge entity @e[tag=avoider,limit=1] {NoAI:1b}"];
+const PENGUIN_LOVE_TICKS: u64 = 160;
+const PENGUIN_LOVED: &[&str] = &[
+    "execute if entity @e[tag=penguin_lover,nbt={HasEgg:1b}]",
+    "execute as @e[tag=penguin_lover] run data merge entity @s {NoAI:1b}",
+];
+/// A boat afloat on the pool, with the player aboard.
+const BOATING: &[&str] = &["summon minecraft:oak_boat 14.5 -60.5 10.5", "ride @s mount @e[type=minecraft:oak_boat,limit=1]"];
+const BOAT_TICKS: u64 = 200;
+const BOATED: &[&str] = &[
+    "data get entity @s active_effects",
+    "ride @s dismount",
+];
+
+pub fn compare_penguins(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_scenarios((fabric, None), (ours, None), PENGUINS_GROUP, &[(OPERATOR, penguins)])
+}
+
+fn penguins(session: &mut Session) {
+    session.transcript.confirm_teleports = true;
+    session.transcript.scattered_drops = true;
+    run(session, PENGUIN_FIELD);
+    let spawned = summon_kind(session, "friendsandfoes:penguin", SPAWNED_PENGUINS);
+    run(session, DESCRIBED_PENGUINS);
+    session.step("feeds a penguin cod", &[select(COD), use_on(spawned[0])], CRAB_SETTLE);
+    run(session, &["data get entity @e[tag=spawned,limit=1] InLove"]);
+    session.step("empties its hand", &[select(EMPTY_HAND)], CRAB_SETTLE);
+    run(session, FLAPPER);
+    step_ticks_at_once(session, FLAP_TICKS);
+    run(session, FLAPPED);
+    run(session, NESTING_ROOF);
+    run(session, &[&format!(r#"summon friendsandfoes:penguin 10.5 -60 -4.5 {{HasEgg:1b,Tags:["nester"],{COOLED}}}"#)]);
+    step_ticks_at_once(session, PENGUIN_NESTING_TICKS);
+    run(session, PENGUIN_NESTED);
+    run(session, SWIMMER_POOL);
+    run(session, &[&format!(r#"summon friendsandfoes:penguin 14.5 -63 10.5 {{Air:100s,Tags:["swimmer"],{COOLED}}}"#)]);
+    step_ticks_at_once(session, SWIM_TICKS);
+    run(session, SWUM);
+    run(session, SHADED_DROWNED);
+    run(session, &[&format!(r#"summon friendsandfoes:penguin -8.5 -60 8.5 {{Tags:["avoider"],{COOLED}}}"#)]);
+    step_ticks_at_once(session, AVOID_TICKS);
+    run(session, AVOIDED);
+    run(session, &[
+        &format!(r#"summon friendsandfoes:penguin -2.5 -60 -6.5 {{InLove:600,Tags:["penguin_lover"],{COOLED}}}"#),
+        &format!(r#"summon friendsandfoes:penguin -1.5 -60 -6.5 {{InLove:600,Tags:["penguin_lover"],{COOLED}}}"#),
+    ]);
+    step_ticks_at_once(session, PENGUIN_LOVE_TICKS);
+    run(session, PENGUIN_LOVED);
+    run(session, &[&format!(r#"summon friendsandfoes:penguin 13.5 -62 9.5 {{Tags:["companion"],{COOLED}}}"#)]);
+    run(session, BOATING);
+    step_ticks_at_once(session, BOAT_TICKS);
+    run(session, BOATED);
 }

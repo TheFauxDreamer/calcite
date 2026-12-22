@@ -38,7 +38,7 @@ fn max_air(entity: &Entity) -> i32 {
 }
 
 fn refilled(entity: &Entity) -> i32 {
-    if super::aquatic::breathes_air(entity) {
+    if super::aquatic::breathes_air(entity) || super::friendsandfoes::penguin::is_penguin(entity) {
         return max_air(entity);
     }
     (entity.data.air() + AIR_REFILL).min(max_air(entity))

@@ -23,7 +23,7 @@ pub fn make_brain(mob: &super::MobState, data: &crate::game::entities::data::Syn
             super::villager_brain::make_brain(packed, random, profession, villager.ageable.age < 0)
         }
         MobKind::Armadillo(_) => super::armadillo::make_brain(packed, random),
-        MobKind::Crab(_) => super::friendsandfoes::crab_brain::make_brain(packed, random),
+        MobKind::Fnf(fnf) => fnf.make_brain(packed, random),
         MobKind::Goat(_) => super::goat::make_brain(packed, random),
         MobKind::Equine(equine) if equine.breed.camel() => super::equine::make_camel_brain(packed, random),
         MobKind::Frog(_) => super::frog::make_brain(packed, random),

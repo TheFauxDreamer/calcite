@@ -355,7 +355,7 @@ impl NavigationMob for Walker<'_> {
     }
 
     fn speed(&self) -> f32 {
-        self.living.speed
+        self.living.speed_override.unwrap_or(self.living.speed)
     }
 
     fn is_in_liquid(&self) -> bool {

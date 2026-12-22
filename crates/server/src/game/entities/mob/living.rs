@@ -23,6 +23,8 @@ pub struct Living {
     pub yya: f32,
     pub zza: f32,
     pub speed: f32,
+    /// A mod mob's own `getSpeed`, which Java reads instead of `speed` when the mob moves or checks it is stuck.
+    pub speed_override: Option<f32>,
     pub no_jump_delay: i32,
     pub no_action_time: i32,
     pub hurt_time: i32,
@@ -67,6 +69,7 @@ impl Living {
             yya: 0.0,
             zza: 0.0,
             speed: 0.0,
+            speed_override: None,
             jumping: false,
             no_jump_delay: 0,
             no_action_time: 0,
