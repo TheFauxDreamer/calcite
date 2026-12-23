@@ -149,10 +149,11 @@ impl Game {
     pub(in crate::game) fn award_experience(&mut self, level: usize, at: ([f64; 3], [f64; 3]), amount: i32) {
         let Game { entities, shared, .. } = self;
         let (world, ids) = shared.world_and_ids();
-        let mut awards = OrbAwards { store: &mut entities[level], ids, spawned: Vec::new() };
+        let mut awards = OrbAwards::new(&mut entities[level], ids);
         awards.award_toward(world, level, at, amount);
-        let spawned = awards.spawned;
+        let (spawned, unsynced) = (awards.spawned, awards.unsynced);
         self.track_spawned(level, &spawned);
+        super::entities::sync_orb_values(&mut self.entities[level], &unsynced);
     }
 
     pub(super) fn track_spawned(&mut self, level: usize, spawned: &[i32]) {

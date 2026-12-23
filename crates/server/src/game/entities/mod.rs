@@ -195,7 +195,7 @@ pub use loading::{ENTITY_TYPE_LOGGER, LoadHost, ids_taken, join_loaded_team, loa
 pub use worldgen::{NO_INHABITED_TIME, create_structure_entity, finalize_placed, finalize_structure_entity, placed_circumstances};
 pub use members::{Member, player_kind};
 pub use dragon_parts::DragonPart;
-pub use orb::{OrbAwards, OrbState, awarded, unstick_orb};
+pub use orb::{OrbAwards, OrbState, awarded, sync_orb_values, unstick_orb};
 pub use reach::{Hearer, Hearing, Outlets, Reach, Rival};
 pub use tick::{DeathNotice, Heard, HeldStep};
 pub use effect_hooks::{DeathHooks, Dying};

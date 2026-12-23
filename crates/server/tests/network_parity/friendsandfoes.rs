@@ -1886,6 +1886,7 @@ const SWAP_NIGHT: &[&str] = &[
     "difficulty normal",
 ];
 const SWAP_TICKS: u64 = 200;
+const SWAP_SETTLE: Duration = Duration::from_secs(3);
 const SWAPPED: &[&str] = &[
     "gamerule spawn_mobs false",
     "execute if entity @e[type=minecraft:illusioner]",
@@ -1909,6 +1910,8 @@ fn illusioner_swap(session: &mut Session) {
     for kind in ["minecraft:illusioner", "friendsandfoes:illusioner"] {
         session.transcript.hidden_mover_kinds.push(calcite_data::entity_type_id(kind).expect("the modpack has the kind") as i32);
     }
+    // Natural spawning goes by the chunks around the player that are ready; under load they may still be coming in.
+    session.step("lets the chunks settle", &[play::client_tick_end()], SWAP_SETTLE);
     run(session, SWAP_NIGHT);
     step_ticks_at_once(session, SWAP_TICKS);
     run(session, SWAPPED);

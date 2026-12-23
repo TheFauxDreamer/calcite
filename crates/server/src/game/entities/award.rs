@@ -21,8 +21,9 @@ impl Game {
     pub(in crate::game) fn award_death_orbs(&mut self, level: usize, dying: ConnectionId, orbs: DeathOrbs) {
         let Game { entities, shared, .. } = self;
         let (world, ids) = shared.world_and_ids();
-        let mut awards = OrbAwards { store: &mut entities[level], ids, spawned: Vec::new() };
+        let mut awards = OrbAwards::new(&mut entities[level], ids);
         awards.award_toward(world, level, (orbs.position, [0.0; 3]), orbs.amount);
+        let unsynced = awards.unsynced;
         let mut packets = Vec::new();
         for id in awards.spawned {
             let Some(orb) = self.entities[level].get(id) else {
@@ -34,6 +35,7 @@ impl Game {
             }
             self.start_tracking_entity(level, id, sees.then_some(dying));
         }
+        super::sync_orb_values(&mut self.entities[level], &unsynced);
         let _ = orbs.packets.send(packets);
     }
 }

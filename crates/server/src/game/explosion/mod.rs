@@ -288,10 +288,11 @@ impl Game {
         for &pos in positions.iter() {
             let Game { entities, shared, .. } = self;
             let (world, ids) = shared.world_and_ids();
-            let mut spawns = Spawns { awards: OrbAwards { store: &mut entities[level], ids, spawned: Vec::new() } };
+            let mut spawns = Spawns { awards: OrbAwards::new(&mut entities[level], ids) };
             world.levels[level].explosion_hit(pos, blast, &rules, &mut drops, &mut spawns);
-            let spawned = spawns.awards.spawned;
+            let (spawned, unsynced) = (spawns.awards.spawned, spawns.awards.unsynced);
             self.track_spawned(level, &spawned);
+            crate::game::entities::sync_orb_values(&mut self.entities[level], &unsynced);
             self.remove_blasted_protectors(level, damage);
         }
         self.shared.world.levels[level].pop_blast_drops(drops);

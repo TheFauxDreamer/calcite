@@ -174,29 +174,57 @@ fn sync_value(entity: &mut Entity) {
     entity.data.set(VALUE, EntityValue::Int(value));
 }
 
-pub(super) fn merge_into_existing(store: &mut Entities, center: [f64; 3], value: i32, group: i32) -> bool {
+/// What `tryMergeToExisting` did with a new orb's value.
+enum Joined {
+    No,
+    /// Counted into an orb of the same value.
+    Counted,
+    /// Added to an orb by a mod (Clumps), whose value changed; the orb's id.
+    Valued(i32),
+}
+
+fn merge_into_existing(store: &mut Entities, center: [f64; 3], value: i32, group: i32) -> Joined {
     let area = Aabb::new(center.map(|axis| axis - AWARD_REACH), center.map(|axis| axis + AWARD_REACH));
     let found = store
         .search(&area)
         .into_iter()
         .find(|id| store.get(*id).is_some_and(|other| can_join(other, group, value)));
     let Some(entity) = found.and_then(|id| store.get_mut(id)) else {
-        return false;
+        return Joined::No;
     };
+    let id = entity.id;
     let orb = state_mut(entity);
     if crate::game::mods::orb_join(orb, value) {
-        sync_value(entity);
-        return true;
+        return Joined::Valued(id);
     }
     orb.count += 1;
     orb.age = 0;
-    true
+    Joined::Counted
 }
 
 pub struct OrbAwards<'a> {
     pub store: &'a mut Entities,
     pub ids: &'a Cell<i32>,
     pub spawned: Vec<i32>,
+    /// Orbs of this award whose value a later one changed before anyone was paired with them: Java pairs each orb as
+    /// it is added, so players see its first value, then the change. Synced once they are tracked
+    /// (`sync_orb_values`).
+    pub unsynced: Vec<i32>,
+}
+
+impl<'a> OrbAwards<'a> {
+    pub fn new(store: &'a mut Entities, ids: &'a Cell<i32>) -> OrbAwards<'a> {
+        OrbAwards { store, ids, spawned: Vec::new(), unsynced: Vec::new() }
+    }
+}
+
+/// The values of an award's orbs that changed before they were tracked, now that they are.
+pub fn sync_orb_values(store: &mut Entities, unsynced: &[i32]) {
+    for &id in unsynced {
+        if let Some(entity) = store.get_mut(id) {
+            sync_value(entity);
+        }
+    }
 }
 
 fn orb_values(mut amount: i32) -> impl Iterator<Item = i32> {
@@ -211,8 +239,19 @@ fn orb_values(mut amount: i32) -> impl Iterator<Item = i32> {
 
 impl OrbAwards<'_> {
     fn new_orb(&mut self, group: i32, position: [f64; 3], toward: [f64; 3], value: i32) -> Option<Entity> {
-        if merge_into_existing(self.store, position, value, group) {
-            return None;
+        match merge_into_existing(self.store, position, value, group) {
+            Joined::No => {}
+            Joined::Counted => return None,
+            Joined::Valued(id) => {
+                if self.spawned.contains(&id) {
+                    if !self.unsynced.contains(&id) {
+                        self.unsynced.push(id);
+                    }
+                } else if let Some(entity) = self.store.get_mut(id) {
+                    sync_value(entity);
+                }
+                return None;
+            }
         }
         let kind = entity_type_id(EXPERIENCE_ORB).expect("vanilla has experience orbs");
         Some(awarded(next_id(self.ids), kind, position, toward, value))

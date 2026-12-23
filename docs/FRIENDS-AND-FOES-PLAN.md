@@ -504,3 +504,15 @@ F&F's static random now has a Calcite twin (`friendsandfoes/random.rs`), which a
 freezes, as the harness's agent does to F&F's. The glare, rascal, barnacle and penguin draw their pitches from it.
 Raids and patrols with F&F's illagers have no parity scene: a raid's fifth wave is too slow to reach, and a patrol too
 rare.
+
+
+### Milestone 6: together (done 2026-12-23)
+
+`.modpacks/serverside` holds every server-side mod of the server: Fabric API 0.169.4, Copper Rails 1.1.0, Clumps
+26.4.1.1, Chunky 1.5.123, Xaero's Minimap 26.6.4 and World Map 1.47.5, Shulker Box Tooltip 5.4.4, and Friends & Foes
+5.0.9 with Beekeeper Hut 3.0.5 and Flowery Mooblooms 3.0.4. All 28 Fabric groups run against it together.
+
+Found on the way: with Clumps, F&F's mob kills showed that Calcite merged an award's orbs before pairing them. Java
+pairs each orb as it adds it, so a player sees the first orb's value, then the change when the next one joins it;
+Calcite now syncs such a value after tracking (`OrbAwards::unsynced`). Vanilla's joins only count, so they never
+showed it.
