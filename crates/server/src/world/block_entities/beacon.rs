@@ -24,8 +24,13 @@ pub struct Beacon {
     pub last_check_y: Option<i32>,
 }
 
+/// The tier an effect is a beacon's power at, from 0, with the powers mods add (F&F's reach, at the first).
+pub fn effect_tier(effect: usize) -> Option<usize> {
+    BEACON_EFFECTS.iter().position(|tier| tier.contains(&effect)).or_else(|| crate::modded::friendsandfoes::effects::beacon_tier(effect))
+}
+
 pub fn valid_effect(effect: usize) -> bool {
-    BEACON_EFFECTS.iter().any(|tier| tier.contains(&effect))
+    effect_tier(effect).is_some()
 }
 
 fn load_effect(tag: &Compound, key: &str) -> Option<usize> {

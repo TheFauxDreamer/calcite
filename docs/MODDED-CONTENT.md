@@ -525,3 +525,31 @@ What porting F&F's mobs taught (milestone 3):
   `walkAnimation.isMoving()` is always false: the wildfire's ground-particle draw happens every tick.
 - **Sound names.** A mod's sound event names don't always follow its constant names (`ENTITY_WILDFIRE_SHIELD_DEBRIS_IMPACT`
   is `entity.shield_debris.impact`); Calcite panics on an unknown name, so check `FriendsAndFoesSoundEvents`.
+
+## Found while porting the totems (2026-12-23)
+
+- **Spawning inside a player's hurt.** Java runs F&F's totem at the head of `hurtServer`, so its mannequins pair with
+  the player before the hurt's own packets. A game-side signal after the player's turn comes too late; the player's turn
+  has to build the entities, pair them to the player itself and hand them over with `Signal::Spawned`, as dropped items
+  do. What the totem needs from the world (the mobs after the player, the hard boxes to land among) is gathered with the
+  hurt's teleport facts, while a totem of illusion is in hand.
+- **`Player.getVoicePitch()` is 1.** Players override the living entity's random voice pitch, so a mod's
+  `player.playSound(..., player.getVoicePitch())` draws nothing from the player's random.
+- **`ServerPlayer.teleportTo` keeps all motion.** Its relatives are `DELTA` and `ROTATION`, and `DELTA` includes
+  `ROTATE_DELTA`. Calcite's chorus fruit teleport sends delta x, y and z only; its packet's flags differ from vanilla's
+  by that bit.
+- **Game time isn't shared.** The two servers' game times differ, so anything timed by `gameTime % n` (a beacon's
+  effects, every 80 ticks) lands on different ticks; ask for an effect's id and amplifier, not its time left.
+
+## Found while porting the zombie horse trap (2026-12-23)
+
+- **A goal that seats a rider inside the mount's `aiStep`.** Java's trap goals (vanilla's skeleton one and F&F's
+  zombie one) seat the first rider during the horse's own `aiStep`, so the rest of it sees a ridden horse and skips the
+  grazing roll (`!isVehicle() && random.nextInt(300) == 0`). Calcite seats riders after the tick; the trap now marks
+  the horse `seating` for the rest of that tick. This fixes vanilla's skeleton trap too.
+- **Thunder takes time.** `/weather thunder` raises the thunder level by 0.01 a tick, and `isThundering` needs more
+  than 0.9: a scene needs about 100 ticks before anything that runs only in thunderstorms does.
+- **Enchanted mob gear in packets.** A mob's gear enchanted twice goes out in Java's hash order of the enchantments,
+  which no two runs share; mask the equipment packets (`mask_equipment`) and ask for item ids instead.
+- **Dying mobs still move.** Killed mobs slide and step for their 20 ticks of dying; step sounds can then fall either
+  side of a tick boundary. Stop them first (`NoAI`, `Motion` zero, or `Silent`).

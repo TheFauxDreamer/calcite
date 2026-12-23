@@ -43,6 +43,7 @@ impl Game {
             texts: if rolls { self.own_texts(super::commands::Target::Player(id)) } else { Vec::new() },
             hard_colliders: self.teleport_colliders(id),
             leaving: self.teleport_leaving(id),
+            fnf_pursuers: self.fnf_pursuers(id),
         }
     }
 

@@ -248,15 +248,20 @@ fn create_illusions(entity: &mut Entity, ground: &Ground, effects: &mut Vec<Effe
 
 /// `tryToTeleport`: from eight blocks below the point, up to sixteen heights upward, the first where
 /// `randomTeleport` finds ground.
-pub fn try_to_teleport(entity: &mut Entity, [x, y, z]: [i32; 3], ground: &Ground, effects: &mut Vec<Effect>) -> bool {
-    let level = &ground.world.levels[ground.level];
+pub fn try_to_teleport(entity: &mut Entity, point: [i32; 3], ground: &Ground, effects: &mut Vec<Effect>) -> bool {
+    try_to_teleport_among(entity, point, (ground.world, ground.level, Hard::of(ground.store)), effects)
+}
+
+/// `tryToTeleport`, against the given hard boxes, as a player's turn knows them.
+pub fn try_to_teleport_among(entity: &mut Entity, [x, y, z]: [i32; 3], (world, level_index, hard): (&World, usize, Hard), effects: &mut Vec<Effect>) -> bool {
+    let level = &world.levels[level_index];
     let mut y = y - TELEPORT_DROP;
     let bottom = f64::from(y.max(level.min_y()));
     let top = (bottom + 16.0).min(f64::from(level.dimension_type.logical_height - 1));
     if bottom > top {
         return false;
     }
-    let destination = Destination { world: ground.world, level: ground.level, size: entity.size(), hard: Hard::of(ground.store) };
+    let destination = Destination { world, level: level_index, size: entity.size(), hard };
     for _ in 0..TELEPORT_TRIES {
         y = f64::from(y + 1).clamp(bottom, top) as i32;
         if let Some(landing) = find_landing(&destination, [f64::from(x), f64::from(y), f64::from(z)], |_| false) {

@@ -212,6 +212,7 @@ impl MobState {
             MobKind::Equine(equine) => {
                 equine.load(tag, data);
                 super::equine::load_trap(self, tag);
+                super::friendsandfoes::zombie_horse::load(self, tag);
             }
             MobKind::Zombie(zombie) => {
                 zombie.load(tag, data, &mut self.living);

@@ -70,11 +70,15 @@ impl TickPlans {
 }
 
 impl Level {
-    pub fn tick_random_chunks(&mut self, rules: &ChunkTickRules) {
+    /// `tickChunk` for each block-ticking chunk; a mod's work after each (F&F's zombie horse trap), if given.
+    pub fn tick_random_chunks(&mut self, rules: &ChunkTickRules, mut after_chunk: Option<&mut dyn FnMut(&mut Level, (i32, i32))>) {
         let mut ticked = std::mem::take(&mut self.tick_plans);
         ticked.follow(&self.chunk_map);
         for plan in &mut ticked.plans {
             self.tick_planned_chunk(plan, rules);
+            if let Some(after) = after_chunk.as_deref_mut() {
+                after(self, plan.pos);
+            }
         }
         self.tick_plans = ticked;
     }

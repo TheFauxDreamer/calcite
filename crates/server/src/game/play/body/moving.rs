@@ -304,6 +304,7 @@ impl Body {
         } else {
             1.0
         };
+        let block_friction = glide_friction(block_friction, self.on_ground, physique.afflicted.glide);
         let relative_speed = if !self.on_ground {
             FLYING_SPEED
         } else if f64::from(block_friction) > SLIPPERY {
@@ -363,6 +364,19 @@ impl Physique {
         modified_friction(self.air_drag, self.air_drag_modifier)
     }
 }
+
+/// Friends & Foes' `LivingEntityMixin`: gliding on the ground, it slides as on ice, a little more for each level, up to
+/// 0.99.
+fn glide_friction(friction: f32, on_ground: bool, glide: Option<i32>) -> f32 {
+    match glide {
+        Some(amplifier) if on_ground => (ICE_FRICTION + GLIDE_FRICTION_PER_LEVEL * amplifier as f32).min(MAX_GLIDE_FRICTION),
+        _ => friction,
+    }
+}
+
+const ICE_FRICTION: f32 = 0.98;
+const GLIDE_FRICTION_PER_LEVEL: f32 = 0.01;
+const MAX_GLIDE_FRICTION: f32 = 0.99;
 
 fn modified_friction(friction: f32, modifier: f32) -> f32 {
     java_clamp(1.0 - (1.0 - friction) * modifier, 0.0, 1.0)

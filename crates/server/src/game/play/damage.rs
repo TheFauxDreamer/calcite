@@ -156,6 +156,7 @@ impl PlayListener {
         {
             return false;
         }
+        self.try_fnf_totems(source, arena);
         if self.abilities.invulnerable() && !source.is(BYPASSES_INVULNERABILITY) || self.dead_or_dying() {
             return false;
         }

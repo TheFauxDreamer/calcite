@@ -143,6 +143,18 @@ impl PlayerAdvancements {
         self.award_all(matched, rewards);
     }
 
+    /// Friends & Foes' `ACTIVATE_ZOMBIE_HORSE_TRAP`, a `LightningStrikeTrigger` fired with the trap's bolt and no
+    /// bystanders.
+    pub fn zombie_horse_trap(&mut self, bolt: &EntityFacts, (origin, level): ([f64; 3], &Level), rewards: &mut Rewards) {
+        let matched = self.registered_matching(&self.set.listeners.zombie_horse_trap, rewards, |trigger| {
+            let Trigger::ZombieHorseTrap { lightning, bystander } = trigger else {
+                return false;
+            };
+            entity_conditions_hold(lightning, (bolt, origin, level)) && bystander.is_empty()
+        });
+        self.award_all(matched, rewards);
+    }
+
     /// Friends & Foes' `TAME_GLARE`, which a glare fires instead of vanilla's `tame_animal`.
     pub fn tame_glare(&mut self, tamed: &Interaction, rewards: &mut Rewards) {
         let place = (&tamed.entity, tamed.origin, tamed.level);

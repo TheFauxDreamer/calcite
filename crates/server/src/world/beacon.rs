@@ -43,10 +43,7 @@ fn required_levels(effect: Option<usize>) -> i32 {
     let Some(effect) = effect else {
         return 0;
     };
-    super::block_entities::BEACON_EFFECTS
-        .iter()
-        .position(|tier| tier.contains(&effect))
-        .map_or(i32::MAX, |tier| tier as i32 + 1)
+    super::block_entities::beacon_effect_tier(effect).map_or(i32::MAX, |tier| tier as i32 + 1)
 }
 
 pub fn validate_effects(primary: Option<usize>, secondary: Option<usize>, levels: i32) -> bool {

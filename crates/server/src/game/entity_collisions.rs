@@ -51,7 +51,7 @@ impl Game {
     }
 
     pub(super) fn teleport_facts(&self, connection: ConnectionId) -> TeleportFacts {
-        TeleportFacts { hard_colliders: self.teleport_colliders(connection), leaving: self.teleport_leaving(connection) }
+        TeleportFacts { hard_colliders: self.teleport_colliders(connection), leaving: self.teleport_leaving(connection), fnf_pursuers: self.fnf_pursuers(connection) }
     }
 
     pub(super) fn teleport_colliders(&self, connection: ConnectionId) -> Vec<Aabb> {

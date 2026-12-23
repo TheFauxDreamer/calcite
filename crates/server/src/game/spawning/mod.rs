@@ -16,6 +16,7 @@ mod reinforcements;
 mod rules;
 mod siege;
 mod equipment_tables;
+mod fnf_zombie_trap;
 mod spawner_carts;
 mod spawners;
 mod trial_mobs;

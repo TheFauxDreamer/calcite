@@ -424,7 +424,7 @@ The shockwave hits only players and mobs: Java's `doHurtTarget` would also hurt 
 
 Every one of F&F's 12 entity types now exists in Calcite, so a world with them loads them all.
 
-### Milestone 5: Mixins (next)
+### Milestone 5: Mixins (under way)
 
 Already ported with their mobs: bees pollinating mooblooms (`BeeEntityMixin`, the bee goals), the tuff golem's pumpkin
 (`CarvedPumpkinBlockMixin`), tempt goals (`TemptGoalMixin`), the barnacle's boats (`AbstractBoatMixin`), raids and
@@ -440,15 +440,32 @@ To port, in this order:
    aren't burrowed, within 10 blocks; the goal goes in after the chicken's panic and the rabbit's fear of wolves, and
    finds maulers by type, as a mod's classes aren't in the extracted lineages) and `SnowballEntityMixin` (a snowball
    hits a wildfire for 3). Checked in the maulers and wildfires groups.
-2. `PlayerEntityMixin`: the wildfire crown's fire resistance, and the totems of freezing and illusion (F&F's `totems`
-   tag, held in a hand, at half health or less, hurt by an entity but not by fire or a fall); `LivingEntityMixin`'s
-   glide effect friction on the ground. F&F's status effects and potions with them.
-3. `ServerWorldMixin` and the `ZombieHorse*Mixin`s: the zombie horse trap in thunderstorms, its trigger goal, and its
-   18000-tick lifetime.
+2. Done 2026-12-23: `PlayerEntityMixin`: the wildfire crown's fire resistance, and the totems of freezing and illusion
+   (F&F's `totems` tag, held in a hand, at half health or less, hurt by an entity but not by fire or a fall);
+   `LivingEntityMixin`'s glide effect friction on the ground, for players and mobs. F&F's status effects and potions
+   with them: reach's modifier comes from `reachingStatusEffectModifier`, and beacons take reach as a first-tier power
+   (`registerBeaconEffects`). The potions brew from F&F's recipe data with no code. Checked in the totems group: both
+   totems, the illusions (a mannequin each, set on by the zombie after the player, gone at a blow), a gliding zombie,
+   and reach from an effect and from a beacon. Not checked there: the crown, as the harness's player never runs its own
+   tick; `penguins_glide` on a boat, which only the controlling client's `controlBoat` feels; and the totems in other
+   mods' equipment slots (`getTotemFromCustomEquipmentSlots`), as Paul's server has no such mod.
+3. Done 2026-12-23: `ServerWorldMixin` and the `ZombieHorse*Mixin`s: the zombie horse trap. After every block-ticking
+   chunk's `tickChunk`, in a thunderstorm, F&F rolls the level's random once more (one in 100000) for lightning, which
+   with mobs on may leave a trapped zombie horse (no lightning rod check, unlike vanilla's skeleton trap). Every zombie
+   horse saves `ZombieTrap` and `ZombieTrapTime`; a trap goes after 18000 ticks, persistent or not. The first player
+   within ten blocks who is neither in creative nor a spectator springs it: lightning for show, the horse tame with a
+   zombie on it, three more zombie horsemen pushed apart, each zombie kept with an iron sword and a chainmail helmet if
+   it had none, both enchanted afresh, and F&F's `activate_zombie_horse_trap` for the player. The trigger goal stays
+   in the horse's selector, idle, once sprung. Where Java would fail on a null zombie (peaceful), Calcite only
+   flashes. Checked in the `friendsandfoes-zombie-horses` group, whose thunderstorm grows wheat by the level's random
+   after F&F's rolls (it fails with the roll off).
 4. The beekeeper villager: `PointOfInterestTypesMixin` (beehives hold one worker), `VillagerTaskListProviderMixin` (its
    `BeekeeperWorkTask`), the profession, its trades and its house.
 5. `RecipeManagerMixin`: recipes the config turns off (beehives, copper buttons).
-6. The mannequin mixins.
+6. Done 2026-12-23, with item 2: the mannequin mixins (`MannequinMixin` and the empty `Mannequin*Mixin` bases). A
+   mannequin saves `FriendsAndFoesIsIllusion` and `FriendsAndFoesTicksUntilDespawn` where F&F is; an illusion counts
+   down and goes (mirror sound, a puff of cloud) when its time is up or its player is gone or dead, and at any blow.
+   Its player is not saved, so a reloaded illusion only runs out. Checked in the totems group.
 7. `SpawnHelperMixin`, `StructureTemplateEntitySpawnMixin` and `PatrolSpawnerMixin`'s spawn event: F&F swaps a vanilla
    illusioner that spawns naturally, at chunk generation or from a
 structure template for its own (`IllusionerOnEntitySpawn`). Vanilla's data and F&F's never spawn vanilla illusioners

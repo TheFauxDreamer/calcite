@@ -46,22 +46,23 @@ impl Game {
         }
     }
 
-    fn trap_circumstances(&self, level: usize, position: [f64; 3]) -> Circumstances<'static> {
+    pub(super) fn trap_circumstances(&self, level: usize, position: [f64; 3]) -> Circumstances<'static> {
         let world = &self.shared.world;
         let block = position.map(|value| value.floor() as i32);
         let hazard = mob::Hazard { difficulty: world.difficulty, effective: world.effective_difficulty(level, block) };
         Circumstances { biome: world.levels[level].biome_id(block), reason: SpawnReason::Triggered, hazard, spot: mob::Spot::default() }
     }
 
-    fn flash_trap(&mut self, level: usize, position: [f64; 3]) {
-        let Some(mut bolt) = entity_type_id(LIGHTNING_BOLT).and_then(|kind| create_entity(kind, self.shared.next_entity_id())) else {
-            return;
-        };
+    /// The trap's lightning, for show. Gives the bolt's id.
+    pub(super) fn flash_trap(&mut self, level: usize, position: [f64; 3]) -> Option<i32> {
+        let mut bolt = entity_type_id(LIGHTNING_BOLT).and_then(|kind| create_entity(kind, self.shared.next_entity_id()))?;
         bolt.snap_to(position);
         if let Behavior::Lightning(state) = &mut bolt.behavior {
             state.visual_only = true;
         }
+        let id = bolt.id;
         self.spawn_entity(level, bolt);
+        Some(id)
     }
 
     fn trap_horse(&mut self, level: usize, spawn: &Circumstances, position: [f64; 3]) -> Option<Entity> {

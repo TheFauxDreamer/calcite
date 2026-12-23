@@ -619,7 +619,7 @@ fn act_step(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[P
     if super::wandering_trader::trader_of_mut(entity).is_some_and(|trader| trader.tick_despawn()) {
         effects.push(Effect::Discard);
     }
-    if super::equine::trap_expired(entity) {
+    if super::equine::trap_expired(entity) || super::friendsandfoes::zombie_horse::expired(entity) {
         effects.push(Effect::Discard);
     }
     if super::equine::trader_llama_despawn_due(entity, store) {
@@ -664,6 +664,7 @@ fn act_step(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[P
     super::friendsandfoes::illusioner::ai_step(entity, &ground, effects);
     super::friendsandfoes::mauler::tick_end(entity);
     super::friendsandfoes::wildfire::tick_end(entity);
+    super::friendsandfoes::player_illusion::ai_step(entity, players, effects);
     bred
 }
 

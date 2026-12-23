@@ -65,6 +65,8 @@ pub const ICEOLOGERS_GROUP: &str = "friendsandfoes-iceologers";
 pub const ILLUSIONERS_GROUP: &str = "friendsandfoes-illusioners";
 pub const MAULERS_GROUP: &str = "friendsandfoes-maulers";
 pub const WILDFIRES_GROUP: &str = "friendsandfoes-wildfires";
+pub const TOTEMS_GROUP: &str = "friendsandfoes-totems";
+pub const ZOMBIE_HORSES_GROUP: &str = "friendsandfoes-zombie-horses";
 
 const FIELD: &[&str] = &[
     "gamerule random_tick_speed 0",
@@ -1502,5 +1504,198 @@ fn wildfires(session: &mut Session) {
     step_ticks_at_once(session, BLAZES_GONE_TICKS);
     run(session, WILDFIRES_GONE);
     step_ticks_at_once(session, BLAZES_GONE_TICKS);
+    run(session, &["kill @e[type=minecraft:item]", "kill @e[type=minecraft:experience_orb]"]);
+}
+
+/// A survival player at nine health with a totem of freezing in hand; health doesn't come back on the wall clock.
+const TOTEM_FIELD: &[&str] = &[
+    "gamerule random_tick_speed 0",
+    "gamerule natural_health_regeneration false",
+    "difficulty normal",
+    "tp @s 0.5 -60 0.5 0 0",
+    "gamemode survival",
+    "clear @s",
+    "effect clear @s",
+    "item replace entity @s hotbar.0 with friendsandfoes:totem_of_freezing",
+    "tick freeze",
+    r#"summon minecraft:husk 4.5 -60 0.5 {NoAI:1b,PersistenceRequired:1b,Tags:["near"]}"#,
+    r#"summon minecraft:husk 20.5 -60 0.5 {NoAI:1b,PersistenceRequired:1b,Tags:["far"]}"#,
+    "damage @s 11 minecraft:generic",
+];
+/// Hurt by the husk, the totem freezes those near and speeds the player up.
+const FROZEN_BY_TOTEM: &[&str] = &[
+    "damage @s 1 minecraft:mob_attack by @e[tag=near,limit=1]",
+    "data get entity @e[tag=near,limit=1] TicksFrozen",
+    "data get entity @e[tag=near,limit=1] active_effects",
+    "data get entity @e[tag=far,limit=1] TicksFrozen",
+    "data get entity @s SelectedItem",
+    "effect clear @s",
+    "kill @e[type=minecraft:husk]",
+];
+
+/// At night, with a totem of illusion in hand and a zombie after them, the player is hurt by it: nine copies of them
+/// appear in a ring, the zombie is blinded and set on the copies, and the player hides at one of them, invisible.
+const ILLUSION_TOTEM: &[&str] = &[
+    "time set midnight",
+    "item replace entity @s hotbar.0 with friendsandfoes:totem_of_illusion",
+    r#"summon minecraft:zombie 10.5 -60 0.5 {PersistenceRequired:1b,Tags:["chaser"]}"#,
+];
+const CHASE_TICKS: u64 = 10;
+const ILLUSIONED: &[&str] = &[
+    "damage @s 1 minecraft:mob_attack by @e[tag=chaser,limit=1]",
+    "execute if entity @e[type=minecraft:mannequin]",
+    "data get entity @s Pos",
+    "data get entity @e[tag=chaser,limit=1] active_effects",
+    "data get entity @e[type=minecraft:mannequin,limit=1,sort=nearest] FriendsAndFoesTicksUntilDespawn",
+    "effect clear @s",
+];
+const ILLUSION_TICKS: u64 = 5;
+const ILLUSION_STRUCK: &[&str] = &[
+    "damage @e[type=minecraft:mannequin,limit=1,sort=furthest] 1 minecraft:generic",
+    "execute if entity @e[type=minecraft:mannequin]",
+    "data merge entity @e[tag=chaser,limit=1] {NoAI:1b}",
+    "kill @e[type=minecraft:mannequin]",
+    "execute if entity @e[type=minecraft:mannequin]",
+    "kill @e[tag=chaser]",
+];
+
+/// Two zombies that cannot walk, pushed along the stone, far from the player: the one gliding slides as on ice.
+const GLIDING: &[&str] = &[
+    r#"summon minecraft:zombie 40.5 -60 0.5 {PersistenceRequired:1b,OnGround:1b,Motion:[0.4d,0.0d,0.0d],Tags:["glider"],attributes:[{id:"minecraft:movement_speed",base:0.0d}],active_effects:[{id:"friendsandfoes:glide",amplifier:1b,duration:400}]}"#,
+    r#"summon minecraft:zombie 40.5 -60 4.5 {PersistenceRequired:1b,OnGround:1b,Motion:[0.4d,0.0d,0.0d],Tags:["walker"],attributes:[{id:"minecraft:movement_speed",base:0.0d}]}"#,
+];
+const GLIDE_TICKS: u64 = 4;
+const GLIDED: &[&str] = &[
+    "data get entity @e[tag=glider,limit=1] Pos",
+    "data get entity @e[tag=walker,limit=1] Pos",
+    "data get entity @e[tag=glider,limit=1] Motion",
+    "kill @e[type=minecraft:zombie]",
+];
+
+/// Reach widens the player's block interaction range by the config's amount for each level, and a one-tier beacon
+/// takes it as its power.
+const REACHING: &[&str] = &[
+    "effect give @s friendsandfoes:reach 30 1",
+    r#"data get entity @s attributes[{id:"minecraft:block_interaction_range"}]"#,
+    "effect clear @s",
+    r#"data get entity @s attributes[{id:"minecraft:block_interaction_range"}]"#,
+    "tp @s 31.5 -60 34.5 0 0",
+    "fill 30 -61 30 32 -61 32 minecraft:iron_block",
+    "setblock 31 -60 31 minecraft:beacon",
+    r#"data merge block 31 -60 31 {primary_effect:"friendsandfoes:reach"}"#,
+    "data get block 31 -60 31 primary_effect",
+];
+const BEACON_TICKS: u64 = 100;
+/// A beacon's effect runs out with the game time, which the two servers don't share.
+const REACHED: &[&str] = &[
+    "data get entity @s active_effects[0].id",
+    "data get entity @s active_effects[0].amplifier",
+    "data get entity @s active_effects[0].ambient",
+    r#"data get entity @s attributes[{id:"minecraft:block_interaction_range"}]"#,
+    "effect clear @s",
+    "setblock 31 -60 31 minecraft:air",
+];
+
+pub fn compare_totems(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_scenarios((fabric, None), (ours, None), TOTEMS_GROUP, &[(OPERATOR, totems)])
+}
+
+fn totems(session: &mut Session) {
+    session.transcript.confirm_teleports = true;
+    session.transcript.scattered_drops = true;
+    session.transcript.attributes_last = true;
+    session.transcript.hidden_mover_kinds.push(calcite_data::entity_type_id("minecraft:zombie").expect("vanilla has zombies") as i32);
+    run(session, TOTEM_FIELD);
+    run(session, FROZEN_BY_TOTEM);
+    step_ticks_at_once(session, 25);
+    run(session, ILLUSION_TOTEM);
+    step_ticks_at_once(session, CHASE_TICKS);
+    run(session, ILLUSIONED);
+    step_ticks_at_once(session, ILLUSION_TICKS);
+    run(session, ILLUSION_STRUCK);
+    step_ticks_at_once(session, 25);
+    run(session, GLIDING);
+    step_ticks_at_once(session, GLIDE_TICKS);
+    run(session, GLIDED);
+    step_ticks_at_once(session, 25);
+    run(session, REACHING);
+    step_ticks_at_once(session, BEACON_TICKS);
+    run(session, REACHED);
+    run(session, &["kill @e[type=minecraft:item]", "kill @e[type=minecraft:experience_orb]"]);
+}
+
+/// A zombie horse trap beside the player, an old one far off that runs out, and an untrapped zombie horse.
+const ZOMBIE_TRAP_FIELD: &[&str] = &[
+    "gamerule random_tick_speed 0",
+    "difficulty normal",
+    "time set noon",
+    "tp @s 0.5 -60 0.5 0 0",
+    "gamemode survival",
+    "tick freeze",
+    r#"summon minecraft:zombie_horse 40.5 -60 0.5 {ZombieTrap:1b,ZombieTrapTime:17998,PersistenceRequired:1b,Tags:["old_trap"]}"#,
+    r#"summon minecraft:zombie_horse 40.5 -60 8.5 {Tags:["plain"]}"#,
+    "data get entity @e[tag=plain,limit=1] ZombieTrap",
+    "data get entity @e[tag=plain,limit=1] ZombieTrapTime",
+    r#"summon minecraft:zombie_horse 6.5 -60 0.5 {ZombieTrap:1b,Tags:["trap"]}"#,
+    "data get entity @e[tag=trap,limit=1] ZombieTrap",
+];
+const SPRING_TICKS: u64 = 4;
+/// Sprung: lightning, the trap's horse tame with a zombie on it, three more horsemen, and the player's advancement;
+/// the old trap is gone, persistent as it was.
+const ZOMBIE_TRAP_SPRUNG: &[&str] = &[
+    "data get entity @e[tag=trap,limit=1] ZombieTrap",
+    "data get entity @e[tag=trap,limit=1] Tame",
+    "execute if entity @e[type=minecraft:zombie_horse]",
+    "execute if entity @e[type=minecraft:zombie]",
+    "execute if entity @e[type=minecraft:zombie_horse,nbt={Tame:1b,PersistenceRequired:1b}]",
+    "execute if entity @e[type=minecraft:zombie,nbt={PersistenceRequired:1b,IsBaby:0b}]",
+    "data get entity @e[type=minecraft:zombie,limit=1,sort=nearest] equipment.mainhand.id",
+    "data get entity @e[type=minecraft:zombie,limit=1,sort=nearest] equipment.head.id",
+    "execute if entity @e[tag=old_trap]",
+    "advancement revoke @s only friendsandfoes:adventure/activate_zombie_horse_trap",
+    // Dying zombies still slide and step; their step sounds can fall a tick apart.
+    "execute as @e[type=minecraft:zombie] run data merge entity @s {NoAI:1b,Silent:1b}",
+    "item replace entity @e[type=minecraft:zombie] weapon.mainhand with minecraft:air",
+    "item replace entity @e[type=minecraft:zombie] armor.head with minecraft:air",
+    "kill @e[type=minecraft:zombie]",
+    // The horses are still pushed apart; dying, they would step on.
+    "execute as @e[type=minecraft:zombie_horse] run data merge entity @s {NoAI:1b,Motion:[0.0d,0.0d,0.0d]}",
+    "kill @e[type=minecraft:zombie_horse]",
+];
+/// In a thunderstorm, F&F rolls for its trap after each chunk's tick: the wheat grows by the level's random after it.
+const THUNDERSTORM: &[&str] = &[
+    "kill @e[type=minecraft:item]",
+    "kill @e[type=minecraft:experience_orb]",
+    "fill -6 -61 -6 -2 -61 -2 minecraft:farmland",
+    "fill -6 -60 -6 -2 -60 -2 minecraft:wheat",
+    "gamerule random_tick_speed 100",
+    "weather thunder",
+];
+/// Thunder builds by 0.01 a tick and is a thunderstorm past 0.9.
+const STORM_TICKS: u64 = 150;
+const STORM_OVER: &[&str] = &["weather clear", "gamerule random_tick_speed 0", "fill -6 -60 -6 -2 -60 -2 minecraft:air"];
+
+pub fn compare_zombie_horses(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_scenarios((fabric, None), (ours, None), ZOMBIE_HORSES_GROUP, &[(OPERATOR, zombie_horses)])
+}
+
+fn zombie_horses(session: &mut Session) {
+    session.transcript.confirm_teleports = true;
+    session.transcript.scattered_drops = true;
+    for kind in ["minecraft:zombie", "minecraft:zombie_horse"] {
+        session.transcript.hidden_mover_kinds.push(calcite_data::entity_type_id(kind).expect("vanilla has the kind") as i32);
+    }
+    run(session, ZOMBIE_TRAP_FIELD);
+    // A trap zombie's gear is enchanted by its random, often twice, and a stack's enchantments go out in Java's hash
+    // order; the gear is checked by item id instead.
+    session.transcript.mask_equipment = true;
+    step_ticks_at_once(session, SPRING_TICKS);
+    run(session, ZOMBIE_TRAP_SPRUNG);
+    step_ticks_at_once(session, 25);
+    session.transcript.mask_equipment = false;
+    run(session, THUNDERSTORM);
+    step_ticks_at_once(session, STORM_TICKS);
+    run(session, STORM_OVER);
+    step_ticks_at_once(session, 5);
     run(session, &["kill @e[type=minecraft:item]", "kill @e[type=minecraft:experience_orb]"]);
 }

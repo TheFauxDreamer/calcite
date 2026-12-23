@@ -52,11 +52,13 @@ pub struct Mannequin {
     profile: Value,
     description: Component,
     hide_description: bool,
+    /// Friends & Foes' `MannequinMixin`: a player's illusion from a totem of illusion.
+    pub fnf: super::friendsandfoes::player_illusion::PlayerIllusion,
 }
 
 impl Mannequin {
     pub fn new() -> Mannequin {
-        Mannequin { profile: empty_profile(), description: default_description(), hide_description: false }
+        Mannequin { profile: empty_profile(), description: default_description(), hide_description: false, fnf: Default::default() }
     }
 
     pub fn profile(&self) -> &Value {
@@ -75,7 +77,7 @@ impl Mannequin {
         data.set(AVATAR_DATA_PLAYER_MODE_CUSTOMISATION, EntityValue::Byte(ALL_LAYERS));
     }
 
-    fn set_profile(&mut self, data: &mut SynchedData, profile: Value) {
+    pub fn set_profile(&mut self, data: &mut SynchedData, profile: Value) {
         data.set(MANNEQUIN_DATA_PROFILE, profile_value(&profile));
         self.profile = profile;
     }
@@ -98,6 +100,7 @@ impl Mannequin {
         } else if self.description != default_description() {
             put("description", component::encode(&self.description));
         }
+        self.fnf.save(put);
     }
 
     pub fn load(&mut self, tag: &Compound, data: &mut SynchedData) {
@@ -115,6 +118,7 @@ impl Mannequin {
             .and_then(|saved| component::decode(&Decoding::new(), saved).into_result().ok())
             .unwrap_or_else(default_description);
         self.update_description(data);
+        self.fnf.load(tag);
     }
 }
 

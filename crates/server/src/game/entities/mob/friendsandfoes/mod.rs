@@ -23,6 +23,7 @@ pub mod moobloom;
 mod movement;
 pub mod penguin;
 pub mod penguin_brain;
+pub mod player_illusion;
 pub mod random;
 pub mod rascal;
 pub mod rascal_brain;
@@ -30,6 +31,7 @@ pub mod tuff_golem;
 pub mod tuff_golem_brain;
 pub mod wildfire;
 pub mod wildfire_brain;
+pub mod zombie_horse;
 
 /// Whether the entity is one of the mod's mobs behind `MobKind::Fnf`.
 pub fn is_fnf(entity: &Entity) -> bool {
@@ -153,6 +155,9 @@ pub fn hurt(entity: &mut Entity, source: &crate::game::play::DamageSource, amoun
     if let Some(hurt) = wildfire::hurt(entity, source, amount, place, effects) {
         return Some(hurt);
     }
+    if let Some(hurt) = player_illusion::hurt(entity, effects) {
+        return Some(hurt);
+    }
     mauler::hurt(entity);
     let ground = illusioner::Ground { world: place.world, level: place.level, store: place.store };
     tuff_golem::hurt(entity, source, effects).or_else(|| rascal::hurt(entity, source, effects)).or_else(|| illusioner::hurt(entity, source, &ground, effects))
@@ -210,6 +215,8 @@ pub enum FnfEffect {
     SummonBlaze { at: [i32; 3], target: i32 },
     /// A summoned blaze died: its wildfire, by uuid.
     BlazeDied { wildfire: u128 },
+    /// A zombie horse trap sprung by a player.
+    SpringZombieTrap(zombie_horse::ZombieTrapSpring),
 }
 
 /// Friends & Foes' own advancement criteria, which its mobs fire for a player.

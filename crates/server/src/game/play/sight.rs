@@ -126,6 +126,9 @@ pub enum Signal {
     ForgiveDead([i32; 3]),
     ThrownPickup(Box<(calcite_items::ItemStack, u128)>),
     RaidOmen { origin: [i32; 3], amplifier: i32, packets: tokio::sync::oneshot::Sender<Vec<Vec<u8>>> },
+    /// Friends & Foes' totem of freezing or illusion, used.
+    FnfTotem(Box<super::FnfTotem>),
+    FnfPursued(Vec<super::FnfPursued>),
 }
 
 pub enum Hearers {

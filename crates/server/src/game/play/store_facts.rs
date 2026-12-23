@@ -19,6 +19,8 @@ pub struct StoreFacts {
     pub texts: Vec<ResolvedText>,
     pub hard_colliders: Vec<Aabb>,
     pub leaving: Option<Box<Leaving>>,
+    /// Friends & Foes: the mobs after the player, should a totem of illusion save them.
+    pub fnf_pursuers: Vec<i32>,
 }
 
 pub struct Leaving {
@@ -33,6 +35,7 @@ pub struct Leaving {
 pub struct TeleportFacts {
     pub hard_colliders: Vec<Aabb>,
     pub leaving: Option<Box<Leaving>>,
+    pub fnf_pursuers: Vec<i32>,
 }
 
 impl PlayListener {
@@ -43,7 +46,8 @@ impl PlayListener {
     pub fn set_teleport_facts(&mut self, facts: TeleportFacts) -> TeleportFacts {
         let hard_colliders = std::mem::replace(&mut self.store_facts.hard_colliders, facts.hard_colliders);
         let leaving = std::mem::replace(&mut self.store_facts.leaving, facts.leaving);
-        TeleportFacts { hard_colliders, leaving }
+        let fnf_pursuers = std::mem::replace(&mut self.store_facts.fnf_pursuers, facts.fnf_pursuers);
+        TeleportFacts { hard_colliders, leaving, fnf_pursuers }
     }
 
     pub fn random_teleport_reach(&self) -> Option<f32> {
@@ -59,6 +63,10 @@ impl PlayListener {
                     reach = Some(reach.map_or(diameter, |most| most.max(diameter)));
                 }
             }
+        }
+        if self.holds_fnf_illusion_totem() {
+            let diameter = super::fnf_player::ILLUSION_TELEPORT_DIAMETER;
+            reach = Some(reach.map_or(diameter, |most| most.max(diameter)));
         }
         reach
     }

@@ -157,6 +157,8 @@ impl Game {
                 }
                 Signal::Respawned(respawn) => self.respawn_from_shoulder(level, *respawn),
                 Signal::DeathHooks(dying) => self.run_player_death_hooks(id, level, *dying),
+                Signal::FnfTotem(totem) => self.fnf_totem(level, id, *totem),
+                Signal::FnfPursued(pursued) => self.fnf_pursued(level, id, pursued),
                 Signal::Infested(launches) => {
                     for (center, motion) in launches {
                         self.spawn_infested_silverfish(level, center, motion);

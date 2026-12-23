@@ -144,6 +144,13 @@ impl PlayListener {
         self.trigger(arena, |advancements, rewards| advancements.lightning_strike((bolt, bystanders), (origin, level), rewards));
     }
 
+    /// Friends & Foes' `activate_zombie_horse_trap`, for the player who sprang the trap.
+    pub fn trigger_zombie_horse_trap(&mut self, bolt: &calcite_loot::EntityFacts, arena: &mut Arena) {
+        let level = &arena.shared.world.levels[self.level];
+        let origin = self.movement.body.position;
+        self.trigger(arena, |advancements, rewards| advancements.zombie_horse_trap(bolt, (origin, level), rewards));
+    }
+
     pub fn trigger_channeled(&mut self, victims: &[calcite_loot::EntityFacts], arena: &mut Arena) {
         self.trigger(arena, |advancements, rewards| advancements.channeled_lightning(victims, rewards));
     }

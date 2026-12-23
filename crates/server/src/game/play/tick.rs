@@ -360,6 +360,7 @@ impl PlayListener {
             self.starve(&mut Arena { commands, shared, scores });
         }
         self.award_tick_stats(commands, scores);
+        self.tick_fnf_crown(&mut Arena { commands, shared, scores });
     }
 
     fn clamp_to_world_edge(&mut self) {

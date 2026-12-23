@@ -1,4 +1,5 @@
 mod advancement_rewards;
+mod fnf_totems;
 mod problems;
 pub(crate) mod value_input;
 mod attacking;

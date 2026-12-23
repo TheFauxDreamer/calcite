@@ -83,7 +83,7 @@ mod merging;
 pub(in crate::game::entities) mod mannequin;
 mod monster;
 pub(super) mod mooshroom;
-pub(super) mod friendsandfoes;
+pub(in crate::game) mod friendsandfoes;
 pub mod nautilus;
 mod navigation;
 pub mod nether;
@@ -525,6 +525,16 @@ pub fn armor_stand(entity: &Entity) -> Option<&armor_stand::ArmorStand> {
 pub fn mannequin(entity: &Entity) -> Option<&mannequin::Mannequin> {
     match &state(entity)?.kind {
         MobKind::Mannequin(mannequin) => Some(mannequin),
+        _ => None,
+    }
+}
+
+pub fn mannequin_mut(entity: &mut Entity) -> Option<&mut mannequin::Mannequin> {
+    match &mut entity.behavior {
+        Behavior::Mob(mob) => match &mut mob.kind {
+            MobKind::Mannequin(mannequin) => Some(mannequin),
+            _ => None,
+        },
         _ => None,
     }
 }

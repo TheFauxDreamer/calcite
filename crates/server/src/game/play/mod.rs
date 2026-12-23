@@ -15,6 +15,8 @@ pub mod attributes;
 mod anchor;
 mod blasted;
 mod falls;
+mod fnf_player;
+pub use fnf_player::{FnfPursued, FnfTotem, totem_packet};
 mod bonemeal;
 mod block_item;
 mod block_use;

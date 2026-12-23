@@ -30,6 +30,9 @@ const SWIM: &str = "minecraft:entity.skeleton_horse.swim";
 pub struct Trap {
     pub armed: bool,
     pub time: i32,
+    /// Sprung this tick with a rider on its way: Java's goal seats the rider inside the horse's `aiStep`, so the rest
+    /// of that `aiStep` already sees it carrying one, though the game seats it after.
+    pub seating: bool,
 }
 
 impl Trap {
@@ -107,7 +110,7 @@ pub fn trap_expired(entity: &mut Entity) -> bool {
     let MobKind::Equine(equine) = &mut mob.kind else {
         return false;
     };
-    if persistent || !equine.trap.armed {
+    if persistent || !equine.trap.armed || equine.breed != Breed::Skeleton {
         return false;
     }
     let time = equine.trap.time;
@@ -164,14 +167,15 @@ impl TrapView for MobCtx<'_> {
     }
 
     fn spring_trap(&mut self) {
-        if let Some(horse) = self.steed.as_mut() {
-            horse.trap.armed = false;
-            horse.flags |= TAME;
-        }
         let skeleton = calcite_data::entity_type_id("minecraft:skeleton").expect("vanilla has skeletons");
-        let pushes = crate::game::spawn_eggs::can_spawn(skeleton, self.me.world.difficulty).then(|| {
+        let pushes: Option<[[f64; 2]; HORSEMEN]> = crate::game::spawn_eggs::can_spawn(skeleton, self.me.world.difficulty).then(|| {
             std::array::from_fn(|_| [self.random.triangle(0.0, PUSH_SPREAD), self.random.triangle(0.0, PUSH_SPREAD)])
         });
+        if let Some(horse) = self.steed.as_mut() {
+            horse.trap.armed = false;
+            horse.trap.seating = pushes.is_some();
+            horse.flags |= TAME;
+        }
         self.effects.push(Effect::SpringTrap(Box::new(TrapSpring { pushes })));
     }
 }

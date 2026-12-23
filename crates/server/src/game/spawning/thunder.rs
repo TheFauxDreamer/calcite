@@ -58,7 +58,7 @@ impl Spawning<'_> {
         self.spawn_bolt(pos, trap);
     }
 
-    fn effective_difficulty(&self, pos: [i32; 3], rules: &ThunderRules) -> f32 {
+    pub(super) fn effective_difficulty(&self, pos: [i32; 3], rules: &ThunderRules) -> f32 {
         self.level.effective_difficulty(rules.difficulty, rules.clocks, pos)
     }
 
@@ -73,7 +73,7 @@ impl Spawning<'_> {
         self.spawned.push(id);
     }
 
-    fn spawn_bolt(&mut self, [x, y, z]: [i32; 3], visual_only: bool) {
+    pub(super) fn spawn_bolt(&mut self, [x, y, z]: [i32; 3], visual_only: bool) {
         let Some(kind) = entity_type_id(LIGHTNING_BOLT) else {
             return;
         };
@@ -89,7 +89,7 @@ impl Spawning<'_> {
         self.spawned.push(id);
     }
 
-    fn lightning_target(&mut self, [x, _, z]: [i32; 3]) -> [i32; 3] {
+    pub(super) fn lightning_target(&mut self, [x, _, z]: [i32; 3]) -> [i32; 3] {
         let level = &*self.level;
         let center = [x, level.height(HeightmapKind::MotionBlocking, x, z), z];
         let kind = *ROD_POI;

@@ -62,6 +62,7 @@ mod slot_writes;
 mod swings;
 mod tentacles;
 mod fnf_effects;
+mod fnf_zombie_trap;
 mod knot;
 mod landing;
 pub mod leash;

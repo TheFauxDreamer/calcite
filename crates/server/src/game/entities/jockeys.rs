@@ -44,6 +44,15 @@ pub struct Seated {
     pub after: Option<Entity>,
 }
 
+/// A jockey its rider leaves at once for another mount: a chicken found stays a jockey; one made is still spawned.
+pub(super) fn abandoned(store: &mut Entities, left: Option<Jockey>) -> Vec<Entity> {
+    let mut before = Vec::new();
+    if let Some(left) = left {
+        abandon(store, left, &mut before);
+    }
+    before
+}
+
 fn abandon(store: &mut Entities, left: Jockey, before: &mut Vec<Entity>) {
     match left {
         Jockey::Existing(vehicle) => {

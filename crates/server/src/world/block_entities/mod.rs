@@ -52,7 +52,7 @@ use crate::world::conduit::Conduit;
 use crate::world::creaking_heart::CreakingHeart;
 use crate::world::interaction;
 
-pub use beacon::{BEACON_EFFECTS, Beacon, valid_effect as valid_beacon_effect};
+pub use beacon::{Beacon, effect_tier as beacon_effect_tier, valid_effect as valid_beacon_effect};
 pub use brewing::{BrewingStand, INGREDIENT_SLOT};
 pub use beehive::Beehive;
 pub use picked::set_block_state_property;

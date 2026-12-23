@@ -27,6 +27,8 @@ pub struct Afflicted {
     pub slow_falling: bool,
     pub dolphins_grace: bool,
     pub jump_boost: f32,
+    /// Friends & Foes' glide effect, by its amplifier.
+    pub glide: Option<i32>,
 }
 
 impl Afflicted {
@@ -36,8 +38,15 @@ impl Afflicted {
             slow_falling: effects.has(SLOW_FALLING),
             dolphins_grace: effects.has(DOLPHINS_GRACE),
             jump_boost: effects.amplifier(JUMP_BOOST).map_or(0.0, |amplifier| JUMP_BOOST_PER_LEVEL * (amplifier as f32 + 1.0)),
+            glide: glide_effect().and_then(|glide| effects.amplifier(glide)),
         }
     }
+}
+
+/// `friendsandfoes:glide`, in a build that has it.
+fn glide_effect() -> Option<usize> {
+    static GLIDE: std::sync::LazyLock<Option<usize>> = std::sync::LazyLock::new(|| calcite_data::entry_id("minecraft:mob_effect", "friendsandfoes:glide").map(|id| id as usize));
+    *GLIDE
 }
 
 pub struct Bearing {

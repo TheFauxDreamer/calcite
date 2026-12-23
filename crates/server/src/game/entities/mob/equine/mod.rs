@@ -41,7 +41,7 @@ pub use interact::interact;
 pub use zombie_rider::FRESH_STEED_VIEW;
 pub use mount::{mount_alive, mount_facts, mount_items, set_mount_gear, set_mount_items};
 pub use riding::{controller, handle_start_jump};
-pub use steed::{Steed, tamed};
+pub use steed::{Steed, TAME, tamed};
 pub use view::{SteedCtx, can_mate, shares_partners};
 pub use spawning::finalize;
 pub use coat::{coat_name, set_coat};
@@ -50,7 +50,7 @@ pub use falls::cause_fall_damage;
 pub use steps::step_sounds;
 pub use llama::{despawn_due as trader_llama_despawn_due, LEASH_SPEED, LLAMA, Pack, TRADER_LLAMA, apply_variant as apply_llama_variant, variant_name as llama_variant_name};
 pub use llama_view::{Spit, is_wandering_trader};
-pub use undead::{Trap, TrapSpring, arm_trap, can_be_leashed, disarm, load_trap, tame_adult, swim_sound, touched, trap_expired};
+pub use undead::{HORSEMEN, Trap, TrapSpring, arm_trap, can_be_leashed, disarm, load_trap, tame_adult, swim_sound, touched, trap_expired};
 
 pub const HORSE: &str = "minecraft:horse";
 pub const MAX_CLUSTER_SIZE: i32 = 6;
@@ -107,7 +107,7 @@ impl Equine {
                 llama::save(self.breed, &self.pack, data, put);
             }
             Breed::Skeleton => self.trap.save(put),
-            Breed::Zombie => {}
+            Breed::Zombie => super::friendsandfoes::zombie_horse::save(&self.trap, put),
             Breed::Camel | Breed::CamelHusk => camel::save(data, put),
         }
     }
@@ -133,6 +133,13 @@ impl Equine {
 
 pub fn equine(entity: &Entity) -> Option<&Equine> {
     match &super::state(entity)?.kind {
+        MobKind::Equine(equine) => Some(equine),
+        _ => None,
+    }
+}
+
+fn equine_mut(entity: &mut Entity) -> Option<&mut Equine> {
+    match &mut mob_mut(&mut entity.behavior).kind {
         MobKind::Equine(equine) => Some(equine),
         _ => None,
     }
@@ -250,7 +257,8 @@ pub fn ai_step_end(entity: &mut Entity, (world, level): (&crate::world::World, u
     if !breed_of(entity).grazes() {
         return;
     }
-    let carrying = !entity.passengers.is_empty();
+    let seating = equine_mut(entity).is_some_and(|equine| std::mem::take(&mut equine.trap.seating));
+    let carrying = !entity.passengers.is_empty() || seating;
     let below = entity.body.block_position();
     let Entity { data, behavior, random, .. } = entity;
     if !steed::eating(data) && !carrying && random.next_int_bounded(GRAZE_ODDS) == 0 && world.block_state(level, [below[0], below[1] - 1, below[2]]).block().name() == GRASS_BLOCK {

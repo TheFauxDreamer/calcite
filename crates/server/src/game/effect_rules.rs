@@ -78,7 +78,8 @@ pub fn update_packet(entity_id: i32, instance: &EffectInstance, blend: bool) -> 
 pub fn add_modifiers(attributes: &mut Attributes, effect: usize, amplifier: i32) {
     for modifier in mob_effects()[effect].modifiers {
         attributes.remove_modifier(modifier.attribute, modifier.id);
-        let amount = modifier.amount * f64::from(amplifier + 1);
+        let base = crate::modded::friendsandfoes::effects::modifier_amount(effect).unwrap_or(modifier.amount);
+        let amount = base * f64::from(amplifier + 1);
         attributes.add_permanent_modifier(modifier.attribute, modifier.id, amount, modifier.operation);
     }
 }

@@ -32,6 +32,7 @@ impl Game {
                 }
             }
             FnfEffect::SummonBlaze { at, target } => self.summon_blaze(level, id, at, target),
+            FnfEffect::SpringZombieTrap(spring) => self.spring_zombie_trap(level, id, &spring),
             FnfEffect::BlazeDied { wildfire } => {
                 if let Some(entity) = self.entities[level].entity_with_uuid(wildfire).and_then(|found| self.entities[level].get_mut(found)) {
                     super::mob::friendsandfoes::wildfire::blaze_died(entity);
@@ -133,6 +134,13 @@ impl Game {
                 let entity = self.entities[level].get(id).filter(|entity| mob::state(entity).is_some())?;
                 Some((entity.uuid, entity.body.position, entity.size().height))
             }
+        }
+    }
+
+    /// `setTicksFrozen`, whether or not the entity can freeze.
+    pub(in crate::game) fn set_entity_frozen(&mut self, level: usize, id: i32, ticks: i32) {
+        if let Some(entity) = self.entities[level].get_mut(id) {
+            entity.data.set(TICKS_FROZEN, EntityValue::Int(ticks));
         }
     }
 

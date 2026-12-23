@@ -138,7 +138,7 @@ impl PlayListener {
         self.signal(Signal::Launched(Box::new(entity), sees, Box::new(item.clone())));
     }
 
-    fn pair_own_spawn(&self, entity: &Entity, commands: &Outbox) -> bool {
+    pub(super) fn pair_own_spawn(&self, entity: &Entity, commands: &Outbox) -> bool {
         let sees = self.tracks_chunk(chunk_of(entity.body.position));
         if sees {
             let shot_owner = shot_owner_id(&[], std::iter::once(self), entity);
