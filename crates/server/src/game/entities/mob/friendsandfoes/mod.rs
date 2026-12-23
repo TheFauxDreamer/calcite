@@ -18,6 +18,7 @@ pub mod glare_brain;
 pub mod ice_chunk;
 pub mod iceologer;
 pub mod illusioner;
+pub mod mauler;
 pub mod moobloom;
 mod movement;
 pub mod penguin;
@@ -27,6 +28,8 @@ pub mod rascal;
 pub mod rascal_brain;
 pub mod tuff_golem;
 pub mod tuff_golem_brain;
+pub mod wildfire;
+pub mod wildfire_brain;
 
 /// Whether the entity is one of the mod's mobs behind `MobKind::Fnf`.
 pub fn is_fnf(entity: &Entity) -> bool {
@@ -64,6 +67,26 @@ pub fn villager_hostiles() -> impl Iterator<Item = (u32, f32)> {
     [ILLUSIONER, iceologer::ICEOLOGER].into_iter().filter_map(|name| calcite_data::entity_type_id(name)).map(|kind| (kind as u32, 12.0))
 }
 
+/// `Prey::Mod`'s candidates, by the name a mob's goal gives: the mauler's prey is a `PathfinderMob` of its tag, but
+/// no slime bigger than the smallest and no grown zombie.
+pub fn mod_prey(store: &crate::game::entities::Entities, prey: &str, area: &crate::physics::Aabb) -> Vec<i32> {
+    if prey != mauler::PREY {
+        return Vec::new();
+    }
+    let player = crate::game::entities::player_kind();
+    store
+        .search_kinds(area, crate::game::entities::KindSet::of_class("PathfinderMob").without(player))
+        .into_iter()
+        .filter(|&id| {
+            store.get(id).is_some_and(|entity| {
+                let slime = calcite_data::entity_is(entity.kind, "Slime") && super::state(entity).and_then(super::hostile::cube_size) != Some(1);
+                let grown_zombie = calcite_data::entity_is(entity.kind, "Zombie") && !super::state(entity).is_some_and(super::MobState::baby);
+                !slime && !grown_zombie && super::in_entity_tag(entity.kind, mauler::PREY)
+            })
+        })
+        .collect()
+}
+
 /// F&F's own illusioner, which replaces vanilla's.
 pub const ILLUSIONER: &str = "friendsandfoes:illusioner";
 
@@ -73,15 +96,19 @@ pub fn targets_from_brain(kind: usize) -> bool {
 }
 
 /// `playStepSound`, which each of them plays its own way.
-pub fn step(entity: &mut Entity, (state, above): (BlockState, BlockState), position: [f64; 3]) -> Option<Footstep> {
+pub fn step(entity: &mut Entity, (state, above): (BlockState, BlockState), position: [f64; 3]) -> Vec<Footstep> {
     if crab::is_crab(entity) {
-        crab::step(entity, state, position)
+        crab::step(entity, state, position).into_iter().collect()
     } else if penguin::is_penguin(entity) {
-        penguin::step(entity, state, position)
+        penguin::step(entity, state, position).into_iter().collect()
     } else if tuff_golem::is_tuff_golem(entity) {
-        tuff_golem::step(entity, state, above, position)
+        tuff_golem::step(entity, state, above, position).into_iter().collect()
+    } else if mauler::is_mauler(entity) {
+        mauler::step(entity, state, position)
+    } else if wildfire::is_wildfire(entity) {
+        wildfire::step(state, above, position).into_iter().collect()
     } else {
-        None
+        Vec::new()
     }
 }
 
@@ -121,8 +148,12 @@ pub fn stop_movement(mob: &mut super::view::MobCtx<'_>) {
 }
 
 /// `hurtServer` of a mob of the mod that overrides it: whether it was hurt, where it decides that itself.
-pub fn hurt(entity: &mut Entity, source: &crate::game::play::DamageSource, place: &super::Place, effects: &mut Vec<crate::game::entities::tick::Effect>) -> Option<bool> {
+pub fn hurt(entity: &mut Entity, source: &crate::game::play::DamageSource, amount: f32, place: &super::Place, effects: &mut Vec<crate::game::entities::tick::Effect>) -> Option<bool> {
     glare::hurt_prelude(entity);
+    if let Some(hurt) = wildfire::hurt(entity, source, amount, place, effects) {
+        return Some(hurt);
+    }
+    mauler::hurt(entity);
     let ground = illusioner::Ground { world: place.world, level: place.level, store: place.store };
     tuff_golem::hurt(entity, source, effects).or_else(|| rascal::hurt(entity, source, effects)).or_else(|| illusioner::hurt(entity, source, &ground, effects))
 }
@@ -159,13 +190,6 @@ impl FnfEntity {
             FnfEntity::IceChunk(chunk) => chunk.load(input, data),
         }
     }
-
-    /// The owner it names, as `traceable_owner` wants it.
-    pub fn owner(&self) -> Option<u128> {
-        match self {
-            FnfEntity::IceChunk(chunk) => chunk.owner,
-        }
-    }
 }
 
 /// What a Friends & Foes entity does to others, which the game applies after its tick.
@@ -178,6 +202,14 @@ pub enum FnfEffect {
     IceChunkHit(ice_chunk::Hit),
     /// One of the illusions an illusioner leaves.
     Illusion(illusioner::IllusionAt),
+    /// A wildfire's broken shield hits back: 8 from its `mob_attack`.
+    ShieldRetort { target: i32 },
+    /// A hurt wildfire runs from its attacker, for a time the level's random draws.
+    WildfireRunAway { from: i32 },
+    /// `WildfireSummonBlazeTask`: a blaze at the block, after the wildfire's target.
+    SummonBlaze { at: [i32; 3], target: i32 },
+    /// A summoned blaze died: its wildfire, by uuid.
+    BlazeDied { wildfire: u128 },
 }
 
 /// Friends & Foes' own advancement criteria, which its mobs fire for a player.
@@ -197,4 +229,5 @@ pub struct FnfParts<'a> {
     pub pet: Option<&'a mut super::fauna::Pet>,
     pub tuff_golem: Option<&'a mut tuff_golem::TuffGolemState>,
     pub barnacle: Option<&'a mut barnacle::BarnacleState>,
+    pub mauler: Option<&'a mut mauler::MaulerState>,
 }

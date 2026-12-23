@@ -79,6 +79,7 @@ fn anger_clock(entity: &Entity) -> Option<Clock> {
         MobKind::Fauna(Fauna::Bee(_)) => Some(Clock::Synched(super::bee::ANGER_SLOT)),
         MobKind::Golem(Golem::Iron(_)) | MobKind::Fauna(Fauna::PolarBear(_)) | MobKind::Hostile(Hostile::Enderman(_)) => Some(Clock::Kept),
         MobKind::Zombie(zombie) if zombie.piglin.is_some() => Some(Clock::Kept),
+        MobKind::Fnf(fnf) if fnf.mauler().is_some() => Some(Clock::Synched(crate::game::entities::mob::friendsandfoes::mauler::anger_slot())),
         _ => None,
     }
 }
@@ -94,6 +95,7 @@ fn held(entity: &mut Entity) -> Option<&mut Anger> {
         MobKind::Hostile(Hostile::Enderman(enderman)) => Some(&mut enderman.anger),
         MobKind::Golem(golem) => golem.anger_mut(),
         MobKind::Zombie(zombie) => zombie.piglin.as_deref_mut().map(|piglin| &mut piglin.anger),
+        MobKind::Fnf(fnf) => fnf.mauler_mut().map(|mauler| &mut mauler.anger),
         _ => None,
     }
 }
@@ -143,7 +145,8 @@ fn calm(entity: &mut Entity, clock: Clock) {
 }
 
 fn start_anger_timer(entity: &mut Entity, clock: Clock, game_time: i64) {
-    let ticks = anger_ticks(&mut entity.random);
+    let mauler = crate::game::entities::mob::friendsandfoes::mauler::is_mauler(entity);
+    let ticks = if mauler { crate::game::entities::mob::friendsandfoes::mauler::anger_ticks(entity) } else { anger_ticks(&mut entity.random) };
     set_clock_end(entity, clock, game_time + ticks);
 }
 
@@ -217,6 +220,7 @@ fn kept(entity: &Entity) -> Option<&Anger> {
         MobKind::Hostile(Hostile::Enderman(enderman)) => Some(&enderman.anger),
         MobKind::Golem(Golem::Iron(iron)) => Some(&iron.anger),
         MobKind::Zombie(zombie) => zombie.piglin.as_deref().map(|piglin| &piglin.anger),
+        MobKind::Fnf(fnf) => fnf.mauler().map(|mauler| &mauler.anger),
         _ => None,
     }
 }
@@ -331,6 +335,7 @@ fn anger_target_of(entity: &Entity) -> Option<u128> {
         MobKind::Fauna(Fauna::PolarBear(bear)) => bear.anger.target,
         MobKind::Hostile(Hostile::Enderman(enderman)) => enderman.anger.target,
         MobKind::Zombie(zombie) => zombie.piglin.as_deref().and_then(|piglin| piglin.anger.target),
+        MobKind::Fnf(fnf) => fnf.mauler().and_then(|mauler| mauler.anger.target),
         _ => None,
     }
 }

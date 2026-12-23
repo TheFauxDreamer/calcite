@@ -63,6 +63,8 @@ pub struct MobAttack {
     pub lift: bool,
     pub throw: bool,
     pub own_strike: bool,
+    /// A mod's `doHurtTarget` that only hurts: no post-attack effects either.
+    pub plain: bool,
 }
 
 pub struct Alert {
@@ -119,7 +121,7 @@ impl MobCtx<'_> {
         let damage = if self.bee.is_some() { attack_damage as i32 as f32 } else { attack_damage as f32 };
         let sting = self.bee.is_some().then(|| super::fauna::tentative_sting(self));
         let empty_hand = self.equipment.get(EquipmentSlot::MainHand).is_none();
-        MobAttack { target, damage, on_fire: self.on_fire, empty_hand, sting, position: self.me.body.position, yaw: self.me.body.rotation[0], fall_distance: self.me.body.fall_distance, laser: None, lift: false, throw: false, own_strike: false }
+        MobAttack { target, damage, on_fire: self.on_fire, empty_hand, sting, position: self.me.body.position, yaw: self.me.body.rotation[0], fall_distance: self.me.body.fall_distance, laser: None, lift: false, throw: false, own_strike: false, plain: false }
     }
 
     pub fn swing_main_hand(&mut self) {
@@ -229,6 +231,15 @@ impl CombatView for MobCtx<'_> {
         self.attackable_living_in(&self.nearby_box([inflate; 3]), tag)
     }
 
+    fn mod_combatants(&self, prey: &'static str, inflate: f64) -> Vec<Combatant> {
+        let area = self.nearby_box([inflate; 3]);
+        super::friendsandfoes::mod_prey(self.store, prey, &area)
+            .into_iter()
+            .filter_map(|id| self.store.get(id))
+            .filter_map(|entity| mob_combatant(entity, Some(self.kind)))
+            .collect()
+    }
+
     fn peaceful(&self) -> bool {
         self.me.world.difficulty == PEACEFUL
     }
@@ -313,6 +324,15 @@ impl CombatView for MobCtx<'_> {
         self.ravager_strike();
         self.panda_bites();
         self.barnacle_strike();
+        if self.fnf.mauler.is_some() {
+            if !super::friendsandfoes::mauler::bites(self.data) {
+                return;
+            }
+            let mut attack = self.melee_attack(target);
+            attack.own_strike = true;
+            attack.plain = true;
+            return self.strike(Effect::Attack(Box::new(attack)));
+        }
         let attack = self.melee_attack(target);
         self.strike(Effect::Attack(Box::new(attack)));
     }

@@ -143,7 +143,9 @@ impl Game {
             let smasher = Smasher { member: Member::Entity(attacker), position: attack.position, fall_distance: attack.fall_distance };
             self.mace_smash(level, &smasher, victim);
         }
-        self.post_attack_effects(level, victim, &source);
+        if !attack.plain {
+            self.post_attack_effects(level, victim, &source);
+        }
         if !attack.own_strike {
             self.remember_victim(level, Member::Entity(attacker), victim);
         }

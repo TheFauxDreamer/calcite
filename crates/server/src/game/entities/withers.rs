@@ -107,6 +107,7 @@ impl Game {
             rotation: shot.rotation,
             explosion_power: None,
             dangerous: shot.dangerous,
+            wildfire_debris: false,
         };
         self.mob_fireball(level, id, &fireball);
     }

@@ -24,11 +24,12 @@ pub struct Stance {
     pub evoker: bool,
     pub illager_friend: bool,
     pub vex_owner: Option<u128>,
+    pub kind: usize,
 }
 
 impl Stance {
     pub fn of_player(uuid: u128, teams: &ScoreMirror) -> Stance {
-        Stance { uuid, team: teams.entity_team(uuid), player: true, ..Stance::default() }
+        Stance { uuid, team: teams.entity_team(uuid), player: true, kind: crate::game::entities::player_kind(), ..Stance::default() }
     }
 
     pub fn of_entity(entity: &Entity, team: Option<String>) -> Stance {
@@ -43,6 +44,7 @@ impl Stance {
             evoker: raider.is_some_and(is_evoker),
             illager_friend: illager_friend(entity.kind),
             vex_owner: super::hostile::vex_owner(entity),
+            kind: entity.kind,
         }
     }
 
@@ -90,6 +92,9 @@ fn considers_ally(who: &Stance, other: &Stance, find: &dyn Fn(u128) -> Option<St
     if illager_considers(who, other, find) {
         return true;
     }
+    if super::friendsandfoes::wildfire::allied(who.kind, other.kind, team(who, find).is_none() && team(other, find).is_none()) {
+        return true;
+    }
     who.evoker && other.vex_owner.and_then(find).is_some_and(|root| root.uuid == who.uuid || illager_considers(who, &root, find))
 }
 
@@ -110,6 +115,7 @@ impl MobCtx<'_> {
                 Some(Hostile::Vex(vex)) => vex.owner,
                 _ => None,
             },
+            kind: self.kind,
         }
     }
 

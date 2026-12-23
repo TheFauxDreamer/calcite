@@ -51,6 +51,8 @@ pub enum Impact<T> {
     Splash(Box<Splash>, Option<T>),
     Burst([f64; 3]),
     Sound(&'static str, [f64; 3]),
+    /// `playSound` from the projectile, at full volume.
+    Voiced(&'static str, f32),
     Breath([f64; 3], Aabb),
     Land,
     Discard,
@@ -180,10 +182,16 @@ pub fn impacts<T: Copy>(entity: &mut Entity, landing: &Landing<T>, owner_alive: 
             out.push(Impact::Land);
         }
         Throwable::SmallFireball => {
+            let debris = state(entity).fnf_debris;
             match hit {
+                HitResult::Entity(struck) if debris && crate::game::entities::mob::friendsandfoes::wildfire::is_ally(struck.entity.kind) => {}
                 HitResult::Entity(struck) => out.push(Impact::Scorch { target: struck.entity.target, amount: SMALL_FIREBALL_DAMAGE, burn_ticks: SMALL_FIREBALL_BURN_TICKS }),
                 HitResult::Block(block) => out.push(Impact::Kindle(block.direction.relative(block.pos))),
                 HitResult::Miss(_) => {}
+            }
+            if debris {
+                let (sound, pitch) = crate::game::entities::mob::friendsandfoes::wildfire::debris_impact();
+                out.push(Impact::Voiced(sound, pitch));
             }
             out.push(Impact::Land);
         }

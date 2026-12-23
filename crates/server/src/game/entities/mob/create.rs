@@ -119,6 +119,7 @@ pub fn create_mob(kind: usize, id: i32) -> Option<Entity> {
         super::zombie_villager::constructed(&mut data, &mut calcite_random::LegacyRandom::new(calcite_random::unique_seed()));
     }
     let mut entity = Entity::new(id, kind, Behavior::Mob(Box::new(mob)), data);
+    super::friendsandfoes::mauler::constructed(&mut entity);
     let Behavior::Mob(mob) = &mut entity.behavior else {
         unreachable!("the entity was just made a mob");
     };

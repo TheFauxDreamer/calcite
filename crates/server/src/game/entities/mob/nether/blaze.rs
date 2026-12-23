@@ -30,6 +30,8 @@ const FIREBALL_LIFT: f64 = 0.5;
 #[derive(Default)]
 pub struct Blaze {
     pub hover: BlazeHover,
+    /// Friends & Foes' `BlazeEntityMixin`: the wildfire that summoned it, saved as `WildfireUuid`.
+    pub wildfire: Option<u128>,
 }
 
 pub fn constructed(mob: &mut MobState) {

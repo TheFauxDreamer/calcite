@@ -30,7 +30,6 @@ const IS_ILLUSION: &str = "IsIllusion";
 const WAS_ATTACKED: &str = "WasAttacked";
 const TICKS_UNTIL_DESPAWN: &str = "TicksUntilDespawn";
 const TICKS_UNTIL_CAN_CREATE_ILLUSIONS: &str = "TicksUntilCanCreateIllusions";
-const AMBIENT: &str = "minecraft:entity.illusioner.ambient";
 const MIRROR_MOVE: &str = "minecraft:entity.illusioner.mirror_move";
 const CLOUD: &str = "minecraft:cloud";
 const CLOUD_PARTICLES: usize = 16;
@@ -118,10 +117,6 @@ pub fn register_goals(mob: &mut MobState) {
     targets.add_goal(3, Box::new(NearestAttackableTargetGoal::new(Prey::Kinds(PLAYER), true).remembering_unseen(UNSEEN_MEMORY)));
     targets.add_goal(4, Box::new(NearestAttackableTargetGoal::new(Prey::Class(VILLAGERS), false).remembering_unseen(UNSEEN_MEMORY)));
     targets.add_goal(4, Box::new(NearestAttackableTargetGoal::new(Prey::Kinds(IRON_GOLEMS), false).remembering_unseen(UNSEEN_MEMORY)));
-}
-
-pub fn celebrate_sound() -> u32 {
-    super::super::voice::sound_id(AMBIENT)
 }
 
 fn illusion_mut(entity: &mut Entity) -> Option<&mut Illusion> {

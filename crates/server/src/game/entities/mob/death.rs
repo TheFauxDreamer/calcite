@@ -132,6 +132,7 @@ fn base_experience(mob: &MobState, random: &mut impl RandomSource) -> i32 {
     match &mob.kind {
         MobKind::Chicken(chicken) if chicken.jockey => super::chicken::JOCKEY_EXPERIENCE,
         MobKind::Fnf(fnf) if fnf.is_barnacle() => equipment_experience(mob, super::friendsandfoes::barnacle::EXPERIENCE, random),
+        MobKind::Fnf(fnf) if fnf.wildfire().is_some() => equipment_experience(mob, super::friendsandfoes::wildfire::EXPERIENCE, random),
         MobKind::Pig(_)
         | MobKind::Cow(_)
         | MobKind::Mooshroom(_)
@@ -186,6 +187,7 @@ pub fn describe(entity: &Entity, place: &Place) -> String {
 }
 
 pub fn die(entity: &mut Entity, source: &DamageSource, place: &Place, effects: &mut Vec<Effect>) {
+    effects.extend(super::friendsandfoes::wildfire::blaze_death(entity));
     effects.extend(super::raider::raider_died(entity, source.player_cause()));
     super::villager_life::died(entity, source, place, effects);
     if super::wandering_trader::trader_of(entity).is_some() {

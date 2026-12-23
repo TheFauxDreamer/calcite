@@ -42,6 +42,8 @@ pub enum Prey {
     Kinds(&'static [&'static str]),
     Class(&'static str),
     LivingExcept(&'static str),
+    /// Prey a mod's predicate picks, by the name its host knows it by.
+    Mod(&'static str),
 }
 
 pub trait CombatView: MobView {
@@ -63,6 +65,11 @@ pub trait CombatView: MobView {
     fn combatants_of_class(&self, class: &'static str, inflate: f64) -> Vec<Combatant>;
 
     fn attackable_living_except(&self, tag: &'static str, inflate: f64) -> Vec<Combatant>;
+
+    /// The candidates for `Prey::Mod`: none, unless the host knows the predicate.
+    fn mod_combatants(&self, _prey: &'static str, _inflate: f64) -> Vec<Combatant> {
+        Vec::new()
+    }
 
     fn peaceful(&self) -> bool;
 

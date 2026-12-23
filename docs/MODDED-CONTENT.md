@@ -504,3 +504,24 @@ What porting F&F's mobs taught (milestone 3):
   enum sends added values to `default`, so `getPotentialBonusSpawns` gives them 0 and draws nothing.
 - **Entities that are no mob.** A mod's plain entity (the ice chunk) is a `Behavior::Fnf` arm, with what it does to
   others as `Effect::Fnf`, applied by `game/entities/fnf_effects.rs`.
+
+## Found while porting the mauler (2026-12-23)
+
+- **Draws before the agent seeds.** The parity agent seeds an entity's random when `Entity.<init>` returns, after
+  `defineSynchedData`: a draw there (the mauler's first burrowing wait) is unseeded on Fabric. Calcite draws it from a
+  random of its own so the seeded stream stays in step, and the scene drops the slot and masks the saved key.
+- **Goals that read what they just set.** A goal's entity data reaches the entity only after the mob's turn
+  (`MobCtx::synched`); a later goal in the same tick that reads it must see the new value, so the port keeps it beside.
+- **`data get … attributes` is not ordered like Java.** Java lists a mob's attributes in identity-hash order; Calcite
+  in registry order. The harness sorts attribute packets, but not command replies: scenes ask for one attribute by
+  path (`attributes[{id:"…"}].base`). `/attribute … get` replies carry the entity's uuid unmasked.
+
+## Found while porting the wildfire (2026-12-23)
+
+- **A mod's projectile on a vanilla type.** F&F's shield debris is its own class built on `EntityType.SMALL_FIREBALL`:
+  the wire and the save say small fireball, so a reload makes it a vanilla one. Calcite keeps the difference as a
+  flag no save carries.
+- **Walk animations on the server.** In 26.4 `calculateEntityAnimation` runs on the client only, so a server's
+  `walkAnimation.isMoving()` is always false: the wildfire's ground-particle draw happens every tick.
+- **Sound names.** A mod's sound event names don't always follow its constant names (`ENTITY_WILDFIRE_SHIELD_DEBRIS_IMPACT`
+  is `entity.shield_debris.impact`); Calcite panics on an unknown name, so check `FriendsAndFoesSoundEvents`.

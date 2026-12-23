@@ -328,7 +328,7 @@ stronghold scene sits in a square of its own until that is ported.
 The squeeze and the pull are effects the game applies after the barnacle's tick (`Effect::Tentacle`); the squeeze
 carries where the barnacle was when its brain squeezed, since Java hurts at once.
 
-### Milestone 4: hostile mobs (in progress)
+### Milestone 4: hostile mobs (done 2026-12-23)
 
 The mauler, the wildfire, the iceologer with its ice chunk, F&F's illusioner, and their raids and patrols.
 
@@ -377,7 +377,78 @@ server:
 - **Raids and patrols.** As the iceologer's: F&F's raider type for it, and the patrol swap in `has_illusioner` biomes.
 - **Villagers.** `VillagerHostilesSensorMixin`: villagers fear F&F's illusioner and iceologer within 12 blocks.
 
-Still to port with milestone 5: F&F swaps a vanilla illusioner that spawns naturally, at chunk generation or from a
+**Mauler (done 2026-12-23).** The `friendsandfoes-maulers` group matches the Fabric server:
+
+- **Body.** A neutral `Animal` (it never breeds) with goals: floats, leaps (0.4), bites (melee 0.5, 20 health, 8
+  attack damage at size 1), strolls avoiding water, looks at players and about. It hunts the `mauler_prey` tag's
+  pathfinders (chickens, rabbits, frogs and baby zombies; the tag's slimes are no pathfinders), which its goal reaches
+  through `Prey::Mod`, and bites back
+  whoever hurts it. Its bite is a plain hurt by `mob_attack`: no knockback, no post-attack effects, no last-hurt-mob.
+  Angry, it runs at 0.5 instead of 0.3; its anger (20 to 50 seconds) is the neutral mobs' clock, kept in `ANGER_TIME`
+  and `ANGER_END_TIME`. Its coat is the biome's (desert, badlands or savanna).
+- **Sounds.** A growl (unless it runs angry or lies burrowed), hurt and bite sounds at F&F's static random's pitches;
+  each step also bites the air while it runs angry along the ground.
+- **Burrowing.** Calm, by day, standing, after a three-to-five-minute wait and one time in a thousand, it burrows into
+  sand, red sand, dirt, coarse dirt or grass for 600 to 1200 goal ticks (counted every other tick): still,
+  invulnerable, not pushed, its other goals waiting. A hurt or a fight brings it up. Its very first wait is drawn as
+  F&F's `defineSynchedData` runs, before anything seeds its random; Calcite draws it from a random of its own, and the
+  parity scene masks it.
+- **Experience.** A sneaking player feeds it an enchanted item or book (not while angry): it stores the minimum cost of
+  the enchantments, curses aside, up to 1395, eats a stack's one or takes an unstackable whole (not from a creative
+  player), and grows by up to 125% in scale, health and bite, its box refreshed on its next tick. Glass bottles take
+  seven points each as bottles o' enchanting (`Held::SwappedAndGiven`).
+
+**Wildfire (done 2026-12-23).** The `friendsandfoes-wildfires` group matches the Fabric server:
+
+- **Body.** A fire-immune `Monster` of the citadel (120 health, 10 experience, knockback 32, not knocked back), hurt by
+  water, falling slowly, taking no fall damage, walking through fire and lava but not water. Its allies (the
+  `wildfire_allies` tag: wildfires, blazes, wither skeletons) count as such when neither has a team.
+- **Shields.** Four, shown in its entity data. While any holds, a hurt does no damage; each quarter of its health soaked
+  breaks one (a sound), and a living attacker takes 8 back from its `mob_attack`. Any hurt puts the regrowth back to 15
+  seconds; then one shield grows back. Generic and killing blows hurt it plainly; fire it stands in and its allies
+  don't hurt it.
+- **Brain.** Core (look, walk, three cooldowns), idle (it fights the nearest player it sees, else the nearest player
+  within 32 blocks; strolls, walks to what it looks at, waits), fight, and avoid (away 16 blocks at 1.4). Fighting:
+  it summons one or two blazes about it until it has two out (they keep its uuid as `WildfireUuid` and free a place
+  when they die; 30 to 60 seconds' cooldown), fires volleys of eight pieces of shield debris every eleven ticks (up
+  to 30, nine seconds; biting every other volley when close, chasing a target it lost sight of; 7.5 to 15 seconds'
+  cooldown), and with a player within six blocks rears up and at 20 ticks hits everything within six blocks but its
+  allies and creative or spectating players, a ring of smoke for each (7.5 to 15 seconds' cooldown). With all three
+  cooling down (or its blazes out) it runs from its target for 5 to 20 seconds, drawn from the level's random.
+- **Shield debris.** A small fireball on the wire and on disk that spares the wildfire's allies and rings with F&F's
+  impact sound as it lands (`ProjectileState::fnf_debris`; saved and reloaded, it is a plain small fireball, as on
+  Fabric).
+- **Spawning.** Already ported with the worldgen: the citadel's wildfire.
+
+The shockwave hits only players and mobs: Java's `doHurtTarget` would also hurt an item or other entity in reach.
+
+Every one of F&F's 12 entity types now exists in Calcite, so a world with them loads them all.
+
+### Milestone 5: Mixins (next)
+
+Already ported with their mobs: bees pollinating mooblooms (`BeeEntityMixin`, the bee goals), the tuff golem's pumpkin
+(`CarvedPumpkinBlockMixin`), tempt goals (`TemptGoalMixin`), the barnacle's boats (`AbstractBoatMixin`), raids and
+patrols (`RaidMemberMixin`, `RaidMixin`, `AddCustomRaidMemberMixin`, `PatrolSpawnerMixin`), villager hostiles
+(`VillagerHostilesSensorMixin`), the wildfire's blazes (`BlazeEntityMixin`), the stronghold library
+(`StrongholdGeneratorMixin`) and structure entity processors. `LightningEntityMixin` and the `LightningRod*Mixin`s are
+empty in 5.0.8; `CommandsMixin` only adds Java stack traces to failed commands' hover text, which Calcite has none of;
+`EntityRenderDispatcherMixin`, `IntegratedServerLoaderMixin` and `ParticleResourcesMixin` are the client's.
+
+To port, in this order:
+
+1. `ChickenEntityMixin`, `RabbitEntityMixin`: chickens (1.4) and rabbits (2.2) flee maulers that aren't burrowed, within
+   10 blocks. `SnowballEntityMixin`: a snowball hits a wildfire for 3.
+2. `PlayerEntityMixin`: the wildfire crown's fire resistance, and the totems of freezing and illusion (F&F's `totems`
+   tag, held in a hand, at half health or less, hurt by an entity but not by fire or a fall); `LivingEntityMixin`'s
+   glide effect friction on the ground. F&F's status effects and potions with them.
+3. `ServerWorldMixin` and the `ZombieHorse*Mixin`s: the zombie horse trap in thunderstorms, its trigger goal, and its
+   18000-tick lifetime.
+4. The beekeeper villager: `PointOfInterestTypesMixin` (beehives hold one worker), `VillagerTaskListProviderMixin` (its
+   `BeekeeperWorkTask`), the profession, its trades and its house.
+5. `RecipeManagerMixin`: recipes the config turns off (beehives, copper buttons).
+6. The mannequin mixins.
+7. `SpawnHelperMixin`, `StructureTemplateEntitySpawnMixin` and `PatrolSpawnerMixin`'s spawn event: F&F swaps a vanilla
+   illusioner that spawns naturally, at chunk generation or from a
 structure template for its own (`IllusionerOnEntitySpawn`). Vanilla's data and F&F's never spawn vanilla illusioners
 that way.
 

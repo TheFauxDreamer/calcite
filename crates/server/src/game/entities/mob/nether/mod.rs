@@ -275,7 +275,12 @@ impl Nether {
             Nether::Zoglin(zoglin) => zoglin.save(put),
             Nether::Piglin(piglin) => piglin.save(data, put),
             Nether::Brute(brute) => brute.save(data, put),
-            Nether::Strider(_) | Nether::Blaze(_) => {}
+            Nether::Blaze(blaze) => {
+                if let Some(wildfire) = blaze.wildfire {
+                    put(super::friendsandfoes::wildfire::BLAZE_WILDFIRE_KEY, calcite_nbt::Tag::from_uuid(wildfire));
+                }
+            }
+            Nether::Strider(_) => {}
         }
     }
 
@@ -286,7 +291,13 @@ impl Nether {
             Nether::Zoglin(zoglin) => zoglin.load(tag, data, attributes),
             Nether::Piglin(piglin) => piglin.load(tag, data, attributes),
             Nether::Brute(brute) => brute.load(tag, data),
-            Nether::Strider(_) | Nether::Blaze(_) => {}
+            Nether::Blaze(blaze) => {
+                blaze.wildfire = tag.get(super::friendsandfoes::wildfire::BLAZE_WILDFIRE_KEY).and_then(|tag| match crate::game::entities::load_codecs::uuid(tag) {
+                    calcite_codec::DataResult::Success(uuid) => Some(uuid),
+                    calcite_codec::DataResult::Error(..) => None,
+                })
+            }
+            Nether::Strider(_) => {}
         }
     }
 }
@@ -361,6 +372,10 @@ pub fn tick_start(entity: &mut Entity, store: &Entities, (world, level): (&World
 
 pub fn ai_step_start(entity: &mut Entity) {
     let in_lava = entity.in_lava();
+    if super::friendsandfoes::wildfire::is_wildfire(entity) {
+        super::friendsandfoes::wildfire::ai_step_start(entity);
+        return;
+    }
     match nether_mut(entity) {
         Some(Nether::Strider(strider)) => strider.in_lava = in_lava,
         Some(Nether::Blaze(_)) => blaze::slow_fall(entity),

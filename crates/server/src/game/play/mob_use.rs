@@ -39,12 +39,17 @@ impl PlayListener {
             self.add_item(&mut stack);
             return;
         }
+        if let Held::SwappedAndGiven(left, mut given) = held {
+            self.inventory.set_item_by_slot(slot, left);
+            self.add_item(&mut given);
+            return;
+        }
         let Some(stack) = self.inventory.item_by_slot(slot).filter(|stack| !stack.is_empty()).cloned() else {
             return;
         };
         let infinite = self.has_infinite_materials();
         match held {
-            Held::Kept | Held::Free | Held::Swapped(_) | Held::Given(_) => {}
+            Held::Kept | Held::Free | Held::Swapped(_) | Held::Given(_) | Held::SwappedAndGiven(..) => {}
             Held::Consumed => {
                 if !infinite {
                     self.consume_held(hand);

@@ -204,6 +204,8 @@ pub struct ProjectileState {
     pub explosion_power: i8,
     pub bullet: Option<bullet::Bullet>,
     pub last_deflected_by: Option<Member>,
+    /// A wildfire's shield debris, which only this server knows: saved, it is a plain small fireball.
+    pub fnf_debris: bool,
 }
 
 impl ProjectileState {
@@ -225,6 +227,7 @@ impl ProjectileState {
             explosion_power: DEFAULT_EXPLOSION_POWER,
             bullet: (throwable == Throwable::ShulkerBullet).then(bullet::Bullet::default),
             last_deflected_by: None,
+            fnf_debris: false,
         };
         Some((state, data))
     }

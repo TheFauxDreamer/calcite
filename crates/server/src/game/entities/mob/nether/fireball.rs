@@ -11,11 +11,17 @@ pub struct Fireball {
     pub rotation: [f32; 2],
     pub explosion_power: Option<i8>,
     pub dangerous: bool,
+    /// Friends & Foes' `WildfireShieldDebrisEntity`: a small fireball that spares the wildfire's allies and rings out.
+    pub wildfire_debris: bool,
 }
 
 impl Fireball {
     pub fn new(name: &str, position: [f64; 3], direction: [f64; 3], rotation: [f32; 2]) -> Option<Fireball> {
-        Some(Fireball { kind: entity_type_id(name)?, position, direction, rotation, explosion_power: None, dangerous: false })
+        Some(Fireball { kind: entity_type_id(name)?, position, direction, rotation, explosion_power: None, dangerous: false, wildfire_debris: false })
+    }
+
+    pub fn wildfire_debris(self) -> Fireball {
+        Fireball { wildfire_debris: true, ..self }
     }
 
     pub fn movement(&self, acceleration: f64) -> [f64; 3] {

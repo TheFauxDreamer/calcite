@@ -37,6 +37,9 @@ pub fn push_entities(entity: &mut Entity, crowd: &Crowd, players: &[PlayerGlimps
     if super::fauna::is_parrot(entity) {
         pushed.retain(|other| !crowd.store.has_player(other.id));
     }
+    if !super::friendsandfoes::mauler::pushes(entity) {
+        return;
+    }
     let Shoves { on_targets, on_pusher: on_self } = shoves(&crowd.entity(entity), &pushed);
     effects.extend(on_targets.into_iter().map(|(target, impulse)| Effect::Pushed(target, impulse)));
     for other in &pushed {

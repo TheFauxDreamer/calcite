@@ -8,6 +8,8 @@ const LEVELS: [&str; 3] = ["overworld", "the_nether", "the_end"];
 const REGION_SIZE: i32 = 32;
 const MASKED: &str = "masked";
 const TIMED: [&str; 6] = ["UUID", "Age", "Time", "EggLayTime", "LastGossipDecay", "anger_end_time"];
+/// Drawn in a mod's `defineSynchedData`, before the agent seeds the entity's random: F&F's mauler's first wait.
+const UNSEEDED: [&str; 1] = ["TicksUntilNextBurrowingDown"];
 const THROWN: [&str; 2] = ["minecraft:item", "minecraft:experience_orb"];
 const ENTITIES: &str = "Entities";
 const THROWN_RANDOM: [&str; 3] = ["Motion", "Pos", "Rotation"];
@@ -113,7 +115,7 @@ fn mask_random(compound: &mut Compound) {
             continue;
         };
         match value {
-            _ if TIMED.contains(&key.as_str()) || finalized && SPAWN_RANDOM.contains(&key.as_str()) => *value = Tag::String(MASKED.to_owned()),
+            _ if TIMED.contains(&key.as_str()) || UNSEEDED.contains(&key.as_str()) || finalized && SPAWN_RANDOM.contains(&key.as_str()) => *value = Tag::String(MASKED.to_owned()),
             Tag::Int(total) if key == BOOST_TIME_TOTAL && *total != 0 => *value = Tag::String(MASKED.to_owned()),
             _ if thrown && THROWN_RANDOM.contains(&key.as_str()) => *value = Tag::String(MASKED.to_owned()),
             _ if key == BRAIN => mask_memories(value, finalized),

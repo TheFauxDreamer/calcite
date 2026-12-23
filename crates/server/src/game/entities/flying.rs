@@ -164,6 +164,8 @@ pub fn land(entity: &mut Entity, store: &Entities, (world, level): (&World, usiz
                 entity: false,
                 except: None,
             }),
+            Impact::Voiced(_, _) if entity.silent() => continue,
+            Impact::Voiced(sound, pitch) => Effect::Sound(Footstep { sound: sound_id(sound).into(), volume: 1.0, pitch, position: entity.body.position }, NEUTRAL),
             Impact::Burst(center) => Effect::Explode(Box::new(wind_burst(entity, center, owner))),
             Impact::Breath(at, reach) => Effect::Breath(Box::new(Breath { at, reach, owner })),
             Impact::Land => landed.take().expect("a projectile lands once"),

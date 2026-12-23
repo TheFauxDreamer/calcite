@@ -24,7 +24,62 @@ impl Game {
             }
             FnfEffect::IceChunkHit(hit) => self.ice_chunk_hit(level, id, &hit),
             FnfEffect::Illusion(at) => self.spawn_illusion(level, &at),
+            FnfEffect::ShieldRetort { target } => self.shield_retort(level, id, target),
+            FnfEffect::WildfireRunAway { from } => {
+                let random = &mut *self.shared.world.levels[level].random;
+                if let Some(entity) = self.entities[level].get_mut(id) {
+                    super::mob::friendsandfoes::wildfire_brain::run_away(entity, random, from);
+                }
+            }
+            FnfEffect::SummonBlaze { at, target } => self.summon_blaze(level, id, at, target),
+            FnfEffect::BlazeDied { wildfire } => {
+                if let Some(entity) = self.entities[level].entity_with_uuid(wildfire).and_then(|found| self.entities[level].get_mut(found)) {
+                    super::mob::friendsandfoes::wildfire::blaze_died(entity);
+                }
+            }
         }
+    }
+
+    /// A wildfire's shield breaking: its `mob_attack` hits the living attacker for 8.
+    fn shield_retort(&mut self, level: usize, wildfire: i32, target: i32) {
+        let Some(member) = self.entities[level].member(target) else {
+            return;
+        };
+        let Some(culprit) = self.entities[level].get(wildfire).and_then(|entity| self.culprit_of(level, entity.uuid)) else {
+            return;
+        };
+        let source = DamageSource {
+            kind: calcite_data::damage_type_ids::MOB_ATTACK.get(),
+            causing: Some(culprit.clone()),
+            direct: Some(culprit),
+            position: None,
+            projectile_motion: None,
+            burning_arrow: None,
+        };
+        self.hurt_member(level, member, &source, super::mob::friendsandfoes::wildfire::SHIELD_RETORT);
+    }
+
+    /// `WildfireSummonBlazeTask.tick`: a blaze at the block's bottom centre, after the wildfire's target, owned by it,
+    /// as a mob summons one.
+    fn summon_blaze(&mut self, level: usize, wildfire: i32, [x, y, z]: [i32; 3], target: i32) {
+        let Some(owner) = self.entities[level].get(wildfire).map(|entity| entity.uuid) else {
+            return;
+        };
+        let Some(kind) = calcite_data::entity_type_id("minecraft:blaze") else {
+            return;
+        };
+        let Some(mut blaze) = create_entity(kind, self.shared.next_entity_id()) else {
+            return;
+        };
+        blaze.body.snap_to([f64::from(x) + 0.5, f64::from(y), f64::from(z) + 0.5], [0.0, 0.0]);
+        if let Behavior::Mob(mob) = &mut blaze.behavior {
+            mob.target = Some(target);
+            if let super::mob::MobKind::Nether(super::mob::nether::Nether::Blaze(state)) = &mut mob.kind {
+                state.wildfire = Some(owner);
+            }
+        }
+        mob::finalize_spawn(&mut blaze, &mut self.shared.world, level, mob::SpawnReason::MobSummoned, &mut mob::NoHost);
+        self.spawn_entity(level, blaze);
     }
 
     /// `createIllusion`: made, then kept only if it could stand at its point of the ring.

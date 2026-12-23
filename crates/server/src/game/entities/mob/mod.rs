@@ -498,6 +498,7 @@ pub fn sensitive_to_water(entity: &Entity) -> bool {
         Some(MobKind::Golem(golem)) => golem.sensitive_to_water(),
         Some(MobKind::Nether(nether)) => nether.sensitive_to_water(),
         Some(MobKind::Hostile(hostile)) => matches!(hostile, hostile::Hostile::Enderman(_)),
+        Some(MobKind::Fnf(fnf)) => fnf.wildfire().is_some(),
         _ => false,
     }
 }
@@ -641,6 +642,8 @@ pub fn overridden_pushable(entity: &Entity) -> Option<bool> {
         MobKind::Fauna(fauna::Fauna::Parrot(_)) => Some(true),
         // F&F's tuff golem: pushable unless it sleeps in a bed, dead or climbing alike.
         MobKind::Fnf(fnf) if fnf.is_tuff_golem() => Some(!crate::game::entities::mob_sleep::is_sleeping(entity)),
+        // F&F's mauler: not while burrowed.
+        MobKind::Fnf(fnf) if fnf.mauler().is_some() && !friendsandfoes::mauler::pushes(entity) => Some(false),
         _ => None,
     }
 }

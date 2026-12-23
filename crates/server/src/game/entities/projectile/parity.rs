@@ -125,7 +125,7 @@ fn tick_once(entity: &mut Entity, level: &Level, targets: &[Aabb], label: &str, 
                     hatched.push(format!("{label} orb {} value={value}", bits(orb.body.position)));
                 }
             }
-            Impact::Splash(..) | Impact::Breath(..) | Impact::Wither(_) | Impact::SkullBlast | Impact::Sound(..) => {}
+            Impact::Splash(..) | Impact::Breath(..) | Impact::Wither(_) | Impact::SkullBlast | Impact::Sound(..) | Impact::Voiced(..) => {}
             Impact::Burst(center) => out.push(format!("{label} burst {} radius={} TRIGGER", bits(center), burst(entity.kind).radius.to_bits() as i32)),
             Impact::TeleportOwner(to) => {
                 if let Some(owner) = state(entity).owner_id {

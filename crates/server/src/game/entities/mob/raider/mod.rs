@@ -146,10 +146,6 @@ impl Raider {
         }
     }
 
-    pub fn illusioner(&self) -> bool {
-        matches!(self.class, RaiderClass::Illusioner(_))
-    }
-
     pub fn iceologer(&self) -> bool {
         matches!(self.class, RaiderClass::Iceologer(_))
     }

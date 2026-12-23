@@ -54,7 +54,7 @@ pub use view::{AngerCtx, PetCtx, alert_allowed, angry_at, may_mate, owned_by};
 pub use cat::{is_cat, sitting_cat};
 pub use pet::{Pet, adopt, in_sitting_pose, is_tame, owner as pet_owner, set_in_sitting_pose, set_owner as set_pet_owner, set_tame_flag, taming_event};
 pub use polar_bear::WATER_SLOW_DOWN as POLAR_BEAR_WATER_SLOW_DOWN;
-pub use anger::{Anger, is_angry};
+pub use anger::{Anger, end_time as anger_end, is_angry};
 pub use panda::PandaMind;
 pub use panda_life::{
     after_think as panda_after_think, attack_sound as panda_attack_sound, hurt_server as panda_hurt_server, inherit_genes as inherit_panda_genes, 

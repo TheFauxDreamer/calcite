@@ -63,6 +63,8 @@ pub const TUFF_GOLEMS_GROUP: &str = "friendsandfoes-tuff-golems";
 pub const BARNACLES_GROUP: &str = "friendsandfoes-barnacles";
 pub const ICEOLOGERS_GROUP: &str = "friendsandfoes-iceologers";
 pub const ILLUSIONERS_GROUP: &str = "friendsandfoes-illusioners";
+pub const MAULERS_GROUP: &str = "friendsandfoes-maulers";
+pub const WILDFIRES_GROUP: &str = "friendsandfoes-wildfires";
 
 const FIELD: &[&str] = &[
     "gamerule random_tick_speed 0",
@@ -1268,4 +1270,208 @@ fn illusioners(session: &mut Session) {
     run(session, BLINDED);
     step_ticks_at_once(session, BLIND_TICKS);
     run(session, BLIND_DONE);
+}
+
+/// A survival player with an enchanted book, an enchanted sword, glass bottles and a book of a curse alone, whom a
+/// mauler leaves alone.
+const MAULER_FIELD: &[&str] = &[
+    "gamerule random_tick_speed 0",
+    "gamerule natural_health_regeneration false",
+    "difficulty normal",
+    "tp @s 0.5 -60 0.5 0 0",
+    "gamemode survival",
+    "clear @s",
+    r#"item replace entity @s hotbar.0 with minecraft:enchanted_book[stored_enchantments={"minecraft:sharpness":5}]"#,
+    r#"item replace entity @s hotbar.1 with minecraft:diamond_sword[enchantments={"minecraft:sharpness":3}]"#,
+    "item replace entity @s hotbar.2 with minecraft:glass_bottle 64",
+    r#"item replace entity @s hotbar.3 with minecraft:enchanted_book[stored_enchantments={"minecraft:binding_curse":1}]"#,
+    "tick freeze",
+];
+const BOOK: i16 = 0;
+const SWORD: i16 = 1;
+const BOTTLES: i16 = 2;
+const CURSED_BOOK: i16 = 3;
+/// Summoned plainly, it spawns as from a command; then it is looked over and killed by the player.
+const SPAWNED_MAULER: &[&str] = &["summon friendsandfoes:mauler 3.5 -60 3.5"];
+const DESCRIBED_MAULER: &[&str] = &[
+    "execute as @e[type=friendsandfoes:mauler,nbt=!{NoAI:1b}] run data merge entity @s {NoAI:1b,Tags:[\"described\"]}",
+    "data get entity @e[tag=described,limit=1] Type",
+    "damage @e[tag=described,limit=1] 100 minecraft:player_attack by @s",
+];
+const DESCRIBED_MAULER_TICKS: u64 = 30;
+/// Fed a book and a sword while the player sneaks, it stores their experience and grows; then it fills bottles.
+const FED_MAULER: &[&str] = &[r#"summon friendsandfoes:mauler 1.5 -60 1.5 {NoAI:1b,Tags:["fed"]}"#];
+const FED: &[&str] = &[
+    "data get entity @e[tag=fed,limit=1] StoredExperiencePoints",
+    r#"data get entity @e[tag=fed,limit=1] attributes[{id:"minecraft:scale"}].base"#,
+    r#"data get entity @e[tag=fed,limit=1] attributes[{id:"minecraft:max_health"}].base"#,
+    r#"data get entity @e[tag=fed,limit=1] attributes[{id:"minecraft:attack_damage"}].base"#,
+    "data get entity @e[tag=fed,limit=1] PersistenceRequired",
+    "data get entity @s Inventory",
+    "kill @e[tag=fed]",
+];
+/// With its wits about it, it hunts a chicken, angry while it does.
+const MAULER_HUNT: &[&str] = &[
+    r#"summon minecraft:chicken 6.5 -60 0.5 {NoAI:1b,PersistenceRequired:1b,Tags:["prey"]}"#,
+    r#"summon friendsandfoes:mauler 0.5 -60 6.5 {PersistenceRequired:1b,Tags:["hunter"]}"#,
+];
+const MAULER_HUNT_TICKS: u64 = 100;
+const MAULER_HUNTED: &[&str] = &[
+    "execute if entity @e[tag=prey]",
+    "data get entity @e[tag=hunter,limit=1] anger_end_time",
+    "data get entity @e[tag=hunter,limit=1] Pos",
+    "data merge entity @e[tag=hunter,limit=1] {NoAI:1b}",
+    "kill @e[type=minecraft:item]",
+    "kill @e[type=minecraft:experience_orb]",
+];
+/// Loaded burrowed, it stays down its time (every other tick), invulnerable, and comes up.
+const BURROWER: &[&str] = &[r#"summon friendsandfoes:mauler 6.5 -60 6.5 {IsBurrowedDown:1b,BurrowedDownTicks:20,Invulnerable:1b,PersistenceRequired:1b,Tags:["burrower"]}"#];
+const BURROW_TICKS: u64 = 50;
+const BURROWED: &[&str] = &[
+    "data get entity @e[tag=burrower,limit=1] IsBurrowedDown",
+    "data get entity @e[tag=burrower,limit=1] Invulnerable",
+    "data get entity @e[tag=burrower,limit=1] TicksUntilNextBurrowingDown",
+    "data merge entity @e[tag=burrower,limit=1] {NoAI:1b}",
+];
+/// Burrowed, a husk's blow brings it up, hurt.
+const DIGGER: &[&str] = &[
+    r#"summon minecraft:husk -6.5 -60 0.5 {NoAI:1b,PersistenceRequired:1b,Tags:["foe"]}"#,
+    r#"summon friendsandfoes:mauler -3.5 -60 0.5 {IsBurrowedDown:1b,BurrowedDownTicks:600,Invulnerable:1b,PersistenceRequired:1b,Tags:["digger"]}"#,
+];
+const DIGGER_TICKS: u64 = 4;
+const DUG: &[&str] = &["damage @e[tag=digger,limit=1] 1 minecraft:mob_attack by @e[tag=foe,limit=1]"];
+const DUG_TICKS: u64 = 20;
+const DUG_OUT: &[&str] = &[
+    "data get entity @e[tag=digger,limit=1] IsBurrowedDown",
+    "data get entity @e[tag=digger,limit=1] Health",
+    "data get entity @e[tag=foe,limit=1] Health",
+    "data merge entity @e[tag=digger,limit=1] {NoAI:1b}",
+];
+/// Their anger names the others by uuid, which the two servers draw apart: gone before the world is saved.
+const MAULERS_GONE: &[&str] = &["kill @e[type=friendsandfoes:mauler]", "kill @e[tag=foe]", "kill @e[type=minecraft:item]", "kill @e[type=minecraft:experience_orb]"];
+
+pub fn compare_maulers(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_scenarios((fabric, None), (ours, None), MAULERS_GROUP, &[(OPERATOR, maulers)])
+}
+
+fn maulers(session: &mut Session) {
+    session.transcript.confirm_teleports = true;
+    session.transcript.scattered_drops = true;
+    session.transcript.attributes_last = true;
+    let mauler = calcite_data::entity_type_id("friendsandfoes:mauler").expect("the modpack has the mob");
+    session.transcript.hidden_mover_kinds.push(mauler as i32);
+    // Its first wait before burrowing is drawn before the agent seeds its random: unseeded on Fabric.
+    let wait = calcite_data::entity_data_layout(mauler).iter().position(|slot| slot.owner == "MaulerEntity" && slot.field == "TICKS_UNTIL_NEXT_BURROWING_DOWN");
+    session.transcript.dropped_data.push(wait.expect("the mauler has its wait in its entity data") as u8);
+    // Its anger ends at a game time, which the two servers don't share.
+    let anger_end = calcite_data::entity_data_layout(mauler).iter().position(|slot| slot.owner == "MaulerEntity" && slot.field == "ANGER_END_TIME");
+    session.transcript.masked_data = Some(anger_end.expect("the mauler keeps its anger's end in its entity data") as u8);
+    run(session, MAULER_FIELD);
+    summon_kind(session, "friendsandfoes:mauler", SPAWNED_MAULER);
+    run(session, DESCRIBED_MAULER);
+    step_ticks_at_once(session, DESCRIBED_MAULER_TICKS);
+    run(session, &["kill @e[type=minecraft:item]", "kill @e[type=minecraft:experience_orb]"]);
+    let fed = summon_kind(session, "friendsandfoes:mauler", FED_MAULER)[0];
+    session.step("feeds the book", &[select(BOOK), super::boats::use_on(fed, true)], MOOBLOOM_SETTLE);
+    session.step("feeds the sword", &[select(SWORD), super::boats::use_on(fed, true)], MOOBLOOM_SETTLE);
+    session.step("feeds the curse", &[select(CURSED_BOOK), super::boats::use_on(fed, true)], MOOBLOOM_SETTLE);
+    session.step("fills bottles", &[select(BOTTLES), super::boats::use_on(fed, false)], MOOBLOOM_SETTLE);
+    run(session, FED);
+    run(session, MAULER_HUNT);
+    step_ticks_at_once(session, MAULER_HUNT_TICKS);
+    run(session, MAULER_HUNTED);
+    run(session, BURROWER);
+    step_ticks_at_once(session, BURROW_TICKS);
+    run(session, BURROWED);
+    run(session, DIGGER);
+    step_ticks_at_once(session, DIGGER_TICKS);
+    run(session, DUG);
+    step_ticks_at_once(session, DUG_TICKS);
+    run(session, DUG_OUT);
+    run(session, MAULERS_GONE);
+    step_ticks_at_once(session, DESCRIBED_MAULER_TICKS);
+    run(session, &["kill @e[type=minecraft:item]", "kill @e[type=minecraft:experience_orb]"]);
+}
+
+/// A creative player, whom a wildfire may not attack; a husk is what it fights.
+const WILDFIRE_FIELD: &[&str] = &[
+    "gamerule random_tick_speed 0",
+    "gamerule natural_health_regeneration false",
+    "difficulty normal",
+    "tp @s 0.5 -60 0.5 0 0",
+    "gamemode creative",
+    "clear @s",
+    "tick freeze",
+];
+/// Summoned plainly; a heavy blow from the player only breaks a shield; killed, it drops its loot and experience.
+const SPAWNED_WILDFIRE: &[&str] = &["summon friendsandfoes:wildfire 3.5 -60 3.5"];
+const DESCRIBED_WILDFIRE: &[&str] = &[
+    "execute as @e[type=friendsandfoes:wildfire,nbt=!{NoAI:1b}] run data merge entity @s {NoAI:1b,Tags:[\"described\"]}",
+    "data get entity @e[tag=described,limit=1] ActiveShieldsCount",
+    "damage @e[tag=described,limit=1] 100 minecraft:player_attack by @s",
+    "data get entity @e[tag=described,limit=1] ActiveShieldsCount",
+    "data get entity @e[tag=described,limit=1] Health",
+    "kill @e[tag=described]",
+];
+const DESCRIBED_WILDFIRE_TICKS: u64 = 30;
+/// Loaded with two shields and a shield about to grow back.
+const REGROWING: &[&str] = &[r#"summon friendsandfoes:wildfire 6.5 -60 0.5 {NoAI:1b,ActiveShieldsCount:2,TicksUntilShieldRegeneration:5,Tags:["regrowing"]}"#];
+const REGROW_TICKS: u64 = 10;
+const REGROWN: &[&str] = &[
+    "data get entity @e[tag=regrowing,limit=1] ActiveShieldsCount",
+    "data get entity @e[tag=regrowing,limit=1] TicksUntilShieldRegeneration",
+    "kill @e[tag=regrowing]",
+];
+/// A husk's blow sets it fighting the husk: it summons blazes and fires its shield debris.
+const FIGHT: &[&str] = &[
+    r#"summon minecraft:husk -8.5 -60 0.5 {NoAI:1b,PersistenceRequired:1b,Tags:["foe"]}"#,
+    r#"summon friendsandfoes:wildfire 0.5 -60 8.5 {PersistenceRequired:1b,Tags:["fiery"]}"#,
+    "damage @e[tag=fiery,limit=1] 1 minecraft:mob_attack by @e[tag=foe,limit=1]",
+];
+const FIGHT_TICKS: u64 = 60;
+const FOUGHT: &[&str] = &[
+    "data get entity @e[tag=fiery,limit=1] SummonedBlazesCount",
+    "data get entity @e[tag=fiery,limit=1] ActiveShieldsCount",
+    "execute if entity @e[type=minecraft:blaze]",
+    "data get entity @e[tag=foe,limit=1] Health",
+    "data merge entity @e[tag=fiery,limit=1] {NoAI:1b}",
+    "execute as @e[type=minecraft:blaze] run data merge entity @s {NoAI:1b}",
+    "kill @e[type=minecraft:small_fireball]",
+];
+/// Its blazes killed, it may summon again.
+const BLAZES_KILLED: &[&str] = &["kill @e[type=minecraft:blaze]"];
+const BLAZES_GONE_TICKS: u64 = 25;
+const WILDFIRES_GONE: &[&str] = &[
+    "data get entity @e[tag=fiery,limit=1] SummonedBlazesCount",
+    "kill @e[type=friendsandfoes:wildfire]",
+    "kill @e[tag=foe]",
+    "fill -20 -60 -20 20 -55 20 minecraft:air replace minecraft:fire",
+];
+
+pub fn compare_wildfires(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_scenarios((fabric, None), (ours, None), WILDFIRES_GROUP, &[(OPERATOR, wildfires)])
+}
+
+fn wildfires(session: &mut Session) {
+    session.transcript.confirm_teleports = true;
+    session.transcript.scattered_drops = true;
+    session.transcript.attributes_last = true;
+    session.transcript.hidden_mover_kinds.push(calcite_data::entity_type_id("friendsandfoes:wildfire").expect("the modpack has the mob") as i32);
+    session.transcript.hidden_mover_kinds.push(calcite_data::entity_type_id("minecraft:blaze").expect("vanilla has blazes") as i32);
+    run(session, WILDFIRE_FIELD);
+    summon_kind(session, "friendsandfoes:wildfire", SPAWNED_WILDFIRE);
+    run(session, DESCRIBED_WILDFIRE);
+    step_ticks_at_once(session, DESCRIBED_WILDFIRE_TICKS);
+    run(session, &["kill @e[type=minecraft:item]", "kill @e[type=minecraft:experience_orb]"]);
+    run(session, REGROWING);
+    step_ticks_at_once(session, REGROW_TICKS);
+    run(session, REGROWN);
+    run(session, FIGHT);
+    step_ticks_at_once(session, FIGHT_TICKS);
+    run(session, FOUGHT);
+    run(session, BLAZES_KILLED);
+    step_ticks_at_once(session, BLAZES_GONE_TICKS);
+    run(session, WILDFIRES_GONE);
+    step_ticks_at_once(session, BLAZES_GONE_TICKS);
+    run(session, &["kill @e[type=minecraft:item]", "kill @e[type=minecraft:experience_orb]"]);
 }

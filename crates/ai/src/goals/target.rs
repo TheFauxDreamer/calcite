@@ -157,6 +157,7 @@ impl NearestAttackableTargetGoal {
             Prey::Kinds(kinds) => mob.combatants_of(kinds, range),
             Prey::Class(class) => mob.combatants_of_class(class, range),
             Prey::LivingExcept(tag) => mob.attackable_living_except(tag, range),
+            Prey::Mod(prey) => mob.mod_combatants(prey, range),
         };
         let candidates = match self.angry_only {
             true => candidates.into_iter().filter(|target| mob.angry_at(target)).collect(),

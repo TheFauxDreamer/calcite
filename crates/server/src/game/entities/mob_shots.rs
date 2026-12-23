@@ -186,6 +186,7 @@ impl Game {
             if let Some(power) = fireball.explosion_power {
                 state.explosion_power = power;
             }
+            state.fnf_debris = fireball.wildfire_debris;
             projectile.body.delta = fireball.movement(state.acceleration);
         }
         if fireball.dangerous {
