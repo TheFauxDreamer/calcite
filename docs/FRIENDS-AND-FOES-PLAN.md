@@ -459,8 +459,16 @@ To port, in this order:
    in the horse's selector, idle, once sprung. Where Java would fail on a null zombie (peaceful), Calcite only
    flashes. Checked in the `friendsandfoes-zombie-horses` group, whose thunderstorm grows wheat by the level's random
    after F&F's rolls (it fails with the roll off).
-4. The beekeeper villager: `PointOfInterestTypesMixin` (beehives hold one worker), `VillagerTaskListProviderMixin` (its
-   `BeekeeperWorkTask`), the profession, its trades and its house.
+4. Done 2026-12-23: the beekeeper villager. The profession, its job sites (`#friendsandfoes:beekeeper_acquirable_job_site`),
+   honeycomb as its requested item, its work sound and trades, and `PointOfInterestTypesMixin` (beehives hold one
+   worker) all come with the extracted data and F&F's data; the house is the Beekeeper Hut (milestone 2). Code:
+   `VillagerTaskListProviderMixin` swaps `WorkAtPoi` for `BeekeeperWorkTask`, whose `useWorkstation` empties a full
+   hive at the job site (shear sound at the block's corner, neutral; honeycomb from `harvest/beehive` with new shears
+   and no entity; no bees let out, no game event) and whose `stop` empties the main hand. Its shears branch in `start`
+   never runs, as `useWorkstation` has just emptied the hive. `registerGifts` adds F&F's beekeeper gift for heroes of
+   the village. With `enableBeekeeperVillagerProfession` off the profession's job-site predicates refuse every site and
+   the task is vanilla's. Checked in the `friendsandfoes-beekeepers` group (harvest, first trades, the gift); the
+   config switch is not, as the two servers would need another config.
 5. `RecipeManagerMixin`: recipes the config turns off (beehives, copper buttons).
 6. Done 2026-12-23, with item 2: the mannequin mixins (`MannequinMixin` and the empty `Mannequin*Mixin` bases). A
    mannequin saves `FriendsAndFoesIsIllusion` and `FriendsAndFoesTicksUntilDespawn` where F&F is; an illusion counts

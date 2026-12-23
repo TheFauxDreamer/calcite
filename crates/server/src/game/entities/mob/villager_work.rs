@@ -216,6 +216,15 @@ impl WorkerView for MobCtx<'_> {
     fn compost_at_job_site(&mut self) {
         self.strike(Effect::CompostAtJobSite);
     }
+
+    fn use_mod_workstation(&mut self) {
+        self.strike(Effect::Fnf(Box::new(super::friendsandfoes::FnfEffect::HarvestHive)));
+    }
+
+    /// `BeekeeperWorkTask.stop`: the main hand is emptied, whatever it held.
+    fn end_mod_work(&mut self) {
+        self.effects.push(Effect::Wield(EquipmentSlot::MainHand, None));
+    }
 }
 
 const WHEAT: &str = "minecraft:wheat";

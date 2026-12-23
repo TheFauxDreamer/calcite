@@ -148,8 +148,7 @@ fn gift() -> Box<MobBehavior> {
 }
 
 fn core(profession: u32) -> ActivityData<MobBehavior> {
-    let data = &professions()[profession as usize];
-    let held = PoiKinds(data.held_job_site.to_vec());
+    let held = PoiKinds(super::villager_view::held_job_sites(profession).to_vec());
     let acquirable = super::villager_view::acquirable_job_sites(profession);
     let default = (Timed::<()>::DEFAULT_DURATION, Timed::<()>::DEFAULT_DURATION);
     let behaviors: Vec<(i32, Box<MobBehavior>)> = vec![
@@ -179,7 +178,13 @@ fn core(profession: u32) -> ActivityData<MobBehavior> {
 
 fn work(profession: u32) -> ActivityData<MobBehavior> {
     let farmer = professions()[profession as usize].name == "minecraft:farmer";
-    let working = if farmer { WorkAtPoi::at_composter() } else { WorkAtPoi::new() };
+    let working = if farmer {
+        WorkAtPoi::at_composter()
+    } else if super::friendsandfoes::beekeeper::works_hives(profession) {
+        WorkAtPoi::at_mod_workstation()
+    } else {
+        WorkAtPoi::new()
+    };
     let tasks: Vec<(Box<MobBehavior>, i32)> = vec![
         (Box::new(Timed::new(working)), 7),
         (one_shot(StrollAroundPoi::new(JOB_SITE, STROLL_SPEED, 4)), 2),

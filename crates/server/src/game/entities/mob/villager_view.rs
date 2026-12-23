@@ -40,8 +40,19 @@ static FARMER_ID: LazyLock<u32> = LazyLock::new(|| profession_named(FARMER));
 const POI_TYPES: &str = "minecraft:point_of_interest_type";
 const ACQUIRABLE_JOB_SITES: &str = "minecraft:acquirable_job_site";
 
+/// A profession's `heldJobSite`: none where a mod's config turns the profession off.
+pub fn held_job_sites(profession: u32) -> &'static [u16] {
+    if super::friendsandfoes::beekeeper::job_sites_closed(profession) {
+        return &[];
+    }
+    professions()[profession as usize].held_job_site
+}
+
 pub fn acquirable_job_sites(profession: u32) -> PoiKinds {
     let data = &professions()[profession as usize];
+    if super::friendsandfoes::beekeeper::job_sites_closed(profession) {
+        return PoiKinds(Vec::new());
+    }
     if !data.acquires_any_job_site {
         return PoiKinds(data.acquirable_job_site.to_vec());
     }
@@ -112,11 +123,11 @@ impl VillagerView for MobCtx<'_> {
     }
 
     fn holds_job_site(&self, profession: u32, kind: u16) -> bool {
-        professions()[profession as usize].held_job_site.contains(&kind)
+        held_job_sites(profession).contains(&kind)
     }
 
     fn profession_holding(&self, kind: u16) -> Option<u32> {
-        professions().iter().position(|profession| profession.held_job_site.contains(&kind)).map(|profession| profession as u32)
+        (0..professions().len() as u32).find(|&profession| held_job_sites(profession).contains(&kind))
     }
 
     fn set_profession(&mut self, profession: u32) {
@@ -201,7 +212,7 @@ impl VillagerView for MobCtx<'_> {
 pub fn remembers_poi(memory: MemoryKind, kind: u16, profession: u32) -> bool {
     match memory {
         MemoryKind::Home => kind == *HOME_POI,
-        MemoryKind::JobSite => professions()[profession as usize].held_job_site.contains(&kind),
+        MemoryKind::JobSite => held_job_sites(profession).contains(&kind),
         MemoryKind::PotentialJobSite => acquirable_job_sites(*UNEMPLOYED_ID).test(kind),
         MemoryKind::MeetingPoint => kind == *MEETING_POI,
         _ => false,

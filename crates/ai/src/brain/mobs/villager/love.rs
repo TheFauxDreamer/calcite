@@ -158,7 +158,7 @@ fn gift_table<C: SocialView>(mob: &C) -> String {
     let gifted = key.as_deref().and_then(|key| key.strip_prefix("minecraft:")).filter(|name| GIFTED_PROFESSIONS.contains(name));
     match gifted {
         Some(name) => format!("{GIFT_TABLES}{name}_gift"),
-        None => format!("{GIFT_TABLES}unemployed_gift"),
+        None => key.as_deref().and_then(|key| mob.mod_gift_table(key)).unwrap_or_else(|| format!("{GIFT_TABLES}unemployed_gift")),
     }
 }
 

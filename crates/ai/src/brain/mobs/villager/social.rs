@@ -98,6 +98,11 @@ pub trait SocialView: VillagerView {
 
     fn profession_key(&self, profession: u32) -> Option<String>;
 
+    /// A gift table a mod adds to `GiveGiftToHero`'s map for its profession (Friends & Foes' beekeeper).
+    fn mod_gift_table(&self, _profession: &str) -> Option<String> {
+        None
+    }
+
     fn throw_gift(&mut self, table: &str, target: [f64; 3]);
 
     fn bell_at(&self, pos: [i32; 3]) -> bool;

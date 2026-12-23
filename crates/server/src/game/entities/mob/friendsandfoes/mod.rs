@@ -9,6 +9,7 @@ use crate::game::play::body::Footstep;
 pub mod barnacle;
 pub mod barnacle_brain;
 pub mod bee_pollination;
+pub mod beekeeper;
 pub mod crab;
 pub mod crab_brain;
 pub mod eggs;
@@ -217,6 +218,8 @@ pub enum FnfEffect {
     BlazeDied { wildfire: u128 },
     /// A zombie horse trap sprung by a player.
     SpringZombieTrap(zombie_horse::ZombieTrapSpring),
+    /// A beekeeper's `useWorkstation`: a full hive at its job site is harvested.
+    HarvestHive,
 }
 
 /// Friends & Foes' own advancement criteria, which its mobs fire for a player.

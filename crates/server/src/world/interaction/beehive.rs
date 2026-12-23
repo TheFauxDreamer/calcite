@@ -85,6 +85,25 @@ impl Level {
         self.update_neighbour_for_output_signal(pos, state.block());
     }
 
+    /// Friends & Foes' `BeekeeperWorkTask.harvestHoney`, its block part: a full hive (any `BeehiveBlock`) is emptied,
+    /// with no bees let out and no game event. Gives the hive as it was, if it was full.
+    pub fn empty_hive_for_beekeeper(&mut self, pos: Pos) -> Option<BlockState> {
+        let state = self.block(pos);
+        if value(state, HONEY_LEVEL).is_none() || honey(state) != FULL {
+            return None;
+        }
+        self.reset_honey(state, pos);
+        Some(state)
+    }
+
+    /// `BeehiveBlock.dropHoneycomb` with a new pair of shears and no entity, as the beekeeper's task calls it.
+    pub fn drop_honeycomb_for_beekeeper(&mut self, state: BlockState, pos: Pos) {
+        let tool = ItemStack::new(*SHEARS, 1, Patch::default());
+        for drop in self.interact_loot(HARVEST, state, pos, &tool) {
+            self.pop_resource(pos, drop);
+        }
+    }
+
     pub(in crate::world) fn reset_honey(&mut self, state: BlockState, pos: Pos) {
         self.set_block(pos, with(state, HONEY_LEVEL, "0"), UPDATE_ALL);
     }

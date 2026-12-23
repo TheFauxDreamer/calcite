@@ -58,6 +58,12 @@ pub trait WorkerView: VillagerView {
     fn restock(&mut self);
 
     fn compost_at_job_site(&mut self);
+
+    /// A mod's `useWorkstation`, for a profession whose work task it replaces.
+    fn use_mod_workstation(&mut self) {}
+
+    /// A mod's work task ending.
+    fn end_mod_work(&mut self) {}
 }
 
 fn at_job_site<C: WorkerView>(mob: &C) -> bool {
@@ -76,18 +82,30 @@ fn look_and_walk_to<C: WorkerView>(mob: &mut C, pos: [i32; 3], look_first: bool)
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Workstation {
+    Plain,
+    Composter,
+    /// A mod's own work at the job site (Friends & Foes' beekeeper).
+    Mod,
+}
+
 pub struct WorkAtPoi {
-    composts: bool,
+    station: Workstation,
     last_check: i64,
 }
 
 impl WorkAtPoi {
     pub fn new() -> WorkAtPoi {
-        WorkAtPoi { composts: false, last_check: 0 }
+        WorkAtPoi { station: Workstation::Plain, last_check: 0 }
     }
 
     pub fn at_composter() -> WorkAtPoi {
-        WorkAtPoi { composts: true, last_check: 0 }
+        WorkAtPoi { station: Workstation::Composter, last_check: 0 }
+    }
+
+    pub fn at_mod_workstation() -> WorkAtPoi {
+        WorkAtPoi { station: Workstation::Mod, last_check: 0 }
     }
 }
 
@@ -121,8 +139,10 @@ impl<C: WorkerView> Task<C> for WorkAtPoi {
             mob.memories_mut().set(LOOK_TARGET, PositionTracker::Block(at.pos));
         }
         mob.play_work_sound();
-        if self.composts {
-            mob.compost_at_job_site();
+        match self.station {
+            Workstation::Composter => mob.compost_at_job_site(),
+            Workstation::Mod => mob.use_mod_workstation(),
+            Workstation::Plain => {}
         }
         if mob.should_restock() {
             mob.restock();
@@ -131,6 +151,12 @@ impl<C: WorkerView> Task<C> for WorkAtPoi {
 
     fn can_still_use(&mut self, mob: &mut C, _time: i64) -> bool {
         at_job_site(mob)
+    }
+
+    fn stop(&mut self, mob: &mut C, _time: i64) {
+        if self.station == Workstation::Mod {
+            mob.end_mod_work();
+        }
     }
 }
 

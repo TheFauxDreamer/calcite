@@ -67,6 +67,7 @@ pub const MAULERS_GROUP: &str = "friendsandfoes-maulers";
 pub const WILDFIRES_GROUP: &str = "friendsandfoes-wildfires";
 pub const TOTEMS_GROUP: &str = "friendsandfoes-totems";
 pub const ZOMBIE_HORSES_GROUP: &str = "friendsandfoes-zombie-horses";
+pub const BEEKEEPERS_GROUP: &str = "friendsandfoes-beekeepers";
 
 const FIELD: &[&str] = &[
     "gamerule random_tick_speed 0",
@@ -1698,4 +1699,66 @@ fn zombie_horses(session: &mut Session) {
     run(session, STORM_OVER);
     step_ticks_at_once(session, 5);
     run(session, &["kill @e[type=minecraft:item]", "kill @e[type=minecraft:experience_orb]"]);
+}
+
+/// In working hours, a beekeeper beside its full hive: it harvests the hive as shears would, and offers its first
+/// trades.
+const BEEKEEPER_FIELD: &[&str] = &[
+    "gamerule random_tick_speed 0",
+    "tp @s 0.5 -60 0.5 -90 0",
+    "gamemode creative",
+    "time set 3000",
+    "tick freeze",
+    "setblock 4 -60 4 minecraft:beehive[facing=north,honey_level=5]",
+    "setblock 4 -60 -4 minecraft:spruce_planks",
+];
+const BEEKEEPER: &[&str] = &[
+    r#"summon minecraft:villager 4.5 -60 2.5 {PersistenceRequired:1b,VillagerData:{type:"minecraft:plains",profession:"friendsandfoes:beekeeper",level:1},Brain:{memories:{"minecraft:job_site":{value:{pos:[I;4,-60,4],dimension:"minecraft:overworld"}}}},Tags:["beekeeper"]}"#,
+];
+/// `WorkAtPoi` looks again at most every 300 game ticks.
+const WORK_TICKS: u64 = 400;
+const HARVESTED: &[&str] = &[
+    "execute if block 4 -60 4 minecraft:beehive[honey_level=0]",
+    "execute if entity @e[type=minecraft:item]",
+    "data get entity @e[type=minecraft:item,limit=1] Item.id",
+    "data get entity @e[tag=beekeeper,limit=1] VillagerData.profession",
+];
+/// A hero of the village gets the beekeeper's gift (F&F's own table: honeycomb, a honey bottle or a glass bottle)
+/// after 600 looks, and picks it up.
+const HERO: &[&str] = &["kill @e[type=minecraft:item]", "clear @s", "gamemode survival", "effect give @s minecraft:hero_of_the_village 120 0 true"];
+/// Stepped in two, as the harness waits for at most about 400 stepped ticks.
+const GIFT_TICKS: u64 = 350;
+const GIFT_STEPS: usize = 3;
+const GIFTED: &[&str] = &[
+    "clear @s minecraft:honey_bottle 0",
+    "clear @s minecraft:honeycomb 0",
+    "clear @s minecraft:glass_bottle 0",
+    "clear @s",
+    "effect clear @s",
+    "gamemode creative",
+];
+const BEEKEEPER_GONE: &[&str] = &["kill @e[type=minecraft:villager]", "kill @e[type=minecraft:item]", "setblock 4 -60 4 minecraft:air"];
+
+pub fn compare_beekeepers(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_scenarios((fabric, None), (ours, None), BEEKEEPERS_GROUP, &[(OPERATOR, beekeepers)])
+}
+
+fn beekeepers(session: &mut Session) {
+    session.transcript.confirm_teleports = true;
+    session.transcript.scattered_drops = true;
+    session.transcript.hidden_mover_kinds.push(calcite_data::entity_type_id("minecraft:villager").expect("vanilla has villagers") as i32);
+    run(session, BEEKEEPER_FIELD);
+    let spawned = summon_kind(session, "minecraft:villager", BEEKEEPER);
+    step_ticks_at_once(session, WORK_TICKS);
+    run(session, HARVESTED);
+    session.step("opens a beekeeper's trades", &[use_on(spawned[0])], CRAB_SETTLE);
+    let container = session.transcript.container;
+    session.step("closes the trades", &[play::container_close(container)], STEP);
+    run(session, HERO);
+    for _ in 0..GIFT_STEPS {
+        step_ticks_at_once(session, GIFT_TICKS);
+    }
+    run(session, GIFTED);
+    run(session, BEEKEEPER_GONE);
+    step_ticks_at_once(session, 25);
 }

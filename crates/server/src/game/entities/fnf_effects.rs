@@ -33,12 +33,34 @@ impl Game {
             }
             FnfEffect::SummonBlaze { at, target } => self.summon_blaze(level, id, at, target),
             FnfEffect::SpringZombieTrap(spring) => self.spring_zombie_trap(level, id, &spring),
+            FnfEffect::HarvestHive => self.harvest_hive(level, id),
             FnfEffect::BlazeDied { wildfire } => {
                 if let Some(entity) = self.entities[level].entity_with_uuid(wildfire).and_then(|found| self.entities[level].get_mut(found)) {
                     super::mob::friendsandfoes::wildfire::blaze_died(entity);
                 }
             }
         }
+    }
+
+    /// `BeekeeperWorkTask.useWorkstation`: a full hive at the beekeeper's job site is emptied, with the shearing sound
+    /// at the block's corner and the honeycomb shears would get.
+    fn harvest_hive(&mut self, level: usize, id: i32) {
+        const SHEAR_SOUND: &str = "minecraft:block.beehive.shear";
+        let job_site = self.entities[level]
+            .get(id)
+            .and_then(mob::state)
+            .and_then(|mob| mob.thinker.as_deref())
+            .and_then(|thinker| thinker.mind.memories.get(calcite_ai::brain::keys::JOB_SITE).map(|site| site.pos));
+        let Some(pos) = job_site else {
+            return;
+        };
+        let Some(state) = self.shared.world.levels[level].empty_hive_for_beekeeper(pos) else {
+            return;
+        };
+        let step = crate::game::play::body::Footstep { sound: crate::game::sounds::sound_id(SHEAR_SOUND).into(), volume: 1.0, pitch: 1.0, position: pos.map(f64::from) };
+        self.play_footstep(level, &step, crate::game::sounds::NEUTRAL, None);
+        self.shared.world.levels[level].drop_honeycomb_for_beekeeper(state, pos);
+        self.send_level_events(level);
     }
 
     /// A wildfire's shield breaking: its `mob_attack` hits the living attacker for 8.

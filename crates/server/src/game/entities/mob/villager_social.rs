@@ -207,6 +207,10 @@ impl SocialView for MobCtx<'_> {
         professions().get(profession as usize).map(|data| data.name.to_owned())
     }
 
+    fn mod_gift_table(&self, profession: &str) -> Option<String> {
+        super::friendsandfoes::beekeeper::gift_table(profession)
+    }
+
     fn throw_gift(&mut self, table: &str, target: [f64; 3]) {
         self.effects.push(Effect::ThrowGift(table.to_owned(), target));
     }
