@@ -152,12 +152,12 @@ Risks, most serious first:
    world.
 2. **Server mods built on Mixin.** Each Mixin needs an event that does the same job. Some will need new hooks in
    Calcite's files, and each hook adds to the cost of every rebase.
-3. **Upstream drift.** `upstream/main` is 4 commits (25 files) ahead of `main`, as of the last fetch on 2026-12-20. Two
-   of those files are also changed on `mod-api`: `crates/protocol/src/custom_payload.rs` and
-   `crates/server/src/game/client_debug.rs`. Expect small conflicts on the first rebase. The weekly rebase has not been
-   run yet.
+3. **Upstream drift.** `mod-api` merged `upstream/main` up to dde29d9 on 2026-12-23: Minecraft 26.4.1 (protocol 779),
+   beta 5.2 and the exploring-player performance work. Two files conflicted and one upstream API change (`Growing`'s
+   level became a `RefCell`) needed a fix. Clients must now be 26.4.1, and the live server's Clumps and Simple Voice
+   Chat jars are 26.4-only builds with 26.4.1 replacements on Modrinth (Clumps 26.4.1.1, Voice Chat 2.6.28+26.4.1).
 4. **No real client yet.** The build has been tested only with scripted players. On a copy of the world, check these
-   with a 26.4 client:
+   with a 26.4.1 client:
    - tab completion of mod commands
    - refused breaks and uses putting the client back in step
    - No Chat Reports

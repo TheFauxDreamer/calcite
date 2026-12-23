@@ -149,7 +149,7 @@ places everything around them.
 chunk loads, and the chunk is saved without it. That covers F&F's mobs already in the world (penguins and the rest; the
 moobloom, crab, penguin and rascal are ported) as well as those in newly generated structures.
 
-Not matched on purpose: F&F's citadel check throws on Fabric 26.4 wherever it meets solid ground (see
+Not matched on purpose: F&F's citadel check throws on Fabric 26.4 and 26.4.1 wherever it meets solid ground (see
 [MODDED-CONTENT.md](MODDED-CONTENT.md)); Calcite does what F&F meant.
 
 ### Milestone 3: passive mobs (in progress)

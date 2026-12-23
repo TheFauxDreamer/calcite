@@ -270,8 +270,9 @@ impl LevelReader for Growing<'_> {
     }
 
     fn set_chunk_block(&mut self, pos: Pos, state: BlockState) {
-        self.level.load_chunk_at(pos);
-        self.level.set_block_in_chunk(pos, state);
+        let level = self.level.get_mut();
+        level.load_chunk_at(pos);
+        level.set_block_in_chunk(pos, state);
     }
 
     fn biome(&self, pos: Pos) -> Biome {

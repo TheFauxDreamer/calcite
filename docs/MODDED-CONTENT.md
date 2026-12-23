@@ -4,7 +4,14 @@ How Calcite runs mods that add blocks and items, and the facts that rest on, tak
 Fabric API 0.169.4+26.4.1 (`fabric-registry-sync-v0` 8.1.14, `fabric-networking-api-v1` 6.4.10,
 `fabric-resource-loader-v1` 3.1.8, `fabric-mod-protocol-api-v1` 1.0.6, `fabric-data-attachment-api-v1` 2.2.53,
 `fabric-recipe-api-v1` 10.0.25). All of them target
-Minecraft 26.4, the version Calcite reproduces: Clumps requires exactly `26.4`, and Fabric API requires `~26.4`.
+Minecraft 26.4. Calcite reproduces 26.4.1 since `mod-api` merged upstream on 2026-12-23, and every modpack in `.modpacks`
+was extracted again on 26.4.1 then. All of Paul's jars load on 26.4.1 except Clumps' 26.4 build, which requires exactly
+`26.4`. The Clumps and serverside modpacks therefore run Clumps 26.4.1.1 from `.modpacks/jars`, whose classes are
+byte-for-byte those of Paul's 26.4 jar; only its `fabric.mod.json` range differs. Fabric API requires `~26.4`, and
+Friends & Foes, its add-ons and Shulker Box Tooltip `>=` a 26.x release. 26.4.1 changes 11 of vanilla's classes
+(version constants, the mod list and game rule packets, `Identifier`, `ClientDebugInfo`, the heightmap datafix and
+`LevelChunk`'s heightmaps), none of them in mob, AI, block or worldgen code, so the findings below, taken on 26.4, still
+hold.
 
 ## Building for a modpack
 
