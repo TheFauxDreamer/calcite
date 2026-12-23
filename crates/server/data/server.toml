@@ -153,16 +153,16 @@ black-team-color = -13619152
 # The first comment line of server.properties and eula.txt. Printable ASCII only.
 properties-comment = "Minecraft server properties"
 eula-comment = "By changing the setting below to TRUE you are indicating your agreement to our EULA (https://aka.ms/MinecraftEULA)."
-# The comment lines release builds add to eula.txt to ask the owner whether Calcite may send its
-# developers usage stats and crash counts, and the line they log when they add them. Development builds
+# The comment lines release builds write to calcite-stats.properties to ask the owner whether Calcite may
+# send its developers usage stats and crash counts, and the line they log when they ask. Development builds
 # can't send anything, so they never ask.
 consent-comments = [
   "Calcite sends nothing to its developers unless you set a line below to true.",
-  "calcite-usage-stats: player and entity counts, tick time and system details, every 30 minutes, with no names or addresses.",
-  "calcite-crash-reports: where in Calcite's code the server crashed, with no names, coordinates or paths.",
+  "usage-stats: player and entity counts, tick time and system details, every 30 minutes, with no names or addresses.",
+  "crash-reports: where in Calcite's code the server crashed, with no names, coordinates or paths.",
   "Everything they include and how long it is kept: https://calcite.commonpowered.com/privacy",
 ]
-consent-notice = "Calcite can send its developers usage stats and crash counts if you allow it in eula.txt. What they include: https://calcite.commonpowered.com/privacy"
+consent-notice = "Calcite can send its developers usage stats and crash counts if you allow it in calcite-stats.properties. What they include: https://calcite.commonpowered.com/privacy"
 # Logged before the first start downloads Mojang's official server jar, which the vanilla datapack, structures and
 # language text are read from. {version} is the release.
 game-download = "Downloading the official {version} server from Mojang"

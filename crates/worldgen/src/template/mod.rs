@@ -8,6 +8,7 @@ mod hanging;
 pub mod geometry;
 mod jigsaws;
 mod level;
+mod palette_blocks;
 mod place;
 pub mod processor;
 pub mod states;
@@ -25,6 +26,8 @@ pub use jigsaws::JigsawInfo;
 pub use level::TemplateLevel;
 pub use place::{PlaceSettings, SettingsRandom, Spawning, Target, place_in_world};
 pub use store::{Loader, forget, forget_all, install_loader, template, template_id, template_name};
+
+use palette_blocks::{NO_TAG, PaletteBlocks};
 
 pub type TemplateId = crate::names::NameId;
 
@@ -58,7 +61,7 @@ pub struct TemplateEntity {
 #[derive(Default)]
 pub struct Template {
     pub size: [i32; 3],
-    palettes: Vec<Vec<BlockInfo>>,
+    palettes: Vec<PaletteBlocks>,
     pub entities: Vec<EntityInfo>,
     tags: Vec<Compound>,
     final_states: Vec<Option<BlockState>>,
@@ -80,7 +83,7 @@ impl Template {
                 });
                 blocks.push(BlockInfo { pos: block.pos, state: block.state, tag });
             }
-            template.palettes.push(blocks);
+            template.palettes.push(PaletteBlocks::new(blocks));
             template.jigsaws.push(jigsaws);
         }
         for entity in entities {
@@ -96,7 +99,7 @@ impl Template {
             .flatten();
         self.final_states.push(final_state);
         self.tags.push(nbt);
-        u16::try_from(self.tags.len() - 1).expect("a template has fewer than 65536 tags")
+        u16::try_from(self.tags.len() - 1).ok().filter(|&tag| tag != NO_TAG).expect("a template has fewer than 65535 tags")
     }
 
     pub fn palette_count(&self) -> usize {
@@ -108,7 +111,7 @@ impl Template {
     }
 
     pub fn blocks(&self, palette: usize) -> impl Iterator<Item = BlockInfo> + '_ {
-        self.palettes[palette].iter().copied()
+        self.palettes[palette].iter()
     }
 
     pub fn jigsaws(&self, palette: usize) -> &[JigsawInfo] {
