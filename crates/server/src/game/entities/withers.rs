@@ -134,7 +134,7 @@ impl Game {
         }
     }
 
-    fn member_alive(&self, level: usize, member: Member) -> bool {
+    pub(super) fn member_alive(&self, level: usize, member: Member) -> bool {
         match member {
             Member::Player(connection) => self.player(connection).is_some_and(|player| player.alive()),
             Member::Entity(id) => self.entities[level].get(id).is_some_and(alive),

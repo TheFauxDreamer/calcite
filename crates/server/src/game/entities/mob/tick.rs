@@ -101,6 +101,8 @@ pub fn tick(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[P
     super::friendsandfoes::glare::tick_start(entity, &mut effects);
     super::friendsandfoes::tuff_golem::tick_start(entity, &mut effects);
     super::friendsandfoes::barnacle::tick_start(entity, &mut effects);
+    super::friendsandfoes::iceologer::tick_start(entity, &mut effects);
+    super::friendsandfoes::illusioner::tick_start(entity, &mut effects);
     super::happy_ghast::follow_entity_age(entity);
     let above = super::happy_ghast::is_happy_ghast(entity) && super::happy_ghast_life::player_above(entity, store, players);
     super::happy_ghast_life::passengers_changed(entity, above, &mut effects);
@@ -652,6 +654,8 @@ fn act_step(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[P
     let temperament = Temperament { store, players, keepers, strays, game_time: world.levels[level].game_time(), difficulty: world.difficulty };
     super::fauna::ai_step(entity, &temperament, (world, level), effects);
     super::golem::ai_step(entity, &temperament, &HurtPlace { world, level, store: Some(crowd.store) }, effects);
+    let ground = super::friendsandfoes::illusioner::Ground { world, level, store: Some(crowd.store) };
+    super::friendsandfoes::illusioner::ai_step(entity, &ground, effects);
     bred
 }
 

@@ -399,6 +399,7 @@ impl Game {
                 Effect::Pushed(target, impulse) => self.push_member(level, target, impulse),
                 Effect::Pull(target, delta) => self.pull_member(level, target, delta),
                 Effect::Tentacle(tentacle) => self.tentacle(level, id, tentacle),
+                Effect::Fnf(effect) => self.fnf_effect(level, id, *effect),
                 Effect::HurtByPlayer(player, hurt) => self.hurt_by_player(player, &hurt, crate::game::commands::Target::Entity(level, id)),
                 Effect::Disk(placement) => self.place_disk(level, Member::Entity(id), &placement),
                 Effect::Enchanted(effect, enchantment_level, slot) => self.run_located_effect(level, Member::Entity(id), (effect, enchantment_level), slot),

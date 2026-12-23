@@ -58,7 +58,7 @@ impl ArcherView for MobCtx<'_> {
     }
 
     fn bow_interval(&self) -> i32 {
-        if self.raider.as_deref().is_some_and(super::super::raider::Raider::illusioner) {
+        if self.raider.as_deref().is_some_and(super::super::raider::Raider::bow_illusioner) {
             return super::super::raider::ILLUSIONER_BOW_INTERVAL;
         }
         self.skeleton().map_or(0, |skeleton| skeleton.bow_interval(self.me.world.difficulty))

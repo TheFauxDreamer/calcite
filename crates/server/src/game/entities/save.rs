@@ -264,6 +264,7 @@ impl Entity {
             Behavior::Hook(_) | Behavior::Lightning(_) | Behavior::Marker | Behavior::Limb(_) => {}
             Behavior::Crystal => super::crystal::save(&self.data, &mut put),
             Behavior::Fangs(fangs) => fangs.save(&mut put),
+            Behavior::Fnf(fnf) => fnf.save(&self.data, &mut put),
             Behavior::ItemSpawner(spawner) => spawner.save(&mut put),
             Behavior::Eye(eye) => eye.save(&mut put),
             Behavior::Mob(mob) => mob.save(&self.data, self.tick_count, (self.eye_in_water(), self.freezing_in_powder_snow()), &mut put),

@@ -435,6 +435,7 @@ impl Game {
             creative: player.is_creative(),
             adventure: player.is_adventure(),
             known_movement: self.live_known_movement(player),
+            delta: player.server_delta(),
             uuid: player.uuid(),
             sprinting: player.sprinting(),
             swimming: player.is_swimming(),
@@ -561,6 +562,12 @@ fn tick_entity(
         Behavior::Crystal => effects = super::crystal::tick(entity, world, level),
         Behavior::Marker | Behavior::Limb(_) | Behavior::Interaction(_) | Behavior::Display(_) => {}
         Behavior::Fangs(_) => effects = super::fangs::tick(entity, world, level),
+        Behavior::Fnf(_) => {
+            let target = mob::friendsandfoes::ice_chunk::target_of(entity).and_then(|uuid| ice_chunk_target(store, glimpses, uuid));
+            let size = entity.size();
+            let place = crate::game::play::body::Place { world, level, size };
+            mob::friendsandfoes::ice_chunk::tick(entity, &place, target, &mut effects);
+        }
         Behavior::ItemSpawner(_) => effects = super::ominous_spawner::tick(entity, world, level),
         Behavior::Eye(_) => effects = super::eye::tick(entity, world, level),
         Behavior::Frame(_) | Behavior::Painting(_) => effects = super::hanging::tick(entity, world, level, store, entity_drops),
@@ -706,6 +713,17 @@ fn lodged_last_tick(behavior: &Behavior) -> bool {
 fn portals_at_base_tick(behavior: &Behavior) -> bool {
     matches!(
         behavior,
-        Behavior::Item(_) | Behavior::Orb(_) | Behavior::Projectile(_) | Behavior::Arrow(_) | Behavior::Cloud(_) | Behavior::Hook(_) | Behavior::Lightning(_) | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Eye(_)
+        Behavior::Item(_) | Behavior::Orb(_) | Behavior::Projectile(_) | Behavior::Arrow(_) | Behavior::Cloud(_) | Behavior::Hook(_) | Behavior::Lightning(_) | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Eye(_) | Behavior::Fnf(_)
     )
+}
+
+/// The ice chunk's `getTarget`: the living one in its level with the uuid it keeps.
+fn ice_chunk_target(store: &Entities, glimpses: &[calcite_ai::PlayerGlimpse], uuid: u128) -> Option<mob::friendsandfoes::ice_chunk::Target> {
+    use mob::friendsandfoes::ice_chunk::Target;
+    if let Some(player) = glimpses.iter().find(|player| player.uuid == uuid) {
+        let glimpse = &player.glimpse;
+        return Some(Target::of(glimpse.position, glimpse.size[1], glimpse.alive, player.delta, player.creative || player.spectator));
+    }
+    let entity = store.get(store.entity_with_uuid(uuid)?).filter(|entity| mob::state(entity).is_some())?;
+    Some(Target::of(entity.body.position, entity.size().height, mob::health(&entity.data) > 0.0, entity.body.delta, false))
 }

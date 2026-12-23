@@ -11,7 +11,7 @@ use calcite_data::{entity_data_layout, entity_type_id};
 use calcite_nbt::{Compound, Tag};
 use calcite_pathfinding::{NavigationKind, Path, PathType};
 use calcite_protocol::play::EntityValue;
-use calcite_random::{LegacyRandom, RandomSource};
+use calcite_random::RandomSource;
 
 use super::super::ageable::{Animal, in_item_tag};
 use super::super::fauna::Pet;
@@ -172,8 +172,7 @@ pub fn voice(voice: Voice) -> Option<u32> {
 
 /// A pitch from F&F's own unseeded `java.util.Random`, which no server can match.
 pub fn unseeded_pitch((low, high): (f32, f32)) -> f32 {
-    let mut random = LegacyRandom::new(calcite_random::unique_seed());
-    low + random.next_float() * (high - low)
+    super::random::generate_float(low, high)
 }
 
 pub fn sound_at(data: &SynchedData, position: [f64; 3], sound: &str, volume: f32, pitch: f32) -> Option<Effect> {

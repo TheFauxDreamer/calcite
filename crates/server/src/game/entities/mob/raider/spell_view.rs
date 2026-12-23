@@ -46,14 +46,14 @@ pub struct VexSummons {
 impl MobCtx<'_> {
     fn spellcaster(&self) -> Option<&Spellcaster> {
         match &self.raider.as_deref()?.class {
-            RaiderClass::Evoker(caster) | RaiderClass::Illusioner(caster) => Some(caster),
+            RaiderClass::Evoker(caster) | RaiderClass::Illusioner(caster) | RaiderClass::Iceologer(caster) | RaiderClass::FnfIllusioner(caster, _) => Some(caster),
             _ => None,
         }
     }
 
     fn spellcaster_mut(&mut self) -> Option<&mut Spellcaster> {
         match &mut self.raider.as_deref_mut()?.class {
-            RaiderClass::Evoker(caster) | RaiderClass::Illusioner(caster) => Some(caster),
+            RaiderClass::Evoker(caster) | RaiderClass::Illusioner(caster) | RaiderClass::Iceologer(caster) | RaiderClass::FnfIllusioner(caster, _) => Some(caster),
             _ => None,
         }
     }
@@ -134,13 +134,14 @@ impl SpellcasterView for MobCtx<'_> {
     }
 
     fn play_prepare_sound(&mut self, spell: Spell) {
-        if let Some(sound) = prepare_sound(spell) {
+        if let Some(sound) = prepare_sound(spell).or_else(|| super::super::friendsandfoes::iceologer::prepare_sound(spell)) {
             self.play_own_sound(sound);
         }
     }
 
     fn play_cast_sound(&mut self) {
-        let sound = cast_sound(self.is_evoker());
+        let iceologer = self.raider.as_deref().is_some_and(super::Raider::iceologer);
+        let sound = if iceologer { super::super::friendsandfoes::iceologer::CAST_SPELL } else { cast_sound(self.is_evoker()) };
         self.play_own_sound(sound);
     }
 
@@ -155,8 +156,20 @@ impl SpellcasterView for MobCtx<'_> {
             }
             Spell::Disappear => self.effects.push(Effect::Afflict(self.id, Box::new(EffectInstance::new(INVISIBILITY, MIRROR_TICKS, 0, false, true)))),
             Spell::Blindness => {
+                let fnf = self.raider.as_deref().is_some_and(super::Raider::fnf_illusioner);
+                let ticks = if fnf { super::super::friendsandfoes::illusioner::BLINDNESS_TICKS } else { BLINDNESS_TICKS };
                 if let Some(target) = self.target {
-                    self.effects.push(Effect::Afflict(target, Box::new(EffectInstance::new(BLINDNESS, BLINDNESS_TICKS, 0, false, true))));
+                    self.effects.push(Effect::Afflict(target, Box::new(EffectInstance::new(BLINDNESS, ticks, 0, false, true))));
+                }
+            }
+            Spell::IceChunk => {
+                if let Some(target) = self.target {
+                    self.effects.push(Effect::Fnf(Box::new(super::super::friendsandfoes::FnfEffect::SummonIceChunk { target })));
+                }
+            }
+            Spell::Freeze => {
+                if let Some(target) = self.target {
+                    self.effects.push(Effect::Fnf(Box::new(super::super::friendsandfoes::FnfEffect::Freeze { target, ticks: super::super::friendsandfoes::iceologer::FROZEN_TICKS })));
                 }
             }
             Spell::None => {}

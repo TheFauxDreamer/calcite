@@ -16,11 +16,20 @@ pub enum Spell {
     Wololo,
     Disappear,
     Blindness,
+    /// Friends & Foes' iceologer: an ice chunk over its target, shown as the evoker's fangs.
+    IceChunk,
+    /// Friends & Foes' iceologer: its target frozen, shown as the illusioner's blindness.
+    Freeze,
 }
 
 impl Spell {
+    /// `IllagerSpell.id`, as clients are shown it: a mod's spell shows as the vanilla one it names.
     pub fn id(self) -> i8 {
-        self as i8
+        match self {
+            Spell::IceChunk => Spell::Fangs as i8,
+            Spell::Freeze => Spell::Blindness as i8,
+            spell => spell as i8,
+        }
     }
 
     fn goal_name(self) -> &'static str {
@@ -31,6 +40,8 @@ impl Spell {
             Spell::Wololo => "EvokerWololoSpellGoal",
             Spell::Disappear => "IllusionerMirrorSpellGoal",
             Spell::Blindness => "IllusionerBlindnessSpellGoal",
+            Spell::IceChunk => "SummonIceChunkGoal",
+            Spell::Freeze => "SlowTargetGoal",
         }
     }
 
@@ -46,7 +57,8 @@ impl Spell {
             Spell::SummonVex => 100,
             Spell::Fangs => 40,
             Spell::Wololo => 60,
-            Spell::None | Spell::Disappear | Spell::Blindness => 20,
+            Spell::IceChunk => 30,
+            Spell::None | Spell::Disappear | Spell::Blindness | Spell::Freeze => 20,
         }
     }
 
@@ -56,6 +68,8 @@ impl Spell {
             Spell::Fangs => 100,
             Spell::Wololo => 140,
             Spell::Blindness => 180,
+            Spell::IceChunk => 160,
+            Spell::Freeze => 220,
             Spell::None => 0,
         }
     }
@@ -195,7 +209,7 @@ impl<C: SpellcasterView> Goal<C> for SpellcasterUseSpellGoal {
             Spell::SummonVex => self.ready(mob) && mob.random().next_int_bounded(VEX_ROLL) + 1 > mob.vexes_nearby() as i32,
             Spell::Disappear => self.ready(mob) && !mob.invisible_by_effect(),
             Spell::Blindness => self.ready(mob) && mob.target().is_some_and(|target| target != self.last_target) && mob.harder_than_normal(),
-            Spell::Fangs | Spell::None => self.ready(mob),
+            Spell::Fangs | Spell::None | Spell::IceChunk | Spell::Freeze => self.ready(mob),
         }
     }
 

@@ -72,6 +72,10 @@ pub enum RaiderClass {
     Evoker(spellcaster::Spellcaster),
     Illusioner(spellcaster::Spellcaster),
     Ravager(Ravager),
+    /// Friends & Foes' iceologer.
+    Iceologer(spellcaster::Spellcaster),
+    /// Friends & Foes' own illusioner, with its illusions.
+    FnfIllusioner(spellcaster::Spellcaster, super::friendsandfoes::illusioner::Illusion),
 }
 
 impl Default for RaiderClass {
@@ -89,6 +93,8 @@ impl Raider {
             spellcaster::EVOKER => RaiderClass::Evoker(spellcaster::Spellcaster::default()),
             spellcaster::ILLUSIONER => RaiderClass::Illusioner(spellcaster::Spellcaster::default()),
             ravager::RAVAGER => RaiderClass::Ravager(Ravager::default()),
+            super::friendsandfoes::iceologer::ICEOLOGER => RaiderClass::Iceologer(spellcaster::Spellcaster::default()),
+            super::friendsandfoes::illusioner::ILLUSIONER => RaiderClass::FnfIllusioner(spellcaster::Spellcaster::default(), Default::default()),
             _ => return None,
         };
         Some(Raider { class, ..Raider::default() })
@@ -106,6 +112,8 @@ impl Raider {
             RaiderClass::Evoker(_) => spellcaster::EVOKER_CLASS,
             RaiderClass::Illusioner(_) => spellcaster::ILLUSIONER_CLASS,
             RaiderClass::Ravager(_) => ravager::RAVAGER_CLASS,
+            RaiderClass::Iceologer(_) => super::friendsandfoes::iceologer::ICEOLOGER_CLASS,
+            RaiderClass::FnfIllusioner(..) => super::friendsandfoes::illusioner::ILLUSIONER_CLASS,
         }
     }
 
@@ -132,12 +140,27 @@ impl Raider {
             RaiderClass::Evoker(_) => spellcaster::EVOKER_EXPERIENCE,
             RaiderClass::Illusioner(_) => spellcaster::ILLUSIONER_EXPERIENCE,
             RaiderClass::Ravager(_) => ravager::EXPERIENCE,
+            RaiderClass::Iceologer(_) => super::friendsandfoes::iceologer::EXPERIENCE,
+            RaiderClass::FnfIllusioner(..) => super::friendsandfoes::illusioner::EXPERIENCE,
             RaiderClass::Witch(_) | RaiderClass::Pillager(_) | RaiderClass::Vindicator(_) => super::monster::EXPERIENCE,
         }
     }
 
     pub fn illusioner(&self) -> bool {
         matches!(self.class, RaiderClass::Illusioner(_))
+    }
+
+    pub fn iceologer(&self) -> bool {
+        matches!(self.class, RaiderClass::Iceologer(_))
+    }
+
+    pub fn fnf_illusioner(&self) -> bool {
+        matches!(self.class, RaiderClass::FnfIllusioner(..))
+    }
+
+    /// An illusioner, vanilla's or Friends & Foes', which shoot alike.
+    pub fn bow_illusioner(&self) -> bool {
+        matches!(self.class, RaiderClass::Illusioner(_) | RaiderClass::FnfIllusioner(..))
     }
 
     pub fn ravager(&self) -> Option<&Ravager> {
@@ -159,13 +182,17 @@ impl Raider {
     }
 
     pub fn celebrate_sound(&self) -> u32 {
+        if self.iceologer() {
+            return super::friendsandfoes::iceologer::celebrate_sound();
+        }
         sound_id(match self.class {
             RaiderClass::Witch(_) => "minecraft:entity.witch.celebrate",
             RaiderClass::Pillager(_) => "minecraft:entity.pillager.celebrate",
             RaiderClass::Vindicator(_) => "minecraft:entity.vindicator.celebrate",
             RaiderClass::Evoker(_) => "minecraft:entity.evoker.celebrate",
-            RaiderClass::Illusioner(_) => "minecraft:entity.illusioner.ambient",
+            RaiderClass::Illusioner(_) | RaiderClass::FnfIllusioner(..) => "minecraft:entity.illusioner.ambient",
             RaiderClass::Ravager(_) => "minecraft:entity.ravager.celebrate",
+            RaiderClass::Iceologer(_) => unreachable!("the iceologer's celebrate sound is its own"),
         })
     }
 
@@ -189,8 +216,9 @@ impl Raider {
             (RaiderClass::Vindicator(_), Voice::Hurt) => "minecraft:entity.vindicator.hurt",
             (RaiderClass::Vindicator(_), Voice::Death) => "minecraft:entity.vindicator.death",
             (RaiderClass::Evoker(_), voice) => return spellcaster::evoker_voice(voice),
-            (RaiderClass::Illusioner(_), voice) => return spellcaster::illusioner_voice(voice),
+            (RaiderClass::Illusioner(_) | RaiderClass::FnfIllusioner(..), voice) => return spellcaster::illusioner_voice(voice),
             (RaiderClass::Ravager(_), voice) => return ravager::voice(voice),
+            (RaiderClass::Iceologer(_), voice) => return super::friendsandfoes::iceologer::voice(voice),
             _ => return None,
         };
         Some(sound_id(name))
@@ -282,6 +310,8 @@ pub fn register_goals(mob: &mut MobState) {
         RaiderClass::Evoker(_) => spellcaster::register_evoker_goals,
         RaiderClass::Illusioner(_) => spellcaster::register_illusioner_goals,
         RaiderClass::Ravager(_) => ravager::register_goals,
+        RaiderClass::Iceologer(_) => super::friendsandfoes::iceologer::register_goals,
+        RaiderClass::FnfIllusioner(..) => super::friendsandfoes::illusioner::register_goals,
     };
     let goals = &mut mob.selectors.goals;
     goals.add_goal(4, Box::new(LongDistancePatrolGoal::new(PATROL_SPEED, PATROL_LEADER_SPEED)));

@@ -328,6 +328,62 @@ stronghold scene sits in a square of its own until that is ported.
 The squeeze and the pull are effects the game applies after the barnacle's tick (`Effect::Tentacle`); the squeeze
 carries where the barnacle was when its brain squeezed, since Java hurts at once.
 
-### Milestone 4: hostile mobs (next)
+### Milestone 4: hostile mobs (in progress)
 
 The mauler, the wildfire, the iceologer with its ice chunk, F&F's illusioner, and their raids and patrols.
+
+**Iceologer and ice chunk (done 2026-12-23).** The `friendsandfoes-iceologers` group matches the Fabric server:
+
+- **Iceologer.** A spellcaster illager like the evoker: 24 health, 10 experience, F&F's own sounds (its ambient sound
+  is also its celebration). It floats, flees players (and iron golems, if the config says) within 8 blocks, strolls,
+  and looks at players and mobs. It targets whoever hurts it (not raiders), then players, iron golems, villagers and
+  glow squids. A config that turns it off discards it on its next tick.
+- **Spells.** `SummonIceChunkGoal` (30 ticks to cast, every 160) conjures an ice chunk over the target, owned by the
+  iceologer; `SlowTargetGoal` (20 ticks, every 220) sets a living target that can freeze to 400 frozen ticks. They show
+  as the evoker's fangs and the illusioner's blindness spell, as F&F has it.
+- **Ice chunk.** Invulnerable and weightless, as high over its target as the target's height squared (at most six
+  blocks). Its fall time (60 to 100 ticks) and idle time (10 to 20) come from F&F's static random, as defined values,
+  so they are not sent as changes. It plays its summon and ambient sounds at 10 and 40 ticks old, follows a moving
+  target at 0.2 a tick while it hangs, then falls 0.05 faster each tick. Landing, it hurts every living one in its box
+  (0.2 wider), except its owner and the owner's allies, for 12 (magic, or indirect magic from the chunk and owner), and
+  sets them to 400 frozen ticks if they can freeze; then it shatters (sound, 16 blue ice particles). It also shatters
+  after 600 ticks, or when its target is a player in creative or spectator.
+- **Raids.** F&F's `RaiderType` entries `FRIENDSANDFOES_ICEOLOGER` {0,0,0,0,1,1,0,1} and `FRIENDSANDFOES_ILLUSIONER`
+  {0,0,0,0,1,0,1,1} follow vanilla's five; with either illager in raids, the evoker's last wave is 1, not 2. They get
+  no bonus spawns. One the config keeps out of raids is still made (an entity id) and may be named leader, but never
+  joins, as `RaidMixin` wraps `joinRaid`; a recruit of that kind never joins either.
+- **Patrols.** `PatrolSpawnerMixin`: after the pillager is made, the first member of a patrol standing in a
+  `has_illusioner` biome (illusioner on and spawning) or a `has_iceologer` biome (iceologer on and spawning) is that
+  illager instead, once a tick.
+- **Spawning.** F&F's lone iceologer spawner was ported with milestone 1; the cabin's iceologer with milestone 2.
+
+**Illusioner (done 2026-12-23).** F&F's own illusioner; the `friendsandfoes-illusioners` group matches the Fabric
+server:
+
+- **Body.** A spellcaster illager with a bow (given before the illager's own `finalizeSpawn`), 24 health, 5 experience,
+  vanilla's illusioner sounds. It floats, flees iron golems (0.6/1.0) and creakings (1.0/1.2), shoots like vanilla's
+  illusioner (`RangedBowAttackGoal` 0.5, 20, 15), strolls and looks about. It targets whoever hurts it (not raiders),
+  then mannequins, players, villagers and iron golems. A config that turns it off discards it on its next tick.
+- **Blindness.** On hard, a new target is blinded for 200 ticks (vanilla's illusioner: 400), 20 ticks to cast, every
+  180.
+- **Illusions.** Hurt by anyone but a raider, an illager's friend or a creative player, while it may: a mirror sound,
+  invisibility (60 ticks), 16 clouds, then a ring of nine points nine blocks out from where it stood. It hides at one
+  point drawn from its random (`tryToTeleport`: from eight below, sixteen heights up, `randomTeleport` with nothing
+  ruled out) and leaves an illusion at each other: a bowman with its health, made where it stands and kept only if it
+  can stand at its point. It may not do it again for 600 ticks; with no target it calms at a third of that. An
+  illusion is hurt by nothing but a living one's blow, which makes it vanish (sound, clouds); it goes when its 600
+  ticks are up or its illusioner dies or leaves. Raiders and the illagers' friends can't hurt an illusioner at all.
+  Ring size, lifetime and invisibility come from the config.
+- **Raids and patrols.** As the iceologer's: F&F's raider type for it, and the patrol swap in `has_illusioner` biomes.
+- **Villagers.** `VillagerHostilesSensorMixin`: villagers fear F&F's illusioner and iceologer within 12 blocks.
+
+Still to port with milestone 5: F&F swaps a vanilla illusioner that spawns naturally, at chunk generation or from a
+structure template for its own (`IllusionerOnEntitySpawn`). Vanilla's data and F&F's never spawn vanilla illusioners
+that way.
+
+Found on the way: F&F's iceologer had no `tick_start` call, so a config turning it off left it in the world; fixed.
+
+F&F's static random now has a Calcite twin (`friendsandfoes/random.rs`), which a seeded scene reseeds with 0 as the game
+freezes, as the harness's agent does to F&F's. The glare, rascal, barnacle and penguin draw their pitches from it.
+Raids and patrols with F&F's illagers have no parity scene: a raid's fifth wave is too slow to reach, and a patrol too
+rare.

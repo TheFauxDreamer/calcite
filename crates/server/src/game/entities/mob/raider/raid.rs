@@ -169,6 +169,9 @@ pub fn ai_step(entity: &mut Entity, (store, players): (&Entities, &[PlayerGlimps
     let Some(wave) = level.raids.get(raid).map(|found| found.groups_spawned) else {
         return;
     };
+    if super::super::friendsandfoes::kept_out_of_raids(entity.kind) {
+        return;
+    }
     join_raid(entity, raid, wave);
     effects.push(Effect::RaidEvent(RaidEvent::Join { raid, wave }));
 }

@@ -9,7 +9,7 @@ use calcite_ai::brain::{Memory, MemoryKind};
 use calcite_data::{entity_data_layout, entity_type_id};
 use calcite_pathfinding::PathType;
 use calcite_protocol::play::EntityValue;
-use calcite_random::{LegacyRandom, RandomSource};
+use calcite_random::RandomSource;
 
 use super::super::ageable::Ageable;
 use super::super::voice::{Voice, sound_id};
@@ -155,10 +155,9 @@ pub fn voice(voice: Voice) -> Option<u32> {
     }
 }
 
-/// A pitch from F&F's own unseeded `java.util.Random`, which no server can match.
+/// A pitch from F&F's own random.
 pub fn unseeded_pitch((low, high): (f32, f32)) -> f32 {
-    let mut random = LegacyRandom::new(calcite_random::unique_seed());
-    low + random.next_float() * (high - low)
+    super::random::generate_float(low, high)
 }
 
 fn own_sound_at(data: &SynchedData, position: [f64; 3], sound: &str, volume: f32, pitch: (f32, f32)) -> Option<Effect> {

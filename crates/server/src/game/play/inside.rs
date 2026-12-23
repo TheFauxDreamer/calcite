@@ -124,6 +124,13 @@ impl PlayListener {
         }
     }
 
+    /// `if (canFreeze()) setTicksFrozen(ticks)`, as a mod's freezing does it.
+    pub(in crate::game) fn freeze_if_able(&mut self, ticks: i32) {
+        if self.can_freeze() {
+            self.entity_data.set_ticks_frozen(ticks);
+        }
+    }
+
     pub(super) fn freeze_for_ticks(&mut self, ticks: i32) {
         if self.can_freeze() {
             self.entity_data.set_ticks_frozen(frozen_for(self.entity_data.ticks_frozen(), ticks));

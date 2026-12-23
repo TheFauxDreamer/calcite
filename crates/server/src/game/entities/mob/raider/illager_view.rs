@@ -145,7 +145,7 @@ pub fn is_evoker(raider: &Raider) -> bool {
 }
 
 pub fn is_illager(raider: &Raider) -> bool {
-    matches!(raider.class, RaiderClass::Pillager(_) | RaiderClass::Vindicator(_) | RaiderClass::Evoker(_) | RaiderClass::Illusioner(_))
+    matches!(raider.class, RaiderClass::Pillager(_) | RaiderClass::Vindicator(_) | RaiderClass::Evoker(_) | RaiderClass::Illusioner(_) | RaiderClass::Iceologer(_) | RaiderClass::FnfIllusioner(..))
 }
 
 pub fn crossbow_use_tick(entity: &mut Entity, slot: EquipmentSlot, remaining: i32) -> Option<Effect> {

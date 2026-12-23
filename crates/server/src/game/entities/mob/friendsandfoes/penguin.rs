@@ -157,9 +157,7 @@ pub fn step(entity: &mut Entity, state: BlockState, position: [f64; 3]) -> Optio
 
 /// `playWingFlapSound`'s pitch, which F&F draws from a random of its own nobody seeds.
 pub fn wing_flap_pitch() -> f32 {
-    let unseeded = calcite_random::unique_seed();
-    let mut random = calcite_random::LegacyRandom::new(unseeded);
-    WING_FLAP_PITCH.0 + random.next_float() * (WING_FLAP_PITCH.1 - WING_FLAP_PITCH.0)
+    super::random::generate_float(WING_FLAP_PITCH.0, WING_FLAP_PITCH.1)
 }
 
 pub fn is_penguin(entity: &Entity) -> bool {

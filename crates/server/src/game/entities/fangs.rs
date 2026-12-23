@@ -85,7 +85,7 @@ pub fn tick(entity: &mut Entity, world: &World, level: usize) -> Vec<Effect> {
 }
 
 impl Game {
-    fn living_member(&self, level: usize, member: Member, area: &Aabb) -> Option<u128> {
+    pub(super) fn living_member(&self, level: usize, member: Member, area: &Aabb) -> Option<u128> {
         match member {
             Member::Player(connection) => self
                 .player(connection)

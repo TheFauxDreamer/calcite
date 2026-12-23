@@ -98,6 +98,24 @@ struct Illager {
 const ICEOLOGER: Illager = Illager { kind: "friendsandfoes:iceologer", biomes: "friendsandfoes:has_iceologer" };
 const ILLUSIONER: Illager = Illager { kind: "friendsandfoes:illusioner", biomes: "friendsandfoes:has_illusioner" };
 
+/// F&F's `PatrolSpawnerMixin`: in a patrol, the first member that stands in a biome for F&F's illusioner, or else for its
+/// iceologer, is one in place of the pillager just made, once a tick.
+pub(super) fn patrol_swap(level: &crate::world::Level, pos: [i32; 3], swapped: &mut bool) -> Option<usize> {
+    if *swapped || !crate::modded::friendsandfoes::present() {
+        return None;
+    }
+    let config = crate::modded::friendsandfoes::config::config();
+    let kind = if super::rules::in_biome_tag(level, ILLUSIONER.biomes, pos) && config.enable_illusioner && config.enable_illusioner_spawn {
+        ILLUSIONER.kind
+    } else if super::rules::in_biome_tag(level, ICEOLOGER.biomes, pos) && config.enable_iceologer && config.enable_iceologer_spawn {
+        ICEOLOGER.kind
+    } else {
+        return None;
+    };
+    *swapped = true;
+    calcite_data::entity_type_id(kind)
+}
+
 impl IllagerSpawners {
     pub fn tick(&mut self, world: &mut super::custom::CustomWorld) {
         if !crate::modded::friendsandfoes::present() {

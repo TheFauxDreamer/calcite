@@ -58,7 +58,11 @@ pub fn save(class: &RaiderClass, put: &mut impl FnMut(&str, Tag)) {
     match class {
         RaiderClass::Pillager(pillager) => put("Inventory", pillager.inventory.save()),
         RaiderClass::Vindicator(vindicator) if vindicator.johnny => put(JOHNNY, Tag::Byte(1)),
-        RaiderClass::Evoker(caster) | RaiderClass::Illusioner(caster) => caster.save(put),
+        RaiderClass::Evoker(caster) | RaiderClass::Illusioner(caster) | RaiderClass::Iceologer(caster) => caster.save(put),
+        RaiderClass::FnfIllusioner(caster, illusion) => {
+            caster.save(put);
+            illusion.save(put);
+        }
         RaiderClass::Ravager(ravager) => ravager.save(put),
         _ => {}
     }
@@ -68,7 +72,11 @@ pub fn load(class: &mut RaiderClass, tag: &Compound) {
     match class {
         RaiderClass::Pillager(pillager) => pillager.inventory.load(tag.list("Inventory").unwrap_or_default()),
         RaiderClass::Vindicator(vindicator) => vindicator.johnny = tag.boolean(JOHNNY).unwrap_or(false),
-        RaiderClass::Evoker(caster) | RaiderClass::Illusioner(caster) => caster.load(tag),
+        RaiderClass::Evoker(caster) | RaiderClass::Illusioner(caster) | RaiderClass::Iceologer(caster) => caster.load(tag),
+        RaiderClass::FnfIllusioner(caster, illusion) => {
+            caster.load(tag);
+            illusion.load(tag);
+        }
         RaiderClass::Ravager(ravager) => ravager.load(tag),
         RaiderClass::Witch(_) => {}
     }

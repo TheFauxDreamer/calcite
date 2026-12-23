@@ -183,11 +183,17 @@ pub use hurt::{Place, brain_hurt_by, dead_or_dying, hurt, in_entity_tag, hurt_wi
 pub use mooshroom::struck_by_lightning;
 pub use friendsandfoes::crab::{is_crab, set_jukebox_playing as set_crab_jukebox_playing, settle_home as settle_crab_home};
 pub use friendsandfoes::FnfCriterion;
+pub use friendsandfoes::kept_out_of_raids as fnf_kept_out_of_raids;
+
+/// Reseeds the mods' own unseeded randoms, as a seeded parity scene freezes the game.
+pub fn reseed_mod_randoms() {
+    friendsandfoes::random::reseed();
+}
 pub use interact::{EggBaby, EggOffspring, Held, egg_wasted, Interacted, Interactor, Swing, egg_offspring, held_is, interact, interactive, name_tag, sheared_by_dispenser, stack_of};
 pub use gear_shearing::shear_equipment;
 pub use wear::{equipment_broken, hurt_and_break};
 pub use wearing::{can_equip_with_dispenser, equip_with_dispenser, pick_up_banner, set_item_slot, slot_for_item, worn_value_enchantments};
-pub use living::{Living, health, left_handed, no_ai, set_aggressive, set_no_ai};
+pub use living::{Living, health, left_handed, no_ai, set_aggressive, set_health, set_no_ai};
 use navigation::Navigation;
 pub use offspring::pass_on;
 pub use hostile::charge as charge_creeper;

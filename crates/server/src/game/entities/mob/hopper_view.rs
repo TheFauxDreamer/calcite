@@ -157,5 +157,6 @@ fn threat_class(threats: Threats) -> Option<&'static str> {
         Threats::PolarBears => Some(POLAR_BEAR),
         Threats::Creakings => Some(CREAKING),
         Threats::UnscaredArmadillos => Some(ARMADILLO),
+        Threats::IronGolems => Some("IronGolem"),
     }
 }

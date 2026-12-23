@@ -66,7 +66,7 @@ impl Subject for Entity {
     fn collisions(&self) -> Option<[bool; 2]> {
         match self.behavior {
             Behavior::Item(_) => Some(self.body.collisions()),
-            Behavior::Orb(_) | Behavior::Falling(_) | Behavior::Tnt(_) | Behavior::Mob(_) | Behavior::Projectile(_) | Behavior::Arrow(_) | Behavior::Cloud(_) | Behavior::Hook(_) | Behavior::Lightning(_) | Behavior::Knot(_) | Behavior::Crystal | Behavior::Frame(_) | Behavior::Painting(_) | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Eye(_) | Behavior::Cushion(_) | Behavior::Marker | Behavior::Limb(_) | Behavior::Interaction(_) | Behavior::Display(_) | Behavior::Fangs(_) | Behavior::ItemSpawner(_) => None,
+            Behavior::Orb(_) | Behavior::Falling(_) | Behavior::Tnt(_) | Behavior::Mob(_) | Behavior::Projectile(_) | Behavior::Arrow(_) | Behavior::Cloud(_) | Behavior::Hook(_) | Behavior::Lightning(_) | Behavior::Knot(_) | Behavior::Crystal | Behavior::Frame(_) | Behavior::Painting(_) | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Eye(_) | Behavior::Cushion(_) | Behavior::Marker | Behavior::Limb(_) | Behavior::Interaction(_) | Behavior::Display(_) | Behavior::Fangs(_) | Behavior::ItemSpawner(_) | Behavior::Fnf(_) => None,
         }
     }
 
@@ -75,7 +75,7 @@ impl Subject for Entity {
             Behavior::Falling(falling) => falling.requires_precise_position(),
             Behavior::Tnt(tnt) => tnt.requires_precise_position(),
             Behavior::Mob(_) => super::mob::happy_ghast_precise(self),
-            Behavior::Item(_) | Behavior::Orb(_) |Behavior::Projectile(_) | Behavior::Arrow(_) | Behavior::Cloud(_) | Behavior::Hook(_) | Behavior::Lightning(_) | Behavior::Knot(_) | Behavior::Crystal | Behavior::Frame(_) | Behavior::Painting(_) | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Eye(_) | Behavior::Cushion(_) | Behavior::Marker | Behavior::Limb(_) | Behavior::Interaction(_) | Behavior::Display(_) | Behavior::Fangs(_) | Behavior::ItemSpawner(_) => false,
+            Behavior::Item(_) | Behavior::Orb(_) |Behavior::Projectile(_) | Behavior::Arrow(_) | Behavior::Cloud(_) | Behavior::Hook(_) | Behavior::Lightning(_) | Behavior::Knot(_) | Behavior::Crystal | Behavior::Frame(_) | Behavior::Painting(_) | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Eye(_) | Behavior::Cushion(_) | Behavior::Marker | Behavior::Limb(_) | Behavior::Interaction(_) | Behavior::Display(_) | Behavior::Fangs(_) | Behavior::ItemSpawner(_) | Behavior::Fnf(_) => false,
         }
     }
 
@@ -89,7 +89,7 @@ impl Subject for Entity {
             Behavior::Projectile(_) | Behavior::Arrow(_) => 0,
             Behavior::Hook(hook) => hook.owner_id,
             Behavior::Mob(_) => i32::from(super::mob::warden_emerging(self)),
-            Behavior::Item(_) | Behavior::Orb(_) | Behavior::Tnt(_) | Behavior::Cloud(_) | Behavior::Lightning(_) | Behavior::Knot(_) | Behavior::Crystal | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Eye(_) | Behavior::Cushion(_) | Behavior::Marker | Behavior::Limb(_) | Behavior::Interaction(_) | Behavior::Display(_) | Behavior::Fangs(_) | Behavior::ItemSpawner(_) => 0,
+            Behavior::Item(_) | Behavior::Orb(_) | Behavior::Tnt(_) | Behavior::Cloud(_) | Behavior::Lightning(_) | Behavior::Knot(_) | Behavior::Crystal | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Eye(_) | Behavior::Cushion(_) | Behavior::Marker | Behavior::Limb(_) | Behavior::Interaction(_) | Behavior::Display(_) | Behavior::Fangs(_) | Behavior::ItemSpawner(_) | Behavior::Fnf(_) => 0,
             Behavior::Frame(frame) => frame.hanging.direction as i32,
             Behavior::Painting(painting) => painting.hanging.direction as i32,
         }

@@ -48,6 +48,8 @@ pub struct PlayerGlimpse {
     pub creative: bool,
     pub adventure: bool,
     pub known_movement: [f64; 3],
+    /// `getDeltaMovement` on the server, which a player's own moves leave alone.
+    pub delta: [f64; 3],
     pub uuid: u128,
     pub sprinting: bool,
     pub swimming: bool,
@@ -81,6 +83,7 @@ pub enum Threats {
     PolarBears,
     Creakings,
     UnscaredArmadillos,
+    IronGolems,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

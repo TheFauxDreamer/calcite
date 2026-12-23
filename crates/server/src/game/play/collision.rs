@@ -27,6 +27,11 @@ impl PlayListener {
         self.movement.body.push(impulse);
     }
 
+    /// `getDeltaMovement`: the player's motion as the server keeps it, apart from the client's own moves.
+    pub fn server_delta(&self) -> [f64; 3] {
+        self.movement.body.delta
+    }
+
     /// `setDeltaMovement`, as a barnacle's tentacle pulls the player.
     pub fn set_motion(&mut self, motion: [f64; 3]) {
         self.movement.body.delta = motion;

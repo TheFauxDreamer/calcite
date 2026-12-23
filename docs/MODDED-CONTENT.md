@@ -491,3 +491,16 @@ What porting F&F's mobs taught (milestone 3):
   doesn't make a chunk unsaved. A chunk saved between `fill … water` and the water's first tick keeps the tick on disk
   on one server and not the other: scenes fill water `strict`, which schedules no ticks.
 
+
+## Found while porting the iceologer (2026-12-23)
+
+- **Values a constructor defines.** An entity whose `defineSynchedData` draws its defaults (the ice chunk's fall and
+  idle times) sends them in no data packet when it is added: they are its defined values, not changes. Calcite's port
+  sets them with `SynchedData::redefine`, not `set`.
+- **A mod's own static random.** F&F draws pitches and the ice chunk's times from one `java.util.Random` that nothing
+  seeds. A seeded scene reseeds it with 0 as the game freezes, on both servers (`reseed_mod_randoms` here, the agent's
+  `reseedModRandoms` there), so the two draw alike as long as they draw in the same order.
+- **A mixin that adds enum values.** F&F's `AddCustomRaidMemberMixin` appends two `RaiderType`s. A `switch` over the
+  enum sends added values to `default`, so `getPotentialBonusSpawns` gives them 0 and draws nothing.
+- **Entities that are no mob.** A mod's plain entity (the ice chunk) is a `Behavior::Fnf` arm, with what it does to
+  others as `Effect::Fnf`, applied by `game/entities/fnf_effects.rs`.

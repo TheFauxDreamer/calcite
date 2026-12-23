@@ -75,7 +75,7 @@ impl Game {
             raid.total_health = 0.0;
             (raid.groups_spawned + 1, raid.should_spawn_bonus_group())
         });
-        for kind in RaiderType::VALUES {
+        for kind in RaiderType::values() {
             let count = self.with_raid(level, id, |raid, _| raid.default_spawns(kind, group, bonus) + bonus_spawns(kind, &mut raid.random, group, difficulty, bonus));
             let mut ravagers = 0;
             for _ in 0..count {
@@ -87,6 +87,9 @@ impl Game {
                     mob::make_raid_leader(&mut raider);
                     self.with_raid(level, id, |raid, _| raid.set_leader(group, raider.id));
                     leader_set = true;
+                }
+                if mob::fnf_kept_out_of_raids(raider.kind) {
+                    continue;
                 }
                 let ravager = raider.id;
                 self.spawn_raider(level, id, group, raider, pos);

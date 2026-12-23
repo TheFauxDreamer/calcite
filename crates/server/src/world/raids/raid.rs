@@ -49,10 +49,21 @@ pub enum RaiderType {
     Pillager,
     Witch,
     Ravager,
+    /// Friends & Foes' `FRIENDSANDFOES_ICEOLOGER`, which its mixin adds after vanilla's types.
+    FnfIceologer,
+    /// Friends & Foes' `FRIENDSANDFOES_ILLUSIONER`.
+    FnfIllusioner,
 }
 
 impl RaiderType {
     pub const VALUES: [RaiderType; 5] = [RaiderType::Vindicator, RaiderType::Evoker, RaiderType::Pillager, RaiderType::Witch, RaiderType::Ravager];
+    const FNF: [RaiderType; 2] = [RaiderType::FnfIceologer, RaiderType::FnfIllusioner];
+
+    /// `RaiderType.values()`: vanilla's, then those a mod of this build adds.
+    pub fn values() -> impl Iterator<Item = RaiderType> {
+        let fnf = crate::modded::friendsandfoes::present();
+        Self::VALUES.into_iter().chain(Self::FNF.into_iter().filter(move |_| fnf))
+    }
 
     pub fn entity(self) -> &'static str {
         match self {
@@ -61,18 +72,32 @@ impl RaiderType {
             RaiderType::Pillager => "minecraft:pillager",
             RaiderType::Witch => "minecraft:witch",
             RaiderType::Ravager => "minecraft:ravager",
+            RaiderType::FnfIceologer => "friendsandfoes:iceologer",
+            RaiderType::FnfIllusioner => "friendsandfoes:illusioner",
         }
     }
 
     fn spawns_per_wave(self) -> [i32; 8] {
         match self {
             RaiderType::Vindicator => [0, 0, 2, 0, 1, 4, 2, 5],
+            RaiderType::Evoker if fnf_illagers_raid() => [0, 0, 0, 0, 0, 1, 1, 1],
             RaiderType::Evoker => [0, 0, 0, 0, 0, 1, 1, 2],
             RaiderType::Pillager => [0, 4, 3, 3, 4, 4, 4, 2],
             RaiderType::Witch => [0, 0, 0, 0, 3, 0, 0, 1],
             RaiderType::Ravager => [0, 0, 0, 1, 0, 1, 0, 2],
+            RaiderType::FnfIceologer => [0, 0, 0, 0, 1, 1, 0, 1],
+            RaiderType::FnfIllusioner => [0, 0, 0, 0, 1, 0, 1, 1],
         }
     }
+}
+
+/// F&F's `RaidMemberMixin`: with either of its illagers in raids, the last wave has one evoker fewer.
+fn fnf_illagers_raid() -> bool {
+    if !crate::modded::friendsandfoes::present() {
+        return false;
+    }
+    let config = crate::modded::friendsandfoes::config::config();
+    config.enable_illusioner && config.enable_illusioner_in_raids || config.enable_iceologer && config.enable_iceologer_in_raids
 }
 
 pub fn num_groups(difficulty: u8) -> i32 {
@@ -102,7 +127,7 @@ pub fn bonus_spawns(kind: RaiderType, random: &mut impl RandomSource, wave: i32,
         RaiderType::Vindicator | RaiderType::Pillager if easy => random.next_int_bounded(2),
         RaiderType::Vindicator | RaiderType::Pillager if normal => 1,
         RaiderType::Vindicator | RaiderType::Pillager => 2,
-        RaiderType::Evoker => return 0,
+        RaiderType::Evoker | RaiderType::FnfIceologer | RaiderType::FnfIllusioner => return 0,
         RaiderType::Witch if easy || wave <= 2 || wave == 4 => return 0,
         RaiderType::Witch => 1,
         RaiderType::Ravager => i32::from(!easy && bonus_wave),

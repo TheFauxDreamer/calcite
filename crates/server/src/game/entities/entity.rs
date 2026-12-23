@@ -57,6 +57,8 @@ pub enum Behavior {
     Limb(super::mob::dragon::Part),
     Interaction(super::interaction::InteractionState),
     Display(super::display::DisplayState),
+    /// Friends & Foes' entities that are no mobs.
+    Fnf(Box<super::mob::friendsandfoes::FnfEntity>),
 }
 
 #[repr(C)]

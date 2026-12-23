@@ -185,6 +185,7 @@ impl Game {
                 level.random.reseed(0);
                 level.rand_value = 0;
             }
+            crate::game::entities::mob::reseed_mod_randoms();
         }
         self.shared.tick_rate.set_frozen(frozen);
         self.broadcast_tick_state();

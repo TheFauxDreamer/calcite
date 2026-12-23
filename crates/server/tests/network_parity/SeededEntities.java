@@ -159,6 +159,24 @@ public final class SeededEntities implements ClassFileTransformer {
         } catch (ReflectiveOperationException error) {
             error.printStackTrace();
         }
+        reseedModRandoms(server.getClass().getClassLoader());
+    }
+
+    /** Friends & Foes' RandomGenerator: one java.util.Random for the mod, which nothing seeds. */
+    private static void reseedModRandoms(ClassLoader loader) {
+        Class<?> generator;
+        try {
+            generator = Class.forName("com.faboslav.friendsandfoes.common.util.RandomGenerator", true, loader);
+        } catch (ClassNotFoundException absent) {
+            return;
+        }
+        try {
+            java.lang.reflect.Field field = generator.getDeclaredField("random");
+            field.setAccessible(true);
+            ((java.util.Random) field.get(null)).setSeed(0L);
+        } catch (ReflectiveOperationException error) {
+            error.printStackTrace();
+        }
     }
 
     private static ClassFile classFile(ClassLoader loader) {

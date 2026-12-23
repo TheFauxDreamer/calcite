@@ -61,6 +61,8 @@ pub const RASCALS_GROUP: &str = "friendsandfoes-rascals";
 pub const GLARES_GROUP: &str = "friendsandfoes-glares";
 pub const TUFF_GOLEMS_GROUP: &str = "friendsandfoes-tuff-golems";
 pub const BARNACLES_GROUP: &str = "friendsandfoes-barnacles";
+pub const ICEOLOGERS_GROUP: &str = "friendsandfoes-iceologers";
+pub const ILLUSIONERS_GROUP: &str = "friendsandfoes-illusioners";
 
 const FIELD: &[&str] = &[
     "gamerule random_tick_speed 0",
@@ -1075,4 +1077,195 @@ fn barnacles(session: &mut Session) {
     run(session, DROWNER);
     step_ticks_at_once(session, DROWN_TICKS);
     run(session, DROWNED_BARNACLE);
+}
+
+/// A creative player, whom an iceologer neither flees nor targets, so it goes for what each test puts before it.
+const ICEOLOGER_FIELD: &[&str] = &[
+    "gamerule random_tick_speed 0",
+    "gamerule natural_health_regeneration false",
+    "difficulty normal",
+    "tp @s 0.5 -60 0.5 0 0",
+    "gamemode creative",
+    "clear @s",
+    "tick freeze",
+];
+/// Summoned plainly, it spawns as from a command; then it is looked over and killed by the player, for its loot and
+/// experience.
+const SPAWNED_ICEOLOGER: &[&str] = &["summon friendsandfoes:iceologer 3.5 -60 3.5"];
+const DESCRIBED_ICEOLOGER: &[&str] = &[
+    "execute as @e[type=friendsandfoes:iceologer,nbt=!{NoAI:1b}] run data merge entity @s {NoAI:1b,Tags:[\"described\"]}",
+    "data get entity @e[tag=described,limit=1] Health",
+    "data get entity @e[tag=described,limit=1] SpellTicks",
+    "data get entity @e[tag=described,limit=1] attributes",
+    "damage @e[tag=described,limit=1] 100 minecraft:player_attack by @s",
+];
+const DESCRIBED_ICEOLOGER_TICKS: u64 = 30;
+/// A villager that stands still, which the iceologer targets: it conjures an ice chunk over it, slows it, and the chunk
+/// falls on it, hurting and freezing it.
+const ICE_VICTIM: &[&str] = &[r#"summon minecraft:villager 8.5 -60 0.5 {NoAI:1b,PersistenceRequired:1b,Tags:["victim"]}"#];
+const CASTER: &[&str] = &[r#"summon friendsandfoes:iceologer 0.5 -60 8.5 {PersistenceRequired:1b,Tags:["caster"]}"#];
+const CONJURE_TICKS: u64 = 60;
+const CONJURED: &[&str] = &[
+    "data get entity @e[type=friendsandfoes:ice_chunk,limit=1] TicksUntilFall",
+    "data get entity @e[type=friendsandfoes:ice_chunk,limit=1] IdleTicks",
+    "data get entity @e[type=friendsandfoes:ice_chunk,limit=1] Pos",
+    "data get entity @e[tag=victim,limit=1] TicksFrozen",
+];
+const ICE_FALL_TICKS: u64 = 140;
+const ICE_FELL: &[&str] = &[
+    "execute if entity @e[type=friendsandfoes:ice_chunk]",
+    "data get entity @e[tag=victim,limit=1] Health",
+    "data get entity @e[tag=victim,limit=1] TicksFrozen",
+    "data merge entity @e[tag=caster,limit=1] {NoAI:1b}",
+    "kill @e[tag=victim]",
+    "kill @e[type=friendsandfoes:ice_chunk]",
+];
+/// An ice chunk from data, with no owner and no time to wait: it falls at once and hurts what it lands by with magic.
+const OWNERLESS_CHUNK: &[&str] = &[
+    r#"summon minecraft:villager 4.5 -60 -5.5 {NoAI:1b,PersistenceRequired:1b,Tags:["struck"]}"#,
+    "summon friendsandfoes:ice_chunk 4.5 -57 -5.5 {TicksUntilFall:0}",
+];
+const OWNERLESS_TICKS: u64 = 20;
+const OWNERLESS_FELL: &[&str] = &[
+    "execute if entity @e[type=friendsandfoes:ice_chunk]",
+    "data get entity @e[tag=struck,limit=1] Health",
+    "data get entity @e[tag=struck,limit=1] TicksFrozen",
+    "kill @e[tag=struck]",
+];
+/// The player in survival, in leather boots so no freezing touches it while it ticks on the wall clock: an iceologer
+/// flees it and conjures a chunk over it, which shatters when the player turns creative.
+const SURVIVING: &[&str] = &["gamemode survival", "item replace entity @s armor.feet with minecraft:leather_boots"];
+const SHATTERER: &[&str] = &[r#"summon friendsandfoes:iceologer 0.5 -60 6.5 {PersistenceRequired:1b,Tags:["shatterer"]}"#];
+const SHATTER_TICKS: u64 = 75;
+const SHATTERING: &[&str] = &["execute if entity @e[type=friendsandfoes:ice_chunk]", "gamemode creative"];
+const SHATTERED_TICKS: u64 = 5;
+const SHATTERED: &[&str] = &[
+    "execute if entity @e[type=friendsandfoes:ice_chunk]",
+    "data get entity @s Health",
+    "data get entity @e[tag=shatterer,limit=1] Pos",
+    "data merge entity @e[tag=shatterer,limit=1] {NoAI:1b}",
+];
+
+pub fn compare_iceologers(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_scenarios((fabric, None), (ours, None), ICEOLOGERS_GROUP, &[(OPERATOR, iceologers)])
+}
+
+fn iceologers(session: &mut Session) {
+    session.transcript.confirm_teleports = true;
+    session.transcript.scattered_drops = true;
+    session.transcript.attributes_last = true;
+    session.transcript.hidden_mover_kinds.push(calcite_data::entity_type_id("friendsandfoes:iceologer").expect("the modpack has the mob") as i32);
+    run(session, ICEOLOGER_FIELD);
+    summon_kind(session, "friendsandfoes:iceologer", SPAWNED_ICEOLOGER);
+    run(session, DESCRIBED_ICEOLOGER);
+    step_ticks_at_once(session, DESCRIBED_ICEOLOGER_TICKS);
+    run(session, &["kill @e[type=minecraft:item]", "kill @e[type=minecraft:experience_orb]"]);
+    run(session, ICE_VICTIM);
+    run(session, CASTER);
+    step_ticks_at_once(session, CONJURE_TICKS);
+    run(session, CONJURED);
+    step_ticks_at_once(session, ICE_FALL_TICKS);
+    run(session, ICE_FELL);
+    run(session, OWNERLESS_CHUNK);
+    step_ticks_at_once(session, OWNERLESS_TICKS);
+    run(session, OWNERLESS_FELL);
+    run(session, SURVIVING);
+    run(session, SHATTERER);
+    step_ticks_at_once(session, SHATTER_TICKS);
+    run(session, SHATTERING);
+    step_ticks_at_once(session, SHATTERED_TICKS);
+    run(session, SHATTERED);
+}
+
+/// A creative player, whom an illusioner doesn't target and whose blows make no illusions.
+const ILLUSIONER_FIELD: &[&str] = &[
+    "gamerule random_tick_speed 0",
+    "gamerule natural_health_regeneration false",
+    "difficulty normal",
+    "tp @s 0.5 -60 0.5 0 0",
+    "gamemode creative",
+    "clear @s",
+    "tick freeze",
+];
+/// Summoned plainly, it spawns with its bow; then it is looked over and killed by the player.
+const SPAWNED_ILLUSIONER: &[&str] = &["summon friendsandfoes:illusioner 3.5 -60 3.5"];
+const DESCRIBED_ILLUSIONER: &[&str] = &[
+    "execute as @e[type=friendsandfoes:illusioner,nbt=!{NoAI:1b}] run data merge entity @s {NoAI:1b,Tags:[\"described\"]}",
+    "data get entity @e[tag=described,limit=1] equipment",
+    "data get entity @e[tag=described,limit=1] IsIllusion",
+    "data get entity @e[tag=described,limit=1] attributes",
+    "damage @e[tag=described,limit=1] 100 minecraft:player_attack by @s",
+];
+const DESCRIBED_ILLUSIONER_TICKS: u64 = 30;
+/// A husk's blow makes it vanish into a ring of illusions; a blow on an illusion makes that one go; killed, its
+/// illusions go with it.
+const TRICKED: &[&str] = &[
+    r#"summon minecraft:husk 0.5 -60 -6.5 {NoAI:1b,PersistenceRequired:1b,Tags:["foe"]}"#,
+    r#"summon friendsandfoes:illusioner 0.5 -60 6.5 {PersistenceRequired:1b,Tags:["trickster"]}"#,
+    "damage @e[tag=trickster,limit=1] 1 minecraft:mob_attack by @e[tag=foe,limit=1]",
+];
+const TRICK_TICKS: u64 = 5;
+const TRICK_DONE: &[&str] = &[
+    "execute if entity @e[type=friendsandfoes:illusioner,nbt={IsIllusion:1b}]",
+    "data get entity @e[tag=trickster,limit=1] Pos",
+    "data get entity @e[tag=trickster,limit=1] active_effects",
+    "data get entity @e[tag=trickster,limit=1] TicksUntilCanCreateIllusions",
+    "damage @e[type=friendsandfoes:illusioner,nbt={IsIllusion:1b},limit=1,sort=nearest] 1 minecraft:mob_attack by @e[tag=foe,limit=1]",
+    "damage @e[type=friendsandfoes:illusioner,nbt={IsIllusion:1b},limit=1,sort=furthest] 5 minecraft:magic",
+];
+const UNMASKED_TICKS: u64 = 3;
+const UNMASKED: &[&str] = &[
+    "execute if entity @e[type=friendsandfoes:illusioner,nbt={IsIllusion:1b}]",
+    "data get entity @e[tag=trickster,limit=1] Pos",
+    "data get entity @e[type=friendsandfoes:illusioner,nbt={IsIllusion:1b},limit=1,sort=nearest] Rotation",
+    "kill @e[tag=trickster]",
+];
+const ORPHANED_TICKS: u64 = 25;
+const ORPHANED: &[&str] = &["execute if entity @e[type=friendsandfoes:illusioner]", "kill @e[tag=foe]"];
+/// An illusion from data runs out of time.
+const FADING: &[&str] = &[r#"summon friendsandfoes:illusioner 6.5 -60 0.5 {IsIllusion:1b,TicksUntilDespawn:5,Tags:["fading"]}"#];
+const FADE_TICKS: u64 = 10;
+const FADED: &[&str] = &["execute if entity @e[tag=fading]"];
+/// On hard, it blinds a villager it targets and shoots at it.
+const BLINDED: &[&str] = &[
+    "difficulty hard",
+    r#"summon minecraft:villager 10.5 -60 0.5 {NoAI:1b,PersistenceRequired:1b,Tags:["blinded"]}"#,
+    r#"summon friendsandfoes:illusioner 0.5 -60 10.5 {PersistenceRequired:1b,Tags:["blinder"]}"#,
+];
+const BLIND_TICKS: u64 = 80;
+const BLIND_DONE: &[&str] = &[
+    "data get entity @e[tag=blinded,limit=1] active_effects",
+    "data get entity @e[tag=blinded,limit=1] Health",
+    "data merge entity @e[tag=blinder,limit=1] {NoAI:1b}",
+    "kill @e[type=minecraft:arrow]",
+];
+
+pub fn compare_illusioners(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_scenarios((fabric, None), (ours, None), ILLUSIONERS_GROUP, &[(OPERATOR, illusioners)])
+}
+
+fn illusioners(session: &mut Session) {
+    session.transcript.confirm_teleports = true;
+    session.transcript.scattered_drops = true;
+    session.transcript.attributes_last = true;
+    session.transcript.hidden_mover_kinds.push(calcite_data::entity_type_id("friendsandfoes:illusioner").expect("the modpack has the mob") as i32);
+    run(session, ILLUSIONER_FIELD);
+    summon_kind(session, "friendsandfoes:illusioner", SPAWNED_ILLUSIONER);
+    run(session, DESCRIBED_ILLUSIONER);
+    step_ticks_at_once(session, DESCRIBED_ILLUSIONER_TICKS);
+    run(session, &["kill @e[type=minecraft:item]", "kill @e[type=minecraft:experience_orb]"]);
+    run(session, TRICKED);
+    step_ticks_at_once(session, TRICK_TICKS);
+    run(session, TRICK_DONE);
+    step_ticks_at_once(session, UNMASKED_TICKS);
+    run(session, UNMASKED);
+    step_ticks_at_once(session, ORPHANED_TICKS);
+    run(session, ORPHANED);
+    run(session, &["kill @e[type=minecraft:item]", "kill @e[type=minecraft:experience_orb]"]);
+    run(session, FADING);
+    step_ticks_at_once(session, FADE_TICKS);
+    run(session, FADED);
+    run(session, BLINDED);
+    step_ticks_at_once(session, BLIND_TICKS);
+    run(session, BLIND_DONE);
 }

@@ -233,9 +233,10 @@ impl CustomWorld<'_> {
             return;
         }
         let group = self.effective_difficulty(spawn).ceil() as i32 + 1;
+        let mut swapped = false;
         for index in 0..group {
             spawn[1] = self.level.height(HeightmapKind::MotionBlockingNoLeaves, spawn[0], spawn[2]);
-            if !self.spawn_patrol_member(spawn, index == 0) && index == 0 {
+            if !self.spawn_patrol_member(spawn, index == 0, &mut swapped) && index == 0 {
                 break;
             }
             let random = &mut self.level.random;
@@ -244,7 +245,7 @@ impl CustomWorld<'_> {
         }
     }
 
-    fn spawn_patrol_member(&mut self, pos: [i32; 3], leader: bool) -> bool {
+    fn spawn_patrol_member(&mut self, pos: [i32; 3], leader: bool, swapped: &mut bool) -> bool {
         let custom = &tuning().custom;
         let Some(pillager) = entity_type_id(&custom.pillager) else {
             return false;
@@ -259,6 +260,11 @@ impl CustomWorld<'_> {
         let Some(mut entity) = create_entity(pillager, next_id(self.ids)) else {
             return false;
         };
+        if let Some(kind) = super::modded::patrol_swap(&*self.level, pos, swapped)
+            && let Some(swap) = create_entity(kind, next_id(self.ids))
+        {
+            entity = swap;
+        }
         if leader {
             lead_patrol(&mut entity);
         }

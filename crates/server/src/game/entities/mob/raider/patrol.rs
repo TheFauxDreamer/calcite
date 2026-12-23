@@ -70,8 +70,8 @@ pub fn finalize(entity: &mut Entity, spawn: &Circumstances, random: &mut impl Ra
         RaiderClass::Witch(_) => Order::Plain,
         RaiderClass::Pillager(_) => Order::GearFirst,
         RaiderClass::Vindicator(_) => Order::GearLast,
-        RaiderClass::Evoker(_) | RaiderClass::Ravager(_) => Order::Plain,
-        RaiderClass::Illusioner(_) => Order::Bow,
+        RaiderClass::Evoker(_) | RaiderClass::Ravager(_) | RaiderClass::Iceologer(_) => Order::Plain,
+        RaiderClass::Illusioner(_) | RaiderClass::FnfIllusioner(..) => Order::Bow,
     }) else {
         return;
     };

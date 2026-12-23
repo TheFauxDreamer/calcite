@@ -10,7 +10,7 @@ pub fn pickable(entity: &Entity) -> bool {
         Behavior::Falling(_) | Behavior::Tnt(_) | Behavior::Crystal | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Frame(_) | Behavior::Painting(_) | Behavior::Knot(_) | Behavior::Cushion(_) | Behavior::Interaction(_) => true,
         Behavior::Projectile(projectile) if projectile.bullet.is_some() => true,
         Behavior::Projectile(_) | Behavior::Arrow(_) | Behavior::Hook(_) => redirectable(entity.kind),
-        Behavior::Item(_) | Behavior::Orb(_) | Behavior::Cloud(_) | Behavior::Lightning(_) | Behavior::Eye(_) | Behavior::Marker | Behavior::Limb(_) | Behavior::Display(_) | Behavior::Fangs(_) | Behavior::ItemSpawner(_) => false,
+        Behavior::Item(_) | Behavior::Orb(_) | Behavior::Cloud(_) | Behavior::Lightning(_) | Behavior::Eye(_) | Behavior::Marker | Behavior::Limb(_) | Behavior::Display(_) | Behavior::Fangs(_) | Behavior::ItemSpawner(_) | Behavior::Fnf(_) => false,
     }
 }
 

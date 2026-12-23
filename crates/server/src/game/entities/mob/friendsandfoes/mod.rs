@@ -15,10 +15,14 @@ pub mod eggs;
 pub mod fnf;
 pub mod glare;
 pub mod glare_brain;
+pub mod ice_chunk;
+pub mod iceologer;
+pub mod illusioner;
 pub mod moobloom;
 mod movement;
 pub mod penguin;
 pub mod penguin_brain;
+pub mod random;
 pub mod rascal;
 pub mod rascal_brain;
 pub mod tuff_golem;
@@ -39,6 +43,29 @@ pub fn travel(
 ) -> bool {
     penguin::travel(entity, place, physique, motion) || glare::travel(entity, place, physique, motion) || barnacle::travel(entity, around, place, physique, motion)
 }
+
+/// F&F's `RaidMixin`, around `joinRaid`: its iceologer and illusioner join no raid while the config keeps them out.
+pub fn kept_out_of_raids(kind: usize) -> bool {
+    let config = crate::modded::friendsandfoes::config::config;
+    if calcite_data::entity_type_id(iceologer::ICEOLOGER) == Some(kind) {
+        let config = config();
+        return !(config.enable_iceologer && config.enable_iceologer_in_raids);
+    }
+    if calcite_data::entity_type_id(ILLUSIONER) == Some(kind) {
+        let config = config();
+        return !(config.enable_illusioner && config.enable_illusioner_in_raids);
+    }
+    false
+}
+
+/// F&F's `VillagerHostilesSensorMixin`: villagers fear its illusioner and iceologer within 12 blocks, as vanilla's
+/// illusioner.
+pub fn villager_hostiles() -> impl Iterator<Item = (u32, f32)> {
+    [ILLUSIONER, iceologer::ICEOLOGER].into_iter().filter_map(|name| calcite_data::entity_type_id(name)).map(|kind| (kind as u32, 12.0))
+}
+
+/// F&F's own illusioner, which replaces vanilla's.
+pub const ILLUSIONER: &str = "friendsandfoes:illusioner";
 
 /// A mob of the mod whose `getTarget` is its brain's attack target: the barnacle.
 pub fn targets_from_brain(kind: usize) -> bool {
@@ -94,9 +121,10 @@ pub fn stop_movement(mob: &mut super::view::MobCtx<'_>) {
 }
 
 /// `hurtServer` of a mob of the mod that overrides it: whether it was hurt, where it decides that itself.
-pub fn hurt(entity: &mut Entity, source: &crate::game::play::DamageSource, effects: &mut Vec<crate::game::entities::tick::Effect>) -> Option<bool> {
+pub fn hurt(entity: &mut Entity, source: &crate::game::play::DamageSource, place: &super::Place, effects: &mut Vec<crate::game::entities::tick::Effect>) -> Option<bool> {
     glare::hurt_prelude(entity);
-    tuff_golem::hurt(entity, source, effects).or_else(|| rascal::hurt(entity, source, effects))
+    let ground = illusioner::Ground { world: place.world, level: place.level, store: place.store };
+    tuff_golem::hurt(entity, source, effects).or_else(|| rascal::hurt(entity, source, effects)).or_else(|| illusioner::hurt(entity, source, &ground, effects))
 }
 
 /// The mob's own `getSpeed`, for this tick's navigation, as it is now under water or not.
@@ -108,6 +136,48 @@ pub fn override_speed(entity: &mut Entity) {
         let holding = mob.equipment.get(calcite_items::EquipmentSlot::MainHand).is_some();
         mob.living.speed_override = fnf.speed(mob.baby(), under_water, holding);
     }
+}
+
+/// A Friends & Foes entity that is no mob, behind one arm of `Behavior`.
+pub enum FnfEntity {
+    IceChunk(ice_chunk::IceChunk),
+}
+
+impl FnfEntity {
+    pub fn of_type(name: &str) -> bool {
+        name == ice_chunk::ICE_CHUNK
+    }
+
+    pub fn save(&self, data: &crate::game::entities::data::SynchedData, put: &mut impl FnMut(&str, calcite_nbt::Tag)) {
+        match self {
+            FnfEntity::IceChunk(chunk) => chunk.save(data, put),
+        }
+    }
+
+    pub fn load(&mut self, input: &mut crate::game::value_input::Input, data: &mut crate::game::entities::data::SynchedData) {
+        match self {
+            FnfEntity::IceChunk(chunk) => chunk.load(input, data),
+        }
+    }
+
+    /// The owner it names, as `traceable_owner` wants it.
+    pub fn owner(&self) -> Option<u128> {
+        match self {
+            FnfEntity::IceChunk(chunk) => chunk.owner,
+        }
+    }
+}
+
+/// What a Friends & Foes entity does to others, which the game applies after its tick.
+pub enum FnfEffect {
+    /// An iceologer's `SummonIceChunkGoal`: an ice chunk over the target, its owner the caster.
+    SummonIceChunk { target: i32 },
+    /// An iceologer's `SlowTargetGoal`: `setTicksFrozen`, if the target is alive and can freeze.
+    Freeze { target: i32, ticks: i32 },
+    /// An ice chunk landing.
+    IceChunkHit(ice_chunk::Hit),
+    /// One of the illusions an illusioner leaves.
+    Illusion(illusioner::IllusionAt),
 }
 
 /// Friends & Foes' own advancement criteria, which its mobs fire for a player.

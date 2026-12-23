@@ -331,7 +331,8 @@ fn hide() -> ActivityData<MobBehavior> {
 }
 
 pub fn make_brain(packed: Vec<PackedMemory>, random: &mut LegacyRandom, profession: u32, baby: bool) -> Thinker {
-    let hostiles = HOSTILE_DISTANCES.iter().map(|(name, distance)| (type_id(name), *distance)).collect();
+    let mut hostiles: Vec<_> = HOSTILE_DISTANCES.iter().map(|(name, distance)| (type_id(name), *distance)).collect();
+    hostiles.extend(super::friendsandfoes::villager_hostiles());
     let sensors: Vec<Box<BoxedSensor>> = vec![
         Box::new(NearestLivingEntitySensor),
         Box::new(PlayerSensor),

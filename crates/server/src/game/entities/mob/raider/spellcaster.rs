@@ -81,7 +81,7 @@ pub fn prepare_sound(spell: Spell) -> Option<&'static str> {
         Spell::Wololo => Some("minecraft:entity.evoker.prepare_wololo"),
         Spell::Disappear => Some("minecraft:entity.illusioner.prepare_mirror"),
         Spell::Blindness => Some("minecraft:entity.illusioner.prepare_blindness"),
-        Spell::None => None,
+        Spell::None | Spell::IceChunk | Spell::Freeze => None,
     }
 }
 

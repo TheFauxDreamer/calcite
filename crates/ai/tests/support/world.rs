@@ -68,6 +68,7 @@ impl Player {
             creative: self.creative,
             adventure: false,
             known_movement: [0.0; 3],
+            delta: [0.0; 3],
             uuid: 0,
             sprinting: false,
             swimming: false,

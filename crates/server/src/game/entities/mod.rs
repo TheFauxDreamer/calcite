@@ -61,6 +61,7 @@ mod item;
 mod slot_writes;
 mod swings;
 mod tentacles;
+mod fnf_effects;
 mod knot;
 mod landing;
 pub mod leash;
@@ -523,6 +524,7 @@ pub fn create_entity(kind: usize, id: i32) -> Option<Entity> {
             marker.no_physics = true;
             Some(marker)
         }
+        name if mob::friendsandfoes::FnfEntity::of_type(name) => mob::friendsandfoes::ice_chunk::create(kind, id),
         fangs::EVOKER_FANGS => {
             let (fangs, data) = fangs::FangsState::new();
             Some(Entity::new(id, kind, Behavior::Fangs(fangs), data))

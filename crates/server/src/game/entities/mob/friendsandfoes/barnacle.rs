@@ -11,7 +11,7 @@ use calcite_data::data_serializers::OPTIONAL_UNSIGNED_INT;
 use calcite_data::{BlockState, entity_data_layout, entity_type_id};
 use calcite_pathfinding::{NavigationKind, PathType};
 use calcite_protocol::play::EntityValue;
-use calcite_random::{LegacyRandom, RandomSource};
+use calcite_random::RandomSource;
 
 use super::super::hurt::{Place as HurtPlace, hurt as hurt_mob};
 use super::super::living::health;
@@ -182,10 +182,9 @@ pub fn voice(voice: Voice) -> Option<u32> {
     }
 }
 
-/// A pitch from F&F's own unseeded `java.util.Random`, which no server can match.
+/// A pitch from F&F's own random.
 fn unseeded_pitch((low, high): (f32, f32)) -> f32 {
-    let mut random = LegacyRandom::new(calcite_random::unique_seed());
-    low + random.next_float() * (high - low)
+    super::random::generate_float(low, high)
 }
 
 fn sound_at(data: &SynchedData, position: [f64; 3], sound: &str, pitch: (f32, f32)) -> Option<Effect> {
