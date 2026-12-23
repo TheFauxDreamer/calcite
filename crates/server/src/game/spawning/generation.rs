@@ -17,6 +17,7 @@ use super::space::{SpawnSpace, SpawnView};
 use super::tuning::tuning;
 use calcite_worldgen::template::Nobody;
 use crate::game::entities::mob::{SpawnGroup, SpawnReason, walk_target};
+use crate::game::entities::mob::friendsandfoes::illusioner_swap;
 use crate::game::entities::{Behavior, Entity, NO_INHABITED_TIME, create_entity, finalize_placed, placed_circumstances};
 use crate::physics::{Aabb, can_stand_on_in_chunk, contains_any_liquid_in_chunk, no_collision_in_chunk};
 use crate::world::interaction::within_bounds;
@@ -159,6 +160,8 @@ enum Attempt {
     Spawned(Compound),
     Moved,
     Retry,
+    /// F&F's illusioner spawned for a vanilla one, whose own attempt fails.
+    Swapped(Compound),
 }
 
 fn heightmap(kind: usize) -> HeightmapKind {
@@ -184,6 +187,19 @@ fn top_non_colliding(space: &GenerationSpace, kind: usize, x: i32, z: i32) -> [i
 }
 
 impl GenerationSpace<'_> {
+    /// F&F's `SpawnHelperMixin` at chunk generation: its illusioner is placed for a vanilla one, whose
+    /// `checkSpawnRules` then fails.
+    fn swap_illusioner(&mut self, original: &mut Entity, block: [i32; 3]) -> Attempt {
+        let Some(swap) = illusioner_swap::replacement(original, UNSET_ID) else {
+            return Attempt::Moved;
+        };
+        let spawn = placed_circumstances(&self.spawn.conditions, (self.biome_id(block), NO_INHABITED_TIME), SpawnReason::ChunkGeneration, &[]);
+        match finalize_placed(swap, &spawn, self.random(), &mut None, (true, &Nobody)) {
+            Some(placed) => Attempt::Swapped(placed.tag),
+            None => Attempt::Moved,
+        }
+    }
+
     fn attempt(&mut self, spawner: &Spawner, [x, z]: [i32; 2], random: &mut LegacyRandom, group: &mut Option<SpawnGroup>, created: &mut usize) -> Attempt {
         let kind = usize::from(spawner.entity_type);
         let pos = top_non_colliding(self, kind, x, z);
@@ -211,6 +227,9 @@ impl GenerationSpace<'_> {
         let Behavior::Mob(mob) = &entity.behavior else {
             return Attempt::Moved;
         };
+        if illusioner_swap::replaces(kind) {
+            return self.swap_illusioner(&mut entity, block);
+        }
         if walk_target(&mob.kind)(self, block) < 0.0 || !check_spawn_obstruction(&entity, self) {
             return Attempt::Moved;
         }
@@ -271,6 +290,10 @@ pub fn spawn_original_mobs(spawn: OriginalSpawn) -> SpawnedMobs {
                         break;
                     }
                     Attempt::Moved => walk(&mut random, &mut at, start, origin),
+                    Attempt::Swapped(saved) => {
+                        spawned.tags.push(saved);
+                        walk(&mut random, &mut at, start, origin);
+                    }
                 }
             }
         }

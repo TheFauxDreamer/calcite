@@ -92,6 +92,8 @@ pub struct SpawnedEntity {
     pub vehicle: Option<i32>,
     pub rider_first: bool,
     pub constructed: bool,
+    /// Entities a mod's spawn hook places just before this one (Friends & Foes' illusioner for a vanilla one).
+    pub before: Vec<SpawnedEntity>,
 }
 
 impl SpawnedEntity {
@@ -103,7 +105,7 @@ impl SpawnedEntity {
             tag.insert("LootTable".to_owned(), Tag::String(table.to_owned()));
             tag.insert("LootTableSeed".to_owned(), Tag::Long(seed));
         }
-        SpawnedEntity { kind, position, loot_table: loot_table.map(|(table, seed)| (table.to_owned(), seed)), tag, vehicle: None, rider_first: false, constructed: false }
+        SpawnedEntity { kind, position, loot_table: loot_table.map(|(table, seed)| (table.to_owned(), seed)), tag, vehicle: None, rider_first: false, constructed: false, before: Vec::new() }
     }
 }
 
@@ -312,13 +314,16 @@ pub fn place_processed<L: TemplateLevel>(
         };
         let loot_table = template_tag.string("LootTable").map(|table| (table.to_owned(), template_tag.long("LootTableSeed").unwrap_or(0)));
         let tag = mod_placed_tag(kind, &template_tag, spawned_at, (settings.mirror, settings.rotation));
-        let mut spawned = SpawnedEntity { kind, position: spawned_at, loot_table, tag, vehicle: None, rider_first: false, constructed: false };
+        let mut spawned = SpawnedEntity { kind, position: spawned_at, loot_table, tag, vehicle: None, rider_first: false, constructed: false, before: Vec::new() };
         let Some(spawning) = spawning.as_deref_mut() else {
             level.add_template_entity(spawned);
             continue;
         };
         if settings.finalize_entities && is_mob(kind) {
             spawning.finalize.run(&mut spawned, (level, random));
+        }
+        for before in std::mem::take(&mut spawned.before) {
+            spawning.entities.extend(level.join(before));
         }
         spawning.entities.extend(level.join(spawned));
     }
@@ -344,13 +349,16 @@ pub fn place<L: TemplateLevel>(
         let [x, y, z] = transform_vec(entity.pos, settings.mirror, settings.rotation, settings.pivot);
         let spawned_at = [x + f64::from(position[0]), y + f64::from(position[1]), z + f64::from(position[2])];
         let loot_table = template_tag.string("LootTable").map(|table| (table.to_owned(), template_tag.long("LootTableSeed").unwrap_or(0)));
-        let mut spawned = SpawnedEntity { kind, position: spawned_at, loot_table, tag: placed_tag(kind, template_tag, spawned_at, block_pos, (settings.mirror, settings.rotation)), vehicle: None, rider_first: false, constructed: false };
+        let mut spawned = SpawnedEntity { kind, position: spawned_at, loot_table, tag: placed_tag(kind, template_tag, spawned_at, block_pos, (settings.mirror, settings.rotation)), vehicle: None, rider_first: false, constructed: false, before: Vec::new() };
         let Some(spawning) = spawning.as_deref_mut() else {
             level.add_template_entity(spawned);
             continue;
         };
         if settings.finalize_entities && is_mob(kind) {
             spawning.finalize.run(&mut spawned, (level, random));
+        }
+        for before in std::mem::take(&mut spawned.before) {
+            spawning.entities.extend(level.join(before));
         }
         spawning.entities.extend(level.join(spawned));
     }

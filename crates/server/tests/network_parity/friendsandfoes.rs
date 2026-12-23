@@ -69,6 +69,7 @@ pub const TOTEMS_GROUP: &str = "friendsandfoes-totems";
 pub const ZOMBIE_HORSES_GROUP: &str = "friendsandfoes-zombie-horses";
 pub const BEEKEEPERS_GROUP: &str = "friendsandfoes-beekeepers";
 pub const CONFIG_GROUP: &str = "friendsandfoes-config";
+pub const ILLUSIONER_SWAP_GROUP: &str = "friendsandfoes-illusioner-swap";
 
 const FIELD: &[&str] = &[
     "gamerule random_tick_speed 0",
@@ -1772,14 +1773,24 @@ const CONFIG: &str = r#"{
 }
 "#;
 
+/// The illusioner swap group's config: F&F's own spawns in plains (mooblooms, rascals) off, so that only the datapack's
+/// vanilla illusioners spawn there.
+const SWAP_CONFIG: &str = r#"{
+  "enableMoobloomSpawn": false,
+  "enableRascalSpawn": false
+}
+"#;
+
 /// Writes the group's F&F config where both servers read it, before they start.
 pub fn configure(group: &str, dir: &std::path::Path) {
-    if group != CONFIG_GROUP {
-        return;
-    }
+    let text = match group {
+        CONFIG_GROUP => CONFIG,
+        ILLUSIONER_SWAP_GROUP => SWAP_CONFIG,
+        _ => return,
+    };
     let config = dir.join("config");
     std::fs::create_dir_all(&config).expect("the run folder takes a config folder");
-    std::fs::write(config.join("friendsandfoes.json"), CONFIG).expect("the run folder takes F&F's config");
+    std::fs::write(config.join("friendsandfoes.json"), text).expect("the run folder takes F&F's config");
 }
 
 /// The recipes the config turns off are gone; the rest are there.
@@ -1842,4 +1853,47 @@ fn configured(session: &mut Session) {
     step_ticks_at_once(session, WORK_TICKS);
     run(session, UNEMPLOYED);
     step_ticks_at_once(session, 25);
+}
+
+/// At night, with mob spawning on and a datapack whose plains spawn only vanilla illusioners, each one that would spawn
+/// naturally is F&F's instead (`SpawnHelperMixin`).
+/// `spawnEnemies` follows the difficulty and `spawn_monsters`, not `spawn_mobs`: mobs go on before the difficulty is set.
+const SWAP_NIGHT: &[&str] = &[
+    "gamerule random_tick_speed 0",
+    "tp @s 0.5 -60 0.5 0 0",
+    "gamemode creative",
+    "time set midnight",
+    "tick freeze",
+    "gamerule spawn_mobs true",
+    "difficulty normal",
+];
+const SWAP_TICKS: u64 = 200;
+const SWAPPED: &[&str] = &[
+    "gamerule spawn_mobs false",
+    "execute if entity @e[type=minecraft:illusioner]",
+    "execute if entity @e[type=friendsandfoes:illusioner]",
+    "data get entity @e[type=friendsandfoes:illusioner,limit=1,sort=nearest] equipment.mainhand.id",
+    // After 200 ticks of spawning and illusioner AI the level random has drawn differently somewhere unseen: the
+    // illusioners' arrow rolls would differ. The swap is what this checks, so they die without loot.
+    "gamerule mob_drops false",
+    "kill @e[type=friendsandfoes:illusioner]",
+    "gamerule mob_drops true",
+    "kill @e[type=minecraft:illusioner]",
+];
+
+pub fn compare_illusioner_swap(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_scenarios((fabric, None), (ours, None), ILLUSIONER_SWAP_GROUP, &[(OPERATOR, illusioner_swap)])
+}
+
+fn illusioner_swap(session: &mut Session) {
+    session.transcript.confirm_teleports = true;
+    session.transcript.scattered_drops = true;
+    for kind in ["minecraft:illusioner", "friendsandfoes:illusioner"] {
+        session.transcript.hidden_mover_kinds.push(calcite_data::entity_type_id(kind).expect("the modpack has the kind") as i32);
+    }
+    run(session, SWAP_NIGHT);
+    step_ticks_at_once(session, SWAP_TICKS);
+    run(session, SWAPPED);
+    step_ticks_at_once(session, 25);
+    run(session, &["kill @e[type=minecraft:item]", "kill @e[type=minecraft:experience_orb]"]);
 }

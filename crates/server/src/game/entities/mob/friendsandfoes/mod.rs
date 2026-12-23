@@ -19,6 +19,7 @@ pub mod glare_brain;
 pub mod ice_chunk;
 pub mod iceologer;
 pub mod illusioner;
+pub mod illusioner_swap;
 pub mod mauler;
 pub mod moobloom;
 mod movement;

@@ -59,7 +59,7 @@ are not in the folder.
 | Mod | Version | Group | Status | Notes |
 |---|---|---|---|---|
 | [Copper Rails](https://modrinth.com/mod/copper-rails) | 1.1.0 | Adds content | Ported, `mods/copper_rails` | Needs a modpack build, nothing else. Matches the Fabric server packet for packet (`copper-rails` parity group) |
-| [Friends & Foes](https://modrinth.com/mod/friends-and-foes) | 5.0.8 | Adds content | In progress, `docs/FRIENDS-AND-FOES-PLAN.md`: milestones 1 (build, own blocks), 2 (worldgen), 3 (passive mobs) and 4 (hostile mobs, with raids and patrols) done: all 12 entity types exist; milestone 5, the Mixins on vanilla, is under way: items 1 (chickens and rabbits flee maulers, snowballs hit wildfires), 2 (the totems, the wildfire crown, glide and reach), 3 (the zombie horse trap), 4 (the beekeeper villager), 5 (config-disabled recipes) and 6 (mannequins) are done; next is the vanilla illusioner swap | 12 entity types, 28 blocks, 50 items, 44 Mixins on vanilla. Don't run the `.modpacks/fnf` build on the real world until milestone 5 is done: one Mixin on vanilla (the vanilla illusioner swap) is still missing |
+| [Friends & Foes](https://modrinth.com/mod/friends-and-foes) | 5.0.8 | Adds content | In progress, `docs/FRIENDS-AND-FOES-PLAN.md`: milestones 1 (build, own blocks), 2 (worldgen), 3 (passive mobs) and 4 (hostile mobs, with raids and patrols) done: all 12 entity types exist; milestone 5, the Mixins on vanilla, is done (items 1-7: maulers scaring chickens and rabbits, snowballs on wildfires, the totems and crown, glide and reach, the zombie horse trap, the beekeeper villager, config-disabled recipes, mannequins, the vanilla illusioner swap); next is milestone 6, F&F together with the other mods in `.modpacks/serverside` | 12 entity types, 28 blocks, 50 items, 44 Mixins on vanilla. Milestone 6 is left before the real world: F&F checked together with the server's other mods |
 | Friends & Foes: Beekeeper Hut | 3.0.5 | Adds content (F&F add-on) | With F&F: generates as on Fabric, but for its moobloom | A structure, plus two structure processors written in Java |
 | Friends & Foes: Flowery Mooblooms | 3.0.4 | Adds content (F&F add-on) | With F&F | Moobloom variant data and textures for F&F's moobloom |
 | [Clumps](https://modrinth.com/mod/clumps) | 26.4.1 | Server logic | Ported, `mods/clumps` | Orbs clump whatever their value and are taken whole, Mending first. Matches the Fabric server; orb movement packets already differ from vanilla in Calcite itself |
@@ -85,6 +85,29 @@ Each mod goes into one of four groups:
 
 `~/Library/Application Support/minecraft/mods` on this Mac is an old 1.20.1 client setup, not the server's mods. Do not
 use it.
+
+## 26.4.1 versions (checked 2026-12-23)
+
+Each jar in `/Users/paul/Desktop/mods` looked up on Modrinth by its SHA-1, with the newest Fabric release for 26.4.1,
+and the Minecraft range its `fabric.mod.json` declares (Fabric Loader refuses a mod whose range leaves 26.4.1 out).
+
+| Mod | On the server | Newest for 26.4.1 | Loads on 26.4.1 as is | For the port |
+|---|---|---|---|---|
+| Friends & Foes | 5.0.8 (`>=26.4`) | 5.0.9 (2026-12-19) | Yes, but see the next column | 5.0.9's one change: the citadel's `extraSpawningChecks` asks `NoiseColumn.isSolid` instead of `getBlock(y).isAir()`. In 26.4.1 a base column holds solid ground as `null`, so 5.0.8 throws on any citadel candidate whose samples meet solid ground (the Nether crash 5.0.9 fixes). Calcite's port already treats solid as not clear, as 5.0.9 does. Update the server to 5.0.9 |
+| Beekeeper Hut | 3.0.5 (`>=26.4`) | 3.0.5 | Yes | Nothing |
+| Flowery Mooblooms | 3.0.4 (`>=26.4`) | 3.0.4 | Yes | Nothing |
+| Copper Rails | 1.1.0 (`~26.4`) | Not on Modrinth | Yes | Nothing found |
+| Clumps | 26.4.1 (pinned to `26.4`) | 26.4.1.1 (2026-12-19) | **No** | The modpacks already run 26.4.1.1 (`.modpacks/jars`); the server needs it too. Only a port |
+| Chunky | 1.5.120 (`>=26.4`) | 1.5.123 (2026-12-18) | Yes | 1.5.123 changes only how `FabricWorld` waits for a chunk's full-status future on the main thread; nothing the port does differently |
+| Xaero's Minimap, World Map | 26.6.4, 1.47.5 (`<26.5`) | Same | Yes | Nothing |
+| Shulker Box Tooltip | 5.4.4 (`>=26.3`) | 5.4.4 | Yes | Nothing |
+| No Chat Reports | (not in the folder) | v2.22.0 (26.4, 26.4.1) | Yes | Its 26.4 port changes nothing on the server side |
+| Simple Voice Chat | 2.6.28+26.4 (pinned to `26.4`) | 2.6.28+26.4.1 (2026-12-17) | **No** | Same version, built for 26.4.1; its port is still to come |
+| Distant Horizons | 3.4.1-26.4 | 3.4.1-26.4 | Client-only for now | Nothing yet |
+| Fabric API | 0.169.4+26.4.1 | 0.170.1+26.4.1 (2026-12-22) | Yes | From 0.169.5, on 26.4.1-rc.4 and later, registry sync also syncs `minecraft:game_rule`, and `brigadier:` entries no longer count as vanilla (so `command_argument_type` counts as modded). Calcite's handshake follows 0.169.4, which the modpacks pin; moving to 0.170 means following those two changes |
+| Cloth Config, YACL, spark | 26.4.173, 3.9.12, 1.10.201 | Same | Yes | Not needed |
+| Lithium, C2ME, ScalableLux, Krypton, FerriteCore | 0.27.0, 0.4.2-alpha.0.159, 0.3.0-alpha.0.10, 0.3.3, 9.0.0 | 0.27.1, 0.4.2-alpha.0.175, 0.3.0-alpha.0.11, 0.3.3, 9.0.0 | Yes | Not needed on Calcite |
+| Disable Player Reporting | 1.2 (`~26.4`, client) | Not on Modrinth | Yes | Ignored |
 
 ## Work order
 

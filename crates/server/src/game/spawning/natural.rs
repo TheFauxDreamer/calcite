@@ -11,6 +11,7 @@ use super::placement::is_spawn_position_ok;
 use super::rules::{RuleContext, check_spawn_rules, sample};
 use super::state::{ChunkPos, NearPlayers, SpawnPlayer, SpawnState};
 use super::tuning::tuning;
+use crate::game::entities::mob::friendsandfoes::illusioner_swap;
 use crate::game::entities::mob::{
     CAMEL_HUSK, Circumstances, EQUINE_MAX_CLUSTER_SIZE, HAPPY_GHAST_MAX_CLUSTER_SIZE, Hazard, Jockey, MobKind, SpawnGroup, SpawnReason, Spot, add_follower, finalize_spawn_in, fish_of, remove_when_far_away,
     walk_target,
@@ -59,6 +60,19 @@ impl Spawning<'_> {
     fn room_for(&self, kind: usize, block: [i32; 3]) -> bool {
         let area = spawn_box(kind, [f64::from(block[0]) + 0.5, f64::from(block[1]), f64::from(block[2]) + 0.5]);
         no_collision_among(self.level, self.entities, area)
+    }
+
+    /// F&F's `SpawnHelperMixin`: its illusioner spawns in a vanilla one's place, which is then not added.
+    fn swap_illusioner(&mut self, original: &mut Entity) -> bool {
+        let Some(mut swap) = illusioner_swap::replacement(original, next_id(self.ids)) else {
+            return false;
+        };
+        let ids = self.ids;
+        let (spawn, random, store) = self.circumstances(&swap);
+        let mut host = StoreHost { store, ids, jockey: None };
+        finalize_spawn_in(&mut swap, &spawn, random, &mut None, &mut host);
+        self.add(swap);
+        true
     }
 
     fn circumstances(&mut self, entity: &Entity) -> (Circumstances<'_>, &mut LevelRandom, &Entities) {
@@ -290,6 +304,9 @@ impl Spawning<'_> {
                 let yaw = self.level.random.next_float() * FULL_TURN;
                 entity.body.position = center;
                 entity.body.rotation = [yaw, 0.0];
+                if illusioner_swap::replaces(kind) && self.swap_illusioner(&mut entity) {
+                    continue;
+                }
                 if !self.valid_for_mob(&entity, distance) {
                     continue;
                 }

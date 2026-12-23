@@ -110,6 +110,22 @@ pub fn finalize_structure_entity(spawned: &mut SpawnedEntity, site: &Site, rando
     entity.load(&spawned.tag);
     super::hanging::keep_placed_yaw(&mut entity, &spawned.tag);
     let spawn = placed_circumstances(&site.conditions, (Some(u32::from(site.biome)), site.inhabited_time), SpawnReason::Structure, &site.structures);
+    if super::mob::friendsandfoes::illusioner_swap::replaces(entity.kind)
+        && let Some(swap) = super::mob::friendsandfoes::illusioner_swap::replacement(&mut entity, UNSET_ID)
+        && let Some(placed) = finalize_placed(swap, &spawn, random, &mut None, (site.generating, bystanders))
+    {
+        // F&F's `StructureTemplateEntitySpawnMixin`: its illusioner goes in first, and the vanilla one still goes in,
+        // its `finalizeSpawn` skipped and its gear given away.
+        let mut before = SpawnedEntity::new(placed.kind, spawned.position, None);
+        before.tag = placed.tag;
+        before.vehicle = placed.vehicle;
+        before.rider_first = placed.rider_first;
+        spawned.before.push(before);
+        if let Some(saved) = entity.save_alone() {
+            spawned.tag = saved;
+        }
+        return;
+    }
     if let Some(placed) = finalize_placed(entity, &spawn, random, &mut None, (site.generating, bystanders)) {
         spawned.kind = placed.kind;
         spawned.tag = placed.tag;

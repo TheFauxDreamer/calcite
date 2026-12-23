@@ -424,7 +424,7 @@ The shockwave hits only players and mobs: Java's `doHurtTarget` would also hurt 
 
 Every one of F&F's 12 entity types now exists in Calcite, so a world with them loads them all.
 
-### Milestone 5: Mixins (under way)
+### Milestone 5: Mixins (done 2026-12-23)
 
 Already ported with their mobs: bees pollinating mooblooms (`BeeEntityMixin`, the bee goals), the tuff golem's pumpkin
 (`CarvedPumpkinBlockMixin`), tempt goals (`TemptGoalMixin`), the barnacle's boats (`AbstractBoatMixin`), raids and
@@ -482,10 +482,17 @@ To port, in this order:
    mannequin saves `FriendsAndFoesIsIllusion` and `FriendsAndFoesTicksUntilDespawn` where F&F is; an illusion counts
    down and goes (mirror sound, a puff of cloud) when its time is up or its player is gone or dead, and at any blow.
    Its player is not saved, so a reloaded illusion only runs out. Checked in the totems group.
-7. `SpawnHelperMixin`, `StructureTemplateEntitySpawnMixin` and `PatrolSpawnerMixin`'s spawn event: F&F swaps a vanilla
-   illusioner that spawns naturally, at chunk generation or from a
-structure template for its own (`IllusionerOnEntitySpawn`). Vanilla's data and F&F's never spawn vanilla illusioners
-that way.
+7. Done 2026-12-23: `SpawnHelperMixin`, `StructureTemplateEntitySpawnMixin` and `PatrolSpawnerMixin`'s spawn event
+   (`IllusionerOnEntitySpawn`): where `enableIllusioner` and `replaceVanillaIllusioner` are on, a vanilla illusioner
+   spawning naturally, at chunk generation or from a structure template is swapped for F&F's: made where it is (its
+   own random draws a facing that `copyPosition` replaces), with its age, AI, invulnerability, name, persistence, loot
+   pickup and gear (taken, with drop chances), then finalized for the same reason. Naturally the vanilla one is not
+   added; at chunk generation its attempt fails and the walk goes on; from a structure template it is still added,
+   unfinalized and without its gear (the mixin only skips its `finalizeSpawn`), after F&F's. A patrol is always
+   pillagers before F&F's own swap, so it never meets one. Vanilla's data and F&F's never spawn vanilla illusioners
+   these ways; only datapacks do. Checked in the `friendsandfoes-illusioner-swap` group, whose datapack gives plains
+   only vanilla illusioners as monsters (and whose config turns off F&F's plains spawns); chunk generation can't be
+   checked there, as flat worlds have none, nor structures without a structure file of our own.
 
 Found on the way: F&F's iceologer had no `tick_start` call, so a config turning it off left it in the world; fixed.
 

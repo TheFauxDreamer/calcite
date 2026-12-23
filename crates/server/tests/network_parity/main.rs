@@ -1203,6 +1203,15 @@ const GROUPS: &[Group] = &[
         },
     },
     Group {
+        name: friendsandfoes::ILLUSIONER_SWAP_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            friendsandfoes::compare_illusioner_swap(fabric, ours)
+        },
+    },
+    Group {
         name: friendsandfoes::CONFIG_GROUP,
         mode: Mode::Offline,
         whitelisted: &[],
