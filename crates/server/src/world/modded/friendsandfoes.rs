@@ -1,4 +1,4 @@
-//! Friends & Foes 5.0.8's blocks with code of their own: the crab egg (`CrabEggBlock`), the penguin egg
+//! Friends & Foes 5.0.9's blocks with code of their own: the crab egg (`CrabEggBlock`), the penguin egg
 //! (`PenguinEggBlock`), and the copper buttons' waxing and scraping tables (`WaxableBlocksMap`,
 //! `FriendsAndFoesOxidizable`). The buttons' oxidising follows vanilla's weathering, through the next stages the
 //! extraction reads from the blocks.

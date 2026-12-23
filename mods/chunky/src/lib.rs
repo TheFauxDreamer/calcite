@@ -1,4 +1,4 @@
-//! Chunky 1.5.120 (`chunky`), rewritten for Calcite: pre-generates the chunks of a selection, then trims the rest if
+//! Chunky 1.5.123 (`chunky`), rewritten for Calcite: pre-generates the chunks of a selection, then trims the rest if
 //! asked. The `/chunky` command, its messages in Chunky's own languages, `config/chunky/config.json`, saved tasks in
 //! `config/chunky/tasks/`, `tasks.log`, the progress boss bar and pausing while players are on are the original's.
 //!

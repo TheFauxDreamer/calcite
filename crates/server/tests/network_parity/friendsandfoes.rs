@@ -1575,29 +1575,48 @@ const GLIDED: &[&str] = &[
     "kill @e[type=minecraft:zombie]",
 ];
 
-/// Reach widens the player's block interaction range by the config's amount for each level, and a one-tier beacon
-/// takes it as its power.
+/// Reach widens the player's block interaction range by the config's amount for each level.
 const REACHING: &[&str] = &[
     "effect give @s friendsandfoes:reach 30 1",
     r#"data get entity @s attributes[{id:"minecraft:block_interaction_range"}]"#,
     "effect clear @s",
     r#"data get entity @s attributes[{id:"minecraft:block_interaction_range"}]"#,
-    "tp @s 31.5 -60 34.5 0 0",
-    "fill 30 -61 30 32 -61 32 minecraft:iron_block",
-    "setblock 31 -60 31 minecraft:beacon",
-    r#"data merge block 31 -60 31 {primary_effect:"friendsandfoes:reach"}"#,
-    "data get block 31 -60 31 primary_effect",
 ];
-const BEACON_TICKS: u64 = 100;
-/// A beacon's effect runs out with the game time, which the two servers don't share.
+/// A one-tier beacon takes reach as its power through its menu (`registerBeaconEffects`), then gives it. Each step is
+/// one beacon pulse (80 ticks), as in the vanilla beacon group, as the two servers' game times differ.
+const REACH_BEACON_AT: [i32; 3] = [2, -60, 0];
+const REACH_BEACON: &[&str] = &[
+    "tp @s 0.5 -60 0.5 -90 0",
+    "fill 1 -61 -1 3 -61 1 minecraft:iron_block",
+    "setblock 2 -60 0 minecraft:beacon",
+    "clear @s",
+    "item replace entity @s inventory.0 with minecraft:iron_ingot",
+];
+const BEACON_PULSE: u64 = 80;
 const REACHED: &[&str] = &[
+    "data get block 2 -60 0 primary_effect",
     "data get entity @s active_effects[0].id",
-    "data get entity @s active_effects[0].amplifier",
     "data get entity @s active_effects[0].ambient",
     r#"data get entity @s attributes[{id:"minecraft:block_interaction_range"}]"#,
     "effect clear @s",
-    "setblock 31 -60 31 minecraft:air",
+    "setblock 2 -60 0 minecraft:air",
 ];
+
+fn reach_beacon(session: &mut Session) {
+    use super::clicks::{click, container_clicks};
+    use calcite_protocol::play::ClickInput::QuickMove;
+    run(session, REACH_BEACON);
+    step_ticks_at_once(session, BEACON_PULSE);
+    let hand = Sequence::default();
+    session.step("opens the beacon", &[hand.click(MAIN_HAND, REACH_BEACON_AT, Direction::West, [0.0, 0.5, 0.5])], STEP);
+    container_clicks(session, &[click("shifts the iron into the payment slot", 1, 0, QuickMove, &[], "")]);
+    let reach = calcite_data::entry_id("minecraft:mob_effect", "friendsandfoes:reach").expect("the modpack has reach") as i32;
+    session.step("powers the beacon with reach", &[play::set_beacon(Some(reach), None)], STEP);
+    let container = session.transcript.container;
+    session.step("closes the beacon", &[play::container_close(container)], STEP);
+    step_ticks_at_once(session, BEACON_PULSE);
+    run(session, REACHED);
+}
 
 pub fn compare_totems(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
     compare_scenarios((fabric, None), (ours, None), TOTEMS_GROUP, &[(OPERATOR, totems)])
@@ -1622,8 +1641,7 @@ fn totems(session: &mut Session) {
     run(session, GLIDED);
     step_ticks_at_once(session, 25);
     run(session, REACHING);
-    step_ticks_at_once(session, BEACON_TICKS);
-    run(session, REACHED);
+    reach_beacon(session);
     run(session, &["kill @e[type=minecraft:item]", "kill @e[type=minecraft:experience_orb]"]);
 }
 

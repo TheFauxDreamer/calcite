@@ -3,6 +3,10 @@
 As of 2026-12-22. Friends & Foes 5.0.8 with Beekeeper Hut 3.0.5 and Flowery Mooblooms 3.0.4, as on the server. Paul
 chose to go ahead with F&F's code inside the server crate (see "Where the code has to live").
 
+Since 2026-12-23 the reference is Friends & Foes 5.0.9 (`.modpacks/fnf`), the newest for 26.4.1. Its only change from
+5.0.8 is the citadel's ground check, which 5.0.8 gets wrong on 26.4.1 by throwing on solid ground (`NoiseColumn` holds
+solid as `null`); Calcite's port already checked it as 5.0.9 does. The server should run 5.0.9.
+
 ## The scale
 
 The mod's server side is about 25,000 lines of Java across 338 classes. A third of that is per-mob animation tables

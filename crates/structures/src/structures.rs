@@ -53,7 +53,8 @@ pub fn find_generation_point<'g>(def: &'static StructureDef, ctx: &mut Context) 
 }
 
 /// Friends & Foes' `CitadelStructure.extraSpawningChecks`: the terrain is air or fluid every 5 blocks up to 53 above
-/// the start, in columns 8 blocks apart up to 16 away.
+/// the start, in columns 8 blocks apart up to 16 away. As in 5.0.9, which asks `NoiseColumn.isSolid`: a base column
+/// holds only air, fluids and solid ground (`null`, on which 5.0.8 threw).
 fn citadel_clear(ctx: &Context, [x, y, z]: [i32; 3]) -> bool {
     const REACH: i32 = 16;
     const SPACING: usize = 8;
