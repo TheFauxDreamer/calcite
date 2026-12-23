@@ -70,6 +70,9 @@ pub fn register_goals(mob: &mut MobState) {
     goals.add_goal(0, Box::new(FloatGoal::new()));
     mob.navigation.path.set_can_float(true);
     goals.add_goal(1, Box::new(PanicGoal::new(PANIC_SPEED)));
+    let (priority, speed) = super::friendsandfoes::mauler::CHICKEN_FLEE;
+    super::friendsandfoes::mauler::prey_flees(mob, priority, speed);
+    let goals = &mut mob.selectors.goals;
     goals.add_goal(2, Box::new(BreedGoal::new(BREED_SPEED)));
     goals.add_goal(3, Box::new(TemptGoal::new(TEMPT_SPEED, Box::new(is_food), false)));
     goals.add_goal(4, Box::new(FollowParentGoal::new(FOLLOW_SPEED)));

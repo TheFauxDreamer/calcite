@@ -58,8 +58,10 @@ pub enum Impact<T> {
     Discard,
 }
 
+/// `Snowball.getDamage`: a blaze takes 3, and so does F&F's wildfire (`SnowballEntityMixin`).
 fn snowball_damage(kind: usize) -> f32 {
-    if entity_type_id(BLAZE) == Some(kind) { BLAZE_SNOWBALL_DAMAGE } else { 0.0 }
+    let wildfire = crate::game::entities::mob::friendsandfoes::wildfire::kind() == Some(kind);
+    if entity_type_id(BLAZE) == Some(kind) || wildfire { BLAZE_SNOWBALL_DAMAGE } else { 0.0 }
 }
 
 fn ice_ball_damage(delta: [f64; 3]) -> f32 {

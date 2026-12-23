@@ -436,8 +436,10 @@ empty in 5.0.8; `CommandsMixin` only adds Java stack traces to failed commands' 
 
 To port, in this order:
 
-1. `ChickenEntityMixin`, `RabbitEntityMixin`: chickens (1.4) and rabbits (2.2) flee maulers that aren't burrowed, within
-   10 blocks. `SnowballEntityMixin`: a snowball hits a wildfire for 3.
+1. Done 2026-12-23: `ChickenEntityMixin`, `RabbitEntityMixin` (chickens at 1.4 and rabbits at 2.2 flee maulers that
+   aren't burrowed, within 10 blocks; the goal goes in after the chicken's panic and the rabbit's fear of wolves, and
+   finds maulers by type, as a mod's classes aren't in the extracted lineages) and `SnowballEntityMixin` (a snowball
+   hits a wildfire for 3). Checked in the maulers and wildfires groups.
 2. `PlayerEntityMixin`: the wildfire crown's fire resistance, and the totems of freezing and illusion (F&F's `totems`
    tag, held in a hand, at half health or less, hurt by an entity but not by fire or a fall); `LivingEntityMixin`'s
    glide effect friction on the ground. F&F's status effects and potions with them.

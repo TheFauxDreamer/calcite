@@ -29,7 +29,8 @@ use crate::game::entities::tick::Effect;
 use crate::game::play::body::Footstep;
 
 pub const MAULER: &str = "friendsandfoes:mauler";
-const OWNER: &str = "MaulerEntity";
+pub const CLASS_NAME: &str = "MaulerEntity";
+const OWNER: &str = CLASS_NAME;
 const TYPE: &str = "TYPE";
 const ANGER_TIME: &str = "ANGER_TIME";
 const STORED_EXPERIENCE_POINTS: &str = "STORED_EXPERIENCE_POINTS";
@@ -226,6 +227,19 @@ pub fn constructed(entity: &mut Entity) {
     let ticks = unseeded.next_int_between_inclusive(BURROW_COOLDOWN.0, BURROW_COOLDOWN.1);
     entity.data.redefine(slot(TICKS_UNTIL_NEXT_BURROWING_DOWN), EntityValue::Int(ticks));
 }
+
+/// `ChickenEntityMixin` and `RabbitEntityMixin`: chickens (1.4) and rabbits (2.2) flee a mauler that isn't burrowed,
+/// within ten blocks, from the goal F&F adds after the chicken's panic and the rabbit's fear of wolves.
+pub fn prey_flees(mob: &mut MobState, priority: i32, speed: f64) {
+    if !crate::modded::friendsandfoes::present() {
+        return;
+    }
+    mob.selectors.goals.add_goal(priority, Box::new(calcite_ai::AvoidEntityGoal::new(calcite_ai::Threats::Maulers, PREY_FLEE_DISTANCE, speed, speed)));
+}
+
+pub const CHICKEN_FLEE: (i32, f64) = (2, 1.4);
+pub const RABBIT_FLEE: (i32, f64) = (4, 2.2);
+const PREY_FLEE_DISTANCE: f32 = 10.0;
 
 /// `registerGoals`: everything but floating and its bite waits while it is burrowed.
 pub fn register_goals(mob: &mut MobState) {

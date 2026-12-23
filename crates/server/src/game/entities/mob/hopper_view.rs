@@ -55,7 +55,13 @@ impl AvoiderView for MobCtx<'_> {
     fn avoidable(&self, threats: Threats, inflate: [f64; 3]) -> Vec<Combatant> {
         let area = self.nearby_box(inflate);
         let class = threat_class(threats);
-        let wanted = class.map_or_else(|| KindSet::one(player_kind()), |class| KindSet::of_class(class).without(player_kind()));
+        let mauler = (threats == Threats::Maulers).then(super::friendsandfoes::mauler::kind).flatten();
+        let wanted = match (mauler, class) {
+            // A mod's class isn't in the extracted lineages, which stop at vanilla's: the mauler goes by its type.
+            (Some(mauler), _) => KindSet::one(mauler),
+            (None, Some(class)) => KindSet::of_class(class).without(player_kind()),
+            (None, None) => KindSet::one(player_kind()),
+        };
         self.store
             .search_kinds(&area, wanted)
             .into_iter()
@@ -68,7 +74,9 @@ impl AvoiderView for MobCtx<'_> {
                     let entity = self.store.get(id)?;
                     let class = class?;
                     let feared = threats != Threats::UnscaredArmadillos || !super::armadillo::scared_in(&entity.data);
-                    (feared && entity_is(entity.kind, class)).then(|| mob_combatant(entity, Some(self.kind))).flatten()
+                    let feared = feared && (threats != Threats::Maulers || !super::friendsandfoes::mauler::burrowed(&entity.data));
+                    let kind_fits = if threats == Threats::Maulers { mauler == Some(entity.kind) } else { entity_is(entity.kind, class) };
+                    (feared && kind_fits).then(|| mob_combatant(entity, Some(self.kind))).flatten()
                 }
             })
             .collect()
@@ -158,5 +166,6 @@ fn threat_class(threats: Threats) -> Option<&'static str> {
         Threats::Creakings => Some(CREAKING),
         Threats::UnscaredArmadillos => Some(ARMADILLO),
         Threats::IronGolems => Some("IronGolem"),
+        Threats::Maulers => Some(super::friendsandfoes::mauler::CLASS_NAME),
     }
 }

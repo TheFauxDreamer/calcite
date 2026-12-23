@@ -84,6 +84,8 @@ pub enum Threats {
     Creakings,
     UnscaredArmadillos,
     IronGolems,
+    /// Friends & Foes' maulers that aren't burrowed.
+    Maulers,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

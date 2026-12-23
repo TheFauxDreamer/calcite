@@ -1347,6 +1347,19 @@ const DUG_OUT: &[&str] = &[
     "data get entity @e[tag=foe,limit=1] Health",
     "data merge entity @e[tag=digger,limit=1] {NoAI:1b}",
 ];
+/// A chicken and a rabbit beside a mauler that stands up flee it (`ChickenEntityMixin`, `RabbitEntityMixin`).
+const PREY_FLEES: &[&str] = &[
+    r#"summon friendsandfoes:mauler 0.5 -60 -10.5 {NoAI:1b,PersistenceRequired:1b,Tags:["scarer"]}"#,
+    r#"summon minecraft:chicken 2.5 -60 -10.5 {PersistenceRequired:1b,Tags:["scared"]}"#,
+    r#"summon minecraft:rabbit -1.5 -60 -10.5 {PersistenceRequired:1b,Tags:["scared"]}"#,
+];
+const FLEE_TICKS: u64 = 40;
+const FLED: &[&str] = &[
+    "data get entity @e[type=minecraft:chicken,tag=scared,limit=1] Pos",
+    "data get entity @e[type=minecraft:rabbit,tag=scared,limit=1] Pos",
+    "kill @e[tag=scared]",
+    "kill @e[tag=scarer]",
+];
 /// Their anger names the others by uuid, which the two servers draw apart: gone before the world is saved.
 const MAULERS_GONE: &[&str] = &["kill @e[type=friendsandfoes:mauler]", "kill @e[tag=foe]", "kill @e[type=minecraft:item]", "kill @e[type=minecraft:experience_orb]"];
 
@@ -1360,6 +1373,9 @@ fn maulers(session: &mut Session) {
     session.transcript.attributes_last = true;
     let mauler = calcite_data::entity_type_id("friendsandfoes:mauler").expect("the modpack has the mob");
     session.transcript.hidden_mover_kinds.push(mauler as i32);
+    for kind in ["minecraft:chicken", "minecraft:rabbit"] {
+        session.transcript.hidden_mover_kinds.push(calcite_data::entity_type_id(kind).expect("vanilla has the mob") as i32);
+    }
     // Its first wait before burrowing is drawn before the agent seeds its random: unseeded on Fabric.
     let wait = calcite_data::entity_data_layout(mauler).iter().position(|slot| slot.owner == "MaulerEntity" && slot.field == "TICKS_UNTIL_NEXT_BURROWING_DOWN");
     session.transcript.dropped_data.push(wait.expect("the mauler has its wait in its entity data") as u8);
@@ -1388,6 +1404,9 @@ fn maulers(session: &mut Session) {
     run(session, DUG);
     step_ticks_at_once(session, DUG_TICKS);
     run(session, DUG_OUT);
+    run(session, PREY_FLEES);
+    step_ticks_at_once(session, FLEE_TICKS);
+    run(session, FLED);
     run(session, MAULERS_GONE);
     step_ticks_at_once(session, DESCRIBED_MAULER_TICKS);
     run(session, &["kill @e[type=minecraft:item]", "kill @e[type=minecraft:experience_orb]"]);
@@ -1438,6 +1457,13 @@ const FOUGHT: &[&str] = &[
     "execute as @e[type=minecraft:blaze] run data merge entity @s {NoAI:1b}",
     "kill @e[type=minecraft:small_fireball]",
 ];
+/// A snowball hits an unshielded wildfire for 3 (`SnowballEntityMixin`).
+const SNOWBALLED: &[&str] = &[
+    r#"summon friendsandfoes:wildfire 10.5 -60 10.5 {NoAI:1b,ActiveShieldsCount:0,TicksUntilShieldRegeneration:6000,Tags:["snowballed"]}"#,
+    "summon minecraft:snowball 10.5 -55 10.5 {Motion:[0.0d,-0.5d,0.0d]}",
+];
+const SNOWBALL_TICKS: u64 = 15;
+const SNOWBALL_HIT: &[&str] = &["data get entity @e[tag=snowballed,limit=1] Health", "kill @e[tag=snowballed]"];
 /// Its blazes killed, it may summon again.
 const BLAZES_KILLED: &[&str] = &["kill @e[type=minecraft:blaze]"];
 const BLAZES_GONE_TICKS: u64 = 25;
@@ -1466,6 +1492,9 @@ fn wildfires(session: &mut Session) {
     run(session, REGROWING);
     step_ticks_at_once(session, REGROW_TICKS);
     run(session, REGROWN);
+    run(session, SNOWBALLED);
+    step_ticks_at_once(session, SNOWBALL_TICKS);
+    run(session, SNOWBALL_HIT);
     run(session, FIGHT);
     step_ticks_at_once(session, FIGHT_TICKS);
     run(session, FOUGHT);

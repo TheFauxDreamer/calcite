@@ -100,6 +100,9 @@ pub fn register_goals(mob: &mut MobState) {
     goals.add_goal(3, Box::new(TemptGoal::new(TEMPT_SPEED, Box::new(is_food), false)));
     goals.add_goal(4, Box::new(HopperAvoidGoal::new(Threats::Players, PLAYER_DISTANCE, FLEE_SPEED, FLEE_SPEED)));
     goals.add_goal(4, Box::new(HopperAvoidGoal::new(Threats::Wolves, WOLF_DISTANCE, FLEE_SPEED, FLEE_SPEED)));
+    let (priority, speed) = super::friendsandfoes::mauler::RABBIT_FLEE;
+    super::friendsandfoes::mauler::prey_flees(mob, priority, speed);
+    let goals = &mut mob.selectors.goals;
     goals.add_goal(4, Box::new(HopperAvoidGoal::new(Threats::Monsters, MONSTER_DISTANCE, FLEE_SPEED, FLEE_SPEED)));
     goals.add_goal(5, Box::new(RaidGardenGoal::default()));
     goals.add_goal(6, Box::new(RandomStrollGoal::water_avoiding(STROLL_SPEED)));
