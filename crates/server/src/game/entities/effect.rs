@@ -177,6 +177,7 @@ pub enum Effect {
     LayEgg(Box<mob::LaidEgg>),
     LaySpawn([i32; 3]),
     Pull(i32, [f64; 3]),
+    Tentacle(mob::friendsandfoes::barnacle::Tentacle),
     Devour(Box<mob::MobAttack>),
     Gift(&'static str),
     MorningGift([f64; 3]),

@@ -137,6 +137,7 @@ pub(super) fn hurt_server(entity: &mut Entity, source: &DamageSource, amount: f3
         effects.extend(super::zombie::reinforcement_call(entity, source, place));
         super::equine::hurt_server(entity);
         effects.extend(super::golem::crack_sound(entity, cracks));
+        super::friendsandfoes::barnacle::hurt(entity);
     }
     effects.extend(super::hostile::warden_struck(entity, source));
     if hurt.is_some()
@@ -277,12 +278,13 @@ fn hurt_living(entity: &mut Entity, source: &DamageSource, amount: f32, place: &
 }
 
 fn hurt_in_brain(entity: &Entity) -> bool {
-    super::nether::hurt_in_brain(entity) || super::nautilus::is_nautilus(entity)
+    super::nether::hurt_in_brain(entity) || super::nautilus::is_nautilus(entity) || super::friendsandfoes::barnacle::is_barnacle(entity)
 }
 
 pub fn brain_hurt_by(ctx: &mut super::view::MobCtx<'_>, attacker: i32) {
     super::nether::brain_hurt_by(ctx, attacker);
     super::nautilus::brain_hurt_by(ctx, attacker);
+    super::friendsandfoes::barnacle_brain::hurt_by(ctx, attacker);
 }
 
 fn secondary_hurt_sound(source: &DamageSource, position: [f64; 3], silent: bool) -> Option<Effect> {

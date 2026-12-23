@@ -27,6 +27,11 @@ impl PlayListener {
         self.movement.body.push(impulse);
     }
 
+    /// `setDeltaMovement`, as a barnacle's tentacle pulls the player.
+    pub fn set_motion(&mut self, motion: [f64; 3]) {
+        self.movement.body.delta = motion;
+    }
+
     pub fn sync_velocity(&mut self) {
         self.combat.sync_velocity = true;
     }

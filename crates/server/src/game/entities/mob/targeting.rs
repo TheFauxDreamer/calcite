@@ -24,7 +24,7 @@ static BRAIN_TARGETER_KINDS: LazyLock<Vec<usize>> = LazyLock::new(|| {
 });
 
 pub fn targets_from_brain(kind: usize) -> bool {
-    BRAIN_TARGETER_KINDS.contains(&kind)
+    BRAIN_TARGETER_KINDS.contains(&kind) || super::friendsandfoes::targets_from_brain(kind)
 }
 
 pub fn get_target(entity: &Entity) -> Option<i32> {

@@ -6,6 +6,8 @@ use calcite_protocol::play::EntityValue;
 use crate::game::entities::entity::{Behavior, Entity};
 use crate::game::play::body::Footstep;
 
+pub mod barnacle;
+pub mod barnacle_brain;
 pub mod bee_pollination;
 pub mod crab;
 pub mod crab_brain;
@@ -28,8 +30,19 @@ pub fn is_fnf(entity: &Entity) -> bool {
 }
 
 /// `travel` of a mob of the mod that overrides it.
-pub fn travel(entity: &mut Entity, place: &crate::game::play::body::Place, physique: &crate::game::play::body::Physique, motion: ([f32; 3], f32)) -> bool {
-    penguin::travel(entity, place, physique, motion) || glare::travel(entity, place, physique, motion)
+pub fn travel(
+    entity: &mut Entity,
+    around: (&crate::game::entities::Entities, &[calcite_ai::PlayerGlimpse]),
+    place: &crate::game::play::body::Place,
+    physique: &crate::game::play::body::Physique,
+    motion: ([f32; 3], f32),
+) -> bool {
+    penguin::travel(entity, place, physique, motion) || glare::travel(entity, place, physique, motion) || barnacle::travel(entity, around, place, physique, motion)
+}
+
+/// A mob of the mod whose `getTarget` is its brain's attack target: the barnacle.
+pub fn targets_from_brain(kind: usize) -> bool {
+    barnacle::kind() == Some(kind)
 }
 
 /// `playStepSound`, which each of them plays its own way.
@@ -113,4 +126,5 @@ pub struct FnfParts<'a> {
     pub glare: Option<&'a mut glare::GlareState>,
     pub pet: Option<&'a mut super::fauna::Pet>,
     pub tuff_golem: Option<&'a mut tuff_golem::TuffGolemState>,
+    pub barnacle: Option<&'a mut barnacle::BarnacleState>,
 }

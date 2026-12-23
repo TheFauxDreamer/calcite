@@ -81,11 +81,11 @@ impl MobKind {
 
     pub fn monster(&self) -> bool {
         match self {
+            MobKind::Fnf(fnf) => fnf.monster(),
             MobKind::Pig(_)
             | MobKind::Cow(_)
             | MobKind::Mooshroom(_)
             | MobKind::Moobloom(_)
-            | MobKind::Fnf(_)
             | MobKind::Sheep(_)
             | MobKind::Chicken(_)
             | MobKind::Rabbit(_)

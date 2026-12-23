@@ -75,6 +75,7 @@ pub fn think_with(
         Some(MobKind::Fauna(fauna)) => fauna.max_head_x_rot(&entity.data),
         Some(MobKind::Aquatic(super::aquatic::Aquatic::Dolphin(_))) => Some(super::aquatic::DOLPHIN_MAX_HEAD_ROT),
         Some(MobKind::Axolotl(_)) => Some(super::axolotl::MAX_HEAD_ROT),
+        Some(MobKind::Fnf(fnf)) if fnf.is_barnacle() => Some(super::friendsandfoes::barnacle::MAX_HEAD_ROT),
         Some(MobKind::Guardian(_)) => Some(super::guardian::MAX_HEAD_X_ROT),
         Some(MobKind::Hostile(hostile)) => hostile.max_head_x_rot(),
         Some(MobKind::Golem(super::golem::Golem::Shulker(_))) => Some(super::golem::SHULKER_MAX_HEAD_ROT),

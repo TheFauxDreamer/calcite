@@ -320,6 +320,7 @@ impl MobState {
             MobKind::Axolotl(_) => axolotl::MAX_HEAD_ROT,
             MobKind::Sniffer(_) => sniffer::MAX_HEAD_Y_ROT,
             MobKind::Aquatic(aquatic::Aquatic::Dolphin(_)) => aquatic::DOLPHIN_MAX_HEAD_ROT,
+            MobKind::Fnf(fnf) if fnf.is_barnacle() => friendsandfoes::barnacle::MAX_HEAD_ROT,
             MobKind::Golem(golem::Golem::Shulker(_)) => golem::SHULKER_MAX_HEAD_ROT,
             MobKind::Raider(raider) if raider.ravager().is_some() => raider::RAVAGER_MAX_HEAD_Y_ROT,
             MobKind::Hostile(hostile::Hostile::Breeze(_)) => hostile::BREEZE_MAX_HEAD_Y_ROT,

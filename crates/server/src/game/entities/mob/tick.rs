@@ -100,6 +100,7 @@ pub fn tick(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[P
     super::friendsandfoes::rascal::tick_start(entity, &mut effects);
     super::friendsandfoes::glare::tick_start(entity, &mut effects);
     super::friendsandfoes::tuff_golem::tick_start(entity, &mut effects);
+    super::friendsandfoes::barnacle::tick_start(entity, &mut effects);
     super::happy_ghast::follow_entity_age(entity);
     let above = super::happy_ghast::is_happy_ghast(entity) && super::happy_ghast_life::player_above(entity, store, players);
     super::happy_ghast_life::passengers_changed(entity, above, &mut effects);
@@ -181,6 +182,7 @@ fn after_placed(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): 
     ambient_sound(entity, (world, level), (level_random, players), &mut effects);
     super::axolotl::handle_air_supply(entity, air, &place, &mut effects);
     super::aquatic::handle_air_supply(entity, air, &place, &mut effects);
+    super::friendsandfoes::barnacle::handle_air_supply(entity, air, &place, &mut effects);
     super::nautilus::handle_air_supply(entity, air, &place, &mut effects);
     if let Some(charge) = super::consuming::tick_item_use(entity, &place, &mut effects) {
         return (effects, Some(Paused::Charging { charge, was_baby }));
@@ -559,7 +561,7 @@ fn act_step(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[P
                 && !super::aquatic::travel(entity, (store, players), &place, &physique, (input, speed))
                 && !super::fauna::turtle_travel(entity, (store, players), &place, &physique, (input, speed))
                 && !super::frog::travel(entity, &place, &physique, (input, speed))
-                && !super::friendsandfoes::travel(entity, &place, &physique, (input, speed))
+                && !super::friendsandfoes::travel(entity, (store, players), &place, &physique, (input, speed))
                 && !super::guardian::travel(entity, (store, players), &place, &physique, input)
                 && !super::nether::travel(entity, &place, &physique, input)
                 && !super::hostile::travel(entity, &place, &physique, input)

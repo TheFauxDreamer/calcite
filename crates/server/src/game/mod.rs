@@ -201,6 +201,7 @@ use tracking::Sightlines;
 use value_input::Input;
 
 pub use saving::Unstarted;
+pub use sounds::fix_range as fix_sound_range;
 pub use shared::{Settings, Shared, Startup};
 pub use host::{Host, owner_focus};
 

@@ -6,6 +6,7 @@ pub fn walk_target(kind: &MobKind) -> fn(&dyn SpawnView, [i32; 3]) -> f32 {
     match kind {
         MobKind::Fauna(super::fauna::Fauna::Bee(_)) => super::fauna::bee_walk_target_value,
         MobKind::Fauna(super::fauna::Fauna::Turtle(_)) => super::fauna::turtle_walk_target_value,
+        MobKind::Fnf(fnf) if fnf.is_barnacle() => super::friendsandfoes::barnacle::walk_target_value,
         MobKind::Pig(_)
         | MobKind::Cow(_)
         | MobKind::Moobloom(_)

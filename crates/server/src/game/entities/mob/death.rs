@@ -131,6 +131,7 @@ fn class_name(kind: &MobKind) -> &'static str {
 fn base_experience(mob: &MobState, random: &mut impl RandomSource) -> i32 {
     match &mob.kind {
         MobKind::Chicken(chicken) if chicken.jockey => super::chicken::JOCKEY_EXPERIENCE,
+        MobKind::Fnf(fnf) if fnf.is_barnacle() => equipment_experience(mob, super::friendsandfoes::barnacle::EXPERIENCE, random),
         MobKind::Pig(_)
         | MobKind::Cow(_)
         | MobKind::Mooshroom(_)

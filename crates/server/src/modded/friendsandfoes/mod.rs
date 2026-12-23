@@ -14,3 +14,8 @@ pub fn present() -> bool {
     static PRESENT: LazyLock<bool> = LazyLock::new(|| calcite_data::entity_type_id("friendsandfoes:crab").is_some());
     *PRESENT
 }
+
+/// `FriendsAndFoesSoundEvents`: the barnacle's ambient sound is heard 32 blocks away, whatever its volume.
+pub fn install_sounds() {
+    crate::game::fix_sound_range("friendsandfoes:entity.barnacle.ambient", 32.0);
+}

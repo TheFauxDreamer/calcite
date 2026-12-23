@@ -27,6 +27,8 @@ pub fn spawn_obstruction(entity: &Entity) -> Option<SpawnObstruction> {
         | MobKind::Axolotl(_)
         | MobKind::Nether(Nether::Strider(_)) => SpawnObstruction::Entities,
         MobKind::Zombie(zombie) if zombie.drowned() => SpawnObstruction::Entities,
+        // F&F's `BarnacleEntity.checkSpawnObstruction`: other entities only, as a water mob's.
+        MobKind::Fnf(fnf) if fnf.is_barnacle() => SpawnObstruction::Entities,
         MobKind::Fauna(Fauna::Ocelot(_)) => SpawnObstruction::Ocelot,
         MobKind::Hostile(Hostile::Warden(_)) => SpawnObstruction::Warden,
         MobKind::Golem(Golem::Iron(_)) => SpawnObstruction::IronGolem,

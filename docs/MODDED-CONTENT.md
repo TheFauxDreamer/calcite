@@ -473,3 +473,21 @@ What porting F&F's mobs taught (milestone 3):
   unset and nothing is drawn.
 - **Java casts.** `(int)` truncates toward zero, not down: F&F's golems aim a block off from homes with a negative
   coordinate, and the port keeps that.
+
+## Found while porting the barnacle (2026-12-23)
+
+- **Fixed-range sounds.** A mod can register a sound event with a fixed range (`SoundEvent.createFixedRangeEvent`);
+  vanilla 26.4.1 registers none. Such a sound reaches players within its range whatever its volume. Calcite took the
+  range from volume for every registered event; a port now names its fixed ranges at start
+  (`crate::game::fix_sound_range`), and `event_packet` uses them.
+- **`getTargetFromBrain` checks its target.** In 26.4 it passes the memory through `asValidTarget`: a creative or
+  spectator player, or anything the mob may not attack (a target that just died among them), is no target. A mod's
+  brain mob that overrides `getTarget` this way joins `targeting::targets_from_brain`, and reads it through
+  `checked_target`.
+- **Scenes with players in them.** Players tick while the game is frozen, in real time: a scene that puts a player
+  under water needs water breathing, and one that hurts a player turns off `natural_health_regeneration`, or the
+  servers drown and heal it on the wall clock.
+- **Water placed by a scene.** Both servers save chunks eagerly on a wall-clock cooldown, and running a scheduled tick
+  doesn't make a chunk unsaved. A chunk saved between `fill … water` and the water's first tick keeps the tick on disk
+  on one server and not the other: scenes fill water `strict`, which schedules no ticks.
+

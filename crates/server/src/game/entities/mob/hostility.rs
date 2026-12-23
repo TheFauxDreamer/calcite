@@ -312,6 +312,7 @@ impl CombatView for MobCtx<'_> {
         self.creaking_strike();
         self.ravager_strike();
         self.panda_bites();
+        self.barnacle_strike();
         let attack = self.melee_attack(target);
         self.strike(Effect::Attack(Box::new(attack)));
     }

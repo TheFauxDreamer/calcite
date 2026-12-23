@@ -8,7 +8,7 @@ const ENTITY_PLACE: &str = "minecraft:entity_place";
 const EAT: &str = "minecraft:eat";
 
 pub fn pushed_by_fluid(entity: &Entity) -> bool {
-    aquatic::pushed_by_fluid(entity) && super::drowned::pushed_by_fluid(entity) && !fauna::is_turtle(entity) && !frog::is_frog(entity) && !axolotl::is_axolotl(entity) && !super::nautilus::is_nautilus(entity)
+    aquatic::pushed_by_fluid(entity) && super::drowned::pushed_by_fluid(entity) && !fauna::is_turtle(entity) && !frog::is_frog(entity) && !axolotl::is_axolotl(entity) && !super::nautilus::is_nautilus(entity) && !super::friendsandfoes::barnacle::is_barnacle(entity)
 }
 
 pub fn hatched(entity: &mut Entity, baby: bool, home: Option<[i32; 3]>, persistent: bool) {
@@ -77,6 +77,7 @@ pub fn attack_sound(entity: &mut Entity) -> Option<(Footstep, i32)> {
         .or_else(|| axolotl::attack_sound(entity))
         .or_else(|| fauna::panda_attack_sound(entity))
         .or_else(|| super::hostile::creaking_attack_sound(entity))
+        .or_else(|| super::friendsandfoes::barnacle::attack_sound(entity))
 }
 
 pub fn on_hit(entity: &mut Entity, (difficulty, world_difficulty): (f32, u8), attack: &MobAttack) -> Hit {

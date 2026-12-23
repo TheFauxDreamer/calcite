@@ -137,6 +137,7 @@ fn max_cluster_size(kind: &MobKind) -> i32 {
         MobKind::Equine(_) => Some(EQUINE_MAX_CLUSTER_SIZE),
         MobKind::HappyGhast(_) => Some(HAPPY_GHAST_MAX_CLUSTER_SIZE),
         MobKind::Raider(raider) => raider.max_cluster_size(),
+        MobKind::Fnf(fnf) => fnf.max_cluster_size(),
         _ => None,
     }
     .unwrap_or(tuning().natural.max_cluster_size)

@@ -82,6 +82,7 @@ pub fn tick(entity: &mut Entity, around: &Around, effects: &mut Vec<Effect>) {
     entity.apply_block_effects_without_fall(world, level, old_position, effects);
     tick_bubble_column(entity, effects);
     paddle(entity, world, level, effects);
+    crate::game::entities::mob::friendsandfoes::barnacle::apply_tentacle_pull(entity);
 }
 
 fn float_boat(entity: &mut Entity, world: &World, level: usize) {

@@ -45,6 +45,8 @@ pub struct BoatState {
     above_bubble_column: bool,
     bubble_down: bool,
     paddle_positions: [f32; 2],
+    /// Friends & Foes' `friendsandfoes$tentaclePull`: a barnacle's pull, waiting for the end of the boat's tick.
+    pub tentacle_pull: Option<[f64; 3]>,
 }
 
 impl BoatState {
@@ -63,6 +65,7 @@ impl BoatState {
             above_bubble_column: false,
             bubble_down: false,
             paddle_positions: [0.0; 2],
+            tentacle_pull: None,
         }
     }
 

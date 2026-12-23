@@ -152,7 +152,7 @@ moobloom, crab, penguin and rascal are ported) as well as those in newly generat
 Not matched on purpose: F&F's citadel check throws on Fabric 26.4 and 26.4.1 wherever it meets solid ground (see
 [MODDED-CONTENT.md](MODDED-CONTENT.md)); Calcite does what F&F meant.
 
-### Milestone 3: passive mobs (in progress)
+### Milestone 3: passive mobs (done 2026-12-23)
 
 **Moobloom (done 2026-12-22).** The `friendsandfoes-mooblooms` group matches the Fabric server:
 
@@ -302,3 +302,32 @@ The harness also learned that `data merge` merges NBT deeply: `Brain:{memories:{
 Found on the way: our glare's own `entity_interact` event named the player as its source; F&F names the mob.
 `place structure` over another structure's container drops the container's items on Fabric and not in Calcite; the
 stronghold scene sits in a square of its own until that is ported.
+
+**Barnacle (done 2026-12-23).** The `friendsandfoes-barnacles` group matches the Fabric server:
+
+- **Body.** A `Monster`: hostile sounds, 10 experience plus its gear's, gone far from players and in peaceful, never
+  leashed. It swims with the axolotl's smooth control on a water-bound navigation, turns its whole body (head limits of
+  1), isn't pushed by currents, and moves with `MovementEmission.EVENTS` (game events, no swim or step sounds). Out of
+  water it loses a breath a tick from what it had before the tick and drowns at -20; in water it has 300.
+- **Sounds.** Ambient (every 160 ticks), hurt and attack sounds are quiet and pitched by F&F's own unseeded random. The
+  ambient sound is a fixed-range event heard 32 blocks away, which Calcite now honours for a registered sound
+  (`fix_sound_range`); death is a plain voice.
+- **Brain.** Fight, avoid, hide, idle, first valid wins. It hides in kelp or seagrass on the sea floor within 16
+  blocks (picked at random, 10 to 60 seconds between searches), keeps away from axolotls, pufferfish and nautiluses
+  for 5 to 10 seconds, and hunts fish and squid it sees within 8 blocks, then leaves fish alone for two minutes. A
+  living attacker it may attack makes it angry for 20 seconds. `getTarget` is its brain's attack target, as Java checks
+  it (`asValidTarget`): it sinks slowly while it has none, and a target that just died no longer counts.
+- **Tentacle.** A player in the water (or in a boat that is) in survival or adventure, in sight and held by no other
+  barnacle, is approached for up to ten seconds, grabbed within six blocks of its mouth (or the boat is), bitten after
+  14 ticks, then dragged a block from the mouth and down for up to 40 seconds: 2 damage every second to a player,
+  1.2 every half second to a boat. A boat takes the pull at the end of its own tick (`AbstractBoatMixin`). It lets go
+  when the player gets free, dies or is out of the water for a second, or when it is hurt (20 to 40 seconds, else 3 to
+  6 after a miss). Its pose shows the tentacle, and its bite for 8 ticks.
+- **Spawning.** Already ported with the worldgen: oceans, at night, deep and mostly under cover.
+
+The squeeze and the pull are effects the game applies after the barnacle's tick (`Effect::Tentacle`); the squeeze
+carries where the barnacle was when its brain squeezed, since Java hurts at once.
+
+### Milestone 4: hostile mobs (next)
+
+The mauler, the wildfire, the iceologer with its ice chunk, F&F's illusioner, and their raids and patrols.

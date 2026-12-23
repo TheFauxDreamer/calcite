@@ -39,6 +39,19 @@ impl PlacedSound {
     }
 }
 
+/// The fixed ranges (`SoundEvent.createFixedRangeEvent`) of registered sound events a mod adds, heard that far
+/// whatever their volume; vanilla's own registered events have none. A mod's port names its own at start.
+static FIXED_RANGES: std::sync::RwLock<Vec<(u32, f32)>> = std::sync::RwLock::new(Vec::new());
+
+pub fn fix_range(name: &str, range: f32) {
+    FIXED_RANGES.write().expect("no sound range writer panicked").push((sound_id(name), range));
+}
+
+fn fixed_range(id: u32) -> Option<f32> {
+    let ranges = FIXED_RANGES.read().expect("no sound range writer panicked");
+    ranges.iter().find(|(event, _)| *event == id).map(|(_, range)| *range)
+}
+
 pub fn range(volume: f32) -> f32 {
     if volume > 1.0 { DEFAULT_RANGE * volume } else { DEFAULT_RANGE }
 }
@@ -51,14 +64,14 @@ pub fn sound_id(name: &str) -> u32 {
 
 pub fn holder_packet(holder: SoundHolder, sound: &Sound) -> (Vec<u8>, Option<f32>) {
     match holder {
-        SoundHolder::Registered(name) => (play::sound(sound_id(name) as i32, sound), None),
+        SoundHolder::Registered(name) => (play::sound(sound_id(name) as i32, sound), fixed_range(sound_id(name))),
         SoundHolder::Direct(name, range) => (play::direct_sound(name, range, sound).expect("an identifier fits a sound packet"), range),
     }
 }
 
 pub fn event_packet(event: calcite_data::SoundEvent, sound: &Sound) -> (Vec<u8>, Option<f32>) {
     match event {
-        calcite_data::SoundEvent::Registered(id) => (play::sound(id as i32, sound), None),
+        calcite_data::SoundEvent::Registered(id) => (play::sound(id as i32, sound), fixed_range(id)),
         calcite_data::SoundEvent::Direct(name, range) => {
             (play::direct_sound(name, range, sound).expect("an identifier fits a sound packet"), range)
         }
@@ -67,7 +80,7 @@ pub fn event_packet(event: calcite_data::SoundEvent, sound: &Sound) -> (Vec<u8>,
 
 pub fn entity_event_packet(event: calcite_data::SoundEvent, (source, entity): (i32, i32), (volume, pitch): (f32, f32), seed: i64) -> (Vec<u8>, Option<f32>) {
     match event {
-        calcite_data::SoundEvent::Registered(id) => (play::sound_entity(id as i32, source, entity, volume, pitch, seed), None),
+        calcite_data::SoundEvent::Registered(id) => (play::sound_entity(id as i32, source, entity, volume, pitch, seed), fixed_range(id)),
         calcite_data::SoundEvent::Direct(name, range) => (
             play::direct_sound_entity(name, range, (source, entity), (volume, pitch), seed).expect("an identifier fits a sound packet"),
             range,

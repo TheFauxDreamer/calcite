@@ -60,6 +60,7 @@ pub const PENGUINS_GROUP: &str = "friendsandfoes-penguins";
 pub const RASCALS_GROUP: &str = "friendsandfoes-rascals";
 pub const GLARES_GROUP: &str = "friendsandfoes-glares";
 pub const TUFF_GOLEMS_GROUP: &str = "friendsandfoes-tuff-golems";
+pub const BARNACLES_GROUP: &str = "friendsandfoes-barnacles";
 
 const FIELD: &[&str] = &[
     "gamerule random_tick_speed 0",
@@ -956,4 +957,122 @@ fn tuff_golems(session: &mut Session) {
     step_ticks_at_once(session, LURE_TICKS);
     run(session, LURED);
     run(session, LURE_KILLED);
+}
+
+/// Players tick while the game is frozen, so a hurt player heals on the wall clock: not at all, here.
+const BARNACLE_FIELD: &[&str] = &[
+    "gamerule random_tick_speed 0",
+    "gamerule natural_health_regeneration false",
+    "difficulty normal",
+    "tp @s 0.5 -60 0.5 0 0",
+    "gamemode survival",
+    "clear @s",
+    "tick freeze",
+];
+/// An open glass tank of water eleven deep beside the player, seagrass on the floor of one corner. Filled strictly, so
+/// no water is left waiting for a tick: the two servers save chunks eagerly on a wall-clock cooldown, and a chunk saved
+/// between the water's placing and its first tick keeps the tick on disk.
+const TANK: &[&str] = &[
+    "fill -15 -64 -15 -1 -51 -1 minecraft:glass strict",
+    "fill -14 -63 -14 -2 -52 -2 minecraft:water strict",
+    "fill -14 -51 -14 -2 -51 -2 minecraft:air strict",
+    "fill -14 -63 -14 -12 -63 -12 minecraft:seagrass strict",
+];
+/// Summoned plainly, it spawns as from a command; then it is looked over and killed by the player, for its tooth,
+/// experience and F&F's advancement.
+const SPAWNED_BARNACLE: &[&str] = &["summon friendsandfoes:barnacle -4.5 -58 -4.5"];
+const DESCRIBED_BARNACLE: &[&str] = &[
+    "execute as @e[type=friendsandfoes:barnacle,nbt=!{NoAI:1b}] run data merge entity @s {NoAI:1b,Tags:[\"described\"]}",
+    "data get entity @e[tag=described,limit=1] Brain",
+    "data get entity @e[tag=described,limit=1] Air",
+    "data get entity @e[tag=described,limit=1] Health",
+    "damage @e[tag=described,limit=1] 100 minecraft:player_attack by @s",
+];
+const DESCRIBED_TICKS: u64 = 30;
+/// Summoned from data, it has no cooldown, so it looks for the seagrass at once, swims there and hides.
+const BARNACLE_HIDER: &[&str] = &[r#"summon friendsandfoes:barnacle -4.5 -60 -4.5 {Tags:["hider"]}"#];
+const HIDE_TICKS: u64 = 200;
+const HID: &[&str] = &["data get entity @e[tag=hider,limit=1] Brain", "data get entity @e[tag=hider,limit=1] Pos", "data merge entity @e[tag=hider,limit=1] {NoAI:1b}"];
+/// Waits a while before it looks for a place to hide, so the tests after are about what they test.
+const NO_HIDING: &str = r#"Brain:{memories:{"friendsandfoes:barnacle_hiding_spot_locating_cooldown":{value:6000}}}"#;
+/// An axolotl beside it, which it swims away from.
+const FEARED_AXOLOTL: &[&str] = &[r#"summon minecraft:axolotl -6.5 -58 -9.5 {NoAI:1b,PersistenceRequired:1b,Tags:["feared"]}"#];
+const AVOID_BARNACLE_TICKS: u64 = 80;
+const AVOIDED_BARNACLE: &[&str] = &[
+    "data get entity @e[tag=avoider,limit=1] Brain",
+    "data get entity @e[tag=avoider,limit=1] Pos",
+    "data merge entity @e[tag=avoider,limit=1] {NoAI:1b}",
+    "kill @e[tag=feared]",
+];
+/// A cod in reach, which it hunts and bites, then leaves fish alone for two minutes.
+const PREY_COD: &[&str] = &[r#"summon minecraft:cod -7.5 -60 -11.5 {NoAI:1b,PersistenceRequired:1b,Tags:["prey"]}"#];
+const HUNT_TICKS: u64 = 100;
+const HUNTED: &[&str] = &[
+    "execute if entity @e[tag=prey]",
+    "data get entity @e[tag=hunter,limit=1] Brain",
+    "data merge entity @e[tag=hunter,limit=1] {NoAI:1b}",
+];
+/// The player in the water, which it grabs with its tentacle, bites and drags; a blow makes it let go, angry. Players
+/// tick while the game is frozen, so the player breathes water, or drowns while the scene waits.
+const SWIMMING_PLAYER: &[&str] = &["effect give @s minecraft:water_breathing infinite 0 true", "tp @s -3.5 -60 -7.5 90 0"];
+const GRAB_TICKS: u64 = 70;
+const GRABBED: &[&str] = &["data get entity @s Health", "data get entity @e[tag=grabber,limit=1] Brain", "damage @e[tag=grabber,limit=1] 1 minecraft:player_attack by @s"];
+const LET_GO_TICKS: u64 = 5;
+const LET_GO: &[&str] = &["data get entity @e[tag=grabber,limit=1] Brain", "data merge entity @e[tag=grabber,limit=1] {NoAI:1b}", "tp @s 0.5 -60 0.5 0 0", "effect give @s minecraft:instant_health 1 4"];
+/// The player in a boat on the tank, which it grabs and squeezes instead.
+const BOATING_PLAYER: &[&str] = &["summon minecraft:oak_boat -5.5 -51.5 -12.5 {Tags:[\"grabbed_boat\"]}", "ride @s mount @e[tag=grabbed_boat,limit=1]"];
+const BOAT_GRAB_TICKS: u64 = 70;
+const BOAT_GRABBED: &[&str] = &[
+    "data get entity @e[tag=boater,limit=1] Brain",
+    "data get entity @s Health",
+    "ride @s dismount",
+    "data merge entity @e[tag=boater,limit=1] {NoAI:1b}",
+    "tp @s 0.5 -60 0.5 0 0",
+];
+/// On dry land it runs out of breath and drowns.
+const DROWNER: &[&str] = &[r#"summon friendsandfoes:barnacle 6.5 -60 6.5 {Air:0s,Tags:["drowner"]}"#];
+const DROWN_TICKS: u64 = 25;
+const DROWNED_BARNACLE: &[&str] = &["data get entity @e[tag=drowner,limit=1] Air", "data get entity @e[tag=drowner,limit=1] Health", "data get entity @e[tag=drowner,limit=1] Pos"];
+
+pub fn compare_barnacles(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_scenarios((fabric, None), (ours, None), BARNACLES_GROUP, &[(OPERATOR, barnacles)])
+}
+
+fn barnacles(session: &mut Session) {
+    session.transcript.confirm_teleports = true;
+    session.transcript.scattered_drops = true;
+    session.transcript.attributes_last = true;
+    for kind in ["friendsandfoes:barnacle", "minecraft:cod", "minecraft:axolotl", "minecraft:oak_boat"] {
+        session.transcript.hidden_mover_kinds.push(calcite_data::entity_type_id(kind).expect("the modpack has the mob") as i32);
+    }
+    run(session, BARNACLE_FIELD);
+    run(session, TANK);
+    summon_kind(session, "friendsandfoes:barnacle", SPAWNED_BARNACLE);
+    run(session, DESCRIBED_BARNACLE);
+    step_ticks_at_once(session, DESCRIBED_TICKS);
+    run(session, &["kill @e[type=minecraft:item]", "kill @e[type=minecraft:experience_orb]"]);
+    run(session, BARNACLE_HIDER);
+    step_ticks_at_once(session, HIDE_TICKS);
+    run(session, HID);
+    run(session, FEARED_AXOLOTL);
+    run(session, &[&format!(r#"summon friendsandfoes:barnacle -8.5 -58 -9.5 {{Tags:["avoider"],{NO_HIDING}}}"#)]);
+    step_ticks_at_once(session, AVOID_BARNACLE_TICKS);
+    run(session, AVOIDED_BARNACLE);
+    run(session, PREY_COD);
+    run(session, &[&format!(r#"summon friendsandfoes:barnacle -4.5 -60 -11.5 {{Tags:["hunter"],{NO_HIDING}}}"#)]);
+    step_ticks_at_once(session, HUNT_TICKS);
+    run(session, HUNTED);
+    run(session, SWIMMING_PLAYER);
+    run(session, &[&format!(r#"summon friendsandfoes:barnacle -6.5 -60 -7.5 {{Tags:["grabber"],Rotation:[-90f,0f],{NO_HIDING}}}"#)]);
+    step_ticks_at_once(session, GRAB_TICKS);
+    run(session, GRABBED);
+    step_ticks_at_once(session, LET_GO_TICKS);
+    run(session, LET_GO);
+    run(session, BOATING_PLAYER);
+    run(session, &[&format!(r#"summon friendsandfoes:barnacle -7.5 -55 -12.5 {{Tags:["boater"],Rotation:[-90f,0f],{NO_HIDING}}}"#)]);
+    step_ticks_at_once(session, BOAT_GRAB_TICKS);
+    run(session, BOAT_GRABBED);
+    run(session, DROWNER);
+    step_ticks_at_once(session, DROWN_TICKS);
+    run(session, DROWNED_BARNACLE);
 }

@@ -60,6 +60,7 @@ mod inside;
 mod item;
 mod slot_writes;
 mod swings;
+mod tentacles;
 mod knot;
 mod landing;
 pub mod leash;

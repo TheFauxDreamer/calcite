@@ -63,6 +63,7 @@ impl MobState {
             MobKind::Rabbit(rabbit) if rabbit.hops.evil => super::monster::HOSTILE,
             MobKind::Golem(super::golem::Golem::Shulker(_)) => super::monster::HOSTILE,
             MobKind::Hostile(hostile) if hostile.neutral_sounds() => NEUTRAL,
+            MobKind::Fnf(fnf) if fnf.monster() => super::monster::HOSTILE,
             MobKind::Pig(_)
             | MobKind::Cow(_)
             | MobKind::Mooshroom(_)

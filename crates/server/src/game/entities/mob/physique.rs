@@ -126,6 +126,8 @@ fn own_physique(entity: &Entity) -> Physique {
         MobKind::HappyGhast(_) => physique.ignoring_falls(),
         // F&F's glare overrides `checkFallDamage` with nothing: it gathers fall distance it never lands.
         MobKind::Fnf(fnf) if fnf.is_glare() => physique.ignoring_falls(),
+        // F&F's barnacle moves with `MovementEmission.EVENTS`: game events, but no swim or step sounds.
+        MobKind::Fnf(fnf) if fnf.is_barnacle() => physique.emitting_events(),
         MobKind::Chicken(chicken) => physique.beating(WingBeat { speed: chicken.flap_speed, sound: None }),
         MobKind::Bat(_) => physique.ignoring_falls().flapping(super::bat::flapping(entity)).emitting_events(),
         MobKind::Aquatic(aquatic) if aquatic.quiet_steps() => physique.emitting_events(),
