@@ -318,6 +318,7 @@ impl Side {
         let services = MockServices::start(setup.key);
         prepare(&dir, port, setup, name, &services.base);
         datapacks::install(name, &dir.join("world"));
+        super::friendsandfoes::configure(name, &dir);
         light::prepare_world(name, &dir.join("world"));
         demo::prepare_world(name, &dir.join("world"));
         hardcore::prepare_world(name, &dir.join("world"));

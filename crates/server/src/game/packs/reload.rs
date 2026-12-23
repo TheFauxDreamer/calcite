@@ -5,7 +5,7 @@ use std::sync::{Arc, LazyLock};
 use calcite_advancements::{build, install_advancements};
 use calcite_data::{TagSet, install_recipes, install_tags, restore_tags, tags};
 use calcite_loot::install_loot;
-use calcite_recipes::finalize;
+use calcite_recipes::finalize_unmapping;
 use calcite_protocol::play;
 
 use super::super::functions::{FunctionLibrary, FunctionLoad, WORKER_THREAD};
@@ -88,7 +88,7 @@ fn load_reloadable_resources(
         super::super::gametest::load_test_environments();
         super::super::gametest::load_test_instances();
     }
-    let recipes = finalize(recipes);
+    let recipes = finalize_unmapping(recipes, &crate::modded::friendsandfoes::recipes::unmapped());
     install_recipes(recipes.data);
     let library = FunctionLibrary::load(&FunctionLoad { resources, compilation, thread });
     Ok((LoadedResources { library, structures: structure_files(resources) }, recipes.warnings))

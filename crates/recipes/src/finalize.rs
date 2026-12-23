@@ -73,9 +73,9 @@ fn placeable(recipe: &Decoded) -> bool {
     recipe.special || (!recipe.requirements.is_empty() && recipe.requirements.iter().all(|source| !source.items.is_empty()))
 }
 
-fn property_set(recipes: &[(String, Decoded)], key: &str) -> Vec<u32> {
+fn property_set(recipes: &[(String, Decoded)], key: &str, unmapped: &[String]) -> Vec<u32> {
     let mut items: Vec<u32> = Vec::new();
-    for (_, recipe) in recipes.iter().filter(|(_, recipe)| placeable(recipe)) {
+    for (_, recipe) in recipes.iter().filter(|(name, recipe)| placeable(recipe) && !unmapped.contains(name)) {
         for (_, source) in recipe.properties.iter().filter(|(name, _)| *name == key) {
             for &item in source.items.iter() {
                 if !items.contains(&item) {
@@ -106,13 +106,29 @@ fn update_recipes(sets: &[(&'static str, Vec<u32>)], cutting: &[(&Source, &Stone
 }
 
 pub fn finalize(recipes: Vec<(String, Decoded)>) -> Finalized {
+    finalize_unmapping(recipes, &[])
+}
+
+/// `finalize`, with recipes that stay registered but out of the recipe map (a mod's config leaving them out, as
+/// Friends & Foes' `RecipeManagerMixin` does): their names resolve, but they get no displays, rules or property-set
+/// items.
+pub fn finalize_unmapping(recipes: Vec<(String, Decoded)>, unmapped: &[String]) -> Finalized {
     let mut data = RecipeData::default();
     let mut warnings = Vec::new();
     let mut displays = Displays { offsets: vec![0], ..Displays::default() };
-    let sets: Vec<(&'static str, Vec<u32>)> = PROPERTY_SETS.iter().map(|key| (*key, property_set(&recipes, key))).collect();
+    let sets: Vec<(&'static str, Vec<u32>)> = PROPERTY_SETS.iter().map(|key| (*key, property_set(&recipes, key, unmapped))).collect();
     let mut cutting_inputs = Vec::new();
     for (index, (name, recipe)) in recipes.into_iter().enumerate() {
         let id = index as u16;
+        if unmapped.contains(&name) {
+            let name: Arc<str> = Arc::from(name.as_str());
+            data.by_name.insert(name.clone(), id);
+            let empty = displays.ranges.len() as u32;
+            data.recipes.push(RecipeDefinition { name, special: recipe.special, show_notification: recipe.show_notification, displays: empty..empty });
+            data.rules.push(CraftingRule::None);
+            data.unmapped.push(id);
+            continue;
+        }
         let name: Arc<str> = Arc::from(name.as_str());
         let placeable = placeable(&recipe);
         if !placeable {

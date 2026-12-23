@@ -39,7 +39,7 @@ impl PlayerAdvancements {
         if self.pending.is_empty() && given.loot.is_empty() && (given.function.is_none() || rewards.executing) {
             rewards.give_experience(given.experience);
             let data = recipes();
-            let rewarded: Vec<u16> = given.recipes.iter().filter_map(|name| data.id_of(name)).collect();
+            let rewarded: Vec<u16> = given.recipes.iter().filter_map(|name| data.mapped_id_of(name)).collect();
             self.unlock_recipes(&rewarded, rewards);
             self.queued_functions.extend(given.function.clone());
             rewards.announce(definition);

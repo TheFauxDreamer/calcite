@@ -68,6 +68,7 @@ pub const WILDFIRES_GROUP: &str = "friendsandfoes-wildfires";
 pub const TOTEMS_GROUP: &str = "friendsandfoes-totems";
 pub const ZOMBIE_HORSES_GROUP: &str = "friendsandfoes-zombie-horses";
 pub const BEEKEEPERS_GROUP: &str = "friendsandfoes-beekeepers";
+pub const CONFIG_GROUP: &str = "friendsandfoes-config";
 
 const FIELD: &[&str] = &[
     "gamerule random_tick_speed 0",
@@ -1760,5 +1761,85 @@ fn beekeepers(session: &mut Session) {
     }
     run(session, GIFTED);
     run(session, BEEKEEPER_GONE);
+    step_ticks_at_once(session, 25);
+}
+
+/// The config this group's servers read: copper buttons, the acacia beehive and the beekeeper turned off.
+const CONFIG: &str = r#"{
+  "enableCopperButtons": false,
+  "enableAcaciaBeehive": false,
+  "enableBeekeeperVillagerProfession": false
+}
+"#;
+
+/// Writes the group's F&F config where both servers read it, before they start.
+pub fn configure(group: &str, dir: &std::path::Path) {
+    if group != CONFIG_GROUP {
+        return;
+    }
+    let config = dir.join("config");
+    std::fs::create_dir_all(&config).expect("the run folder takes a config folder");
+    std::fs::write(config.join("friendsandfoes.json"), CONFIG).expect("the run folder takes F&F's config");
+}
+
+/// The recipes the config turns off are gone; the rest are there.
+const DISABLED_RECIPES: &[&str] = &[
+    "recipe give @s friendsandfoes:copper_button",
+    "recipe give @s friendsandfoes:waxed_copper_button_from_honeycomb",
+    "recipe give @s friendsandfoes:acacia_beehive",
+    "recipe give @s friendsandfoes:birch_beehive",
+    "recipe take @s friendsandfoes:birch_beehive",
+];
+/// With the profession off, a beekeeper's beehive is no job site of its: it forgets it, loses the profession, and
+/// harvests nothing.
+const DISABLED_BEEKEEPER: &[&str] = &[
+    "gamerule random_tick_speed 0",
+    "tp @s 0.5 -60 0.5 -90 0",
+    "gamemode creative",
+    "time set 3000",
+    "tick freeze",
+    "setblock 4 -60 4 minecraft:beehive[facing=north,honey_level=5]",
+    r#"summon minecraft:villager 4.5 -60 2.5 {PersistenceRequired:1b,VillagerData:{type:"minecraft:plains",profession:"friendsandfoes:beekeeper",level:1},Brain:{memories:{"minecraft:job_site":{value:{pos:[I;4,-60,4],dimension:"minecraft:overworld"}}}},Tags:["beekeeper"]}"#,
+];
+const UNEMPLOYED: &[&str] = &[
+    "execute if block 4 -60 4 minecraft:beehive[honey_level=5]",
+    "data get entity @e[tag=beekeeper,limit=1] VillagerData.profession",
+    "kill @e[type=minecraft:villager]",
+    "setblock 4 -60 4 minecraft:air",
+];
+
+pub fn compare_config(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_scenarios((fabric, None), (ours, None), CONFIG_GROUP, &[(OPERATOR, configured)])
+}
+
+/// Two copper ingots one over the other in the inventory's grid make two copper buttons, if the recipe is there.
+const COPPER_FOR_BUTTONS: &[&str] = &["gamemode survival", "clear @s", "item replace entity @s inventory.0 with minecraft:copper_ingot 2"];
+const GRID_CLEARED: &[&str] = &["clear @s", "gamemode creative"];
+
+fn configured(session: &mut Session) {
+    use calcite_protocol::play::ClickInput::Pickup;
+    use super::clicks::{click, clicks};
+    session.transcript.confirm_teleports = true;
+    session.transcript.scattered_drops = true;
+    session.transcript.hidden_mover_kinds.push(calcite_data::entity_type_id("minecraft:villager").expect("vanilla has villagers") as i32);
+    run(session, COPPER_FOR_BUTTONS);
+    clicks(
+        session,
+        &[
+            click("pick up the copper", 9, 0, Pickup, &[], ""),
+            click("one copper top left", 1, 1, Pickup, &[], ""),
+            click("one copper bottom left", 3, 1, Pickup, &[], ""),
+            click("take from the result slot", 0, 0, Pickup, &[], ""),
+            click("copper back from the top", 1, 0, Pickup, &[], ""),
+            click("copper back to the inventory", 9, 0, Pickup, &[], ""),
+            click("copper back from the bottom", 3, 0, Pickup, &[], ""),
+            click("copper back to the inventory again", 9, 0, Pickup, &[], ""),
+        ],
+    );
+    run(session, GRID_CLEARED);
+    run(session, DISABLED_RECIPES);
+    run(session, DISABLED_BEEKEEPER);
+    step_ticks_at_once(session, WORK_TICKS);
+    run(session, UNEMPLOYED);
     step_ticks_at_once(session, 25);
 }

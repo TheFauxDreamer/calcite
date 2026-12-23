@@ -162,11 +162,19 @@ pub struct RecipeData {
     pub display_ranges: Vec<(u32, u32)>,
     pub update_recipes: Vec<u8>,
     pub by_name: HashMap<Arc<str>, u16>,
+    /// Recipes registered but left out of the recipe map, as a mod's config can leave them: they name a recipe for
+    /// commands, but nothing crafts them, they have no displays, and rewards and saved recipe books skip them.
+    pub unmapped: Vec<u16>,
 }
 
 impl RecipeData {
     pub fn id_of(&self, name: &str) -> Option<u16> {
         self.by_name.get(name).copied()
+    }
+
+    /// `RecipeManager.byKey`: a recipe in the recipe map, not one only registered.
+    pub fn mapped_id_of(&self, name: &str) -> Option<u16> {
+        self.id_of(name).filter(|id| !self.unmapped.contains(id))
     }
 
     pub fn recipe(&self, id: u16) -> &RecipeDefinition {

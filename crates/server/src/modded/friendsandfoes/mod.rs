@@ -5,6 +5,7 @@ pub mod biomes;
 pub mod config;
 pub mod effects;
 pub mod moobloom_variants;
+pub mod recipes;
 pub mod stronghold;
 pub mod villages;
 

@@ -24,7 +24,7 @@ impl RecipeBook {
         let data = recipes();
         for (ids, set) in [(&saved.recipes, &mut book.known), (&saved.to_be_displayed, &mut book.highlight)] {
             for id in ids {
-                match data.id_of(id) {
+                match data.mapped_id_of(id) {
                     Some(recipe) => {
                         set.insert(data.recipe(recipe).name.clone());
                     }

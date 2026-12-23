@@ -469,7 +469,15 @@ To port, in this order:
    the village. With `enableBeekeeperVillagerProfession` off the profession's job-site predicates refuse every site and
    the task is vanilla's. Checked in the `friendsandfoes-beekeepers` group (harvest, first trades, the gift); the
    config switch is not, as the two servers would need another config.
-5. `RecipeManagerMixin`: recipes the config turns off (beehives, copper buttons).
+5. Done 2026-12-23: `RecipeManagerMixin`, recipes the config turns off (each wood's beehive; the copper button and the
+   four waxed ones). In 26.4 the mixin filters the recipe map that `RecipeManager`'s constructor builds, but recipes are
+   a registry: `/recipe` still names them (resolved through the registry; `give` adds them to the book with no
+   displays, fires `recipe_unlocked`, and reports failure; `*` counts them, as `getLearnableRecipes` was gathered
+   first), while nothing crafts them, the recipe book shows none, property sets leave them out, and advancement rewards
+   and saved recipe books skip them (`byKey`). Calcite keeps them registered but unmapped (`finalize_unmapping`,
+   `RecipeData::mapped_id_of`). Checked in the `friendsandfoes-config` group, whose servers read a config with copper
+   buttons, the acacia beehive and the beekeeper turned off; it also checks item 4's switch (the beekeeper forgets its
+   hive and its profession).
 6. Done 2026-12-23, with item 2: the mannequin mixins (`MannequinMixin` and the empty `Mannequin*Mixin` bases). A
    mannequin saves `FriendsAndFoesIsIllusion` and `FriendsAndFoesTicksUntilDespawn` where F&F is; an illusion counts
    down and goes (mirror sound, a puff of cloud) when its time is up or its player is gone or dead, and at any blow.

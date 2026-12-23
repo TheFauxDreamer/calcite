@@ -117,6 +117,6 @@ fn reward_recipes(
     announcements: &mut Vec<Broadcast>,
 ) {
     let data = recipes();
-    let rewarded: Vec<u16> = reward.definition().rewards.recipes.iter().filter_map(|name| data.id_of(name)).collect();
+    let rewarded: Vec<u16> = reward.definition().rewards.recipes.iter().filter_map(|name| data.mapped_id_of(name)).collect();
     player.award_recipes(commands, shared, board, &rewarded, announcements);
 }

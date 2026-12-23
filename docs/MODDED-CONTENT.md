@@ -553,3 +553,10 @@ What porting F&F's mobs taught (milestone 3):
   which no two runs share; mask the equipment packets (`mask_equipment`) and ask for item ids instead.
 - **Dying mobs still move.** Killed mobs slide and step for their 20 ticks of dying; step sounds can then fall either
   side of a tick boundary. Stop them first (`NoAI`, `Motion` zero, or `Silent`).
+
+## Found while porting F&F's config switches (2026-12-23)
+
+- **A config per group.** `friendsandfoes::configure` writes `config/friendsandfoes.json` into a group's run folder
+  before either server starts; both read it from there (Gson and Calcite both read a partial file over the defaults).
+- **Recipes are a registry in 26.4.** A mod that drops recipes from `RecipeManager`'s map leaves them in the
+  registry: commands still name them, while crafting, displays, rewards and saved books don't see them.

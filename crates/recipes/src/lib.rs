@@ -16,7 +16,7 @@ use calcite_java::json::{JsonElement, parse_strict};
 use calcite_loot::decode::holders::dispatch;
 
 pub use display::stack as write_stack;
-pub use finalize::{Finalized, finalize};
+pub use finalize::{Finalized, finalize, finalize_unmapping};
 pub use parts::{enumerated, stack as item_template};
 pub use recipe::Decoded;
 
