@@ -5,8 +5,8 @@ As of 2026-12-24. Branch `mod-api`; `origin` has it up to `6a5ec3d`, and everyth
 The mod API is built and tested, and every server-side mod on the server's list is ported: Copper Rails, Friends & Foes
 with Beekeeper Hut and Flowery Mooblooms, Clumps, Chunky, Xaero's two maps, Shulker Box Tooltip, No Chat Reports, Simple
 Voice Chat and Distant Horizons. `.modpacks/serverside` loads them together, at the versions the server should run on
-26.4.1, and all 35 Fabric parity groups match the Fabric server on it. Next is switching the server to Calcite, on a
-copy of the world first.
+26.4.1 (13 jars, No Chat Reports 2.22.0 and Distant Horizons 3.5.0 included), and all 38 Fabric parity groups match
+the Fabric server on it (2026-12-24). Next is switching the server to Calcite, on a copy of the world first.
 
 **To resume:** follow [Resuming](#resuming).
 
@@ -129,6 +129,10 @@ real 26.4.1 client; Xaero's builds are marked for 26.4.1 by their authors, the o
 5. ~~Simple Voice Chat.~~ Done 2026-12-24, before the switch.
 6. ~~Distant Horizons server half.~~ Done 2026-12-24: all six milestones in `docs/DH-SERVER-PLAN.md`, and with it in
    `.modpacks/serverside` all 35 Fabric groups pass together.
+7. ~~Gaps found on 2026-12-24~~, when asked whether every port was complete: Friends & Foes' DataFixer mixins and its
+   structure mobs (`docs/FRIENDS-AND-FOES-PLAN.md`, "Gaps found afterwards"), and the rest of No Chat Reports'
+   server half, now checked against Fabric too. `.modpacks/serverside` holds No Chat Reports since then (the pack
+   without it is `.modpacks/serverside-noncr`), and all 38 Fabric groups pass on it together.
 
 ## What the API covers
 
