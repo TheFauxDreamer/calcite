@@ -12,6 +12,10 @@ use serde_json::{Map, Value};
 #[derive(Debug, Clone, PartialEq)]
 pub struct Text(Map<String, Value>);
 
+/// The JSON keys that mark [`Text::int`] and [`Text::long`].
+pub const INT_ARGUMENT: &str = "calcite:int";
+pub const LONG_ARGUMENT: &str = "calcite:long";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Color {
     Black,
@@ -72,6 +76,21 @@ impl Text {
         Text(map)
     }
 
+    /// A Java `int` as an argument of a translatable text, as `Component.translatable(key, 5)` passes it: sent as a
+    /// number rather than as text. It only means something among [`translatable`](Self::translatable)'s arguments.
+    pub fn int(value: i32) -> Text {
+        let mut map = Map::new();
+        map.insert(INT_ARGUMENT.to_owned(), Value::from(value));
+        Text(map)
+    }
+
+    /// A Java `long` as an argument of a translatable text, as `Component.translatable(key, 5L)` passes it.
+    pub fn long(value: i64) -> Text {
+        let mut map = Map::new();
+        map.insert(LONG_ARGUMENT.to_owned(), Value::from(value));
+        Text(map)
+    }
+
     /// A component from its JSON form. A bare string becomes a literal text; anything that is not an object or a string is
     /// refused.
     pub fn from_json(json: Value) -> Option<Text> {
@@ -80,6 +99,11 @@ impl Text {
             Value::String(text) => Some(Text::literal(text)),
             _ => None,
         }
+    }
+
+    /// The text a client shows for a translatable text whose key it does not know (`translatableWithFallback`).
+    pub fn fallback(self, fallback: impl Into<String>) -> Text {
+        self.with("fallback", Value::String(fallback.into()))
     }
 
     pub fn color(self, color: Color) -> Text {
@@ -158,7 +182,9 @@ impl Text {
 }
 
 fn plain_into(map: &Map<String, Value>, out: &mut String) {
-    if let Some(Value::String(text)) = map.get("text") {
+    if let Some(Value::Number(number)) = map.get(INT_ARGUMENT).or_else(|| map.get(LONG_ARGUMENT)) {
+        out.push_str(&number.to_string());
+    } else if let Some(Value::String(text)) = map.get("text") {
         out.push_str(text);
     } else if let Some(Value::String(key)) = map.get("translate") {
         out.push_str(key);

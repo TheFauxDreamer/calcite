@@ -21,7 +21,7 @@ use super::tape::Tape;
 use super::{
     MANIFEST_DIR, broken_stats, fabric, shulker_box_tooltip, chunks, configuration_tasks, connection_ids, console, custom_trials, datapacks, demo, ender_eyes, hardcore, entity_files, explorer_maps, far_structures, intention, locate, light, maps, nether_anchor, noise, portal_rules, players, regions, returning, saved, trial_spawners,
     crossing, portal_entities, portal_spawns, portals, registry_tags, reloading, send_frames, server_settings, services, speed, startup_properties, text_filter, tick_kick, travel,
-    status_request, upgraded_world, wild_mobs, world, worldgen_pack, xaero, chunky,
+    status_request, upgraded_world, voice_chat, wild_mobs, world, worldgen_pack, xaero, chunky,
 };
 
 const STARTUP_LIMIT: Duration = Duration::from_secs(180);
@@ -194,7 +194,7 @@ pub fn settings(group: &str) -> String {
     format!("{}|{:?}|{:?}|{managed}|{filtered}", view_distance(group), group_setting(group).map(|(_, properties, files)| (properties, files)), fabric::mod_files(group, own))
 }
 type GroupSetting = (&'static str, &'static str, &'static [(&'static str, &'static str)]);
-const GROUP_SETTINGS: [GroupSetting; 23] = [
+const GROUP_SETTINGS: [GroupSetting; 25] = [
     (chunky::GROUP, chunky::PROPERTIES, &[]),
     (xaero::GROUP, "", xaero::FILES),
     (xaero::TRACKING_GROUP, "", xaero::TRACKING_FILES),
@@ -218,6 +218,8 @@ const GROUP_SETTINGS: [GroupSetting; 23] = [
     (wild_mobs::GIFT_GROUP, wild_mobs::GIFT_PROPERTIES, &[]),
     (custom_trials::GROUP, custom_trials::PROPERTIES, &[]),
     (trial_spawners::GROUP, trial_spawners::PROPERTIES, &[]),
+    (voice_chat::GROUP, "", voice_chat::FILES),
+    (voice_chat::CONFIG_GROUP, "", voice_chat::CONFIG_FILES),
 ];
 
 const MANAGED_GROUPS: [&str; 1] = [server_settings::GROUP];

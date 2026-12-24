@@ -200,6 +200,7 @@ impl Game {
             Event::ProfileFetched { request, profile } => self.profile_fetched(request, profile),
             Event::ProfileNamed { request, found, expired } => self.profile_named(request, found, expired),
             Event::TextFiltered { ticket, texts } => self.text_filtered(ticket, texts),
+            Event::ModMessage { player, message, feedback } => self.mod_message(player, &message, feedback),
             Event::Stop => self.stopping = true,
         }
     }

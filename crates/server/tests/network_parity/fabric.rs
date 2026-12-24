@@ -8,10 +8,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
 
-use super::{MANIFEST_DIR, chunky, clumps, copper_rails, friendsandfoes, shulker_box_tooltip, xaero};
+use super::{MANIFEST_DIR, chunky, clumps, copper_rails, friendsandfoes, shulker_box_tooltip, voice_chat, xaero};
 
 /// Groups that run against the modpack's Fabric server, each with the jar its mod comes in.
-const FABRIC_GROUPS: [(&str, &str); 28] = [
+const FABRIC_GROUPS: [(&str, &str); 30] = [
     (copper_rails::GROUP, "copper_rails-"),
     (clumps::GROUP, "Clumps-"),
     (shulker_box_tooltip::GROUP, "shulkerboxtooltip-"),
@@ -40,8 +40,10 @@ const FABRIC_GROUPS: [(&str, &str); 28] = [
     (friendsandfoes::BEEKEEPERS_GROUP, "friendsandfoes-"),
     (friendsandfoes::CONFIG_GROUP, "friendsandfoes-"),
     (friendsandfoes::ILLUSIONER_SWAP_GROUP, "friendsandfoes-"),
+    (voice_chat::GROUP, "voicechat-"),
+    (voice_chat::CONFIG_GROUP, "voicechat-"),
 ];
-pub const GROUPS: [&str; 28] = [
+pub const GROUPS: [&str; 30] = [
     FABRIC_GROUPS[0].0,
     FABRIC_GROUPS[1].0,
     FABRIC_GROUPS[2].0,
@@ -70,10 +72,12 @@ pub const GROUPS: [&str; 28] = [
     FABRIC_GROUPS[25].0,
     FABRIC_GROUPS[26].0,
     FABRIC_GROUPS[27].0,
+    FABRIC_GROUPS[28].0,
+    FABRIC_GROUPS[29].0,
 ];
 /// Each ported mod, by the start of the jar's file name and the port's id.
 /// XaeroLib comes nested in both of Xaero's map mods.
-const PORTS: [(&str, &str); 8] = [
+const PORTS: [(&str, &str); 9] = [
     ("copper_rails-", "copper_rails"),
     ("shulkerboxtooltip-", "shulkerboxtooltip"),
     ("Clumps-", "clumps"),
@@ -82,6 +86,7 @@ const PORTS: [(&str, &str); 8] = [
     ("xaerominimap-", "xaerominimap"),
     ("xaeroworldmap-", "xaeroworldmap"),
     ("Chunky-", "chunky"),
+    ("voicechat-", "voicechat"),
 ];
 /// What the Fabric server needs from its folder, linked from the modpack's.
 const LINKED: [&str; 6] = ["fabric-server-launch.jar", "server.jar", "libraries", "versions", ".fabric", "mods"];
@@ -132,7 +137,7 @@ pub fn mods(group: &str) -> Option<String> {
 
 /// Files every Fabric group's servers get while the modpack has a mod, by its jar's prefix: what the mod would
 /// otherwise choose at random, so that groups for other mods match too.
-const MOD_FILES: [(&str, &[(&str, &str)]); 1] = [("xaero", xaero::FILES)];
+const MOD_FILES: [(&str, &[(&str, &str)]); 2] = [("xaero", xaero::FILES), ("voicechat", voice_chat::FILES)];
 
 /// The files `MOD_FILES` gives a group, leaving out those its own settings write.
 pub fn mod_files(group: &str, own: &[(&str, &str)]) -> Vec<(&'static str, &'static str)> {
@@ -174,6 +179,41 @@ pub fn server(server: &Path, dir: &Path, jvm_args: &[String]) -> Command {
     }
     command.args(["-jar", "fabric-server-launch.jar", "nogui"]).current_dir(dir);
     command
+}
+
+/// Whether a tag is in one of the modpack's tag alias groups. Fabric API keeps an aliased tag's entries in an identity
+/// hash set, so their order changes from run to run, and both sides' are compared sorted.
+pub fn aliased_tag(tag: &str) -> bool {
+    static ALIASED: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    ALIASED
+        .get_or_init(|| {
+            let mut tags = Vec::new();
+            if let Some(modpack) = calcite_vanilla::modpack_dir() {
+                collect_aliases(&modpack.join("packs"), &mut tags);
+            }
+            tags
+        })
+        .iter()
+        .any(|known| known == tag)
+}
+
+fn collect_aliases(dir: &Path, tags: &mut Vec<String>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_aliases(&path, tags);
+        } else if path.to_string_lossy().contains("/fabric/tag_alias/") && path.extension().is_some_and(|extension| extension == "json") {
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            let Some((_, list)) = text.split_once('[') else {
+                continue;
+            };
+            let list = list.split(']').next().unwrap_or_default();
+            tags.extend(list.split(',').map(|tag| tag.trim().trim_matches('"').to_owned()).filter(|tag| !tag.is_empty()));
+        }
+    }
 }
 
 /// Marks both servers of a Fabric group, so the client records their configuration packets.

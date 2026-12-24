@@ -186,6 +186,13 @@ pub enum Event {
         ticket: u64,
         texts: Vec<crate::text_filter::FilteredText>,
     },
+    /// A chat line a thread of a mod sends a player, which the game delivers if the player takes it.
+    #[cfg_attr(not(feature = "mods"), allow(dead_code))]
+    ModMessage {
+        player: u128,
+        message: calcite_nbt::Tag,
+        feedback: bool,
+    },
     Stop,
 }
 

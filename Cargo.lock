@@ -560,6 +560,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "calcite-mod-voice-chat"
+version = "0.1.0"
+dependencies = [
+ "calcite-java",
+ "calcite-mod-api",
+ "ring",
+]
+
+[[package]]
 name = "calcite-mod-welcome"
 version = "0.1.0"
 dependencies = [
@@ -587,6 +596,7 @@ dependencies = [
  "calcite-mod-homes",
  "calcite-mod-no-chat-reports",
  "calcite-mod-shulker-box-tooltip",
+ "calcite-mod-voice-chat",
  "calcite-mod-welcome",
  "calcite-mod-xaero",
 ]
@@ -735,6 +745,7 @@ dependencies = [
  "calcite-mark",
  "calcite-math",
  "calcite-mod-api",
+ "calcite-mod-voice-chat",
  "calcite-mods",
  "calcite-nbt",
  "calcite-parity",

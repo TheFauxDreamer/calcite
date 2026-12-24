@@ -110,6 +110,88 @@ pub fn read_tags(resources: &Resources, folder: &str, thread: &str) -> (TagBuild
     (builders, errors)
 }
 
+/// Where Fabric API looks for a registry's tag alias groups (`TagAliasLoader.getDirectory`).
+fn alias_dir(registry: &str) -> String {
+    match registry.split_once(':') {
+        Some((namespace, path)) if namespace != identifier::DEFAULT_NAMESPACE => format!("fabric/tag_alias/{namespace}/{path}"),
+        Some((_, path)) => format!("fabric/tag_alias/{path}"),
+        None => format!("fabric/tag_alias/{registry}"),
+    }
+}
+
+/// A tag key as `TagKey.codec` reads it: an identifier, `minecraft:` when it names no namespace.
+fn tag_key(text: &str) -> Option<String> {
+    let (namespace, path) = text.split_once(':').unwrap_or((identifier::DEFAULT_NAMESPACE, text));
+    let valid_namespace = namespace.bytes().all(|byte| matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'_' | b'-' | b'.'));
+    let valid_path = path.bytes().all(|byte| matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'_' | b'-' | b'.' | b'/'));
+    (valid_namespace && valid_path).then(|| format!("{namespace}:{path}"))
+}
+
+/// Fabric API's tag alias groups, in a modpack build, which stands in for a server with Fabric API: each file in
+/// `data/<namespace>/fabric/tag_alias/<registry>/` names tags that become one, every tag in a group getting all of their
+/// entries (`TagAliasLoader`, then `MappedRegistryMixin.fabric_applyPendingTagAliases`). Groups that share a tag join.
+/// A tag no pack defines is made, empty, first. Tags that include an aliased tag keep what it held before.
+///
+/// Fabric keeps a group's entries in an identity hash set, so their order changes from run to run; here they come in
+/// the order of the group's tags.
+pub fn apply_tag_aliases<T: Clone + PartialEq>(resources: &Resources, registry: &str, built: &mut HashMap<String, Vec<T>>, thread: &str) {
+    if !calcite_data::modpack_build() {
+        return;
+    }
+    let folder = alias_dir(registry);
+    let mut groups: Vec<Vec<String>> = Vec::new();
+    for (location, resource) in resources.list(&folder, &PACKS.json_suffix, thread) {
+        let Some(group_id) = location.strip(&folder, &PACKS.json_suffix) else {
+            continue;
+        };
+        let parsed = resource.read().ok().and_then(|text| calcite_java::json::parse_strict(&text).ok());
+        let tags = parsed.and_then(|json| match json.get("tags") {
+            Some(JsonElement::Array(list)) => list.iter().map(|tag| tag.as_str().and_then(tag_key)).collect::<Option<Vec<String>>>(),
+            _ => None,
+        });
+        let Some(tags) = tags else {
+            log::error_from(thread, &format!("[Fabric] Couldn't parse tag alias group file '{group_id}' from '{location}'"));
+            continue;
+        };
+        let mut group: Vec<String> = Vec::new();
+        for tag in tags {
+            if !group.contains(&tag) {
+                group.push(tag);
+            }
+        }
+        let joined: Vec<usize> = (0..groups.len()).filter(|index| groups[*index].iter().any(|tag| group.contains(tag))).collect();
+        for index in joined.into_iter().rev() {
+            for tag in groups.remove(index) {
+                if !group.contains(&tag) {
+                    group.push(tag);
+                }
+            }
+        }
+        groups.push(group);
+    }
+    for group in groups.into_iter().filter(|group| group.len() > 1) {
+        let mut entries: Vec<T> = Vec::new();
+        for tag in &group {
+            match built.get(tag) {
+                Some(values) => {
+                    for value in values {
+                        if !entries.contains(value) {
+                            entries.push(value.clone());
+                        }
+                    }
+                }
+                None => {
+                    log::info_from(thread, &format!("[Fabric] Creating a new empty tag {tag} for unknown tag used in a tag alias group in {registry}"));
+                    built.insert(tag.clone(), Vec::new());
+                }
+            }
+        }
+        for tag in group {
+            built.insert(tag, entries.clone());
+        }
+    }
+}
+
 pub fn required_elements(builders: &TagBuilders) -> impl Iterator<Item = &str> {
     builders
         .iter()

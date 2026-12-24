@@ -184,6 +184,13 @@ pub fn play_packet(
         play_out::COMMANDS => sorted_commands(reader),
         play_out::AWARD_STATS => crate::statistics::masked_stats(reader),
         play_out::GAME_RULE_VALUES => crate::statistics::sorted_rule_values(reader),
+        play_out::CUSTOM_PAYLOAD if transcript.payload_view.is_some() => {
+            let view = transcript.payload_view.expect("a payload view");
+            let channel = reader.utf(32767).expect("channel");
+            let data = reader.rest();
+            transcript.captured_payloads.push((channel.clone(), data.to_vec()));
+            view(&mut transcript.aliases, &channel, data).unwrap_or_else(|| hex(packet))
+        }
         play_out::SYSTEM_CHAT if transcript.hide_system_chat => return false,
         play_out::SYSTEM_CHAT => {
             let chat = reader.rest();
@@ -191,6 +198,7 @@ pub fn play_packet(
                 .or_else(|| crate::run_times::masked_run_times(chat))
                 .or_else(|| masked_summon(chat))
                 .or_else(|| masked_schedule(chat))
+                .or_else(|| crate::voice_chat::masked_chat(chat))
                 .unwrap_or_else(|| rule_usage(packet, Reader::new(chat)))
         }
         play_out::ENTITY_EVENT if crate::squids::pulse(packet, transcript) => return false,

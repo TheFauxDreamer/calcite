@@ -59,6 +59,7 @@ serde = { version = "1", features = ["derive"] }
 jiff = { version = "0.2", features = ["tzdb-bundle-always"] }
 backtrace = "0.3"
 getrandom = { version = "0.4", features = ["sys_rng"] }
+ring = "0.17"
 socket2 = "0.6"
 mimalloc = { version = "0.1", default-features = false }
 tikv-jemallocator = { version = "0.8", default-features = false, features = ["disable_cache_oblivious"] }

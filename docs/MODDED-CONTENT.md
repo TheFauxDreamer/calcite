@@ -560,3 +560,29 @@ What porting F&F's mobs taught (milestone 3):
   before either server starts; both read it from there (Gson and Calcite both read a partial file over the defaults).
 - **Recipes are a registry in 26.4.** A mod that drops recipes from `RecipeManager`'s map leaves them in the
   registry: commands still name them, while crafting, displays, rewards and saved books don't see them.
+
+## Found while porting Simple Voice Chat (2026-12-24)
+
+- **Fabric API 0.170.1 merges aliased tags.** Simple Voice Chat 2.6.28+26.4.1 breaks `fabric-api < 0.169.5+26.4.1`, so
+  its modpack runs 0.170.1. Its Convention Tags (4.12.6) moved the tag alias groups from `fabric/tag_aliases/` to
+  `fabric/tag_alias/`, the folder `fabric-tag-api-v1`'s `TagAliasLoader` reads; 4.12.5 in 0.169.4 used the old name, so
+  no alias applied there. Now `c:natural_logs/overworld` and `minecraft:overworld_natural_logs` (and 26 other pairs, for
+  blocks and items) hold the same entries, so vanilla's tag gets `bamboo_block`. `MappedRegistryMixin` collects a
+  group's entries in an identity hash set, so their order changes from run to run. A modpack build applies the groups
+  after building each registry's tags (`apply_tag_aliases` in `game/packs/tags.rs`), and the parity client compares the
+  entries of aliased tags sorted (`fabric::aliased_tag`).
+- **Text keys that share a hash bucket.** `"text"` and `"bold"` fall in the same bucket of a 16-slot `HashMap`, so a
+  compound keeps them in the order the codec wrote them: the contents' keys, then `extra`, then the style's. Mod texts
+  now go to NBT in that order (`CODEC_ORDER` in `game/mods/mod.rs`); the JSON map they come from is sorted by key.
+- **Hover UUIDs.** `show_entity` hovers carry the UUID as an int array (`UUIDUtil.CODEC`), not a list of ints.
+- **Packets that hold mutable state.** The mod's `PlayerStatePacket` keeps the `PlayerState` object and is encoded when
+  Netty writes it, so states changed several times in one batch all go out as the last one. Calcite encodes at once; a
+  scene sends a burst of one state.
+- **Threads of a mod's own.** The voice server reads datagrams on `VoiceChatServerThread` and answers on
+  `VoiceChatPacketProcessingThread`, sending game packets from there as Netty allows. `ctx.remote()` gives a mod's
+  threads the same: payloads and overlay lines at once, chat when the server thread is free, and logging under the
+  thread's name, which the console check compares on its own (`Thread::Voice`).
+- **Two servers, one machine.** Every Fabric group's config asks the voice server for a free port (`port=0`), and the
+  parity client reads the port from the secret.
+- **Locator bar after a teleport.** Vanilla resends a player's waypoint to a player teleported 48 blocks away; Calcite
+  does not yet. The voice chat scenes turn `locator_bar` off.

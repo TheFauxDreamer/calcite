@@ -16,6 +16,7 @@ calcite-mod-shulker-box-tooltip = { path = "../../mods/shulker_box_tooltip" }
 calcite-mod-clumps = { path = "../../mods/clumps" }
 calcite-mod-xaero = { path = "../../mods/xaero" }
 calcite-mod-chunky = { path = "../../mods/chunky" }
+calcite-mod-voice-chat = { path = "../../mods/voice_chat" }
 
 [lints]
 workspace = true

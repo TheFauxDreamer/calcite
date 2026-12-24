@@ -179,11 +179,21 @@ pub struct PlayerInfo {
     pub game_mode: GameMode,
     /// The operator level from `ops.json`, 0 to 4.
     pub op_level: u8,
+    /// How far above `position` the eyes are in the player's pose: `getEyePosition` is `position` plus this.
+    pub eye_height: f64,
+    /// The player the camera follows when spectating one (`getCamera`), if not the player themself.
+    pub camera: Option<PlayerId>,
 }
 
 impl PlayerInfo {
     pub fn block_pos(&self) -> BlockPos {
         BlockPos::containing(self.position)
+    }
+
+    /// `getEyePosition`.
+    pub fn eye_position(&self) -> [f64; 3] {
+        let [x, y, z] = self.position;
+        [x, y + self.eye_height, z]
     }
 }
 

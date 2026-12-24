@@ -22,7 +22,7 @@ const NOT_PORTED: [&str; 3] = [
     "Negative index in crash report handler",
 ];
 const LOOPBACK: &str = "/127.0.0.1:";
-const IDENTITY_HASHED: [&str; 3] = ["$1@", "Packet@", "BlockHitResult@"];
+const IDENTITY_HASHED: [&str; 4] = ["$1@", "Packet@", "BlockHitResult@", "EntityTooltipInfo@"];
 const SCORES_HEADER_MIDDLE: &str = " has ";
 const SCORES_HEADER_END: &str = " score(s):";
 const STACK_FRAME: &str = "	at ";
@@ -42,7 +42,7 @@ pub fn compare(vanilla: &Path, ours: &Path) -> Vec<String> {
     let vanilla_records = records(vanilla);
     let our_records = records(ours);
     let mut failures = Vec::new();
-    for thread in [Thread::Server, Thread::Network, Thread::Authenticator] {
+    for thread in [Thread::Server, Thread::Network, Thread::Authenticator, Thread::Voice] {
         let pick = |records: &[String]| -> Vec<String> {
             records
                 .iter()
@@ -60,6 +60,8 @@ enum Thread {
     Server,
     Network,
     Authenticator,
+    /// Simple Voice Chat's own threads, which log while the server thread runs.
+    Voice,
 }
 
 impl Thread {
@@ -68,6 +70,8 @@ impl Thread {
             Thread::Network
         } else if record.starts_with(AUTHENTICATOR_PREFIX) {
             Thread::Authenticator
+        } else if record.starts_with(super::voice_chat::THREAD_PREFIX) {
+            Thread::Voice
         } else {
             Thread::Server
         }
@@ -218,7 +222,7 @@ fn normalize(record: &str) -> String {
         rest = &rest[digits..];
     }
     masked.push_str(rest);
-    let timed = super::profiling::masked_profiling(&masked);
+    let timed = super::voice_chat::masked_console(&super::profiling::masked_profiling(&masked));
     sorted_context_keys(&sorted_rule_choices(&super::debug_trace::masked_trace_name(&masked_game_time(&masked_worker(&masked_identity(&masked_repository(&timed)))))))
 }
 

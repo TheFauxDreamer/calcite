@@ -1,0 +1,14 @@
+[package]
+name = "calcite-mod-voice-chat"
+description = "Port of the server side of Simple Voice Chat: the voice server, groups and the /voicechat command"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+calcite-mod-api.workspace = true
+calcite-java.workspace = true
+ring.workspace = true
+
+[lints]
+workspace = true

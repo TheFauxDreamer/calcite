@@ -35,6 +35,8 @@ pub enum ArgType {
     /// `minecraft:dimension`: an identifier, such as `minecraft:the_nether`. As with `DimensionArgument`, whether such a
     /// level exists is for the mod to check.
     Dimension,
+    /// `minecraft:uuid`: a UUID in its usual hyphenated form.
+    Uuid,
 }
 
 /// What a client asks to complete at an argument with its own suggestions (`SuggestionsBuilder`).
@@ -198,6 +200,7 @@ pub enum ArgValue {
     BlockPos(BlockPos),
     Vec3([f64; 3]),
     Message(Text),
+    Uuid(u128),
 }
 
 /// The command being run: its source, its arguments and the feedback to send back.
@@ -208,6 +211,7 @@ pub struct CommandContext {
     pub input: String,
     arguments: Vec<(String, ArgValue)>,
     feedback: Vec<(Text, bool)>,
+    failures: Vec<Text>,
 }
 
 /// `Command.SINGLE_SUCCESS` and friends: the result count, or the error shown in red.
@@ -231,7 +235,7 @@ impl<T: Into<Text>> From<T> for CommandError {
 
 impl CommandContext {
     pub fn new(source: CommandSource, input: String, arguments: Vec<(String, ArgValue)>) -> CommandContext {
-        CommandContext { source, input, arguments, feedback: Vec::new() }
+        CommandContext { source, input, arguments, feedback: Vec::new(), failures: Vec::new() }
     }
 
     pub fn argument(&self, name: &str) -> Option<&ArgValue> {
@@ -300,6 +304,23 @@ impl CommandContext {
             Some(ArgValue::Message(text)) => Ok(text),
             _ => Err(missing(name)),
         }
+    }
+
+    pub fn uuid(&self, name: &str) -> Result<u128, CommandError> {
+        match self.argument(name) {
+            Some(ArgValue::Uuid(uuid)) => Ok(*uuid),
+            _ => Err(missing(name)),
+        }
+    }
+
+    /// `source.sendFailure(text)`: a line back in red, while the command goes on, unlike an error.
+    pub fn fail(&mut self, text: impl Into<Text>) {
+        self.failures.push(text.into());
+    }
+
+    /// The failures sent so far; the server sends them as the command runs, before its feedback.
+    pub fn take_failures(&mut self) -> Vec<Text> {
+        std::mem::take(&mut self.failures)
     }
 
     /// The player who ran the command, or vanilla's "A player is required" error: `source.getPlayerOrThrow()`.

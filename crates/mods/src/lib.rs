@@ -20,6 +20,7 @@ pub fn all() -> Vec<(&'static str, Constructor)> {
         ("homes", || load(calcite_mod_homes::Homes::default())),
         ("nochatreports", || load(calcite_mod_no_chat_reports::NoChatReports::from_file())),
         ("shulkerboxtooltip", || load(calcite_mod_shulker_box_tooltip::ShulkerBoxTooltip::default())),
+        ("voicechat", || load(calcite_mod_voice_chat::VoiceChat::default())),
         ("welcome", || load(calcite_mod_welcome::Welcome::default())),
         ("xaerolib", || load(calcite_mod_xaero::XaeroLib::default())),
         ("xaerominimap", || load(calcite_mod_xaero::MapMod::minimap())),

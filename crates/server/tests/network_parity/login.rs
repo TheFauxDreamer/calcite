@@ -297,9 +297,12 @@ pub fn sorted_tags(packet: &[u8]) -> Vec<u8> {
         let mut tags = Vec::new();
         for _ in 0..reader.varint().expect("tag count") {
             let tag = reader.utf(MAX_STRING).expect("tag name");
-            let entries: Vec<i32> = (0..reader.varint().expect("entry count"))
+            let mut entries: Vec<i32> = (0..reader.varint().expect("entry count"))
                 .map(|_| reader.varint().expect("entry"))
                 .collect();
+            if super::fabric::aliased_tag(&tag) {
+                entries.sort_unstable();
+            }
             tags.push((tag, entries));
         }
         tags.sort();

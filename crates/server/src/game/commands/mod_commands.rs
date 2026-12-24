@@ -100,6 +100,7 @@ fn parser(argument: &ArgType) -> Parser {
         ArgType::Vec3 => Parser::Coordinates(CoordinateType::Vec3),
         ArgType::Message => Parser::Message,
         ArgType::Dimension => Parser::Dimension,
+        ArgType::Uuid => Parser::Uuid,
     }
 }
 
@@ -163,6 +164,9 @@ fn execute(game: &mut Game, context: &Ctx) -> Result<i32, CommandError> {
     };
     let mut call = CommandContext::new(api_source, context.input.to_string(), arguments);
     let outcome = host::with_mod(route.slot, "running a command", |loaded| loaded.execute(&mut game.mods_view(), handler, &mut call));
+    for text in call.take_failures() {
+        game.send_failure(source, text_tag(&text));
+    }
     for (text, to_ops) in call.take_feedback() {
         game.send_success(source, || text_tag(&text), to_ops);
     }
@@ -195,6 +199,7 @@ fn argument(game: &mut Game, context: &Ctx, name: &str, parser: &Parser) -> Resu
         }
         // DimensionArgument only reads an identifier: the level is looked up when a command asks for it.
         Parser::Dimension => ArgValue::String(super::arguments::identifier(context, name).to_string()),
+        Parser::Uuid => ArgValue::Uuid(super::arguments::uuid(context, name)),
         _ => return Err(unknown()),
     })
 }

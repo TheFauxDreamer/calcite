@@ -66,6 +66,8 @@ impl FakeServer {
             rotation: [0.0, 0.0],
             game_mode: GameMode::Survival,
             op_level: 0,
+            eye_height: 1.62,
+            camera: None,
         });
         id
     }

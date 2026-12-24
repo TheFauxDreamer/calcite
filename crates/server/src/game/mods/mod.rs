@@ -6,6 +6,7 @@
 
 pub(in crate::game) mod tree;
 mod boss_bars;
+mod remote;
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -61,6 +62,11 @@ impl Game {
             rotation: player.rotation(),
             game_mode: GameMode::from_id(player.game_mode),
             op_level: self.shared.players.op_level(player.uuid()),
+            eye_height: player.eye_height(&self.shared),
+            camera: match player.camera() {
+                Some(super::commands::Target::Player(followed)) => self.player(followed).map(|followed| PlayerId(followed.uuid())).filter(|followed| followed.0 != player.uuid()),
+                _ => None,
+            },
         }
     }
 
@@ -172,6 +178,9 @@ impl Game {
                 loaded.notify(&mut view, &Notice::Join(&info));
                 None
             });
+        }
+        if let (Some(peer), Some(player)) = (self.peers.get(&id), self.player(id)) {
+            remote::add(player.uuid(), &peer.commands);
         }
         let channels = host::channels();
         if !channels.is_empty()
@@ -304,6 +313,7 @@ impl Game {
 
     /// `ServerPlayConnectionEvents.DISCONNECT`. The player has already left the game's list of players.
     pub(in crate::game) fn mods_left(&mut self, player: &PlayListener) {
+        remote::remove(player.uuid());
         forget_unregistered(player);
         if !host::listens(Kind::Disconnect) {
             return;
@@ -314,6 +324,33 @@ impl Game {
             loaded.notify(&mut view, &Notice::Disconnect(&info));
             None
         });
+    }
+
+    /// The start of `PlayerList.remove`, for a player the game is done with.
+    pub(in crate::game) fn mods_removing(&mut self, player: &PlayListener) {
+        if !host::listens(Kind::Removed) {
+            return;
+        }
+        let info = self.mod_player_info(player);
+        let mut view = self.mods_view();
+        host::each::<()>(Kind::Removed, "seeing a player removed", |loaded| {
+            loaded.notify(&mut view, &Notice::Removed(&info));
+            None
+        });
+    }
+
+    /// The start of `PlayerList.remove`, for a player the game removes before closing their connection.
+    pub(in crate::game) fn mods_removing_connection(&mut self, id: ConnectionId) {
+        if !host::listens(Kind::Removed) {
+            return;
+        }
+        if let Some(info) = self.mod_player(id) {
+            let mut view = self.mods_view();
+            host::each::<()>(Kind::Removed, "seeing a player removed", |loaded| {
+                loaded.notify(&mut view, &Notice::Removed(&info));
+                None
+            });
+        }
     }
 
     /// Asks the mods about a packet before the player handles it. `true` means a mod refused it: the client has been put
@@ -658,13 +695,30 @@ pub(in crate::game) fn text_tag(text: &Text) -> Tag {
     component_tag(&Value::Object(text.json().clone()))
 }
 
+/// The keys of a component in the order `ComponentSerialization` writes them: the contents' own, `extra`, then the
+/// style's (`Style.Serializer.MAP_CODEC`).
+const CODEC_ORDER: [&str; 32] = [
+    "text", "translate", "fallback", "with", "score", "selector", "separator", "keybind", "nbt", "interpret", "block", "entity", "storage", "source", "object", "atlas", "sprite", "player", "hat",
+    "type", "extra", "color", "shadow_color", "bold", "italic", "underlined", "strikethrough", "obfuscated", "click_event", "hover_event", "insertion", "font",
+];
+
 /// A chat component as vanilla's codec writes it (`ComponentSerialization`): plain text with no style and no siblings
 /// is a bare string, here and in siblings, arguments and hover text, and compounds keep Java's key order.
 fn component_tag(value: &Value) -> Tag {
     let Value::Object(fields) = value else {
         return json_tag(value);
     };
-    let live: Vec<(&String, &Value)> = fields.iter().filter(|(_, field)| !field.is_null()).collect();
+    if fields.len() == 1 {
+        match (fields.get(calcite_mod_api::text::INT_ARGUMENT), fields.get(calcite_mod_api::text::LONG_ARGUMENT)) {
+            (Some(number), _) => return Tag::Int(number.as_i64().and_then(|whole| i32::try_from(whole).ok()).unwrap_or(0)),
+            (_, Some(number)) => return Tag::Long(number.as_i64().unwrap_or(0)),
+            _ => {}
+        }
+    }
+    let mut live: Vec<(&String, &Value)> = fields.iter().filter(|(_, field)| !field.is_null()).collect();
+    // The codec writes the contents, then `extra`, then the style, and a compound keeps that order among keys that
+    // share a hash bucket, as "text" and "bold" do.
+    live.sort_by_key(|(key, _)| CODEC_ORDER.iter().position(|known| known == key).unwrap_or(CODEC_ORDER.len()));
     if let [(key, Value::String(text))] = live[..]
         && key == "text"
     {
@@ -678,7 +732,13 @@ fn component_tag(value: &Value) -> Tag {
             ("hover_event", Value::Object(hover)) => {
                 let mut event = Compound::new();
                 for (part, value) in hover.iter().filter(|(_, value)| !value.is_null()) {
-                    event.insert(part.clone(), if part == "value" || part == "name" { component_tag(value) } else { json_tag(value) });
+                    let tag = match (part.as_str(), value) {
+                        ("value" | "name", _) => component_tag(value),
+                        // `UUIDUtil.CODEC`: four ints as an int array.
+                        ("uuid", Value::Array(ints)) => Tag::IntArray(ints.iter().map(|int| int.as_i64().unwrap_or(0) as i32).collect()),
+                        _ => json_tag(value),
+                    };
+                    event.insert(part.clone(), tag);
                 }
                 Tag::Compound(event.into_java_order())
             }
@@ -899,6 +959,37 @@ impl Server for GameView<'_> {
 
     fn max_world_size(&self) -> i32 {
         self.game.shared.properties.max_world_size
+    }
+
+    fn server_ip(&self) -> String {
+        self.game.shared.properties.server_ip.clone()
+    }
+
+    fn server_port(&self) -> u16 {
+        u16::try_from(self.game.shared.properties.server_port).unwrap_or(25565)
+    }
+
+    fn online_mode(&self) -> bool {
+        self.game.shared.properties.online_mode
+    }
+
+    fn display_name(&self, player: PlayerId) -> Option<Text> {
+        let connection = self.game.mod_connection(player)?;
+        let shown = self.game.player(connection)?.display_name(&self.game.scoreboard);
+        Some(tag_text(&shown))
+    }
+
+    fn remote(&self) -> std::sync::Arc<dyn calcite_mod_api::Remote> {
+        remote::remote(&self.game.shared.events)
+    }
+
+    fn command_usage(&self, command: &str, source: &calcite_mod_api::CommandSource) -> Vec<String> {
+        let tree = &super::commands::COMMANDS.tree;
+        let Some(node) = tree.child(calcite_brigadier::ROOT, command) else {
+            return Vec::new();
+        };
+        let asking = CommandSource { permission: source.op_level, ..CommandSource::console(&self.game.shared.world) };
+        calcite_brigadier::usage::smart_usage::<super::commands::Vanilla>(tree, node, &Rc::new(asking)).into_iter().map(|(_, line)| line).collect()
     }
 
     fn data_version(&self) -> i32 {

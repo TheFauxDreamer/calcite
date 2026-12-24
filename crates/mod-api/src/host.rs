@@ -22,6 +22,7 @@ pub enum Notice<'e> {
     ChangeLevel(&'e PlayerInfo),
     SendLevelInfo(&'e PlayerInfo),
     Placed(&'e PlayerInfo),
+    Removed(&'e PlayerInfo),
     PlayerTick(&'e PlayerInfo),
     OpChanged(&'e PlayerId),
     ChunkLoaded(&'e crate::events::ChunkLoaded),
@@ -66,13 +67,14 @@ pub enum Kind {
     ChangeLevel,
     SendLevelInfo,
     Placed,
+    Removed,
     PlayerTick,
     OpChanged,
     ChunkLoaded,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 24] = [
+    pub const ALL: [Kind; 25] = [
         Kind::ServerStarted,
         Kind::ServerStopping,
         Kind::StartTick,
@@ -94,6 +96,7 @@ impl Kind {
         Kind::ChangeLevel,
         Kind::SendLevelInfo,
         Kind::Placed,
+        Kind::Removed,
         Kind::PlayerTick,
         Kind::OpChanged,
         Kind::ChunkLoaded,
@@ -243,6 +246,7 @@ impl<M: Mod> Loaded for LoadedMod<M> {
             Kind::ChangeLevel => !listeners.change_level.is_empty(),
             Kind::SendLevelInfo => !listeners.send_level_info.is_empty(),
             Kind::Placed => !listeners.placed.is_empty(),
+            Kind::Removed => !listeners.removed.is_empty(),
             Kind::PlayerTick => !listeners.player_tick.is_empty(),
             Kind::OpChanged => !listeners.op_changed.is_empty(),
             Kind::ChunkLoaded => !listeners.chunk_loaded.is_empty(),
@@ -278,6 +282,7 @@ impl<M: Mod> Loaded for LoadedMod<M> {
             Notice::ChangeLevel(player) => each!(self, server, change_level, |callback, state, ctx| callback(state, &mut ctx, player)),
             Notice::SendLevelInfo(player) => each!(self, server, send_level_info, |callback, state, ctx| callback(state, &mut ctx, player)),
             Notice::Placed(player) => each!(self, server, placed, |callback, state, ctx| callback(state, &mut ctx, player)),
+            Notice::Removed(player) => each!(self, server, removed, |callback, state, ctx| callback(state, &mut ctx, player)),
             Notice::PlayerTick(player) => each!(self, server, player_tick, |callback, state, ctx| callback(state, &mut ctx, player)),
             Notice::OpChanged(player) => each!(self, server, op_changed, |callback, state, ctx| callback(state, &mut ctx, player)),
             Notice::ChunkLoaded(event) => each!(self, server, chunk_loaded, |callback, state, ctx| callback(state, &mut ctx, event)),
@@ -479,6 +484,8 @@ mod tests {
             rotation: [0.0, 0.0],
             game_mode: GameMode::Survival,
             op_level: 0,
+            eye_height: 1.62,
+            camera: None,
         }
     }
 

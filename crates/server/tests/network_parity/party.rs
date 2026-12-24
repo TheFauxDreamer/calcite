@@ -79,6 +79,15 @@ impl Party<'_> {
         self.listen_in(&label, &window, awaited.map(|awaited| (actor, awaited)));
     }
 
+    /// A step whose action is not a packet on the game connection, such as a datagram: marked for everyone, done, then
+    /// listened to like any step.
+    pub fn step_doing(&mut self, label: &str, first: Duration, quiet: Duration, action: impl FnOnce()) {
+        self.mark_all(label);
+        action();
+        let (first, quiet) = (clock::scaled(self.target.0, first), clock::scaled(self.target.0, quiet));
+        self.listen_in(label, &Window::new(first, quiet, 0), None);
+    }
+
     pub fn session(&mut self, name: &str) -> &mut Session {
         let (_, session) = self
             .present

@@ -67,7 +67,7 @@ are not in the folder.
 | [Xaero's Minimap](https://modrinth.com/mod/xaeros-minimap) | 26.6.4 | Client, with a server half | Server half ported, `mods/xaero` (with XaeroLib) | Config channels and server profiles that operators edit from the client, the rules (cave mode, radar), the world's map id, and players tracked on each other's maps when `everyone_tracks_everyone` is on. Matches the Fabric server packet for packet. Profile creation is limited to editors with plain-file-name ids, where the original lets any client create one anywhere |
 | [Xaero's World Map](https://modrinth.com/mod/xaeros-world-map) | 1.47.5 | Client, with a server half | Server half ported, `mods/xaero` | As Minimap, without the radar rule; it leaves tracking to the minimap for clients that have both |
 | [Shulker Box Tooltip](https://modrinth.com/mod/shulkerboxtooltip) | 5.4.4 | Client, with a server half | Server half ported, `mods/shulker_box_tooltip` | The handshake, ender chest previews (ACTIVE, PASSIVE, NONE) and the original config file. Matches the Fabric server packet for packet |
-| [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) | 2.6.28 (needs its +26.4.1 build) | Server logic | After the switch | A UDP voice relay with per-player encryption, proximity and groups. The largest server-logic port |
+| [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) | 2.6.28+26.4.1 (server: 2.6.28+26.4, which pins 26.4) | Server logic | Ported, `mods/voice_chat` | The voice server on UDP with per-player encryption, proximity, whispers, spectators, groups, pings, time-outs, `/voicechat`, permissions, `force_voice_chat` and the rate limit, from the original config files. Matches the Fabric server (`voicechat` and `voicechat-config` parity groups), the client's UDP side included. Needs Fabric API 0.170.1 on clients and in the modpack. The plugin API is not ported |
 | [No Chat Reports](https://github.com/Aizistral-Studios/No-Chat-Reports) | | Server logic | Ported, `mods/no_chat_reports` | Not in the folder, but on the server. Reads the original `config/NoChatReports/NCR-Common.json`. `demandOnClient` is not supported: it needs payloads during the configuration phase |
 | [Distant Horizons](https://modrinth.com/mod/distanthorizons) | 3.4.1 | Client-only for now | Server half planned for later | Works on Calcite as a client mod. The server-side plan is in `docs/DH-SERVER-PLAN.md` |
 | C2ME, Lithium, FerriteCore, Krypton, ScalableLux | | Performance | Not needed | Calcite replaces them |
@@ -102,7 +102,7 @@ and the Minecraft range its `fabric.mod.json` declares (Fabric Loader refuses a 
 | Xaero's Minimap, World Map | 26.6.4, 1.47.5 (`<26.5`) | Same | Yes | Nothing |
 | Shulker Box Tooltip | 5.4.4 (`>=26.3`) | 5.4.4 | Yes | Nothing |
 | No Chat Reports | (not in the folder) | v2.22.0 (26.4, 26.4.1) | Yes | Its 26.4 port changes nothing on the server side |
-| Simple Voice Chat | 2.6.28+26.4 (pinned to `26.4`) | 2.6.28+26.4.1 (2026-12-17) | **No** | Same version, built for 26.4.1; its port is still to come |
+| Simple Voice Chat | 2.6.28+26.4 (pinned to `26.4`) | 2.6.28+26.4.1 (2026-12-17) | **No** | Same version, built for 26.4.1, which breaks Fabric API below 0.169.5. Ported against it (`mods/voice_chat`) |
 | Distant Horizons | 3.4.1-26.4 | 3.4.1-26.4 | Client-only for now | Nothing yet |
 | Fabric API | 0.169.4+26.4.1 | 0.170.1+26.4.1 (2026-12-22) | Yes | From 0.169.5, on 26.4.1-rc.4 and later, registry sync also syncs `minecraft:game_rule`, and `brigadier:` entries no longer count as vanilla (so `command_argument_type` counts as modded). Calcite's handshake follows 0.169.4, which the modpacks pin; moving to 0.170 means following those two changes |
 | Cloth Config, YACL, spark | 26.4.173, 3.9.12, 1.10.201 | Same | Yes | Not needed |
@@ -116,7 +116,7 @@ and the Minecraft range its `fabric.mod.json` declares (Fabric Loader refuses a 
    all six milestones, checked together with the other mods (`.modpacks/serverside`).
 3. ~~Small ports: Clumps, Chunky, Xaero's server half, Shulker Box Tooltip's server half.~~ Done 2026-12-21.
 4. Switch the server to Calcite.
-5. Simple Voice Chat.
+5. ~~Simple Voice Chat.~~ Done 2026-12-24, before the switch.
 6. Distant Horizons server half, if wanted.
 
 ## What the API covers

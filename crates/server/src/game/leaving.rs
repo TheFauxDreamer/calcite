@@ -35,6 +35,7 @@ impl Game {
     }
 
     pub(super) fn remove_and_disconnect(&mut self, id: ConnectionId, reason: Component) {
+        self.mods_removing_connection(id);
         self.disconnect(id, reason);
         if let Some(peer) = self.peers.get_mut(&id)
             && let Some(Closing::Kicked(reason)) = peer.closing.take()
@@ -132,6 +133,9 @@ impl Game {
         }
         let mut others = Vec::new();
         player.stop_sleep_in_bed(true, None, commands, &mut self.shared);
+        if !removed_first {
+            self.mods_removing(&player);
+        }
         let attached = self.attached(&player);
         let mut scores = Scores {
             board: &mut self.scoreboard,

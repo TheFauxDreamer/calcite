@@ -517,6 +517,7 @@ mod spawned;
 mod spears;
 mod pvp;
 mod pvp_weapons;
+mod voice_chat;
 mod wild_mobs;
 mod xaero;
 mod wind;
@@ -1113,6 +1114,28 @@ const GROUPS: &[Group] = &[
         run: |pair| {
             let (fabric, ours) = pair.addresses();
             copper_rails::compare(fabric, ours)
+        },
+    },
+    Group {
+        name: voice_chat::GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = voice_chat::compare(fabric, ours);
+            failures.extend(fabric::compare_files(pair, voice_chat::CONFIGS));
+            failures
+        },
+    },
+    Group {
+        name: voice_chat::CONFIG_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = voice_chat::compare_configured(fabric, ours);
+            failures.extend(fabric::compare_files(pair, voice_chat::CONFIGS));
+            failures
         },
     },
     Group {

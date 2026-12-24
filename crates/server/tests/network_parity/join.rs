@@ -105,7 +105,14 @@ pub struct Transcript {
     /// Payload channels on which a payload the same as the last one is left out: mods that resend on a wall clock.
     pub folded_payloads: Vec<&'static str>,
     last_payloads: Vec<(String, Vec<u8>)>,
+    /// Shows custom payloads a mod's way, its UUIDs by their order of appearance in `aliases`; `None` from it shows
+    /// the bytes. Payloads seen while it is set are kept in `captured_payloads`.
+    pub payload_view: Option<PayloadView>,
+    pub aliases: Vec<u128>,
+    pub captured_payloads: Vec<(String, Vec<u8>)>,
 }
+
+pub type PayloadView = fn(&mut Vec<u128>, &str, &[u8]) -> Option<String>;
 
 pub trait Replies {
     fn reply(&mut self, packet: &[u8]);
@@ -708,7 +715,8 @@ fn configuration_note(packet: &[u8]) -> String {
 }
 
 /// The tags packet with its registries and their tags sorted by name, each tag's entries kept in order: vanilla orders
-/// registries by identity hash, which changes from run to run, and Calcite sorts them.
+/// registries by identity hash, which changes from run to run, and Calcite sorts them. A tag in a Fabric tag alias
+/// group has its entries sorted too (see `fabric::aliased_tag`).
 fn sorted_tags(packet: &[u8]) -> Vec<u8> {
     let mut reader = Reader::new(&packet[1..]);
     let mut registries: Vec<(String, Vec<(String, Vec<i32>)>)> = Vec::new();
@@ -717,7 +725,10 @@ fn sorted_tags(packet: &[u8]) -> Vec<u8> {
         let mut tags = Vec::new();
         for _ in 0..reader.varint().expect("tag count") {
             let tag = reader.utf(32767).expect("tag");
-            let entries = (0..reader.varint().expect("entry count")).map(|_| reader.varint().expect("entry")).collect();
+            let mut entries: Vec<i32> = (0..reader.varint().expect("entry count")).map(|_| reader.varint().expect("entry")).collect();
+            if super::fabric::aliased_tag(&tag) {
+                entries.sort_unstable();
+            }
             tags.push((tag, entries));
         }
         tags.sort();

@@ -36,7 +36,7 @@ pub mod events;
 pub mod host;
 mod server;
 pub mod testing;
-mod text;
+pub mod text;
 mod types;
 
 use std::ops::{Deref, DerefMut};
@@ -54,7 +54,7 @@ pub use command::{
     literal,
 };
 pub use events::{AttackBlock, AttackEntity, BlockBreak, ChatDelivery, ChatMessage, ChunkLoaded, EntityInfo, OutgoingChat, Payload, UseBlock, UseEntity, UseItem};
-pub use server::Server;
+pub use server::{Remote, Server};
 pub use text::{Color, Text};
 pub use types::{ActionResult, BlockPos, BossBar, BossBarColor, Direction, GameMode, Hand, ItemSpec, LevelId, LogLevel, PlayerId, PlayerInfo, Spawn, TitleTimes, WorldBorder};
 
@@ -101,6 +101,7 @@ pub(crate) struct Listeners<M> {
     pub(crate) change_level: Vec<Callback<M, PlayerInfo, ()>>,
     pub(crate) send_level_info: Vec<Callback<M, PlayerInfo, ()>>,
     pub(crate) placed: Vec<Callback<M, PlayerInfo, ()>>,
+    pub(crate) removed: Vec<Callback<M, PlayerInfo, ()>>,
     pub(crate) player_tick: Vec<Callback<M, PlayerInfo, ()>>,
     pub(crate) op_changed: Vec<Callback<M, PlayerId, ()>>,
     pub(crate) chunk_loaded: Vec<Callback<M, ChunkLoaded, ()>>,
@@ -130,6 +131,7 @@ impl<M> Default for Listeners<M> {
             change_level: Vec::new(),
             send_level_info: Vec::new(),
             placed: Vec::new(),
+            removed: Vec::new(),
             player_tick: Vec::new(),
             op_changed: Vec::new(),
             chunk_loaded: Vec::new(),
@@ -349,6 +351,13 @@ impl<M: 'static> Registrar<M> {
     /// [`on_join`](Self::on_join), the level info, the effects and the inventory.
     pub fn on_player_placed(&mut self, callback: impl FnMut(&mut M, &mut Ctx<'_, M>, &PlayerInfo) + Send + 'static) {
         self.listeners.placed.push(Box::new(callback));
+    }
+
+    /// The start of `PlayerList.remove`, where mods inject to forget a leaving player: after the "left the game"
+    /// message, once the player has stopped sleeping and before they are saved. The player is no longer in
+    /// [`Server::players`].
+    pub fn on_player_removed(&mut self, callback: impl FnMut(&mut M, &mut Ctx<'_, M>, &PlayerInfo) + Send + 'static) {
+        self.listeners.removed.push(Box::new(callback));
     }
 
     /// The start of `Player.tick` for each player in the game, once a tick, where mods inject per-player work.

@@ -33,6 +33,14 @@ impl Game {
     pub(in crate::game) fn mods_left(&mut self, _: &PlayListener) {}
 
     #[inline(always)]
+    pub(in crate::game) fn mods_removing(&mut self, _: &PlayListener) {}
+
+    #[inline(always)]
+    pub(in crate::game) fn mods_removing_connection(&mut self, _: ConnectionId) {}
+
+    pub(in crate::game) fn mod_message(&mut self, _: u128, _: &calcite_nbt::Tag, _: bool) {}
+
+    #[inline(always)]
     pub(in crate::game) fn mods_ender_chests_changed(&mut self) {}
 
     #[inline(always)]

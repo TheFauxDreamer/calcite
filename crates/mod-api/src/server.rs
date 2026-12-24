@@ -110,4 +110,66 @@ pub trait Server {
 
     /// `ServerBossEvent.removeAllPlayers`, and the bar is forgotten.
     fn remove_boss_bar(&mut self, id: u128);
+
+    /// `server-ip` from `server.properties`, empty when unset.
+    fn server_ip(&self) -> String {
+        String::new()
+    }
+
+    /// The port the game listens on: `server-port`, or the one bound.
+    fn server_port(&self) -> u16 {
+        25565
+    }
+
+    /// `online-mode` from `server.properties`: whether players are authenticated.
+    fn online_mode(&self) -> bool {
+        true
+    }
+
+    /// `player.getDisplayName()`: the name with its team's formatting, and the hover and click vanilla gives it.
+    fn display_name(&self, player: PlayerId) -> Option<Text> {
+        self.player(player).map(|info| Text::literal(info.name))
+    }
+
+    /// `dispatcher.getSmartUsage(root.getChild(command), source)`: one line per child the source may use, without
+    /// the command's own name, as `/help <command>` shows them.
+    fn command_usage(&self, _command: &str, _source: &crate::command::CommandSource) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// A handle a mod's own threads keep, to reach players while the server thread is busy: see [`Remote`].
+    fn remote(&self) -> std::sync::Arc<dyn Remote> {
+        std::sync::Arc::new(Unreachable)
+    }
+}
+
+/// What threads a mod starts may do without waiting for the server thread, as a Fabric mod does from threads of its
+/// own: Netty sends a packet from any thread. A player who is not in the game, or has left, gets nothing.
+pub trait Remote: Send + Sync {
+    /// `ServerPlayNetworking.send`: a custom payload, sent at once.
+    fn send_payload(&self, to: PlayerId, channel: &str, data: &[u8]);
+
+    /// `sendOverlayMessage`: a line above the hotbar, sent at once.
+    fn send_action_bar(&self, to: PlayerId, text: &Text);
+
+    /// `sendSystemMessage`, or with `feedback`, `sendSuccess` to the player as a command's source. The server thread
+    /// sends it as soon as it is free, as vanilla needs it to know whether the player shows chat and, for feedback,
+    /// whether `sendCommandFeedback` is on.
+    fn send_message(&self, to: PlayerId, text: &Text, feedback: bool);
+
+    /// Writes a line to the server log as the named thread, as a thread of a Fabric mod logs under its own name.
+    fn log(&self, thread: &str, level: LogLevel, message: &str);
+}
+
+/// The [`Remote`] of a server that has none: it drops everything.
+struct Unreachable;
+
+impl Remote for Unreachable {
+    fn send_payload(&self, _: PlayerId, _: &str, _: &[u8]) {}
+
+    fn send_action_bar(&self, _: PlayerId, _: &Text) {}
+
+    fn send_message(&self, _: PlayerId, _: &Text, _: bool) {}
+
+    fn log(&self, _: &str, _: LogLevel, _: &str) {}
 }
