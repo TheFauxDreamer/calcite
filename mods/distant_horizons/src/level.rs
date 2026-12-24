@@ -239,7 +239,7 @@ impl Worker {
         loop {
             // `LodRequestModule`'s ticker, from half a second in: the world generation queue follows the generator plan.
             if started.elapsed() >= Duration::from_millis(500) {
-                let wanted = self.shared.config().generator_plan.generation_enabled();
+                let wanted = self.shared.config().plan().generation_enabled();
                 if wanted != generating {
                     generating = wanted;
                     let lines: Vec<String> = if wanted {
@@ -330,7 +330,7 @@ impl Worker {
             let generated = self.get(section).is_some_and(|source| fully_generated(&source));
             if generated {
                 pregen.finished();
-            } else if config.generator_plan.generation_enabled() {
+            } else if config.plan().generation_enabled() {
                 self.retrieve(section);
                 pregen.finished();
             } else {
@@ -667,7 +667,7 @@ impl Worker {
                 if !in_generation_range(section, config) {
                     return self.refuse(player, request, Refusal::OutOfRange, "Section out of allowed bounds");
                 }
-                if !config.saved_lods_only && !config.generator_plan.surface_generation() && pos::detail(section) > pos::SECTION_BLOCK_DETAIL_LEVEL {
+                if !config.saved_lods_only && !config.plan().surface_generation() && pos::detail(section) > pos::SECTION_BLOCK_DETAIL_LEVEL {
                     return self.refuse(player, request, Refusal::RequiresSplitting, "Only full chunks are supported by the server generator plan");
                 }
                 self.generation_request(player, request, section, &session);
@@ -705,7 +705,7 @@ impl Worker {
     /// scope, so a section that is not fully generated waits for players to load its chunks.
     fn generation_request(&mut self, player: PlayerId, request: i32, section: i64, session: &SessionConfig) {
         let config = &self.shared.config();
-        if !config.generator_plan.generation_enabled() {
+        if !config.plan().generation_enabled() {
             return self.refuse(player, request, Refusal::Rejected, "Operation is disabled in config.");
         }
         let limit = config.generation_request_rate_limit;

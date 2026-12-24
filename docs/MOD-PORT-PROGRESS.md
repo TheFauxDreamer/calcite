@@ -1,15 +1,12 @@
 # Mod port: progress and resume notes
 
-As of 2026-12-22. Branch `mod-api`; `origin` has it up to `18139a4` (Xaero's maps), and the Chunky port and the
-check of all ports together are local commits after it.
+As of 2026-12-24. Branch `mod-api`; `origin` has it up to `6a5ec3d`, and everything after it is local commits.
 
-The mod API (Phase 1, milestones 1 to 5) is built and tested. The server's full mod list is sorted: 20 jars, in
-`/Users/paul/Desktop/mods`. Four of the mods add blocks, items or mobs, and all four are kept, so modded-content support
-(Phase 3) gates the switch to Calcite. Its pilot is done: Copper Rails runs on a modpack build, and a cart's positions
-match the Fabric server's to the last digit. Every server-side mod that adds no mobs is ported: Copper Rails, Clumps,
-Chunky, Xaero's two maps, Shulker Box Tooltip and No Chat Reports. All nine Fabric parity groups pass on
-`.modpacks/serverside`, which loads them together as the real server does. Next is Friends & Foes: its plan is
-[FRIENDS-AND-FOES-PLAN.md](FRIENDS-AND-FOES-PLAN.md).
+The mod API is built and tested, and every server-side mod on the server's list is ported: Copper Rails, Friends & Foes
+with Beekeeper Hut and Flowery Mooblooms, Clumps, Chunky, Xaero's two maps, Shulker Box Tooltip, No Chat Reports, Simple
+Voice Chat and Distant Horizons. `.modpacks/serverside` loads them together, at the versions the server should run on
+26.4.1, and all 35 Fabric parity groups match the Fabric server on it. Next is switching the server to Calcite, on a
+copy of the world first.
 
 **To resume:** follow [Resuming](#resuming).
 
@@ -21,7 +18,7 @@ Chunky, Xaero's two maps, Shulker Box Tooltip and No Chat Reports. All nine Fabr
 | Copper Rails pilot plan (done) | `~/.claude/plans/how-doable-is-implementing-sequential-puffin-of-c58201cf-2077-470d-b076-f98044fbc3b9.md` |
 | Modded content: how to build for a modpack, findings, pilot results | `docs/MODDED-CONTENT.md` |
 | The pilot's modpack (Fabric API + Copper Rails), extracted | `.modpacks/pilot` (not in git) |
-| Distant Horizons server plan, for later | `docs/DH-SERVER-PLAN.md` |
+| Distant Horizons server port: plan and progress | `docs/DH-SERVER-PLAN.md` |
 | Porting guide, Fabric to Calcite table, list of ported mods | `docs/PORTING.md` |
 | The server's mods | `/Users/paul/Desktop/mods` |
 | Mod API crate | `crates/mod-api` |
@@ -42,8 +39,8 @@ Chunky, Xaero's two maps, Shulker Box Tooltip and No Chat Reports. All nine Fabr
 | 3 | Commands, saved data, `permissions.toml`; `mods/homes` | Done, `d673115` |
 | 4 | Cancellable breaks, placements and uses; `mods/claims` | Done, `d673115` |
 | 5 | Chat events and mod channels | Done, `d673115` |
-| 6 | Port your real mods | List sorted 2026-12-20; No Chat Reports done |
-| Phase 3 | Mods that add blocks, items, entities or dimensions | Copper Rails done and checked against Fabric packet for packet. Friends & Foes needs its own plan |
+| 6 | Port your real mods | Done 2026-12-24: every server-side mod on the list |
+| Phase 3 | Mods that add blocks, items, entities or dimensions | Copper Rails, then Friends & Foes with its add-ons (2026-12-23), checked against Fabric |
 
 Checked on 2026-12-20: `cargo test --release -p calcite-server --features mods --test mods` passes (1 test, 3.4 s).
 
@@ -69,7 +66,7 @@ are not in the folder.
 | [Shulker Box Tooltip](https://modrinth.com/mod/shulkerboxtooltip) | 5.4.4 | Client, with a server half | Server half ported, `mods/shulker_box_tooltip` | The handshake, ender chest previews (ACTIVE, PASSIVE, NONE) and the original config file. Matches the Fabric server packet for packet |
 | [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) | 2.6.28+26.4.1 (server: 2.6.28+26.4, which pins 26.4) | Server logic | Ported, `mods/voice_chat` | The voice server on UDP with per-player encryption, proximity, whispers, spectators, groups, pings, time-outs, `/voicechat`, permissions, `force_voice_chat` and the rate limit, from the original config files. Matches the Fabric server (`voicechat` and `voicechat-config` parity groups), the client's UDP side included. Needs Fabric API 0.170.1 on clients and in the modpack. The plugin API is not ported |
 | [No Chat Reports](https://github.com/Aizistral-Studios/No-Chat-Reports) | | Server logic | Ported, `mods/no_chat_reports` | Not in the folder, but on the server. Reads the original `config/NoChatReports/NCR-Common.json`. `demandOnClient` is not supported: it needs payloads during the configuration phase |
-| [Distant Horizons](https://modrinth.com/mod/distanthorizons) | 3.5.0 for 26.4.1 | Server side being ported | `mods/distant_horizons`, milestones 1 to 5 of 6 done (handshake, session config, level keys; LODs built from loaded and saved chunks and from chunks on disk, stored in DH's own SQLite file, served with splits, rate limits and sync on load; real-time updates with beacon beams; the config file as DH writes it and the `/dh` commands) | Plan and progress in `docs/DH-SERVER-PLAN.md`. LGPL-3, so adapting it is allowed. Generating terrain nobody visited stays out, as decided on 2026-12-20 |
+| [Distant Horizons](https://modrinth.com/mod/distanthorizons) | 3.5.0 for 26.4.1 | Server logic | Ported, `mods/distant_horizons`: all six milestones (handshake, session config, level keys; LODs built from loaded and saved chunks and from chunks on disk, stored in DH's own SQLite file, served with splits, rate limits and sync on load; real-time updates with beacon beams; the config file as DH writes it and the `/dh` commands; its Chunky support; checked with all the other mods in `.modpacks/serverside`) | Plan and progress in `docs/DH-SERVER-PLAN.md`. LGPL-3, so adapting it is allowed. Runs every generator mode as `PRE_EXISTING_ONLY`: generating terrain nobody visited stays out, as decided on 2026-12-20. Clients need DH 3.5.0 for 26.4.1 |
 | C2ME, Lithium, FerriteCore, Krypton, ScalableLux | | Performance | Not needed | Calcite replaces them |
 | Fabric API, Cloth Config, YACL | | Libraries | Not needed | |
 | spark | 1.10.201 | JVM profiler | Not needed | Profiles the JVM; Calcite has `/perf` and `/jfr` |
@@ -103,7 +100,7 @@ and the Minecraft range its `fabric.mod.json` declares (Fabric Loader refuses a 
 | Shulker Box Tooltip | 5.4.4 (`>=26.3`) | 5.4.4 | Yes | Nothing |
 | No Chat Reports | (not in the folder) | v2.22.0 (26.4, 26.4.1) | Yes | Its 26.4 port changes nothing on the server side |
 | Simple Voice Chat | 2.6.28+26.4 (pinned to `26.4`) | 2.6.28+26.4.1 (2026-12-17) | **No** | Same version, built for 26.4.1, which breaks Fabric API below 0.169.5. Ported against it (`mods/voice_chat`) |
-| Distant Horizons | 3.4.1-26.4 | 3.4.1-26.4 | Client-only for now | Nothing yet |
+| Distant Horizons | 3.4.1-26.4 (removed from the folder when it went client-only) | 3.5.0-26.4.1 (2026-12-24) | **No**: 3.4.1 is for 26.4 | Ported against 3.5.0 (network protocol 17). Clients on 26.4.1 install 3.5.0 themselves; Calcite needs no jar. `.modpacks/serverside` has it since 2026-12-24 (the pack without it is kept as `.modpacks/serverside-nodh`) |
 | Fabric API | 0.169.4+26.4.1 | 0.170.1+26.4.1 (2026-12-22) | Yes | Needed: Simple Voice Chat 2.6.28+26.4.1 breaks anything below 0.169.5. From 0.169.5 registry sync also syncs `minecraft:game_rule` and counts `brigadier:` entries as modded; neither changes the handshake for these mods, which add no game rules or argument types. 0.170.1's Convention Tags apply tag alias groups, which Calcite now does too. `.modpacks/serverside` runs 0.170.1 since 2026-12-24 (0.169.4's is kept as `.modpacks/serverside-0169`) |
 | Cloth Config, YACL, spark | 26.4.173, 3.9.12, 1.10.201 | Same | Yes | Not needed |
 | Lithium, C2ME, ScalableLux, Krypton, FerriteCore | 0.27.0, 0.4.2-alpha.0.159, 0.3.0-alpha.0.10, 0.3.3, 9.0.0 | 0.27.1, 0.4.2-alpha.0.175, 0.3.0-alpha.0.11, 0.3.3, 9.0.0 | **No** for Lithium 0.27.0, whose `LevelChunkMixin` finds no target in 26.4.1's `LevelChunk` and stops the game; its range alone allows 26.4.1 | Not needed on Calcite; clients that keep them need the 26.4.1 builds |
@@ -130,7 +127,8 @@ real 26.4.1 client; Xaero's builds are marked for 26.4.1 by their authors, the o
 3. ~~Small ports: Clumps, Chunky, Xaero's server half, Shulker Box Tooltip's server half.~~ Done 2026-12-21.
 4. Switch the server to Calcite.
 5. ~~Simple Voice Chat.~~ Done 2026-12-24, before the switch.
-6. Distant Horizons server half: started 2026-12-24, see `docs/DH-SERVER-PLAN.md`.
+6. ~~Distant Horizons server half.~~ Done 2026-12-24: all six milestones in `docs/DH-SERVER-PLAN.md`, and with it in
+   `.modpacks/serverside` all 35 Fabric groups pass together.
 
 ## What the API covers
 
@@ -140,7 +138,8 @@ real 26.4.1 client; Xaero's builds are marked for 26.4.1 by their authors, the o
   - chat: allow, after, and how outgoing chat is delivered
   - custom payloads in play
   - a player's level info, placement after joining, tick, and op changes
-  - a chunk the mod asked for reaching full status
+  - a chunk the mod asked for reaching full status; any chunk loading or saving, with a frozen copy of it
+  - other mods' signals (`ChunkyAPI.onGenerationProgress`), and whether a mod is loaded
 - **Modded content:** a modded block standing in for a vanilla one (`block_behaves_like`), and hooks inside the game's
   tick: minecart top speed and powered-rail push.
 - **Commands:** Brigadier-style trees, vanilla argument types, op levels and permission nodes, and suggestions the
@@ -215,21 +214,25 @@ Risks, most serious first:
 
 ## Resuming
 
-1. **Read `docs/MODDED-CONTENT.md`** and plan Friends & Foes: what its 17 mobs, 32 blocks and custom registries need
-   from a modpack build and the mod API.
-2. **Rebase before the pilot's server changes.** Bring `mod-api` up to date with upstream, then run the end-to-end test
-   and the nine parity groups:
+1. **Switch the server to Calcite**, on a copy of the world first:
+   - build with `CALCITE_MODPACK=.modpacks/serverside` and `--features mods` (`docs/MODDED-CONTENT.md`)
+   - copy the Fabric server's `config/` files the ports read (Copper Rails, Shulker Box Tooltip, Chunky, Xaero's maps,
+     Voice Chat, Distant Horizons, No Chat Reports)
+   - join with a real 26.4.1 client with the client mods in `/Users/paul/Desktop/mods` plus Distant Horizons 3.5.0, and
+     go through the checks under "No real client yet"
+2. **Bring `mod-api` up to date with upstream** before each test on the real world, then run the end-to-end test and
+   all Fabric groups on `.modpacks/serverside`:
 
    ```sh
    git fetch upstream
    git switch main && git merge --ff-only upstream/main
-   git switch mod-api && git rebase main
+   git switch mod-api && git merge main
    ```
 
-3. **For each server-logic port:**
-   - create `mods/<name>` and add it to `crates/mods`
+3. **For each new port:**
+   - create `mods/<name>` and add it to `crates/mods`, with its original's entrypoint
    - write unit tests with `FakeServer`
-   - extend `crates/server/tests/mods.rs`
+   - add parity groups against the modpack's Fabric server
    - add a row to "Ported so far" in `docs/PORTING.md`
    - update the mods table in this file
 
@@ -240,5 +243,5 @@ To sort a new jar: `tools/triage-mods.sh <folder> | column -t -s "$(printf '\t')
 - `blocks`, `items` or `entities` above 0: adds content.
 - `env=*`: check the entrypoints. A `server` entrypoint or a `main` one usually means server logic.
 
-To restart with Claude Code: "Read `docs/MOD-PORT-PROGRESS.md` and `docs/MODDED-CONTENT.md`, and plan the Friends &
-Foes port."
+To restart with Claude Code: "Read `docs/MOD-PORT-PROGRESS.md`, then help me switch the server to Calcite on a copy of
+the world."

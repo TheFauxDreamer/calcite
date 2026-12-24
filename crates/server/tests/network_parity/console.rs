@@ -27,6 +27,11 @@ const NOT_PORTED: [&str; 6] = [
 ];
 /// Distant Horizons' own threads, named `DH-…`, which log while the server thread runs.
 const DH_PREFIX: &str = "[DH-";
+/// Distant Horizons logs `Player [name] disconnected.` from Fabric's `DISCONNECT`, which runs on whichever thread notices
+/// the closed connection first: the player's Netty thread (`channelInactive`) or the server thread (the connection
+/// tick). Both servers' lines go together under one name, in the order they came.
+const DH_DISCONNECTED: (&str, &str) = ("/INFO]: Player [", "] disconnected.");
+const DH_DISCONNECT_THREAD: &str = "[DH-Disconnect";
 const LOOPBACK: &str = "/127.0.0.1:";
 const IDENTITY_HASHED: [&str; 4] = ["$1@", "Packet@", "BlockHitResult@", "EntityTooltipInfo@"];
 const SCORES_HEADER_MIDDLE: &str = " has ";
@@ -238,6 +243,9 @@ fn starts_record(line: &str) -> bool {
 }
 
 fn normalize(record: &str) -> String {
+    if let Some(name) = record.split_once(DH_DISCONNECTED.0).and_then(|(_, rest)| rest.strip_suffix(DH_DISCONNECTED.1)).filter(|name| !name.contains(']')) {
+        return format!("{DH_DISCONNECT_THREAD}{}{name}{}", DH_DISCONNECTED.0, DH_DISCONNECTED.1);
+    }
     let out = record.replace(CONNECTION_RESET, CLOSED);
     let mut masked = String::with_capacity(out.len());
     let mut rest = out.as_str();

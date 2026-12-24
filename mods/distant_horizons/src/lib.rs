@@ -5,6 +5,7 @@
 
 pub mod blocks;
 pub mod chunk;
+pub mod chunky;
 pub mod commands;
 pub mod config;
 pub mod config_file;
@@ -21,12 +22,12 @@ pub mod source;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use calcite_mod_api::{ChunkEvent, Ctx, LevelId, LogLevel, Mod, Payload, PlayerId, PlayerInfo, Registrar};
+use calcite_mod_api::{ChunkEvent, Ctx, LevelId, LogLevel, Mod, Payload, PlayerId, PlayerInfo, Registrar, Signal};
 
 use crate::blocks::Palette;
 use crate::config::Config;
 use crate::level::{Job, LevelHandle, PlayerView, Players, Shared};
-use crate::protocol::{CHANNEL, Decoded, Message, SessionConfig};
+use crate::protocol::{CHANNEL, Decoded, GeneratorPlan, Message, SessionConfig};
 
 /// `ModInfo.VERSION`.
 pub const VERSION: &str = "3.5.0";
@@ -59,6 +60,8 @@ pub struct DistantHorizons {
     model: Option<config_file::Model>,
     /// Players in the order they joined, as DH's config listeners fire.
     joined: Vec<u128>,
+    /// DH's Chunky support.
+    chunky: chunky::Watch,
 }
 
 impl Mod for DistantHorizons {
@@ -67,9 +70,15 @@ impl Mod for DistantHorizons {
     }
 
     fn init(&mut self, registrar: &mut Registrar<Self>) {
-        for line in ["Initializing Distant Horizons server, firing DhApiBeforeDhInitEvent event...".to_owned(), format!("Distant Horizons, Version: {VERSION}"), "Initialising config for [DistantHorizons]".to_owned()] {
+        for line in ["Initializing Distant Horizons server, firing DhApiBeforeDhInitEvent event...".to_owned(), "Running library validation...".to_owned(), format!("Distant Horizons, Version: {VERSION}"), "Registering Fabric Server Events".to_owned()] {
             registrar.log(LogLevel::Info, line);
         }
+        // `initializeModCompat`: of the mods DH has support for, Calcite has Chunky.
+        for mods in COMPATIBLE_MODS {
+            let line = if mods.iter().any(|id| registrar.mod_loaded(id)) { format!("Registered mod compatibility accessor for: [{}].", mods.join(", ")) } else { format!("Skipping mod compatibility accessor for: [{}]", mods.join(", ")) };
+            registrar.log(LogLevel::Info, line);
+        }
+        registrar.log(LogLevel::Info, "Initialising config for [DistantHorizons]");
         let mut loaded = config_file::load_and_write(&calcite_mod_api::config::path(""));
         let (config, logs) = (Config::from_values(&loaded.values), loaded.logs);
         // `setUiOnlyConfigValues`: the preset that matches the thread settings.
@@ -79,7 +88,7 @@ impl Mod for DistantHorizons {
         for (level, line) in logs {
             registrar.log(level, line);
         }
-        for line in ["[DistantHorizons] Config initialised", "Dimension ignoring disabled, DH will render all dimensions.", "Distant Horizons server Initialized, adding event subscribers..."] {
+        for line in ["[DistantHorizons] Config initialised", "Dimension ignoring disabled, DH will render all dimensions.", "Applying config to loggers", "Distant Horizons server Initialized, adding event subscribers..."] {
             registrar.log(LogLevel::Info, line);
         }
         registrar.on_server_starting(|mod_, ctx| mod_.levels_loaded(ctx));
@@ -92,7 +101,11 @@ impl Mod for DistantHorizons {
         registrar.on_payload(CHANNEL, |mod_, ctx, payload| mod_.received(ctx, payload));
         registrar.on_chunk_load(|mod_, _, event| mod_.chunk_changed(event));
         registrar.on_chunk_save(|mod_, _, event| mod_.chunk_changed(event));
-        registrar.on_end_server_tick(|mod_, ctx| mod_.track_players(ctx));
+        registrar.on_signal(chunky::GENERATION_PROGRESS, |mod_, ctx, signal| mod_.chunky_generated(ctx, signal));
+        registrar.on_end_server_tick(|mod_, ctx| {
+            mod_.chunky_quiet(ctx);
+            mod_.track_players(ctx);
+        });
         commands::register(registrar);
     }
 }
@@ -160,7 +173,7 @@ impl DistantHorizons {
             if let Some(handle) = self.levels.remove(&level.0) {
                 handle.close();
             }
-            if self.config.generator_plan.generation_enabled() {
+            if self.config.plan().generation_enabled() {
                 // `LodRequestModule.close`: the level's world generation queue, which Calcite runs without generating.
                 for line in level::CLOSING_GENERATION {
                     ctx.log(LogLevel::Info, line);
@@ -279,7 +292,11 @@ impl DistantHorizons {
     pub(crate) fn describe(&self, chat: &str, path: &str) -> String {
         let model = self.model.as_ref();
         let comment = model.map(|model| model.comment(path)).unwrap_or_default();
-        let value = model.and_then(|model| model.get(path)).map(commands::shown).unwrap_or_default();
+        let value = match self.config.api_plan {
+            // `ConfigEntry.get` answers the API value while one is set.
+            Some(plan) if path == PLAN => plan.name().to_owned(),
+            _ => model.and_then(|model| model.get(path)).map(commands::shown).unwrap_or_default(),
+        };
         let (category, name) = path.rsplit_once('.').unwrap_or(("", path));
         format!("\nDescription of §l{chat}§r:\n§o{comment}§r\n§7Config file name: §f{name}§7, category: §f{category}\n\nCurrent value of {chat} is §n{value}§r")
     }
@@ -299,22 +316,63 @@ impl DistantHorizons {
             apply_thread_preset(model, path);
         }
         let _ = std::fs::write(calcite_mod_api::config::path("").join(config_file::FILE), model.render());
-        self.config = Config::from_values(&model.values());
+        self.config = Config { api_plan: self.config.api_plan, ..Config::from_values(&model.values()) };
+        self.share_config();
         if let Some(shared) = &self.shared {
-            *shared.config.write().unwrap_or_else(std::sync::PoisonError::into_inner) = self.config.clone();
             shared.sender.set_global_limit(self.config.global_bandwidth_limit);
         }
         if commands::SESSION_PATHS.contains(&path) {
-            for id in self.joined.clone() {
-                if self.sessions.get(&id).is_some_and(|session| !session.closed)
-                    && let Some(player) = ctx.player(PlayerId(id))
-                {
-                    self.send_config(ctx, &player);
-                }
-            }
+            self.resend_session_configs(ctx);
         }
         context.reply_to_ops(calcite_mod_api::Text::literal(format!("Changed the value of [{chat}] to [{}]", commands::shown(&value))));
         Ok(1)
+    }
+
+    /// `SessionConfig.AnyChangeListener`: every player's session config again, in the order they joined.
+    fn resend_session_configs(&mut self, ctx: &mut Ctx<'_, Self>) {
+        for id in self.joined.clone() {
+            if self.sessions.get(&id).is_some_and(|session| !session.closed)
+                && let Some(player) = ctx.player(PlayerId(id))
+            {
+                self.send_config(ctx, &player);
+            }
+        }
+    }
+
+    /// The config as the levels' threads read it.
+    fn share_config(&self) {
+        if let Some(shared) = &self.shared {
+            *shared.config.write().unwrap_or_else(std::sync::PoisonError::into_inner) = self.config.clone();
+        }
+    }
+
+    /// `generatorPlan.setApiValue`, which fires the entry's listeners.
+    fn set_api_plan(&mut self, ctx: &mut Ctx<'_, Self>, plan: Option<GeneratorPlan>) {
+        self.config.api_plan = plan;
+        self.share_config();
+        self.resend_session_configs(ctx);
+    }
+
+    /// `AbstractChunkyAccessor.onGenEvent`, on Chunky's thread: DH's generation goes off while Chunky runs.
+    fn chunky_generated(&mut self, ctx: &mut Ctx<'_, Self>, signal: &Signal) {
+        if !self.chunky.bound {
+            return;
+        }
+        self.chunky_quiet(ctx);
+        let remote = ctx.remote();
+        if self.config.api_plan.is_none() {
+            let world = signal.args.first().map_or("", String::as_str);
+            remote.log(&chunky::generation_thread(world), LogLevel::Info, chunky::RUNNING);
+            self.set_api_plan(ctx, Some(GeneratorPlan::Disabled));
+        }
+        self.chunky.generated(now_millis(), &remote);
+    }
+
+    /// The timeout thread found Chunky quiet and logged so: the API value goes, which fires the listeners again.
+    fn chunky_quiet(&mut self, ctx: &mut Ctx<'_, Self>) {
+        if self.chunky.take_finished() {
+            self.set_api_plan(ctx, None);
+        }
     }
 
     pub(crate) fn pregen_status(&self) -> Option<String> {
@@ -421,15 +479,19 @@ impl DistantHorizons {
         }
     }
 
-    /// `serverChunkLoadEvent` and `serverChunkSaveEvent`.
+    /// `serverChunkLoadEvent` and `serverChunkSaveEvent`: `applyChunkUpdate`, which binds DH's Chunky listener first.
     fn chunk_changed(&mut self, event: &ChunkEvent) {
+        self.chunky.bound = true;
         if let Some(handle) = self.levels.get(&event.level.0) {
             handle.send(Job::Chunk(Arc::clone(&event.chunk)));
         }
     }
 }
 
+/// The mods `FabricMain.initializeModCompat` checks for, in its order.
+const COMPATIBLE_MODS: [&[&str]; 7] = [&["starlight"], &["optifine"], &["bclib"], &["c2me"], &["imm_ptl_core", "immersive_portals", "immersive_portals_core"], &["chunky"], &["iris"]];
 const PRESET: &str = "client.threadPresetSetting";
+const PLAN: &str = "common.worldGenerator.generatorPlan";
 const THREADS: &str = "common.multiThreading.numberOfThreads";
 const RATIO: &str = "common.multiThreading.threadRunTimeRatio";
 
@@ -453,10 +515,8 @@ impl DistantHorizons {
         model.set(RATIO, toml::Value::String(commands::java_double(ratio)));
         apply_thread_preset(model, THREADS);
         let _ = std::fs::write(calcite_mod_api::config::path("").join(config_file::FILE), model.render());
-        self.config = Config::from_values(&model.values());
-        if let Some(shared) = &self.shared {
-            *shared.config.write().unwrap_or_else(std::sync::PoisonError::into_inner) = self.config.clone();
-        }
+        self.config = Config { api_plan: self.config.api_plan, ..Config::from_values(&model.values()) };
+        self.share_config();
     }
 }
 

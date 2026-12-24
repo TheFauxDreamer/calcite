@@ -195,6 +195,33 @@ Each milestone ends with its parity groups passing and a commit.
     so only `status` and `stop` without a run are compared. `/dh debug` lists the Java side's thread pools and object
     pools; Calcite's shows the version, the levels and the pregen status.
 
+- **Milestone 6, with the other mods, 2026-12-24.** `.modpacks/serverside` holds DH 3.5.0 as well (12 jars, extracted
+  again: only `fabric/play_channels.txt` gained `distant_horizons:msg`; the pack without DH is kept as
+  `.modpacks/serverside-nodh`), and every Fabric group's servers get DH's test config, as for Xaero's maps and Voice Chat.
+  The first run of all 35 Fabric groups together found what only the combination shows:
+  - `/dh` came before `/voicechat` in the command tree. Fabric Loader runs every mod's `main` entrypoint before any
+    `server` one, and DH starts from `server` (as do XaeroLib and Xaero's maps), so it registers its commands and
+    listeners after Voice Chat. `crates/mods` now lists each mod with its original's entrypoint and runs the `main`
+    ones first, each phase by id.
+  - DH's Chunky support (`AbstractChunkyAccessor`, `chunky.rs`): from the first chunk update on, each
+    `GenerationProgressEvent` notes the time and, unless an API value is set, logs `Chunky running. Disabling DH world
+    gen...` on Chunky's thread and sets `generatorPlan`'s API value to `DISABLED`, which `get` returns over the file's:
+    every player gets their session config again, and the generation queues stop. The `DH-Chunky Timeout Handler`
+    thread looks every second and, once Chunky has been quiet for two seconds, logs `Chunky no longer running.
+    Re-enabling DH world gen...` and clears the value, which sends the session configs again. `/dh config
+    generation.plan` shows the API value while it is set. Mod API: signals between mods (`Ctx::signal`,
+    `Registrar::on_signal`), which Chunky's port sends for each progress event (`chunky:generation_progress`), and
+    `Registrar::mod_loaded`, for DH's startup lines (`Registered mod compatibility accessor for: [chunky].`).
+  - That put Chunky's timing in the comparison, and with it a gap in Chunky's port: it waited for the rate limit before
+    each chunk of its walk, those it skips included, so 49 chunks already on disk took two and a half seconds at
+    `/chunky limit 20` where Chunky takes a fraction of one: only chunks it has to look at wait, and once the first
+    region file is read the rest are known generated. The port now holds such a chunk as Chunky's walk blocks on it,
+    and a chunk it looked at counts as loaded and gives back its rate window, as on Fabric.
+  - DH logs `Player [X] disconnected.` from Fabric's `DISCONNECT`, which runs on the player's Netty thread or on the
+    server thread, whichever notices the closed connection first; the harness compares that line whatever thread logs it.
+  Then all 35 Fabric groups pass together on `.modpacks/serverside` (2,149 s), the five `distant-horizons` groups on
+  `.modpacks/dh` and `chunky` on `.modpacks/chunky`.
+
 ## Notes for milestone 5
 
 - **The file.** DH loads `config/DistantHorizons.toml` with night-config and always writes it back whole

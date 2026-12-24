@@ -148,7 +148,11 @@ pub fn mods(group: &str) -> Option<String> {
 
 /// Files every Fabric group's servers get while the modpack has a mod, by its jar's prefix: what the mod would
 /// otherwise choose at random, so that groups for other mods match too.
-const MOD_FILES: [(&str, &[(&str, &str)]); 2] = [("xaero", xaero::FILES), ("voicechat", voice_chat::FILES)];
+const MOD_FILES: [(&str, &[(&str, &str)]); 3] = [
+    ("xaero", xaero::FILES),
+    ("voicechat", voice_chat::FILES),
+    ("DistantHorizons-", distant_horizons::FILES),
+];
 
 /// The files `MOD_FILES` gives a group, leaving out those its own settings write.
 pub fn mod_files(group: &str, own: &[(&str, &str)]) -> Vec<(&'static str, &'static str)> {

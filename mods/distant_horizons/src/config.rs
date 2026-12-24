@@ -27,6 +27,8 @@ pub struct Config {
     pub global_bandwidth_limit: i32,
     pub adaptive_transfer_speed: bool,
     pub generator_plan: GeneratorPlan,
+    /// `generatorPlan`'s API value, which `get` returns over the file's while set: `DISABLED` while Chunky runs.
+    pub api_plan: Option<GeneratorPlan>,
     pub generation_center_chunk_x: i32,
     pub generation_center_chunk_z: i32,
     pub generation_max_chunk_radius: i32,
@@ -63,6 +65,7 @@ impl Default for Config {
             global_bandwidth_limit: 0,
             adaptive_transfer_speed: false,
             generator_plan: GeneratorPlan::SurfaceThenChunks,
+            api_plan: None,
             generation_center_chunk_x: 0,
             generation_center_chunk_z: 0,
             generation_max_chunk_radius: 0,
@@ -118,6 +121,7 @@ impl Config {
             global_bandwidth_limit: integer(server, "globalBandwidthLimit", 0),
             adaptive_transfer_speed: boolean(server, "enableAdaptiveTransferSpeed", false),
             generator_plan: generator.and_then(|table| table.get("generatorPlan")).and_then(toml::Value::as_str).and_then(GeneratorPlan::parse).unwrap_or(defaults.generator_plan),
+            api_plan: None,
             generation_center_chunk_x: integer(generator, "generationCenterChunkX", 0),
             generation_center_chunk_z: integer(generator, "generationCenterChunkZ", 0),
             generation_max_chunk_radius: integer(generator, "generationMaxChunkRadius", 0),
@@ -129,10 +133,15 @@ impl Config {
         }
     }
 
+    /// `generatorPlan.get()`: the API value while one is set, else the file's.
+    pub fn plan(&self) -> GeneratorPlan {
+        self.api_plan.unwrap_or(self.generator_plan)
+    }
+
     /// The server's own `SessionConfig`, before any client constrains it.
     pub fn session(&self) -> SessionConfig {
         SessionConfig {
-            generator_plan: self.generator_plan,
+            generator_plan: self.plan(),
             max_generation_request_distance: self.max_generation_request_distance,
             generation_center_chunk_x: self.generation_center_chunk_x,
             generation_center_chunk_z: self.generation_center_chunk_z,
