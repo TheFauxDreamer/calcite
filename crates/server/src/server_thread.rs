@@ -63,6 +63,7 @@ pub fn spawn(
             }
         };
         init(&mut game);
+        game.start_mods();
         let _ = ready.send(Ok(()));
         let _ = announced.recv();
         match catch_unwind(AssertUnwindSafe(|| game.run(&reports))) {

@@ -1,0 +1,181 @@
+//! `config/DistantHorizons.toml`: the values the server side reads. DH writes the whole file (client sections
+//! included) at startup; reading and rewriting it as DH does is milestone 5.
+
+use std::path::Path;
+
+use crate::protocol::{GeneratorPlan, SessionConfig};
+
+const FILE: &str = "DistantHorizons.toml";
+
+/// The server's settings, as `Config.Server` and the common sections the server reads hold them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Config {
+    pub send_level_keys: bool,
+    pub server_id: i32,
+    pub server_key: String,
+    pub level_key_prefix: String,
+    pub generation_request_rate_limit: i32,
+    pub max_generation_request_distance: i32,
+    pub saved_lods_only: bool,
+    pub real_time_updates: bool,
+    pub real_time_update_distance: i32,
+    pub synchronize_on_load: bool,
+    pub sync_on_load_rate_limit: i32,
+    pub max_sync_on_load_distance: i32,
+    pub player_bandwidth_limit: i32,
+    pub global_bandwidth_limit: i32,
+    pub adaptive_transfer_speed: bool,
+    pub generator_plan: GeneratorPlan,
+    pub generation_center_chunk_x: i32,
+    pub generation_center_chunk_z: i32,
+    pub generation_max_chunk_radius: i32,
+}
+
+impl Default for Config {
+    fn default() -> Config {
+        Config {
+            send_level_keys: true,
+            server_id: 0,
+            server_key: String::new(),
+            level_key_prefix: String::new(),
+            generation_request_rate_limit: 20,
+            max_generation_request_distance: 4096,
+            saved_lods_only: false,
+            real_time_updates: true,
+            real_time_update_distance: 256,
+            synchronize_on_load: true,
+            sync_on_load_rate_limit: 50,
+            max_sync_on_load_distance: 4096,
+            player_bandwidth_limit: 500,
+            global_bandwidth_limit: 0,
+            adaptive_transfer_speed: false,
+            generator_plan: GeneratorPlan::SurfaceThenChunks,
+            generation_center_chunk_x: 0,
+            generation_center_chunk_z: 0,
+            generation_max_chunk_radius: 0,
+        }
+    }
+}
+
+impl Config {
+    /// Reads the file, each missing or unreadable value at its default and numbers put in their range.
+    pub fn load(config_dir: &Path) -> Config {
+        let text = std::fs::read_to_string(config_dir.join(FILE)).unwrap_or_default();
+        let table: toml::Table = text.parse().unwrap_or_default();
+        let defaults = Config::default();
+        let section = |path: &[&str]| -> Option<&toml::Table> {
+            let mut current = &table;
+            for part in path {
+                current = current.get(*part)?.as_table()?;
+            }
+            Some(current)
+        };
+        let server = section(&["server"]);
+        let generator = section(&["common", "worldGenerator"]);
+        let boolean = |table: Option<&toml::Table>, key: &str, default: bool| table.and_then(|table| table.get(key)).and_then(toml::Value::as_bool).unwrap_or(default);
+        let integer = |table: Option<&toml::Table>, key: &str, default: i32, min: i32, max: i32| {
+            table.and_then(|table| table.get(key)).and_then(toml::Value::as_integer).and_then(|value| i32::try_from(value).ok()).map_or(default, |value| value.clamp(min, max))
+        };
+        let text = |table: Option<&toml::Table>, key: &str| table.and_then(|table| table.get(key)).and_then(toml::Value::as_str).unwrap_or_default().to_owned();
+        Config {
+            send_level_keys: boolean(server, "sendLevelKeys", defaults.send_level_keys),
+            server_id: integer(server, "serverId", defaults.server_id, i32::MIN, i32::MAX),
+            server_key: text(server, "serverKey"),
+            level_key_prefix: text(server, "levelKeyPrefix"),
+            generation_request_rate_limit: integer(server, "generationRequestRateLimit", 20, 1, 100),
+            max_generation_request_distance: integer(server, "maxGenerationRequestDistance", 4096, 256, 4096),
+            saved_lods_only: boolean(server, "savedLodsOnly", false),
+            real_time_updates: boolean(server, "enableRealTimeUpdates", true),
+            real_time_update_distance: integer(server, "realTimeUpdateDistanceRadiusInChunks", 256, 32, 4096),
+            synchronize_on_load: boolean(server, "synchronizeOnLoad", true),
+            sync_on_load_rate_limit: integer(server, "syncOnLoadRateLimit", 50, 1, 100),
+            max_sync_on_load_distance: integer(server, "maxSyncOnLoadRequestDistance", 4096, 256, 4096),
+            player_bandwidth_limit: integer(server, "playerBandwidthLimit", 500, 0, 1_000_000),
+            global_bandwidth_limit: integer(server, "globalBandwidthLimit", 0, 0, 10_000_000),
+            adaptive_transfer_speed: boolean(server, "enableAdaptiveTransferSpeed", false),
+            generator_plan: generator.and_then(|table| table.get("generatorPlan")).and_then(toml::Value::as_str).and_then(GeneratorPlan::parse).unwrap_or(defaults.generator_plan),
+            generation_center_chunk_x: integer(generator, "generationCenterChunkX", 0, i32::MIN, i32::MAX),
+            generation_center_chunk_z: integer(generator, "generationCenterChunkZ", 0, i32::MIN, i32::MAX),
+            generation_max_chunk_radius: integer(generator, "generationMaxChunkRadius", 0, 0, i32::MAX),
+        }
+    }
+
+    /// The server's own `SessionConfig`, before any client constrains it.
+    pub fn session(&self) -> SessionConfig {
+        SessionConfig {
+            generator_plan: self.generator_plan,
+            max_generation_request_distance: self.max_generation_request_distance,
+            generation_center_chunk_x: self.generation_center_chunk_x,
+            generation_center_chunk_z: self.generation_center_chunk_z,
+            generation_max_chunk_radius: self.generation_max_chunk_radius,
+            generation_request_rate_limit: self.generation_request_rate_limit,
+            real_time_updates: self.real_time_updates,
+            real_time_update_distance: self.real_time_update_distance,
+            synchronize_on_load: self.synchronize_on_load,
+            max_sync_on_load_distance: self.max_sync_on_load_distance,
+            sync_on_load_rate_limit: self.sync_on_load_rate_limit,
+            player_bandwidth_limit: self.player_bandwidth_limit,
+        }
+    }
+
+    /// `ServerPlayerState.serverKey`: empty, or the server id and the trimmed key, with only the allowed characters.
+    pub fn sent_server_key(&self) -> String {
+        if self.server_key.is_empty() {
+            return String::new();
+        }
+        clean_key(&format!("{}_{}", self.server_id, self.server_key.trim()))
+    }
+
+    /// `ServerLevelWrapper.createKeyedLevelDimensionName` on a dedicated server.
+    pub fn level_key(&self, dimension: &str, hashed_seed: i64) -> String {
+        if !self.send_level_keys {
+            return dimension.to_owned();
+        }
+        let prefix = if self.level_key_prefix.is_empty() { encoded_seed(hashed_seed) } else { self.level_key_prefix.clone() };
+        let main = format!("@{dimension}");
+        let keep = MAX_KEY_LENGTH.saturating_sub(main.encode_utf16().count()).min(prefix.encode_utf16().count());
+        let kept: String = String::from_utf16_lossy(&prefix.encode_utf16().take(keep).collect::<Vec<u16>>());
+        format!("{kept}{main}")
+    }
+}
+
+/// `LevelInitMessage.MAX_LENGTH`.
+const MAX_KEY_LENGTH: usize = 150;
+
+/// Removes what `[^a-zA-Z0-9-_ ]` matches, then spaces become underscores.
+fn clean_key(text: &str) -> String {
+    text.chars().filter(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | ' ')).map(|character| if character == ' ' { '_' } else { character }).collect()
+}
+
+/// `getHashedSeedEncoded`: the hashed seed's eight bytes in Guava's base32hex, the 13 characters before the padding,
+/// in lower case.
+fn encoded_seed(hashed_seed: i64) -> String {
+    const ALPHABET: &[u8; 32] = b"0123456789abcdefghijklmnopqrstuv";
+    let bytes = hashed_seed.to_be_bytes();
+    let mut bits: u128 = 0;
+    for byte in bytes {
+        bits = (bits << 8) | u128::from(byte);
+    }
+    // 64 bits padded to 65, five at a time.
+    bits <<= 1;
+    (0..13).rev().map(|group| ALPHABET[((bits >> (group * 5)) & 0x1f) as usize] as char).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn seeds_encode_as_guava_does() {
+        assert_eq!(encoded_seed(1), "0000000000002");
+        assert_eq!(encoded_seed(-1), "vvvvvvvvvvvvu");
+    }
+
+    #[test]
+    fn level_keys_name_the_dimension() {
+        let config = Config::default();
+        assert_eq!(config.level_key("minecraft:overworld", 1), "0000000000002@minecraft:overworld");
+        let keyed = Config { server_key: " my server!".to_owned(), server_id: 7, ..Config::default() };
+        assert_eq!(keyed.sent_server_key(), "7_my_server");
+    }
+}

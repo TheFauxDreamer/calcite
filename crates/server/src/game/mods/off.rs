@@ -18,6 +18,12 @@ impl Game {
     pub(in crate::game) fn mods_stopping(&mut self) {}
 
     #[inline(always)]
+    pub(in crate::game) fn mods_starting(&mut self) {}
+
+    #[inline(always)]
+    pub(in crate::game) fn mods_stopped(&mut self) {}
+
+    #[inline(always)]
     pub(in crate::game) fn mods_save(&mut self) {}
 
     #[inline(always)]
@@ -30,7 +36,7 @@ impl Game {
     pub(in crate::game) fn mods_joined(&mut self, _: ConnectionId) {}
 
     #[inline(always)]
-    pub(in crate::game) fn mods_left(&mut self, _: &PlayListener) {}
+    pub(in crate::game) fn mods_left(&mut self, _: ConnectionId, _: &PlayListener) {}
 
     #[inline(always)]
     pub(in crate::game) fn mods_removing(&mut self, _: &PlayListener) {}

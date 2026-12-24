@@ -385,6 +385,11 @@ impl Game {
         Ok(game)
     }
 
+    /// The mods' `SERVER_STARTING` and level loads: the world is loaded and "Done" is about to be logged.
+    pub fn start_mods(&mut self) {
+        self.mods_starting();
+    }
+
     pub fn run(mut self, reports: &crate::crash_report::CrashReports) -> Stop {
         self.wake.bind_current();
         crate::outbox::mark_game_thread();
@@ -422,7 +427,8 @@ impl Game {
         }
         if let Err(panic) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             self.mods_stopping();
-            self.stop()
+            self.stop();
+            self.mods_stopped();
         })) {
             log::error(&format!("Exception stopping the server\n{}", Crash::of(panic.as_ref()).trace()));
             self.exit_headless();
@@ -548,6 +554,7 @@ impl Game {
         }
         // Fabric API's onClientReady, between the difficulty and the rest of placeNewPlayer.
         self.mods_joined(id);
+        log::info(&format!("System chat: {}", calcite_protocol::plain_text(&placed.joined)));
         for command in late.take() {
             let _ = commands.send(command);
         }

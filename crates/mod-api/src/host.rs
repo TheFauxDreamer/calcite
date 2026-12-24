@@ -11,6 +11,8 @@ use crate::{Ctx, Listeners, Mod, Registrar, SavedField, Task};
 pub enum Notice<'e> {
     ServerStarted,
     ServerStopping,
+    ServerStarting,
+    ServerStopped,
     StartTick,
     EndTick,
     Join(&'e PlayerInfo),
@@ -48,6 +50,8 @@ pub enum Action<'e> {
 pub enum Kind {
     ServerStarted,
     ServerStopping,
+    ServerStarting,
+    ServerStopped,
     StartTick,
     EndTick,
     Join,
@@ -74,9 +78,11 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Kind; 25] = [
+    pub const ALL: [Kind; 27] = [
         Kind::ServerStarted,
         Kind::ServerStopping,
+        Kind::ServerStarting,
+        Kind::ServerStopped,
         Kind::StartTick,
         Kind::EndTick,
         Kind::Join,
@@ -230,6 +236,8 @@ impl<M: Mod> Loaded for LoadedMod<M> {
         match kind {
             Kind::ServerStarted => !listeners.server_started.is_empty() || self.saved.is_some(),
             Kind::ServerStopping => !listeners.server_stopping.is_empty(),
+            Kind::ServerStarting => !listeners.server_starting.is_empty(),
+            Kind::ServerStopped => !listeners.server_stopped.is_empty(),
             Kind::StartTick => !listeners.start_tick.is_empty(),
             Kind::EndTick => !listeners.end_tick.is_empty(),
             Kind::Join => !listeners.join.is_empty(),
@@ -270,6 +278,8 @@ impl<M: Mod> Loaded for LoadedMod<M> {
         match notice {
             Notice::ServerStarted => each!(self, server, server_started, |callback, state, ctx| callback(state, &mut ctx)),
             Notice::ServerStopping => each!(self, server, server_stopping, |callback, state, ctx| callback(state, &mut ctx)),
+            Notice::ServerStarting => each!(self, server, server_starting, |callback, state, ctx| callback(state, &mut ctx)),
+            Notice::ServerStopped => each!(self, server, server_stopped, |callback, state, ctx| callback(state, &mut ctx)),
             Notice::StartTick => each!(self, server, start_tick, |callback, state, ctx| callback(state, &mut ctx)),
             Notice::EndTick => each!(self, server, end_tick, |callback, state, ctx| callback(state, &mut ctx)),
             Notice::Join(player) => each!(self, server, join, |callback, state, ctx| callback(state, &mut ctx, player)),

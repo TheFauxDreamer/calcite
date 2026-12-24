@@ -535,6 +535,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "calcite-mod-distant-horizons"
+version = "0.1.0"
+dependencies = [
+ "calcite-java",
+ "calcite-mod-api",
+ "toml",
+]
+
+[[package]]
 name = "calcite-mod-homes"
 version = "0.1.0"
 dependencies = [
@@ -593,6 +602,7 @@ dependencies = [
  "calcite-mod-claims",
  "calcite-mod-clumps",
  "calcite-mod-copper-rails",
+ "calcite-mod-distant-horizons",
  "calcite-mod-homes",
  "calcite-mod-no-chat-reports",
  "calcite-mod-shulker-box-tooltip",
@@ -745,6 +755,7 @@ dependencies = [
  "calcite-mark",
  "calcite-math",
  "calcite-mod-api",
+ "calcite-mod-distant-horizons",
  "calcite-mod-voice-chat",
  "calcite-mods",
  "calcite-nbt",

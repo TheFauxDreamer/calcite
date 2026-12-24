@@ -85,6 +85,7 @@ crc32fast.workspace = true
 [dev-dependencies]
 calcite-bot.workspace = true
 calcite-mod-voice-chat = { path = "../../mods/voice_chat" }
+calcite-mod-distant-horizons = { path = "../../mods/distant_horizons" }
 calcite-world.workspace = true
 calcite-parity.workspace = true
 calcite-vanilla.workspace = true

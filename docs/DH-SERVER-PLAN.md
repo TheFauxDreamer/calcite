@@ -90,3 +90,35 @@ unvisited terrain. In DH's terms:
 6. **With the other mods.** Add DH to `.modpacks/serverside`, run all Fabric groups together; record in the docs.
 
 Each milestone ends with its parity groups passing and a commit.
+
+## Progress
+
+- **Milestone 1, done 2026-12-24.** `mods/distant_horizons` (`protocol.rs`, `config.rs`, `lib.rs`), the
+  `distant-horizons` group against `.modpacks/dh`, transcripts and console included. Found on the way:
+  - DH logs `Player [X] joined.` at `JOIN` (before the join message) and `Player [X] disconnected.` from the Netty
+    thread, where Fabric fires `DISCONNECT`; decode failures also log there, with the exception and Netty's buffer
+    description (`AdaptivePoolingAllocator$AdaptiveByteBuf(ridx: 22, …)`, the payload starting after the packet id and
+    channel name).
+  - A `RequestLevelInit` for a level that does not exist throws a `NullPointerException` in the handler: two errors,
+    and the session closes with no close reason, so the player's later messages are ignored.
+  - At shutdown, after the level saves: `Closed DHLevel for [Wrapped{ServerLevel[world]@<dimension>}].` per level,
+    `Closed DhWorld of type [SERVER_ONLY].` twice, `Shutting down PriorityTaskPicker thread pool...`,
+    `Closing all [3] databases...`. With a generator plan, the world generation queues log too (out of scope).
+  - Calcite named Netty threads `NIO` on macOS where vanilla's native transport uses `Kqueue`; fixed in `log.rs`.
+    Calcite also logged the join message before the mods' `JOIN`; it now logs it after, as vanilla does.
+  - The parity client cannot follow a dimension change in a party scene; scenes stay in one dimension.
+
+## Notes for milestone 2
+
+- `FullDataPointUtil`: id 32 bits (masked to 31), height 12, relative min Y 12, sky light 4, block light 4, from bit 0.
+- `FullDataPointIdMap.serialize`: int count, then each `BlockBiomeWrapperPair.serialize()` with `writeUTF`; pairs join
+  the biome and block-state strings with `_DH-BSW_`; block states use `_STATE_` (and `_EXTRA_`), air is `AIR`
+  (`BlockStateWrapper`, about 1,600 lines, with the opacity, solid and liquid rules the builder needs).
+- `LodDataBuilder.createFromChunk`: columns top down from the non-air heightmap, one data point per run of the same
+  biome and block state, the light from one block above, single blocks kept for non-solid, non-liquid, see-through
+  blocks; `worldCompression` (default `VISUALLY_EQUAL`) then drops what cannot be seen.
+- Lighting: DH bakes its own block light per chunk with its neighbours (`ChunkUpdateQueueManager`,
+  `DhLightingEngine.bakeChunkBlockLighting`) and its sky light per data source (`FullDataUpdaterV2`,
+  `bakeDataSourceSkyLight`): `DhLightingEngine` (about 930 lines) is needed.
+- Chunks come from `CHUNK_LOAD`, `ChunkMap.save` and, for sections nobody loaded, the region files
+  (`ChunkFileReader`, `ChunkCompoundTagParser`): reading saved chunk NBT covers all three.

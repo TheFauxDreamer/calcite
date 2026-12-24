@@ -9,7 +9,7 @@ use calcite_data::recipes;
 use calcite_java::uuid::uuid_to_string;
 use calcite_java::double_to_string;
 use calcite_nbt::Tag;
-use calcite_protocol::{Component, plain_text};
+use calcite_protocol::Component;
 use calcite_protocol::play::{self, Login, PlayerEntry, Position};
 use calcite_world::{Spawn, load_advancements};
 
@@ -196,8 +196,8 @@ pub fn place_new_player(
     for packet in present.scoreboard.join_packets() {
         send(commands, packet);
     }
+    // Logged by the caller once Fabric's JOIN has run, as `broadcastSystemMessage` logs it after.
     let joined = joined_message(&profile, old_name.as_deref(), present.scoreboard.team_of(&profile.name));
-    log::info(&format!("System chat: {}", plain_text(&joined)));
     send(
         commands,
         play::player_position(

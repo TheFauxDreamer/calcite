@@ -137,6 +137,22 @@ pub trait Server {
         Vec::new()
     }
 
+    /// The Netty thread that reads this player's packets, such as `Netty Epoll IO #1`, for what a mod logs where Fabric
+    /// runs it there: payload decoding, and `DISCONNECT`, during which the player still has one.
+    fn network_thread(&self, _player: PlayerId) -> Option<String> {
+        None
+    }
+
+    /// The level's `DimensionType.coordinateScale`: 8 in the Nether, 1 in the vanilla others.
+    fn coordinate_scale(&self, _level: &LevelId) -> f64 {
+        1.0
+    }
+
+    /// `BiomeManager.obfuscateSeed(seed)`: the hashed world seed vanilla sends clients.
+    fn hashed_seed(&self) -> i64 {
+        0
+    }
+
     /// A handle a mod's own threads keep, to reach players while the server thread is busy: see [`Remote`].
     fn remote(&self) -> std::sync::Arc<dyn Remote> {
         std::sync::Arc::new(Unreachable)

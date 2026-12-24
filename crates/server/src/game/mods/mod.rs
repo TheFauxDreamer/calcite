@@ -103,6 +103,24 @@ impl Game {
         });
     }
 
+    /// `SERVER_STARTING` and each level's `LOAD`, once the levels are loaded and before the server reports "Done".
+    pub(in crate::game) fn mods_starting(&mut self) {
+        let mut view = self.mods_view();
+        host::each::<()>(Kind::ServerStarting, "starting", |loaded| {
+            loaded.notify(&mut view, &Notice::ServerStarting);
+            None
+        });
+    }
+
+    /// Each level's `UNLOAD` and `SERVER_STOPPED`, after the final save.
+    pub(in crate::game) fn mods_stopped(&mut self) {
+        let mut view = self.mods_view();
+        host::each::<()>(Kind::ServerStopped, "stopped", |loaded| {
+            loaded.notify(&mut view, &Notice::ServerStopped);
+            None
+        });
+    }
+
     /// `ServerLifecycleEvents.SERVER_STOPPING`, before the final save.
     pub(in crate::game) fn mods_stopping(&mut self) {
         let mut view = self.mods_view();
@@ -312,8 +330,9 @@ impl Game {
     }
 
     /// `ServerPlayConnectionEvents.DISCONNECT`. The player has already left the game's list of players.
-    pub(in crate::game) fn mods_left(&mut self, player: &PlayListener) {
+    pub(in crate::game) fn mods_left(&mut self, id: ConnectionId, player: &PlayListener) {
         remote::remove(player.uuid());
+        let _leaving = Leaving::set(player.uuid(), id);
         forget_unregistered(player);
         if !host::listens(Kind::Disconnect) {
             return;
@@ -979,6 +998,19 @@ impl Server for GameView<'_> {
         Some(tag_text(&shown))
     }
 
+    fn network_thread(&self, player: PlayerId) -> Option<String> {
+        let connection = self.game.mod_connection(player).or_else(|| LEAVING.get().filter(|(leaving, _)| *leaving == player.0).map(|(_, connection)| connection))?;
+        Some(log::network_thread(connection))
+    }
+
+    fn coordinate_scale(&self, level: &LevelId) -> f64 {
+        self.game.shared.world.levels.iter().find(|known| known.name == level.0).map_or(1.0, |known| known.dimension_type.coordinate_scale)
+    }
+
+    fn hashed_seed(&self) -> i64 {
+        calcite_worldgen::biome_manager::obfuscate_seed(self.game.shared.world.seed)
+    }
+
     fn remote(&self) -> std::sync::Arc<dyn calcite_mod_api::Remote> {
         remote::remote(&self.game.shared.events)
     }
@@ -1015,6 +1047,27 @@ impl Server for GameView<'_> {
                 send(&peer.commands, packet);
             }
         }
+    }
+}
+
+thread_local! {
+    /// The player whose `DISCONNECT` the mods are hearing, with their connection: they are already out of the game.
+    static LEAVING: Cell<Option<(u128, ConnectionId)>> = const { Cell::new(None) };
+}
+
+/// Marks a leaving player for as long as it lives.
+struct Leaving;
+
+impl Leaving {
+    fn set(player: u128, connection: ConnectionId) -> Leaving {
+        LEAVING.set(Some((player, connection)));
+        Leaving
+    }
+}
+
+impl Drop for Leaving {
+    fn drop(&mut self) {
+        LEAVING.set(None);
     }
 }
 

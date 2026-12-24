@@ -69,7 +69,7 @@ are not in the folder.
 | [Shulker Box Tooltip](https://modrinth.com/mod/shulkerboxtooltip) | 5.4.4 | Client, with a server half | Server half ported, `mods/shulker_box_tooltip` | The handshake, ender chest previews (ACTIVE, PASSIVE, NONE) and the original config file. Matches the Fabric server packet for packet |
 | [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) | 2.6.28+26.4.1 (server: 2.6.28+26.4, which pins 26.4) | Server logic | Ported, `mods/voice_chat` | The voice server on UDP with per-player encryption, proximity, whispers, spectators, groups, pings, time-outs, `/voicechat`, permissions, `force_voice_chat` and the rate limit, from the original config files. Matches the Fabric server (`voicechat` and `voicechat-config` parity groups), the client's UDP side included. Needs Fabric API 0.170.1 on clients and in the modpack. The plugin API is not ported |
 | [No Chat Reports](https://github.com/Aizistral-Studios/No-Chat-Reports) | | Server logic | Ported, `mods/no_chat_reports` | Not in the folder, but on the server. Reads the original `config/NoChatReports/NCR-Common.json`. `demandOnClient` is not supported: it needs payloads during the configuration phase |
-| [Distant Horizons](https://modrinth.com/mod/distanthorizons) | 3.4.1 | Client-only for now | Server half planned for later | Works on Calcite as a client mod. The server-side plan is in `docs/DH-SERVER-PLAN.md` |
+| [Distant Horizons](https://modrinth.com/mod/distanthorizons) | 3.5.0 for 26.4.1 | Server side being ported | `mods/distant_horizons`, milestone 1 of 6 done (handshake, session config, level keys) | Plan and progress in `docs/DH-SERVER-PLAN.md`. LGPL-3, so adapting it is allowed. Generating terrain nobody visited stays out, as decided on 2026-12-20 |
 | C2ME, Lithium, FerriteCore, Krypton, ScalableLux | | Performance | Not needed | Calcite replaces them |
 | Fabric API, Cloth Config, YACL | | Libraries | Not needed | |
 | spark | 1.10.201 | JVM profiler | Not needed | Profiles the JVM; Calcite has `/perf` and `/jfr` |
@@ -130,7 +130,7 @@ real 26.4.1 client; Xaero's builds are marked for 26.4.1 by their authors, the o
 3. ~~Small ports: Clumps, Chunky, Xaero's server half, Shulker Box Tooltip's server half.~~ Done 2026-12-21.
 4. Switch the server to Calcite.
 5. ~~Simple Voice Chat.~~ Done 2026-12-24, before the switch.
-6. Distant Horizons server half, if wanted.
+6. Distant Horizons server half: started 2026-12-24, see `docs/DH-SERVER-PLAN.md`.
 
 ## What the API covers
 

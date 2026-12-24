@@ -33,6 +33,8 @@ none.
 | `ModInitializer.onInitialize` | `Mod::init(&mut self, registrar)` |
 | `ServerLifecycleEvents.SERVER_STARTED` | `registrar.on_server_started` |
 | `ServerLifecycleEvents.SERVER_STOPPING` | `registrar.on_server_stopping` |
+| `ServerLifecycleEvents.SERVER_STARTING` and `ServerLevelEvents.LOAD` | `registrar.on_server_starting`, once the levels are loaded and before "Done" |
+| `ServerLevelEvents.UNLOAD` and `ServerLifecycleEvents.SERVER_STOPPED` | `registrar.on_server_stopped`, after the final save |
 | `ServerTickEvents.START_SERVER_TICK` / `END_SERVER_TICK` | `on_start_server_tick` / `on_end_server_tick` |
 | `ServerPlayConnectionEvents.JOIN` / `DISCONNECT` | `on_join` / `on_disconnect` |
 | `PlayerBlockBreakEvents.BEFORE` / `AFTER` | `on_before_block_break` (return `false` to refuse) / `on_after_block_break` |
@@ -94,6 +96,8 @@ none.
 | `dispatcher.getSmartUsage(root.getChild("cmd"), source)` | `ctx.command_usage("cmd", &context.source)` |
 | `player.getDisplayName()` | `ctx.display_name(id)`: team formatting, hover and click as vanilla gives them |
 | `server.getLocalIp()`, `server.getPort()`, `server.usesAuthentication()` | `ctx.server_ip()`, `ctx.server_port()`, `ctx.online_mode()` |
+| `level.getBiomeManager().biomeZoomSeed`, `dimensionType().coordinateScale()` | `ctx.hashed_seed()`, `ctx.coordinate_scale(&level)` |
+| Logging from a payload codec or `DISCONNECT`, which Fabric runs on the Netty thread | `ctx.network_thread(player)` names that thread for `ctx.remote().log(...)` |
 | `player.getEyePosition()`, `player.getCamera()` | `PlayerInfo::eye_position()`, `PlayerInfo.camera` |
 | Threads of the mod's own sending packets or logging (`new Thread(...)`) | `ctx.remote()`, an `Arc<dyn Remote>` any thread may use: `send_payload` and `send_action_bar` go out at once, `send_message` as soon as the server thread is free, and `log(thread, level, line)` logs as the named thread |
 | `Component.translatable(key, 5)` / `(key, 5L)`, a number argument | `Text::translatable(key, vec![Text::int(5)])` / `Text::long(5)`, sent as a number |

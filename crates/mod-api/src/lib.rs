@@ -82,6 +82,8 @@ pub(crate) type Task<M> = (u64, Box<dyn FnOnce(&mut M, &mut Ctx<'_, M>) + Send>)
 pub(crate) struct Listeners<M> {
     pub(crate) server_started: Vec<Plain<M>>,
     pub(crate) server_stopping: Vec<Plain<M>>,
+    pub(crate) server_starting: Vec<Plain<M>>,
+    pub(crate) server_stopped: Vec<Plain<M>>,
     pub(crate) start_tick: Vec<Plain<M>>,
     pub(crate) end_tick: Vec<Plain<M>>,
     pub(crate) join: Vec<Callback<M, PlayerInfo, ()>>,
@@ -113,6 +115,8 @@ impl<M> Default for Listeners<M> {
         Listeners {
             server_started: Vec::new(),
             server_stopping: Vec::new(),
+            server_starting: Vec::new(),
+            server_stopped: Vec::new(),
             start_tick: Vec::new(),
             end_tick: Vec::new(),
             join: Vec::new(),
@@ -206,6 +210,18 @@ impl<M: 'static> Registrar<M> {
     /// by then.
     pub fn on_server_started(&mut self, callback: impl FnMut(&mut M, &mut Ctx<'_, M>) + Send + 'static) {
         self.listeners.server_started.push(Box::new(callback));
+    }
+
+    /// `ServerLifecycleEvents.SERVER_STARTING` and `ServerLevelEvents.LOAD` for each level, as one event: the levels are
+    /// loaded and the server is about to report "Done". What a mod logs here comes before that line.
+    pub fn on_server_starting(&mut self, callback: impl FnMut(&mut M, &mut Ctx<'_, M>) + Send + 'static) {
+        self.listeners.server_starting.push(Box::new(callback));
+    }
+
+    /// `ServerLevelEvents.UNLOAD` for each level and `ServerLifecycleEvents.SERVER_STOPPED`, as one event: the world is
+    /// saved and the server is about to exit.
+    pub fn on_server_stopped(&mut self, callback: impl FnMut(&mut M, &mut Ctx<'_, M>) + Send + 'static) {
+        self.listeners.server_stopped.push(Box::new(callback));
     }
 
     /// `ServerLifecycleEvents.SERVER_STOPPING`: the server stopped ticking and is about to save and close. Saved data is

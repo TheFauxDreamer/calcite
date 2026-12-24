@@ -8,6 +8,8 @@ pub const MAIN_THREAD: &str = "main";
 pub const SERVER_THREAD: &str = "Server thread";
 const EPOLL_THREAD: &str = "Netty Epoll IO #";
 const NIO_THREAD: &str = "Netty NIO IO #";
+/// Vanilla's native transport on macOS (`KQueue.isAvailable()`).
+const KQUEUE_THREAD: &str = "Netty Kqueue IO #";
 const EPOLL_RESET: &str = "io.netty.channel.unix.Errors$NativeIoException: recvAddress(..) failed with error(-104): Connection reset by peer";
 const NIO_RESET: &str = "java.net.SocketException: Connection reset";
 static NATIVE_TRANSPORT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
@@ -20,8 +22,18 @@ fn epoll() -> bool {
     cfg!(target_os = "linux") && NATIVE_TRANSPORT.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+fn kqueue() -> bool {
+    cfg!(target_os = "macos") && NATIVE_TRANSPORT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 pub fn network_thread(connection: u64) -> String {
-    let name = if epoll() { EPOLL_THREAD } else { NIO_THREAD };
+    let name = if epoll() {
+        EPOLL_THREAD
+    } else if kqueue() {
+        KQUEUE_THREAD
+    } else {
+        NIO_THREAD
+    };
     format!("{name}{}", (connection + 1) % crate::config::event_loops() as u64)
 }
 

@@ -17,6 +17,7 @@ calcite-mod-clumps = { path = "../../mods/clumps" }
 calcite-mod-xaero = { path = "../../mods/xaero" }
 calcite-mod-chunky = { path = "../../mods/chunky" }
 calcite-mod-voice-chat = { path = "../../mods/voice_chat" }
+calcite-mod-distant-horizons = { path = "../../mods/distant_horizons" }
 
 [lints]
 workspace = true
