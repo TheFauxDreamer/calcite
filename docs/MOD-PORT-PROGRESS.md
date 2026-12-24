@@ -112,9 +112,8 @@ and the Minecraft range its `fabric.mod.json` declares (Fabric Loader refuses a 
 ## Work order
 
 1. ~~Copper Rails pilot: modded blocks, Fabric registry sync, and "behaves like" lookups.~~ Done 2026-12-20.
-2. Friends & Foes plan, built on what the pilot taught, then Beekeeper Hut and Flowery Mooblooms. It adds 17 mobs, so it
-   needs entity support in modpack builds, and it adds a data-driven registry (moobloom variants) that clients expect
-   to receive during configuration.
+2. ~~Friends & Foes plan, built on what the pilot taught, then Beekeeper Hut and Flowery Mooblooms.~~ Done 2026-12-23:
+   all six milestones, checked together with the other mods (`.modpacks/serverside`).
 3. ~~Small ports: Clumps, Chunky, Xaero's server half, Shulker Box Tooltip's server half.~~ Done 2026-12-21.
 4. Switch the server to Calcite.
 5. Simple Voice Chat.
