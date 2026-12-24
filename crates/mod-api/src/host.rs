@@ -31,6 +31,7 @@ pub enum Notice<'e> {
     ChunkLoad(&'e crate::events::ChunkEvent),
     ChunkSave(&'e crate::events::ChunkEvent),
     Signal(&'e Signal),
+    ChatSession(&'e PlayerInfo),
 }
 
 /// The events a mod can veto with `false`.
@@ -81,10 +82,11 @@ pub enum Kind {
     ChunkLoad,
     ChunkSave,
     Signal,
+    ChatSession,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 30] = [
+    pub const ALL: [Kind; 31] = [
         Kind::ServerStarted,
         Kind::ServerStopping,
         Kind::ServerStarting,
@@ -115,6 +117,7 @@ impl Kind {
         Kind::ChunkLoad,
         Kind::ChunkSave,
         Kind::Signal,
+        Kind::ChatSession,
     ];
 }
 
@@ -164,6 +167,12 @@ pub trait Loaded: Send {
     /// Whether it lets players send unsigned chat.
     fn allows_unsigned_chat(&self) -> bool;
 
+    /// The lines it logs as each status ping is answered.
+    fn status_logs(&self) -> &[String];
+
+    /// Whether it keeps all chat unsigned ([`Registrar::unsigned_chat_only`](crate::Registrar::unsigned_chat_only)).
+    fn unsigned_chat_only(&self) -> bool;
+
     /// What it registered about modded content.
     fn content(&self) -> &crate::content::Content;
 
@@ -197,6 +206,8 @@ pub(crate) struct LoadedMod<M> {
     tasks: Vec<Task<M>>,
     status_fields: Vec<(String, serde_json::Value)>,
     unsigned_chat: bool,
+    unsigned_chat_only: bool,
+    status_logs: Vec<String>,
     content: crate::content::Content,
     startup_log: Vec<(crate::LogLevel, String)>,
 }
@@ -213,6 +224,8 @@ impl<M: Mod> LoadedMod<M> {
             tasks: Vec::new(),
             status_fields: registrar.status_fields,
             unsigned_chat: registrar.unsigned_chat,
+            unsigned_chat_only: registrar.unsigned_chat_only,
+            status_logs: registrar.status_logs,
             content: registrar.content,
             startup_log: registrar.startup_log,
         }
@@ -285,6 +298,7 @@ impl<M: Mod> Loaded for LoadedMod<M> {
             Kind::ChunkLoad => !listeners.chunk_load.is_empty(),
             Kind::ChunkSave => !listeners.chunk_save.is_empty(),
             Kind::Signal => !listeners.signals.is_empty(),
+            Kind::ChatSession => !listeners.chat_session.is_empty(),
         }
     }
 
@@ -329,6 +343,7 @@ impl<M: Mod> Loaded for LoadedMod<M> {
             Notice::ChunkLoaded(event) => each!(self, server, chunk_loaded, |callback, state, ctx| callback(state, &mut ctx, event)),
             Notice::ChunkLoad(event) => each!(self, server, chunk_load, |callback, state, ctx| callback(state, &mut ctx, event)),
             Notice::ChunkSave(event) => each!(self, server, chunk_save, |callback, state, ctx| callback(state, &mut ctx, event)),
+            Notice::ChatSession(player) => each!(self, server, chat_session, |callback, state, ctx| callback(state, &mut ctx, player)),
             Notice::Signal(signal) => {
                 let LoadedMod { id, state, listeners, tasks, .. } = self;
                 let mut ctx = Ctx::new(server, id, tasks);
@@ -378,6 +393,14 @@ impl<M: Mod> Loaded for LoadedMod<M> {
 
     fn allows_unsigned_chat(&self) -> bool {
         self.unsigned_chat
+    }
+
+    fn unsigned_chat_only(&self) -> bool {
+        self.unsigned_chat_only
+    }
+
+    fn status_logs(&self) -> &[String] {
+        &self.status_logs
     }
 
     fn content(&self) -> &crate::content::Content {

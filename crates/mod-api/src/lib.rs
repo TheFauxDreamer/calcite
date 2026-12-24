@@ -113,6 +113,7 @@ pub(crate) struct Listeners<M> {
     pub(crate) chunk_load: Vec<Callback<M, ChunkEvent, ()>>,
     pub(crate) chunk_save: Vec<Callback<M, ChunkEvent, ()>>,
     pub(crate) signals: Vec<(String, Callback<M, Signal, ()>)>,
+    pub(crate) chat_session: Vec<Callback<M, PlayerInfo, ()>>,
 }
 
 impl<M> Default for Listeners<M> {
@@ -149,6 +150,7 @@ impl<M> Default for Listeners<M> {
             chunk_load: Vec::new(),
             chunk_save: Vec::new(),
             signals: Vec::new(),
+            chat_session: Vec::new(),
         }
     }
 }
@@ -190,6 +192,8 @@ pub struct Registrar<M> {
     pub(crate) saved: Option<Box<dyn SavedField<M>>>,
     pub(crate) status_fields: Vec<(String, serde_json::Value)>,
     pub(crate) unsigned_chat: bool,
+    pub(crate) unsigned_chat_only: bool,
+    pub(crate) status_logs: Vec<String>,
     pub(crate) content: content::Content,
     pub(crate) startup_log: Vec<(LogLevel, String)>,
 }
@@ -203,6 +207,8 @@ impl<M: 'static> Registrar<M> {
             saved: None,
             status_fields: Vec::new(),
             unsigned_chat: false,
+            unsigned_chat_only: false,
+            status_logs: Vec::new(),
             content: content::Content::default(),
             startup_log: Vec::new(),
         }
@@ -323,10 +329,30 @@ impl<M: 'static> Registrar<M> {
         self.status_fields.push((name.into(), value));
     }
 
+    /// Logs a line each time the server answers a status ping, from the thread that answers it: No Chat Reports' debug
+    /// log as it adds its field (`MixinJsonByteBufCodec`).
+    pub fn log_status_replies(&mut self, line: impl Into<String>) {
+        self.status_logs.push(line.into());
+    }
+
     /// Lets players send unsigned chat whatever `enforce-secure-profile` says in `server.properties`, as No Chat Reports
     /// does: the setting reads as `false` while the server runs. The file is not changed.
     pub fn allow_unsigned_chat(&mut self) {
         self.unsigned_chat = true;
+    }
+
+    /// No chat is signed while the server runs, as No Chat Reports' Mixins on the packets' `handle` and on
+    /// `PlayerList.verifyChatTrusted` make it: chat session updates are ignored (a mod hears of them with
+    /// [`on_chat_session`](Self::on_chat_session)), chat and signed commands arrive with their signatures taken off, and
+    /// all chat counts as trusted, so the console marks none `[Not Secure]`.
+    pub fn unsigned_chat_only(&mut self) {
+        self.unsigned_chat_only = true;
+    }
+
+    /// A player's client sent a chat session update, which [`unsigned_chat_only`](Self::unsigned_chat_only) keeps the
+    /// server from taking: a vanilla client does, a client with No Chat Reports does not.
+    pub fn on_chat_session(&mut self, callback: impl FnMut(&mut M, &mut Ctx<'_, M>, &PlayerInfo) + Send + 'static) {
+        self.listeners.chat_session.push(Box::new(callback));
     }
 
     /// A modded block that vanilla code should take for a vanilla one, as a Mixin wrapping `state.is(Blocks.X)` does:

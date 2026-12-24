@@ -123,6 +123,9 @@ impl Game {
                 }
             }
             Event::Play { id, packet } => {
+                let Some(packet) = self.mods_rewrite(id, packet) else {
+                    return;
+                };
                 if self.mods_refuse(id, &packet) {
                     return;
                 }

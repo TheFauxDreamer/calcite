@@ -132,6 +132,16 @@ impl ChatTypeBinding {
             for (key, value) in style.iter() {
                 fields.insert(key.to_owned(), value.clone());
             }
+            // One component, so one `HashMap`: the style's keys fall among the content's by hash, as vanilla writes the
+            // decorated line when it goes out as system chat (No Chat Reports' `convertToGameMessage`).
+            let entries: Vec<(String, Tag)> = std::mem::take(fields).into_iter().collect();
+            let hashes: Vec<i32> = entries.iter().map(|(key, _)| calcite_java::string_hash(key)).collect();
+            let mut slots: Vec<Option<(String, Tag)>> = entries.into_iter().map(Some).collect();
+            for index in calcite_java::hash_map_order(&hashes) {
+                if let Some((key, value)) = slots[index].take() {
+                    fields.insert(key, value);
+                }
+            }
         }
         decorated
     }
@@ -148,7 +158,7 @@ impl ChatTypeBinding {
 impl Game {
     pub(super) fn broadcast_chat_message(&mut self, message: &PlayerChatMessage, binding: &ChatTypeBinding, sender: Option<ConnectionId>) {
         let decorated = plain_text(&binding.decorate(&message.decorated_content()));
-        if message.trusted(epoch_millis()) {
+        if message.trusted(epoch_millis()) || self.mods_trust_chat() {
             log::info(&decorated);
         } else {
             log::info(&format!("[{NOT_SECURE}] {decorated}"));

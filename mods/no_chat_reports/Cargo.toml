@@ -8,8 +8,6 @@ publish.workspace = true
 [dependencies]
 calcite-mod-api.workspace = true
 serde.workspace = true
-
-[dev-dependencies]
 serde_json.workspace = true
 
 [lints]

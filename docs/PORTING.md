@@ -108,6 +108,9 @@ none.
 | `FabricLoader.getInstance().isModLoaded(id)` | `registrar.mod_loaded(id)`, in `init` or later |
 | Another mod's API events (`ChunkyAPI.onGenerationProgress(listener)`) | `registrar.on_signal("chunky:generation_progress", \|m, ctx, signal\| ...)`: `signal.args` holds the event's fields as the sending mod lists them |
 | A mod's own events for other mods (its event bus calling subscribers) | `ctx.signal(name, args)`: the listening mods run before it returns |
+| Mixins on `ServerboundChatPacket`, `ServerboundChatCommandSignedPacket` and `ServerboundChatSessionUpdatePacket.handle` and on `PlayerList.verifyChatTrusted` that keep chat unsigned | `registrar.unsigned_chat_only()`: session updates ignored, signatures taken off as chat arrives, all chat trusted (no `[Not Secure]` in the console) |
+| A chat session update a client sent | `registrar.on_chat_session(\|m, ctx, player\| ...)`, with `unsigned_chat_only` |
+| Logging while the server writes its status ping answer | `registrar.log_status_replies(line)`, logged from the thread that answers |
 | Logging from a payload codec or `DISCONNECT`, which Fabric runs on the Netty thread | `ctx.network_thread(player)` names that thread for `ctx.remote().log(...)` |
 | `player.getEyePosition()`, `player.getCamera()` | `PlayerInfo::eye_position()`, `PlayerInfo.camera` |
 | Threads of the mod's own sending packets or logging (`new Thread(...)`) | `ctx.remote()`, an `Arc<dyn Remote>` any thread may use: `send_payload` and `send_action_bar` go out at once, `send_message` as soon as the server thread is free, and `log(thread, level, line)` logs as the named thread |
@@ -180,7 +183,7 @@ cargo test --release -p calcite-server --features mods --test mods
 | Reference: welcome message | `mods/welcome` | `JOIN` and saved data |
 | Reference: homes | `mods/homes` | commands, permission nodes, saved data, teleport |
 | Reference: chunk claims | `mods/claims` | every cancellable interaction event |
-| [No Chat Reports](https://github.com/Aizistral-Studios/No-Chat-Reports) (server side) | `mods/no_chat_reports` | reads the original `config/NoChatReports/NCR-Common.json`; `demandOnClient` is not supported yet |
+| [No Chat Reports](https://github.com/Aizistral-Studios/No-Chat-Reports) 2.22.0 (server side) | `mods/no_chat_reports` | everything its server half does: chat sessions ignored, with `demandOnClient` disconnecting players who start one; signatures taken off chat and signed commands; chat sent as system messages (`convertToGameMessage`); `enforce-secure-profile` read as off; `preventsChatReports` in the status ping; its debug log; the original `config/NoChatReports/NCR-Common.json`, written back at startup with the readme. Three `no-chat-reports` parity groups match the Fabric server. A settings file it cannot read leaves the defaults in place and the file alone, where NCR stops the game |
 | [Copper Rails](https://modrinth.com/mod/copper-rails) 1.1.0 | `mods/copper_rails` | needs a modpack build; reads the original `config/copper_rails.properties`; the `copper-rails` parity group matches the Fabric server packet for packet |
 | [ShulkerBoxTooltip](https://modrinth.com/mod/shulkerboxtooltip) 5.4.4 (server side) | `mods/shulker_box_tooltip` | reads and rewrites the original `config/shulkerboxtooltip.json5`; the `shulker-box-tooltip` parity groups match the Fabric server packet for packet, with each `enderChestSyncType` and with `clientIntegration` off |
 | [Clumps](https://modrinth.com/mod/clumps) 26.4.1 | `mods/clumps` | the `clumps` parity group matches the Fabric server, orb movement aside (see below) |

@@ -440,6 +440,7 @@ mod services;
 mod sight;
 mod signs;
 mod redstone_uses;
+mod no_chat_reports;
 mod signed_chat;
 mod sleeping;
 mod special_crafting;
@@ -1174,6 +1175,24 @@ const GROUPS: &[Group] = &[
             failures.extend(distant_horizons::compare_config(&pair.vanilla.dir, &pair.ours.dir));
             failures
         },
+    },
+    Group {
+        name: no_chat_reports::GROUP,
+        mode: Mode::Online,
+        whitelisted: &[],
+        run: no_chat_reports::compare,
+    },
+    Group {
+        name: no_chat_reports::DEMAND_GROUP,
+        mode: Mode::Online,
+        whitelisted: &[],
+        run: no_chat_reports::compare_demand,
+    },
+    Group {
+        name: no_chat_reports::OFF_GROUP,
+        mode: Mode::Online,
+        whitelisted: &[],
+        run: no_chat_reports::compare,
     },
     Group {
         name: voice_chat::GROUP,

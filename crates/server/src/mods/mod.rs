@@ -44,6 +44,22 @@ static DEFERRED: Mutex<Vec<Deferred>> = Mutex::new(Vec::new());
 /// Set once the saved data is read: the save right after startup comes before that and must not write the empty
 /// defaults over the files.
 static LOADED: AtomicBool = AtomicBool::new(false);
+/// Whether a mod keeps all chat unsigned (`Registrar::unsigned_chat_only`).
+static UNSIGNED_CHAT_ONLY: AtomicBool = AtomicBool::new(false);
+static STATUS_LOGS: OnceLock<Vec<String>> = OnceLock::new();
+
+/// The mods' lines for each status ping answered, logged as the connection's Netty thread, which writes the answer.
+pub fn log_status_reply(thread: &str) {
+    for line in STATUS_LOGS.get().map_or(&[][..], Vec::as_slice) {
+        log::info_from(thread, line);
+    }
+}
+
+/// Whether a mod keeps all chat unsigned: chat session updates ignored, signatures taken off as chat arrives, all chat
+/// trusted.
+pub fn unsigned_chat_only() -> bool {
+    UNSIGNED_CHAT_ONLY.load(Ordering::Acquire)
+}
 
 /// An event that happened where the game cannot reach the mods, to run once it can.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -93,6 +109,7 @@ pub fn install(properties: &mut crate::properties::ServerProperties) {
         crate::world::WATCH_CHUNKS.store(true, std::sync::atomic::Ordering::Relaxed);
     }
     let mut unsigned = Vec::new();
+    let mut status_logs = Vec::new();
     let mut fields = Vec::new();
     let mut contents = Vec::new();
     if let Some(host) = lock().as_ref() {
@@ -101,6 +118,10 @@ pub fn install(properties: &mut crate::properties::ServerProperties) {
             if loaded.allows_unsigned_chat() {
                 unsigned.push(loaded.id());
             }
+            if loaded.unsigned_chat_only() {
+                UNSIGNED_CHAT_ONLY.store(true, Ordering::Release);
+            }
+            status_logs.extend(loaded.status_logs().iter().cloned());
             for (name, value) in loaded.status_fields() {
                 if VANILLA_STATUS_FIELDS.contains(&name.as_str()) || fields.iter().any(|(known, _)| known == name) {
                     log::warn(&format!("The mod {} cannot add the status field {name}: it is already there", loaded.id()));
@@ -115,6 +136,7 @@ pub fn install(properties: &mut crate::properties::ServerProperties) {
         properties.enforce_secure_profile = false;
     }
     let _ = STATUS_FIELDS.set(fields);
+    let _ = STATUS_LOGS.set(status_logs);
     content::install(&contents);
 }
 

@@ -22,6 +22,8 @@ impl Connection<'_> {
                 self.phase = Phase::Status { requested: true };
                 match &self.state.replies.current().status {
                     Some(reply) => {
+                        #[cfg(feature = "mods")]
+                        crate::mods::log_status_reply(&crate::log::network_thread(self.id));
                         self.out.bytes.extend_from_slice(reply);
                         Flow::Continue
                     }

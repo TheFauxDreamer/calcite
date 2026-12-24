@@ -373,6 +373,43 @@ impl Game {
         }
     }
 
+    /// What a mod makes of a packet before anything else sees it, as a Mixin on its `handle` does: with
+    /// `unsigned_chat_only`, a chat session update goes to the mods and no further, and chat and signed commands lose
+    /// their signatures (No Chat Reports).
+    pub(in crate::game) fn mods_rewrite(&mut self, id: ConnectionId, packet: Serverbound) -> Option<Serverbound> {
+        if !host::unsigned_chat_only() {
+            return Some(packet);
+        }
+        match packet {
+            Serverbound::ChatSessionUpdate(_) => {
+                if host::listens(Kind::ChatSession)
+                    && let Some(info) = self.mod_player(id)
+                {
+                    let mut view = self.mods_view();
+                    host::each::<()>(Kind::ChatSession, "seeing a chat session", |loaded| {
+                        loaded.notify(&mut view, &Notice::ChatSession(&info));
+                        None
+                    });
+                }
+                None
+            }
+            Serverbound::Chat(mut message) => {
+                message.signature = None;
+                Some(Serverbound::Chat(message))
+            }
+            Serverbound::ChatCommandSigned(mut command) => {
+                command.arguments.clear();
+                Some(Serverbound::ChatCommandSigned(command))
+            }
+            other => Some(other),
+        }
+    }
+
+    /// `PlayerList.verifyChatTrusted`: always, while a mod keeps chat unsigned.
+    pub(in crate::game) fn mods_trust_chat(&self) -> bool {
+        host::unsigned_chat_only()
+    }
+
     /// Asks the mods about a packet before the player handles it. `true` means a mod refused it: the client has been put
     /// back in step and the packet must go no further.
     pub(in crate::game) fn mods_refuse(&mut self, id: ConnectionId, packet: &Serverbound) -> bool {

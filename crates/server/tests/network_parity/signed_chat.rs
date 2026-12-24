@@ -235,6 +235,18 @@ impl Chatter {
     }
 }
 
+/// No Chat Reports' `demandOnClient`: a player whose client starts a chat session is disconnected, one who chats
+/// without a session stays.
+pub fn compare_demanded(vanilla: Target, ours: Target) -> Vec<String> {
+    let scenarios: [(&str, Script); 2] = [(SIGNER, start_and_go), (ANONYMOUS, anonymous)];
+    compare_scenarios(vanilla, ours, "demanded chat", &scenarios)
+}
+
+fn start_and_go(session: &mut Session) {
+    let mut chatter = Chatter::new(SIGNER);
+    session.step("start session", &[chatter.start(0, EXPIRES_AT, Signer::Mojang)], KICK_WAIT);
+}
+
 pub fn compare_pair(vanilla: Target, ours: Target) -> Vec<String> {
     compare_parties(vanilla, ours, "signed chat pair", chat_pair)
 }
