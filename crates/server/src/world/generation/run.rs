@@ -63,7 +63,11 @@ impl Level {
                     if !entities.is_empty() {
                         self.worldgen_entities.chunks.push((pos, entities));
                     }
-                    self.insert_loaded(pos, Arc::new(proto.into_full()), false);
+                    let chunk = Arc::new(proto.into_full());
+                    if let Some(notes) = self.chunk_notes.as_mut() {
+                        notes.push(crate::world::ChunkNote { kind: crate::world::ChunkNoteKind::Generated, chunk: Arc::clone(&chunk) });
+                    }
+                    self.insert_loaded(pos, chunk, false);
                     self.mark_unsaved(pos);
                 }
                 return Ran::Done;

@@ -6,6 +6,7 @@
 
 pub(in crate::game) mod tree;
 mod boss_bars;
+mod chunks;
 mod remote;
 
 use std::cell::Cell;
@@ -1005,6 +1006,23 @@ impl Server for GameView<'_> {
 
     fn coordinate_scale(&self, level: &LevelId) -> f64 {
         self.game.shared.world.levels.iter().find(|known| known.name == level.0).map_or(1.0, |known| known.dimension_type.coordinate_scale)
+    }
+
+    fn block_states(&self) -> Vec<calcite_mod_api::BlockStateInfo> {
+        chunks::block_states()
+    }
+
+    fn biome_names(&self) -> Vec<String> {
+        calcite_world::biome_registry().iter().map(|name| (*name).to_owned()).collect()
+    }
+
+    fn has_sky_light(&self, level: &LevelId) -> bool {
+        self.game.shared.world.levels.iter().find(|known| known.name == level.0).is_none_or(|known| known.dimension_type.has_skylight)
+    }
+
+    fn level_bounds(&self, level: &LevelId) -> Option<(i32, i32)> {
+        let known = self.game.shared.world.levels.iter().find(|known| known.name == level.0)?;
+        Some((known.dimension_type.min_y, known.dimension_type.height))
     }
 
     fn hashed_seed(&self) -> i64 {

@@ -1,10 +1,15 @@
 //! Distant Horizons against the modpack's Fabric server (see `fabric.rs`): the client plays the mod's client on
 //! `distant_horizons:msg`. Milestone 1 of `docs/DH-SERVER-PLAN.md`: the session config, level keys, close reasons.
+//! Milestones 2 and 3, in `LODS_GROUP`: the LODs both servers build from the chunks a player loads, as they answer
+//! requests for them.
 
 use std::net::SocketAddr;
+use std::time::Duration;
 
 use calcite_data::packets::play::serverbound;
-use calcite_mod_distant_horizons::protocol::{CHANNEL, Decoded, GeneratorPlan, Message, SessionConfig};
+use calcite_mod_distant_horizons::dto;
+use calcite_mod_distant_horizons::pos;
+use calcite_mod_distant_horizons::protocol::{CHANNEL, Decoded, GeneratorPlan, Message, Payload, SessionConfig};
 use calcite_protocol::{write_utf, write_varint};
 
 use super::party::{Party, compare_parties};
@@ -19,6 +24,16 @@ pub const FILES: &[(&str, &str)] = &[(
 )];
 
 const LISTENER: &str = "Listener";
+
+pub const LODS_GROUP: &str = "distant-horizons-lods";
+/// No real-time updates, whose count rides on the save cache's clock, and no bandwidth limit, so each section goes in
+/// one split.
+pub const LODS_FILES: &[(&str, &str)] = &[(
+    CONFIG,
+    "[server]\nserverId = 12345\nenableRealTimeUpdates = false\nplayerBandwidthLimit = 0\n\n[common.worldGenerator]\ngeneratorPlan = \"DISABLED\"\n\n[client.advanced.autoUpdater]\nenableAutoUpdater = false\n",
+)];
+/// Long enough for both servers to build the LODs of the chunks around spawn and carry them up to the root.
+const BUILDING: Duration = Duration::from_secs(15);
 
 /// The config a client sends, every value away from the server's.
 const CLIENT: SessionConfig = SessionConfig {
@@ -53,13 +68,31 @@ fn message(message: &Message) -> Vec<u8> {
     payload(&message.encode())
 }
 
-/// The mod's messages, read, with the server's clock masked.
-fn view(_: &mut Vec<u128>, channel: &str, data: &[u8]) -> Option<String> {
+/// A buffer id by the order it first came in, as the two servers' counters need not agree.
+fn buffer_alias(aliases: &mut Vec<u128>, id: i32) -> usize {
+    let id = u128::from(id as u32);
+    match aliases.iter().position(|&known| known == id) {
+        Some(at) => at,
+        None => {
+            aliases.push(id);
+            aliases.len() - 1
+        }
+    }
+}
+
+/// The mod's messages, read, with the server's clock masked and each section decoded.
+fn view(aliases: &mut Vec<u128>, channel: &str, data: &[u8]) -> Option<String> {
     if channel != CHANNEL {
         return None;
     }
     Some(match Message::decode(data) {
         Decoded::Message(Message::LevelInit { dimension, server_key, level_key, .. }) => format!("dh level_init {dimension} server key {server_key:?} level key {level_key}"),
+        Decoded::Message(Message::FullDataSplit { buffer_id, bytes, first }) => {
+            format!("dh split buffer {} first {first} {}", buffer_alias(aliases, buffer_id), dto::describe(&bytes))
+        }
+        Decoded::Message(Message::FullDataSourceResponse { request, payload: Some(Payload { buffer_id, beacon_beams }) }) => {
+            format!("dh response {request} buffer {} beams {beacon_beams:?}", buffer_alias(aliases, buffer_id))
+        }
         Decoded::Message(message) => format!("dh {message:?}"),
         other => format!("dh {other:?}"),
     })
@@ -87,4 +120,70 @@ fn handshake(party: &mut Party) {
     party.step(LISTENER, "asks for a key after its session closed", &[request_level("minecraft:overworld")]);
     party.step(OPERATOR, "sends a message that does not exist", &[payload(&[0, 17, 0, 99])]);
     party.step(OPERATOR, "asks for a key after its session closed", &[request_level("minecraft:overworld")]);
+    // One at a time: two disconnects together log from two Netty threads in either order.
+    party.leave(LISTENER);
+}
+
+pub fn compare_lods(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_parties((fabric, None), (ours, None), LODS_GROUP, lods)
+}
+
+/// The level key the player was given last for the overworld.
+fn overworld_key(party: &mut Party, name: &str) -> String {
+    party
+        .session(name)
+        .transcript
+        .captured_payloads
+        .iter()
+        .rev()
+        .find_map(|(channel, data)| match (channel == CHANNEL).then(|| Message::decode(data)) {
+            Some(Decoded::Message(Message::LevelInit { level_key, .. })) => Some(level_key),
+            _ => None,
+        })
+        .expect("the player got the overworld's key")
+}
+
+fn request(id: i32, level: &str, section: i64, client_timestamp: Option<i64>) -> Vec<u8> {
+    message(&Message::FullDataSourceRequest { request: id, level: level.to_owned(), section, client_timestamp })
+}
+
+/// The client asks for the sections around spawn once both servers have built them: each detail 6 section of the
+/// loaded chunks, their parents up the tree, then the refusals and empty answers.
+fn lods(party: &mut Party) {
+    join(party, OPERATOR);
+    party.step(OPERATOR, "sends its config", &[message(&Message::SessionConfig(SessionConfig { synchronize_on_load: true, ..CLIENT }))]);
+    party.step(OPERATOR, "asks for the overworld's key", &[request_level("minecraft:overworld")]);
+    let level = overworld_key(party, OPERATOR);
+    party.step_for(OPERATOR, "waits while the LODs build", &[], BUILDING);
+    let mut id = 1;
+    let mut ask = |party: &mut Party, label: String, section: i64, client_timestamp: Option<i64>| {
+        party.step(OPERATOR, &label, &[request(id, &level, section, client_timestamp)]);
+        id += 1;
+    };
+    for x in -2..=1 {
+        for z in -2..=1 {
+            let section = pos::encode(6, x, z);
+            ask(party, format!("asks for {}", pos::describe(section)), section, Some(0));
+        }
+    }
+    for detail in 7..=8 {
+        for x in -1..=0 {
+            for z in -1..=0 {
+                let section = pos::encode(detail, x, z);
+                ask(party, format!("asks for {}", pos::describe(section)), section, Some(0));
+            }
+        }
+    }
+    for detail in 9..=12 {
+        for (x, z) in [(0, 0), (-1, -1)] {
+            let section = pos::encode(detail, x, z);
+            ask(party, format!("asks for {}", pos::describe(section)), section, Some(0));
+        }
+    }
+    let home = pos::encode(6, 0, 0);
+    ask(party, "asks for a section it has a newer copy of".to_owned(), home, Some(i64::MAX));
+    ask(party, "asks for a section nobody loaded".to_owned(), pos::encode(6, 40, 40), Some(0));
+    ask(party, "asks for a section too far away".to_owned(), pos::encode(6, 3000, 0), Some(0));
+    ask(party, "asks for a section to be generated".to_owned(), home, None);
+    party.step(OPERATOR, "cancels a request that is done", &[message(&Message::Cancel { request: 1 })]);
 }

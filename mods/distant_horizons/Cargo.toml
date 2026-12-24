@@ -9,6 +9,10 @@ publish.workspace = true
 calcite-mod-api.workspace = true
 calcite-java.workspace = true
 toml.workspace = true
+zstd.workspace = true
+lz4_flex.workspace = true
+xz2.workspace = true
+rusqlite.workspace = true
 
 [lints]
 workspace = true

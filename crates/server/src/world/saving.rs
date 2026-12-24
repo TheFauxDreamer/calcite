@@ -61,8 +61,13 @@ impl Level {
 
     pub(super) fn note_levelled(&mut self) {
         for pos in self.chunk_map.take_levelled() {
-            if let Some(crate::world::chunk_slots::Kept { imposter, .. }) = self.chunks.kept_mut(&pos) {
-                *imposter = false;
+            if let Some(crate::world::chunk_slots::Kept { imposter, chunk, .. }) = self.chunks.kept_mut(&pos) {
+                // `ChunkStatusTasks.full` turns the read chunk into the level's own: `CHUNK_LOAD`.
+                if std::mem::replace(imposter, false)
+                    && let Some(notes) = self.chunk_notes.as_mut()
+                {
+                    notes.push(crate::world::ChunkNote { kind: crate::world::ChunkNoteKind::Loaded, chunk: Arc::clone(chunk) });
+                }
             }
         }
     }
@@ -98,6 +103,9 @@ impl Level {
             return None;
         }
         *unsaved = false;
+        if let Some(notes) = self.chunk_notes.as_mut() {
+            notes.push(crate::world::ChunkNote { kind: crate::world::ChunkNoteKind::Saved, chunk: Arc::clone(data) });
+        }
         self.saving.mark_stored(chunk, true);
         Some(SaveJob {
             level: index,

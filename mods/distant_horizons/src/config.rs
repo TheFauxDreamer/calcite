@@ -3,7 +3,9 @@
 
 use std::path::Path;
 
+use crate::dto::Compression;
 use crate::protocol::{GeneratorPlan, SessionConfig};
+use crate::source::WorldCompression;
 
 const FILE: &str = "DistantHorizons.toml";
 
@@ -29,6 +31,16 @@ pub struct Config {
     pub generation_center_chunk_x: i32,
     pub generation_center_chunk_z: i32,
     pub generation_max_chunk_radius: i32,
+    pub disable_unchanged_chunk_check: bool,
+    pub data_compression: Compression,
+    pub world_compression: WorldCompression,
+    /// `common.multiThreading.numberOfThreads`: half the processors unless set.
+    pub threads: usize,
+}
+
+/// `ThreadPresetConfigEventHandler.getDefaultThreadCount`: half the processors, at least one.
+fn default_threads() -> usize {
+    std::thread::available_parallelism().map_or(1, |count| (count.get() as f64 * 0.5).ceil() as usize).max(1)
 }
 
 impl Default for Config {
@@ -53,6 +65,10 @@ impl Default for Config {
             generation_center_chunk_x: 0,
             generation_center_chunk_z: 0,
             generation_max_chunk_radius: 0,
+            disable_unchanged_chunk_check: false,
+            data_compression: Compression::ZstdBlock,
+            world_compression: WorldCompression::VisuallyEqual,
+            threads: default_threads(),
         }
     }
 }
@@ -72,6 +88,8 @@ impl Config {
         };
         let server = section(&["server"]);
         let generator = section(&["common", "worldGenerator"]);
+        let building = section(&["common", "lodBuilding"]);
+        let threading = section(&["common", "multiThreading"]);
         let boolean = |table: Option<&toml::Table>, key: &str, default: bool| table.and_then(|table| table.get(key)).and_then(toml::Value::as_bool).unwrap_or(default);
         let integer = |table: Option<&toml::Table>, key: &str, default: i32, min: i32, max: i32| {
             table.and_then(|table| table.get(key)).and_then(toml::Value::as_integer).and_then(|value| i32::try_from(value).ok()).map_or(default, |value| value.clamp(min, max))
@@ -97,6 +115,10 @@ impl Config {
             generation_center_chunk_x: integer(generator, "generationCenterChunkX", 0, i32::MIN, i32::MAX),
             generation_center_chunk_z: integer(generator, "generationCenterChunkZ", 0, i32::MIN, i32::MAX),
             generation_max_chunk_radius: integer(generator, "generationMaxChunkRadius", 0, 0, i32::MAX),
+            disable_unchanged_chunk_check: boolean(building, "disableUnchangedChunkCheck", false),
+            data_compression: building.and_then(|table| table.get("dataCompression")).and_then(toml::Value::as_str).and_then(Compression::parse).unwrap_or(defaults.data_compression),
+            world_compression: building.and_then(|table| table.get("worldCompression")).and_then(toml::Value::as_str).and_then(WorldCompression::parse).unwrap_or(defaults.world_compression),
+            threads: integer(threading, "numberOfThreads", defaults.threads as i32, 1, std::thread::available_parallelism().map_or(1, |count| count.get() as i32)) as usize,
         }
     }
 

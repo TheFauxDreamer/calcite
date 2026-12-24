@@ -85,6 +85,9 @@ pub fn install(properties: &mut crate::properties::ServerProperties) {
         })
         .collect();
     install_mods(chosen);
+    if listens(Kind::ChunkLoad) || listens(Kind::ChunkSave) {
+        crate::world::WATCH_CHUNKS.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
     let mut unsigned = Vec::new();
     let mut fields = Vec::new();
     let mut contents = Vec::new();

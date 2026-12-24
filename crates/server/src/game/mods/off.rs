@@ -27,6 +27,9 @@ impl Game {
     pub(in crate::game) fn mods_save(&mut self) {}
 
     #[inline(always)]
+    pub(in crate::game) fn mods_chunk_events(&mut self) {}
+
+    #[inline(always)]
     pub(in crate::game) fn mods_tick_start(&mut self) {}
 
     #[inline(always)]

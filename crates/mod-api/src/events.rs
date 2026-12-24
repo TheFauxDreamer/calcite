@@ -137,3 +137,19 @@ pub struct ChunkLoaded {
     pub x: i32,
     pub z: i32,
 }
+
+/// A full chunk and what it held at the event: `ServerChunkEvents.CHUNK_LOAD` when it joins its level, or a save to
+/// disk (DH's `MixinChunkMap.onChunkSave`).
+#[derive(Clone)]
+pub struct ChunkEvent {
+    pub level: crate::LevelId,
+    pub chunk: crate::chunk::ChunkSnapshot,
+    /// For a load, `CHUNK_LOAD`'s `generated`: the chunk was made now, not read from disk.
+    pub generated: bool,
+}
+
+impl std::fmt::Debug for ChunkEvent {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("ChunkEvent").field("level", &self.level).field("x", &self.chunk.x()).field("z", &self.chunk.z()).field("generated", &self.generated).finish()
+    }
+}

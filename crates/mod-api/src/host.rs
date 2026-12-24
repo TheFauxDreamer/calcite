@@ -28,6 +28,8 @@ pub enum Notice<'e> {
     PlayerTick(&'e PlayerInfo),
     OpChanged(&'e PlayerId),
     ChunkLoaded(&'e crate::events::ChunkLoaded),
+    ChunkLoad(&'e crate::events::ChunkEvent),
+    ChunkSave(&'e crate::events::ChunkEvent),
 }
 
 /// The events a mod can veto with `false`.
@@ -75,10 +77,12 @@ pub enum Kind {
     PlayerTick,
     OpChanged,
     ChunkLoaded,
+    ChunkLoad,
+    ChunkSave,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 27] = [
+    pub const ALL: [Kind; 29] = [
         Kind::ServerStarted,
         Kind::ServerStopping,
         Kind::ServerStarting,
@@ -106,6 +110,8 @@ impl Kind {
         Kind::PlayerTick,
         Kind::OpChanged,
         Kind::ChunkLoaded,
+        Kind::ChunkLoad,
+        Kind::ChunkSave,
     ];
 }
 
@@ -261,6 +267,8 @@ impl<M: Mod> Loaded for LoadedMod<M> {
             Kind::PlayerTick => !listeners.player_tick.is_empty(),
             Kind::OpChanged => !listeners.op_changed.is_empty(),
             Kind::ChunkLoaded => !listeners.chunk_loaded.is_empty(),
+            Kind::ChunkLoad => !listeners.chunk_load.is_empty(),
+            Kind::ChunkSave => !listeners.chunk_save.is_empty(),
         }
     }
 
@@ -303,6 +311,8 @@ impl<M: Mod> Loaded for LoadedMod<M> {
             Notice::PlayerTick(player) => each!(self, server, player_tick, |callback, state, ctx| callback(state, &mut ctx, player)),
             Notice::OpChanged(player) => each!(self, server, op_changed, |callback, state, ctx| callback(state, &mut ctx, player)),
             Notice::ChunkLoaded(event) => each!(self, server, chunk_loaded, |callback, state, ctx| callback(state, &mut ctx, event)),
+            Notice::ChunkLoad(event) => each!(self, server, chunk_load, |callback, state, ctx| callback(state, &mut ctx, event)),
+            Notice::ChunkSave(event) => each!(self, server, chunk_save, |callback, state, ctx| callback(state, &mut ctx, event)),
         }
     }
 

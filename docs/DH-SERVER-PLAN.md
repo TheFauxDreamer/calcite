@@ -108,17 +108,31 @@ Each milestone ends with its parity groups passing and a commit.
     Calcite also logged the join message before the mods' `JOIN`; it now logs it after, as vanilla does.
   - The parity client cannot follow a dimension change in a party scene; scenes stay in one dimension.
 
-## Notes for milestone 2
-
-- `FullDataPointUtil`: id 32 bits (masked to 31), height 12, relative min Y 12, sky light 4, block light 4, from bit 0.
-- `FullDataPointIdMap.serialize`: int count, then each `BlockBiomeWrapperPair.serialize()` with `writeUTF`; pairs join
-  the biome and block-state strings with `_DH-BSW_`; block states use `_STATE_` (and `_EXTRA_`), air is `AIR`
-  (`BlockStateWrapper`, about 1,600 lines, with the opacity, solid and liquid rules the builder needs).
-- `LodDataBuilder.createFromChunk`: columns top down from the non-air heightmap, one data point per run of the same
-  biome and block state, the light from one block above, single blocks kept for non-solid, non-liquid, see-through
-  blocks; `worldCompression` (default `VISUALLY_EQUAL`) then drops what cannot be seen.
-- Lighting: DH bakes its own block light per chunk with its neighbours (`ChunkUpdateQueueManager`,
-  `DhLightingEngine.bakeChunkBlockLighting`) and its sky light per data source (`FullDataUpdaterV2`,
-  `bakeDataSourceSkyLight`): `DhLightingEngine` (about 930 lines) is needed.
-- Chunks come from `CHUNK_LOAD`, `ChunkMap.save` and, for sections nobody loaded, the region files
-  (`ChunkFileReader`, `ChunkCompoundTagParser`): reading saved chunk NBT covers all three.
+- **Milestones 2 and 3 (most of 3), 2026-12-24.** The LOD pipeline and serving, checked together by the
+  `distant-horizons-lods` group: both servers build the LODs of the chunks around spawn, carry them up to the root, and
+  answer 36 requests (16 detail-6 sections, parents to detail 12, a newer client copy, a section nobody loaded, one too
+  far away, a generation request); the decoded sections (checksum, id map, per-chunk digests of every data point,
+  generation steps, compression modes, flags) match. The mod: `pos.rs` (`DhSectionPos`, `FullDataPointUtil`),
+  `blocks.rs` (the wrappers' serial strings, opacity, solid, liquid, full-block and beacon rules), `chunk.rs`
+  (`ChunkWrapper`: DH's height maps, the block-biome hash, light storage, beacons), `light.rs` (DH's block light),
+  `source.rs` (`FullDataSourceV2`, the id map, merges with both neighbours of a detail level, occlusion culling, sky
+  light baking, `LodDataBuilder`), `dto.rs` (the DTO and all four compressors), `repo.rs` (DH's SQLite schema and
+  update scripts), `level.rs` (the chunk queue with its debounce and hash check, the delayed save caches, the updater,
+  the propagator, request handling), `sender.rs` (splits, bandwidth, Guava-style rate limiters). Mod API:
+  `on_chunk_load`, `on_chunk_save` with frozen `ChunkSnapshot`s, `block_states`, `biome_names`, `has_sky_light`,
+  `level_bounds`. Found on the way:
+  - `BLOCK_FULLY_OPAQUE` is 16, not 15, which the sky light and occlusion rules multiply by.
+  - Thirteen enum properties print their Java constant names in DH's strings (`toString` not overridden):
+    `{face:WALL}`, chest `{type:LEFT}`, `{mode:SAVE}` for structure blocks but `{mode:compare}` for comparators, and so
+    on, checked against every block state of 26.4.1.
+  - DH compares a section's old and new data points before remapping them, across two id maps; a map read from storage
+    has no lookup, so a merge appends its pairs again and the clean-up pass removes them. The stored order is always
+    the order ids first appear in a scan of the columns.
+  - The stored checksum is the hash from before the sky light is baked; a served section's is computed after.
+  - Fabric logs fourteen `Running SQL update script` lines and `No migration necessary.` per new database at startup;
+    vanilla's level order comes from the dimension registry and changes between runs, so the harness sorts DH's
+    per-level shutdown lines as it sorts `Saving chunks for level`.
+  - Generation requests with the generator on and `savedLodsOnly` off wait for a fully generated section, refused
+    with `SectionRequiresSplittingException` above detail 6: what DH does when it has no generator to run.
+- **Still to do in milestone 3:** LODs from chunks saved on disk for generation requests (DH's generator reads region
+  files before generating).

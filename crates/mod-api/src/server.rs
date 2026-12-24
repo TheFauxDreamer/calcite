@@ -153,6 +153,26 @@ pub trait Server {
         0
     }
 
+    /// Every block state, indexed by the ids [`ChunkData::block`](crate::ChunkData::block) gives.
+    fn block_states(&self) -> Vec<crate::BlockStateInfo> {
+        Vec::new()
+    }
+
+    /// The biome registry's names, indexed by the ids [`ChunkData::biome`](crate::ChunkData::biome) gives.
+    fn biome_names(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// The level's `DimensionType.hasSkyLight`.
+    fn has_sky_light(&self, _level: &LevelId) -> bool {
+        true
+    }
+
+    /// The level's lowest block y and its height in blocks (`getMinY`, `getHeight`).
+    fn level_bounds(&self, _level: &LevelId) -> Option<(i32, i32)> {
+        None
+    }
+
     /// A handle a mod's own threads keep, to reach players while the server thread is busy: see [`Remote`].
     fn remote(&self) -> std::sync::Arc<dyn Remote> {
         std::sync::Arc::new(Unreachable)

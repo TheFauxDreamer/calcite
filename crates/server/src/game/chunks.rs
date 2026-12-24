@@ -26,6 +26,7 @@ impl Game {
         self.mark_ready_chunks();
         self.note_all_entity_visibility();
         self.mods_chunks_loaded();
+        self.mods_chunk_events();
         true
     }
 

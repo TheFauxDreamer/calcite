@@ -194,7 +194,7 @@ pub fn settings(group: &str) -> String {
     format!("{}|{:?}|{:?}|{managed}|{filtered}", view_distance(group), group_setting(group).map(|(_, properties, files)| (properties, files)), fabric::mod_files(group, own))
 }
 type GroupSetting = (&'static str, &'static str, &'static [(&'static str, &'static str)]);
-const GROUP_SETTINGS: [GroupSetting; 26] = [
+const GROUP_SETTINGS: [GroupSetting; 27] = [
     (chunky::GROUP, chunky::PROPERTIES, &[]),
     (xaero::GROUP, "", xaero::FILES),
     (xaero::TRACKING_GROUP, "", xaero::TRACKING_FILES),
@@ -221,6 +221,7 @@ const GROUP_SETTINGS: [GroupSetting; 26] = [
     (voice_chat::GROUP, "", voice_chat::FILES),
     (voice_chat::CONFIG_GROUP, "", voice_chat::CONFIG_FILES),
     (distant_horizons::GROUP, "", distant_horizons::FILES),
+    (distant_horizons::LODS_GROUP, "", distant_horizons::LODS_FILES),
 ];
 
 const MANAGED_GROUPS: [&str; 1] = [server_settings::GROUP];

@@ -305,6 +305,29 @@ pub struct Level {
     stale_vibrations: Vec<blocks::Pos>,
     containers: Containers,
     fluids: LevelFluids,
+    /// Chunks that joined the level or were saved since mods last saw them, when a mod listens for that.
+    pub chunk_notes: Option<Vec<ChunkNote>>,
+}
+
+/// Whether levels note chunk loads and saves for mods: set once, before the world loads, when a mod listens.
+pub static WATCH_CHUNKS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// What happened to a chunk, for mods.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChunkNoteKind {
+    /// Read from disk and now full: `CHUNK_LOAD` with `generated` false.
+    Loaded,
+    /// Generated to full: `CHUNK_LOAD` with `generated` true.
+    Generated,
+    /// Written to disk as a full chunk.
+    Saved,
+}
+
+/// A chunk for mods to see, as it was then.
+#[cfg_attr(not(feature = "mods"), allow(dead_code))]
+pub struct ChunkNote {
+    pub kind: ChunkNoteKind,
+    pub chunk: Arc<Chunk>,
 }
 
 pub struct LoadedEntities {
@@ -637,6 +660,7 @@ impl Level {
         let mut random = LevelRandom::new(LegacyRandom::new(unique_seed()));
         let dragon_fight = setup.dragon_fight.map(|fight| fight.with_bar(&mut random));
         Level {
+            chunk_notes: WATCH_CHUNKS.load(std::sync::atomic::Ordering::Relaxed).then(Vec::new),
             name: setup.name,
             reporter: setup.reporter,
             dimension_type: setup.dimension_type,

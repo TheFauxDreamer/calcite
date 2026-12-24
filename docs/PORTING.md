@@ -97,6 +97,10 @@ none.
 | `player.getDisplayName()` | `ctx.display_name(id)`: team formatting, hover and click as vanilla gives them |
 | `server.getLocalIp()`, `server.getPort()`, `server.usesAuthentication()` | `ctx.server_ip()`, `ctx.server_port()`, `ctx.online_mode()` |
 | `level.getBiomeManager().biomeZoomSeed`, `dimensionType().coordinateScale()` | `ctx.hashed_seed()`, `ctx.coordinate_scale(&level)` |
+| `ServerChunkEvents.CHUNK_LOAD` | `registrar.on_chunk_load(\|m, ctx, event\| ...)`: `event.chunk` is a frozen `ChunkSnapshot` (`ChunkData`: blocks, biomes, `findBlockLightSources`) a mod's threads may keep |
+| A mixin on `ChunkMap.save` for full chunks | `registrar.on_chunk_save(\|m, ctx, event\| ...)`, with the chunk as it was saved |
+| `BlockState` facts (`isAir`, `getLightEmission`, `canOcclude`, `propagatesSkylightDown`, fluid, collision and outline shapes, block tags) and the biome registry | `ctx.block_states()` (by the state ids `ChunkData::block` gives), `ctx.biome_names()` |
+| `dimensionType().hasSkyLight()`, `getMinY()` and `getHeight()` | `ctx.has_sky_light(&level)`, `ctx.level_bounds(&level)` |
 | Logging from a payload codec or `DISCONNECT`, which Fabric runs on the Netty thread | `ctx.network_thread(player)` names that thread for `ctx.remote().log(...)` |
 | `player.getEyePosition()`, `player.getCamera()` | `PlayerInfo::eye_position()`, `PlayerInfo.camera` |
 | Threads of the mod's own sending packets or logging (`new Thread(...)`) | `ctx.remote()`, an `Arc<dyn Remote>` any thread may use: `send_payload` and `send_action_bar` go out at once, `send_message` as soon as the server thread is free, and `log(thread, level, line)` logs as the named thread |

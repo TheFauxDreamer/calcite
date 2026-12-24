@@ -147,9 +147,13 @@ fn records(dir: &Path) -> Vec<String> {
 }
 
 const LEVEL_SAVE: &str = "Saving chunks for level";
+/// Lines a server writes once per level, in its level order: vanilla's comes from the dimension registry and changes
+/// from run to run, Calcite's does not.
+const PER_LEVEL: [&str; 2] = [LEVEL_SAVE, "Closed DHLevel for"];
 
 fn sorted_level_saves(mut records: Vec<String>) -> Vec<String> {
-    for run in records.chunk_by_mut(|left, right| left.contains(LEVEL_SAVE) && right.contains(LEVEL_SAVE)) {
+    let kind = |record: &str| PER_LEVEL.iter().position(|marker| record.contains(marker));
+    for run in records.chunk_by_mut(|left, right| kind(left).is_some() && kind(left) == kind(right)) {
         run.sort_unstable();
     }
     records

@@ -30,6 +30,7 @@
 //! Mods are compiled into the server: list them in `crates/mods` and build with `--features mods`.
 
 mod command;
+pub mod chunk;
 pub mod config;
 pub mod content;
 pub mod events;
@@ -53,7 +54,8 @@ pub use command::{
     ArgType, ArgValue, CommandContext, CommandError, CommandResult, CommandSource, CommandSpec, Node, Requirement, SuggestionProvider, SuggestionRequest, Suggested, argument,
     literal,
 };
-pub use events::{AttackBlock, AttackEntity, BlockBreak, ChatDelivery, ChatMessage, ChunkLoaded, EntityInfo, OutgoingChat, Payload, UseBlock, UseEntity, UseItem};
+pub use chunk::{BlockStateInfo, ChunkData, ChunkSnapshot};
+pub use events::{AttackBlock, AttackEntity, BlockBreak, ChatDelivery, ChatMessage, ChunkEvent, ChunkLoaded, EntityInfo, OutgoingChat, Payload, UseBlock, UseEntity, UseItem};
 pub use server::{Remote, Server};
 pub use text::{Color, Text};
 pub use types::{ActionResult, BlockPos, BossBar, BossBarColor, Direction, GameMode, Hand, ItemSpec, LevelId, LogLevel, PlayerId, PlayerInfo, Spawn, TitleTimes, WorldBorder};
@@ -108,6 +110,8 @@ pub(crate) struct Listeners<M> {
     pub(crate) player_tick: Vec<Callback<M, PlayerInfo, ()>>,
     pub(crate) op_changed: Vec<Callback<M, PlayerId, ()>>,
     pub(crate) chunk_loaded: Vec<Callback<M, ChunkLoaded, ()>>,
+    pub(crate) chunk_load: Vec<Callback<M, ChunkEvent, ()>>,
+    pub(crate) chunk_save: Vec<Callback<M, ChunkEvent, ()>>,
 }
 
 impl<M> Default for Listeners<M> {
@@ -141,6 +145,8 @@ impl<M> Default for Listeners<M> {
             player_tick: Vec::new(),
             op_changed: Vec::new(),
             chunk_loaded: Vec::new(),
+            chunk_load: Vec::new(),
+            chunk_save: Vec::new(),
         }
     }
 }
@@ -393,6 +399,18 @@ impl<M: 'static> Registrar<M> {
     /// `ServerChunkCache.getChunkFutureMainThread` completes on the server thread.
     pub fn on_chunk_loaded(&mut self, callback: impl FnMut(&mut M, &mut Ctx<'_, M>, &ChunkLoaded) + Send + 'static) {
         self.listeners.chunk_loaded.push(Box::new(callback));
+    }
+
+    /// `ServerChunkEvents.CHUNK_LOAD`: a chunk reached full status and joined its level, read from disk or generated.
+    /// The event carries a frozen copy of its blocks for the mod's own threads.
+    pub fn on_chunk_load(&mut self, callback: impl FnMut(&mut M, &mut Ctx<'_, M>, &ChunkEvent) + Send + 'static) {
+        self.listeners.chunk_load.push(Box::new(callback));
+    }
+
+    /// `ChunkMap.save` wrote a full chunk to disk (an autosave, an unload or `/save-all`), with a frozen copy of it as
+    /// it was saved.
+    pub fn on_chunk_save(&mut self, callback: impl FnMut(&mut M, &mut Ctx<'_, M>, &ChunkEvent) + Send + 'static) {
+        self.listeners.chunk_save.push(Box::new(callback));
     }
 
     /// `ServerPlayNetworking.registerGlobalReceiver`: bytes a client mod sent on a custom payload channel, such as
