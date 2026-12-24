@@ -74,6 +74,16 @@ pub fn keep_placed_yaw(entity: &mut Entity, tag: &Compound) {
     }
 }
 
+/// A template's mob after `placeEntities` moves it into place: `setYBodyRot`, then `setYHeadRot`, so a goat's head, which
+/// it keeps within reach of its body, turns with it, where loading the tag turned the head before the body.
+pub fn turn_placed_mob(entity: &mut Entity) {
+    let yaw = entity.body.rotation[0];
+    if let Behavior::Mob(mob) = &mut entity.behavior {
+        mob.living.y_body_rot = yaw;
+        mob.set_head(&mut entity.body, yaw);
+    }
+}
+
 pub fn horizontal_index(direction: Direction) -> i32 {
     match direction {
         Direction::South => 0,

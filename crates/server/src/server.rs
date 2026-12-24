@@ -56,6 +56,10 @@ const INTERRUPTED_EXIT: u8 = 130;
 const TERMINATED_EXIT: u8 = 143;
 
 pub async fn run(mut properties: ServerProperties, config: &Config, options: &Options, embedded: Option<&Embedded>) -> ExitCode {
+    // What mods add to vanilla's DataFixers, on before anything is upgraded: F&F's `V1460Mixin` and `DataFixersMixin`.
+    if crate::modded::friendsandfoes::present() {
+        calcite_datafix::mods::enable(vec![calcite_datafix::mods::Mod::FriendsAndFoes]);
+    }
     let services = match Services::start(&config.services) {
         Ok(services) => Arc::new(services),
         Err(error) => {

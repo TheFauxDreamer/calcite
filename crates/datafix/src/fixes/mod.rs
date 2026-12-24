@@ -1,4 +1,4 @@
-mod shared;
+pub(crate) mod shared;
 mod v100_165;
 mod v501_1125;
 mod v1126_1799;

@@ -45,6 +45,7 @@ impl Schema {
 fn schemas() -> &'static [Schema] {
     static SCHEMAS: OnceLock<Vec<Schema>> = OnceLock::new();
     SCHEMAS.get_or_init(|| {
+        crate::mods::ASSEMBLED.store(true, std::sync::atomic::Ordering::SeqCst);
         let deltas = parse(include_str!("../../data/schemas.txt")).expect("data/schemas.txt is checked by the build");
         let mut out: Vec<Schema> = Vec::with_capacity(deltas.len());
         for delta in deltas {
@@ -75,6 +76,13 @@ fn schemas() -> &'static [Schema] {
                     Change::Type(ty, shape) => {
                         schema.types.insert(ty, shape);
                     }
+                }
+            }
+            if schema.key == crate::mods::MOB_SCHEMA
+                && let Some(mob) = schema.entities.get(crate::mods::plain_mob()).cloned()
+            {
+                for id in crate::mods::mob_ids() {
+                    schema.entities.insert((*id).to_owned(), Arc::clone(&mob));
                 }
             }
             out.push(schema);

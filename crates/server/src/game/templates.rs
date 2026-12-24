@@ -88,6 +88,7 @@ impl Game {
         }
         entity.load_reporting(tag, problems);
         hanging::keep_placed_yaw(&mut entity, tag);
+        hanging::turn_placed_mob(&mut entity);
         self.spawn_entity(level, entity);
     }
 }

@@ -7,6 +7,7 @@ mod hooks;
 mod id;
 mod json_file;
 mod layout;
+pub mod mods;
 mod raw;
 mod read;
 #[allow(dead_code)]

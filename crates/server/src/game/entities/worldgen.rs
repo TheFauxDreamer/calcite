@@ -26,6 +26,8 @@ pub struct Placed {
     pub tag: Compound,
     pub vehicle: Option<i32>,
     pub rider_first: bool,
+    /// The data slots the finalized entity has yet to send.
+    pub unsent: Vec<u8>,
 }
 
 impl SpawnHost for PlacedHost<'_> {
@@ -88,12 +90,13 @@ pub fn finalize_placed(
         Some(Jockey::Caravan { mount, behind, .. }) => (*mount, vec![entity.save_alone(), behind.save_alone()]),
         Some(Jockey::Existing(_)) | None => (entity, Vec::new()),
     };
+    let unsent = root.data.unsent_slots();
     let mut saved = root.save_alone()?;
     let riders: Vec<Tag> = riders.into_iter().flatten().map(Tag::Compound).collect();
     if !riders.is_empty() {
         saved.insert(PASSENGERS.to_owned(), Tag::List(riders));
     }
-    Some(Placed { kind: root.definition().name, tag: saved, vehicle, rider_first })
+    Some(Placed { kind: root.definition().name, tag: saved, vehicle, rider_first, unsent })
 }
 
 pub fn placed_circumstances(conditions: &Conditions, (biome, inhabited_time): (Option<u32>, i64), reason: SpawnReason, structures: &[usize]) -> Circumstances<'static> {
@@ -109,6 +112,9 @@ pub fn finalize_structure_entity(spawned: &mut SpawnedEntity, site: &Site, rando
     };
     entity.load(&spawned.tag);
     super::hanging::keep_placed_yaw(&mut entity, &spawned.tag);
+    if spawned.placed {
+        super::hanging::turn_placed_mob(&mut entity);
+    }
     let spawn = placed_circumstances(&site.conditions, (Some(u32::from(site.biome)), site.inhabited_time), SpawnReason::Structure, &site.structures);
     if super::mob::friendsandfoes::illusioner_swap::replaces(entity.kind)
         && let Some(swap) = super::mob::friendsandfoes::illusioner_swap::replacement(&mut entity, UNSET_ID)
@@ -120,7 +126,9 @@ pub fn finalize_structure_entity(spawned: &mut SpawnedEntity, site: &Site, rando
         before.tag = placed.tag;
         before.vehicle = placed.vehicle;
         before.rider_first = placed.rider_first;
+        before.unsent = placed.unsent;
         spawned.before.push(before);
+        spawned.unsent = entity.data.unsent_slots();
         if let Some(saved) = entity.save_alone() {
             spawned.tag = saved;
         }
@@ -131,5 +139,6 @@ pub fn finalize_structure_entity(spawned: &mut SpawnedEntity, site: &Site, rando
         spawned.tag = placed.tag;
         spawned.vehicle = placed.vehicle;
         spawned.rider_first = placed.rider_first;
+        spawned.unsent = placed.unsent;
     }
 }

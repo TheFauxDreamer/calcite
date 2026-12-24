@@ -124,6 +124,21 @@ impl SynchedData {
         }
     }
 
+    /// The slots set and not yet sent.
+    pub fn unsent_slots(&self) -> Vec<u8> {
+        self.marks.iter().enumerate().filter(|(_, mark)| mark.dirty).map(|(index, _)| index as u8).collect()
+    }
+
+    /// Marks these slots as set and not yet sent, keeping their values: what a copy of an entity owes the trackers.
+    pub fn mark_unsent(&mut self, slots: &[u8]) {
+        for &slot in slots {
+            if let Some(mark) = self.marks.get_mut(usize::from(slot)) {
+                mark.dirty = true;
+                self.dirty = true;
+            }
+        }
+    }
+
     pub fn set_unsent(&mut self, index: u8, value: EntityValue) {
         let index = usize::from(index);
         self.values[index] = value;

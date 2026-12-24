@@ -31,8 +31,8 @@
 //! theirs too.
 //!
 //! `friendsandfoes-structures`: the structures' pieces placed with `/place jigsaw` on the flat world, so every block,
-//! processor and entity is compared. Pools that hold one of F&F's own mobs (moobloom, wildfire, iceologer, illusioner)
-//! are left out until those mobs are ported: a mob that isn't there also skips the level random's draws for it.
+//! processor and entity is compared; then the pools that hold F&F's own mobs (moobloom, wildfire, iceologer,
+//! illusioner) where the player sees them, and each structure whole, to its full depth, in a square of its own.
 
 use std::net::SocketAddr;
 use std::time::Duration;
@@ -216,38 +216,38 @@ fn answers(entry: &str) -> bool {
 }
 
 /// Each structure's pieces, a grid cell apart in the force-loaded square, with the depth that stops short of F&F's
-/// own mobs. The flat world's ground is at -61; the citadel's pieces hang in the air, as in the Nether.
+/// own mobs (1, the least `/place jigsaw` takes: the piece and what joins it directly). The flat world's ground is at -61; the citadel's pieces hang in the air, as in the Nether.
 const FORCED: &[&str] = &["gamerule random_tick_speed 0", "tick freeze", "forceload add -128 -128 127 127"];
 /// Long enough for the force-loaded square's edge chunks to finish their light before anything is placed.
 const FORCED_SETTLE: Duration = Duration::from_secs(5);
 const PLACED: &[&str] = &[
     // The iceologer cabin's base plate, cabin and campfire; its goats on their own.
     "place jigsaw friendsandfoes:iceologer_cabin/base_plates minecraft:entrance 1 -96 -60 -80",
-    "place jigsaw friendsandfoes:iceologer_cabin/entity/goats minecraft:bottom 0 -40 -60 -80",
+    "place jigsaw friendsandfoes:iceologer_cabin/entity/goats minecraft:bottom 1 -40 -60 -80",
     // The illusioner shack's base plate with its basement, shack, campfire and wolf fence, and the basement with its
     // villager. (The fence with its wolves is in `OLD_ANGER`.)
     "place jigsaw friendsandfoes:illusioner_shack/base_plates minecraft:entrance 1 0 -60 -80",
     "place jigsaw friendsandfoes:illusioner_shack/shack/basement minecraft:basement 1 96 -60 -80",
     // The training grounds, and a target dummy.
-    "place jigsaw friendsandfoes:illusioner_training_grounds/illusioner_training_grounds minecraft:target_dummy_entry 0 -96 -60 -32",
-    "place jigsaw friendsandfoes:illusioner_training_grounds/target_dummy minecraft:target_dummy_entry 0 -56 -60 -32",
+    "place jigsaw friendsandfoes:illusioner_training_grounds/illusioner_training_grounds minecraft:target_dummy_entry 1 -96 -60 -32",
+    "place jigsaw friendsandfoes:illusioner_training_grounds/target_dummy minecraft:target_dummy_entry 1 -56 -60 -32",
     // The citadel: its keep, a bridge out to a platform and portal, and a wither skeleton.
-    "place jigsaw friendsandfoes:citadel/base_plate minecraft:bridge_beginning_entrance 0 0 -40 -32",
+    "place jigsaw friendsandfoes:citadel/base_plate minecraft:bridge_beginning_entrance 1 0 -40 -32",
     "place jigsaw friendsandfoes:citadel/bridge/bridge_beginning minecraft:bridge_beginning_entrance 7 -96 -40 48",
-    "place jigsaw friendsandfoes:citadel/entity/wither_skeleton minecraft:bottom 0 64 -60 -32",
-    // The Beekeeper Hut: its base plate, the hut with its walls and villager, a tree and a bee. (Its beehive pool names
-    // templates the mod doesn't have, and nothing uses it.)
-    "place jigsaw friendsandfoes:beekeeper_hut/base_plate minecraft:entrance 0 -96 -60 96",
+    "place jigsaw friendsandfoes:citadel/entity/wither_skeleton minecraft:bottom 1 64 -60 -32",
+    // The Beekeeper Hut: its base plate, the hut with its walls and villager, and a tree. (Its beehive pool names
+    // templates the mod doesn't have, and nothing uses it. Its bee is in `OLD_ANGER`.)
+    "place jigsaw friendsandfoes:beekeeper_hut/base_plate minecraft:entrance 1 -96 -60 96",
     "place jigsaw friendsandfoes:beekeeper_hut/hut/hut minecraft:entrance 1 -48 -60 96",
-    "place jigsaw friendsandfoes:beekeeper_hut/feature/tree minecraft:entrance 0 0 -60 96",
-    "place jigsaw friendsandfoes:beekeeper_hut/entity/bee minecraft:bottom 0 48 -60 96",
+    "place jigsaw friendsandfoes:beekeeper_hut/feature/tree minecraft:entrance 1 0 -60 96",
     // The buttercup patch. (A village's beekeeper area is in `OLD_ANGER`.)
     "place feature friendsandfoes:buttercup_patch 96 -60 -32",
 ];
 /// Pieces whose mobs were saved by an older version and keep an `AngerTime` of 0, which loading turns into an anger end
 /// time of the level's game time then: each server's own clock, which is all that differs. So the mobs' end time is
 /// checked against the clock, and cleared before anything else sees it.
-const OLD_ANGER: [(&str, &str, u8); 2] = [
+const OLD_ANGER: [(&str, &str, u8); 3] = [
+    ("place jigsaw friendsandfoes:beekeeper_hut/entity/bee minecraft:bottom 1 48 -60 96", "minecraft:bee", BEE_DATA_ANGER_END_TIME),
     ("place jigsaw friendsandfoes:illusioner_shack/feature/wolf_fence minecraft:plate_entry 1 56 -60 -80", "minecraft:wolf", WOLF_DATA_ANGER_END_TIME),
     ("place template friendsandfoes:village/plains/houses/plains_beekeeper_area 64 -60 32", "minecraft:bee", BEE_DATA_ANGER_END_TIME),
 ];
@@ -255,6 +255,40 @@ const LIGHT_SETTLES: Duration = Duration::from_secs(2);
 /// A whole stronghold, in a square of its own: its library has F&F's tuff golem asleep with an enchanted book
 /// (`StrongholdGeneratorMixin`), whose draws every later piece in the chunk follows.
 const STRONGHOLD_FORCED: &str = "forceload add 512 512 767 767";
+/// F&F's own mobs as their structures place them (`finalizeSpawn` with the structure reason), on the free row at z 8:
+/// each pool on its own, and a moobloom fence with its moobloom.
+const MOBS: &[&str] = &[
+    "place jigsaw friendsandfoes:beekeeper_hut/entity/moobloom minecraft:bottom 1 -96 -60 8",
+    "place jigsaw friendsandfoes:citadel/entity/wildfire minecraft:bottom 1 -64 -60 8",
+    "place jigsaw friendsandfoes:iceologer_cabin/entity/iceologer minecraft:bottom 1 -32 -60 8",
+    "place jigsaw friendsandfoes:illusioner_shack/entity/illusioner minecraft:bottom 1 32 -60 8",
+    "place jigsaw friendsandfoes:beekeeper_hut/feature/moobloom_fence minecraft:entrance 1 100 -60 0",
+];
+const MOB_KINDS: [&str; 4] = ["friendsandfoes:moobloom", "friendsandfoes:wildfire", "friendsandfoes:iceologer", "friendsandfoes:illusioner"];
+/// Each structure whole, from its start pool to its full depth, mobs included, in a square of its own: the four small
+/// ones in its corners, the citadel in the air between them.
+const WHOLE_FORCED: &str = "forceload add -768 -768 -513 -513";
+const WHOLE: &[&str] = &[
+    "place jigsaw friendsandfoes:beekeeper_hut/base_plate minecraft:entrance 5 -744 -60 -744",
+    "place jigsaw friendsandfoes:iceologer_cabin/base_plates minecraft:entrance 5 -536 -60 -744",
+    "place jigsaw friendsandfoes:illusioner_shack/base_plates minecraft:entrance 5 -744 -60 -536",
+    "place jigsaw friendsandfoes:illusioner_training_grounds/illusioner_training_grounds minecraft:target_dummy_entry 5 -536 -60 -536",
+    "place jigsaw friendsandfoes:citadel/base_plate minecraft:bridge_beginning_entrance 10 -640 -40 -640",
+];
+const OLD_ANGER_KINDS: [&str; 2] = ["minecraft:bee", "minecraft:wolf"];
+/// What the far mobs are, read back: the player is too far away to be sent them.
+fn whole_mobs() -> Vec<String> {
+    let mut queries = Vec::new();
+    for kind in MOB_KINDS.iter().chain(&["minecraft:villager", "minecraft:wolf", "minecraft:goat", "minecraft:bee", "minecraft:wither_skeleton"]) {
+        let near = format!("@e[type={kind},x=-768,z=-768,dx=256,dy=400,dz=256,y=-64,sort=nearest,limit=1]");
+        queries.push(format!("execute if entity @e[type={kind},x=-768,z=-768,dx=256,dy=400,dz=256,y=-64]"));
+        for path in ["Pos", "Health", "equipment"] {
+            queries.push(format!("data get entity {near} {path}"));
+        }
+    }
+    queries.push("data get entity @e[type=friendsandfoes:moobloom,x=-768,z=-768,dx=256,dy=400,dz=256,y=-64,sort=nearest,limit=1] Variant".to_owned());
+    queries
+}
 const STRONGHOLD: &[&str] = &[
     "place structure minecraft:stronghold 640 -60 640",
     "execute if entity @e[type=friendsandfoes:tuff_golem]",
@@ -276,32 +310,52 @@ fn structures(session: &mut Session) {
         place_with_old_anger(session, placed, kind, slot);
     }
     run(session, PLACED);
+    run(session, MOBS);
+    for kind in MOB_KINDS {
+        run(session, &[&format!("execute if entity @e[type={kind},z=-8,dz=24,x=-128,dx=256,y=-64,dy=20]")]);
+    }
     session.step("lets the light settle", &[], LIGHT_SETTLES);
     run(session, &[STRONGHOLD_FORCED]);
     session.step("lets the stronghold's chunks settle", &[], FORCED_SETTLE);
     run(session, STRONGHOLD);
     session.step("lets the stronghold's light settle", &[], STRONGHOLD_LIGHT_SETTLES);
+    run(session, &[WHOLE_FORCED]);
+    session.step("lets the far square settle", &[], FORCED_SETTLE);
+    run(session, WHOLE);
+    // The whole structures' bees and wolves were saved by an older version too (`OLD_ANGER`): their anger ends at each
+    // server's own clock, so it goes before the world is saved.
+    session.transcript.hide_system_chat = true;
+    run(session, &OLD_ANGER_KINDS.map(|kind| format!("execute as @e[type={kind}] run data merge entity @s {{anger_end_time:-1L}}")).each_ref().map(String::as_str));
+    session.transcript.hide_system_chat = false;
+    let queries = whole_mobs();
+    run(session, &queries.iter().map(String::as_str).collect::<Vec<_>>());
+    session.step("lets the far square's light settle", &[], STRONGHOLD_LIGHT_SETTLES);
 }
 
 fn place_with_old_anger(session: &mut Session, placed: &str, kind: &str, slot: u8) {
     session.transcript.dropped_data = vec![slot];
     run(session, &[placed, "scoreboard objectives add anger dummy"]);
+    // Those placed before are settled and tagged so: their scores would hold each server's clock.
+    let fresh = format!("@e[type={kind},tag=!{SETTLED}]");
     // Their answers hold each server's clock, or name the mobs by their UUIDs.
     let clocks = [
         "execute store result score #now anger run time query gametime".to_owned(),
-        format!("execute as @e[type={kind}] store result score @s anger run data get entity @s anger_end_time"),
-        format!("execute as @e[type={kind}] run scoreboard players operation @s anger -= #now anger"),
+        format!("execute as {fresh} store result score @s anger run data get entity @s anger_end_time"),
+        format!("execute as {fresh} run scoreboard players operation @s anger -= #now anger"),
     ];
     session.transcript.hide_system_chat = true;
     run(session, &clocks.each_ref().map(String::as_str));
     session.transcript.hide_system_chat = false;
-    run(session, &[&format!("execute as @e[type={kind}] if score @s anger matches 0")]);
+    run(session, &[&format!("execute as {fresh} if score @s anger matches 0")]);
     session.transcript.hide_system_chat = true;
-    run(session, &[&format!("execute as @e[type={kind}] run data merge entity @s {{anger_end_time:-1L}}")]);
+    run(session, &[&format!("execute as {fresh} run data merge entity @s {{anger_end_time:-1L,Tags:[\"{SETTLED}\"]}}")]);
     session.transcript.hide_system_chat = false;
     run(session, &["scoreboard objectives remove anger"]);
     session.transcript.dropped_data = Vec::new();
 }
+
+/// The tag `place_with_old_anger` gives the mobs it settled.
+const SETTLED: &str = "old_anger_settled";
 
 const MOOBLOOM_SETTLE: Duration = Duration::from_millis(1500);
 const BOWLS: i16 = 0;

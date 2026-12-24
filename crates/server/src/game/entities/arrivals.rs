@@ -78,11 +78,15 @@ impl Bystanders for Arrivals<'_> {
     }
 
     fn join(&self, spawned: SpawnedEntity) -> Option<SpawnedEntity> {
-        let SpawnedEntity { tag, vehicle, rider_first, constructed, .. } = spawned;
+        let SpawnedEntity { tag, vehicle, rider_first, constructed, unsent, placed, .. } = spawned;
         let mut problems = self.problems.borrow_mut();
         let kind = read_kind(&mut Input::new(&tag, &mut problems))?;
         let mut tree = load_tree_reporting(kind, &tag, (None, &mut FreshIds::new(self.ids, &self.profiles, rider_first, constructed)), &mut problems, Some(self.difficulty))?;
         super::hanging::keep_placed_yaw(&mut tree[0], &tag);
+        if placed {
+            super::hanging::turn_placed_mob(&mut tree[0]);
+        }
+        tree[0].data.mark_unsent(&unsent);
         let mut store = self.store.borrow_mut();
         seat(&mut store, &mut tree[0], vehicle.map(Jockey::Existing));
         let mut joined = self.joined.borrow_mut();

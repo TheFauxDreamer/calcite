@@ -516,3 +516,33 @@ Found on the way: with Clumps, F&F's mob kills showed that Calcite merged an awa
 pairs each orb as it adds it, so a player sees the first orb's value, then the change when the next one joins it;
 Calcite now syncs such a value after tracking (`OrbAwards::unsynced`). Vanilla's joins only count, so they never
 showed it.
+### Gaps found afterwards (fixed 2026-12-24)
+
+Asked whether every port was complete, a check of what each group really compares found holes in
+`friendsandfoes-structures`:
+
+- **Placements that never ran.** `/place jigsaw` takes a depth of 1 or more; the scene's twelve lines with 0 failed on
+  both servers alike, so the goats, the training grounds and their target dummy, the citadel's base plate and wither
+  skeleton, and the Beekeeper Hut's base plate, tree and bee had never been compared. They now use 1 (the piece and
+  what joins it directly).
+- **F&F's own mobs in structures.** The pools that hold them (the hut's moobloom, the citadel's wildfire, the cabin's
+  iceologer, the shack's illusioner) were left out until the mobs existed, and never added. The scene now places each
+  pool where the player sees it, a moobloom fence with its moobloom, and each structure whole, to its full depth, in a
+  square of its own, then reads its mobs back.
+
+What that showed, now ported:
+
+- **`V1460Mixin` and `DataFixersMixin`.** F&F registers its thirteen entities in vanilla's DataFixer schema 1460, so
+  the fixes for every entity reach them: its structure files, saved by 1.19.2, upgrade their old `Attributes`, and the
+  saved spawn bonus (keyed by name) keeps `finalizeSpawn` from drawing a new one. Without it a moobloom drew one, and
+  every draw after it shifted. At 4544 F&F adds, ahead of vanilla's fixes, `CopperGolemFix` (its copper golem becomes
+  vanilla's, oxidation level to weather state, waxed never weathering) and renames of its lightning rods to vanilla's.
+  Both matter for worlds that had F&F before 1.21.9. In Calcite: `calcite_datafix::mods`, switched on at startup when
+  the build has F&F (`server.rs`), before anything is upgraded.
+- **Body and head of a placed mob.** `placeEntities` sets the body's yaw, then the head's; Calcite set only the yaw,
+  which left a goat's head (kept within reach of its body) where loading had put it (`keep_placed_yaw`).
+- **What a placed mob still has to send.** Java adds the entity it loaded and finalized; Calcite saves it and loads it
+  again, which forgot a slot set back to its first value (a screaming goat's template made calm). The slots the
+  finalized entity had yet to send now ride along (`SpawnedEntity::unsent`) and are marked again on the copy.
+- The hut's bee, saved with an old anger time, is settled like the beekeeper area's (`OLD_ANGER`), and mobs already
+  settled are tagged so their scores, which hold each server's clock, stay out.

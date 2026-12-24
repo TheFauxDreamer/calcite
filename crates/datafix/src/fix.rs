@@ -85,7 +85,9 @@ pub fn has_id(tag: &Tag, id: &str) -> bool {
 pub fn fixes() -> &'static [(u32, FixFn)] {
     static FIXES: OnceLock<Vec<(u32, FixFn)>> = OnceLock::new();
     FIXES.get_or_init(|| {
+        crate::mods::ASSEMBLED.store(true, std::sync::atomic::Ordering::SeqCst);
         let mut out = Vec::new();
+        crate::mods::register(&mut out);
         crate::fixes::register(&mut out);
         out.sort_by_key(|(key, _)| *key);
         out
