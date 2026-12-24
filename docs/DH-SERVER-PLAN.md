@@ -178,6 +178,23 @@ Each milestone ends with its parity groups passing and a commit.
   from `config/DistantHorizons.default.toml`, except the thread count, which is half the processors. A file without
   `_version` counts as current: DH's version read throws inside a catch that ignores it.
 
+- **Milestone 5, the commands, 2026-12-24.** `/dh` (`commands.rs`, `pregen.rs`), checked by the
+  `distant-horizons-commands` group: an operator makes another player level 4, whose commands packet then carries the
+  `/dh` tree; `help`, entry descriptions, thirteen sets and gets, `pregen status` and `stop`; the session configs sent
+  again, the world generation queue started when the plan turns on, the thread preset applied three seconds later, and
+  both servers' config files at the end. Mod API: `ArgType::ColumnPos`. Found on the way:
+  - The config commands follow DH's registration order (`Config.Client.Advanced` lists the categories: world generator,
+    server, LOD building, threading, logging), with the thread preset first; it is `ONLY_IN_GUI`, so never written to
+    the file, BALANCED or CUSTOM by the thread settings at startup.
+  - Setting an entry the session config follows sends every player their session config again, in join order, also
+    those whose client never sent its own.
+  - A level's key is fixed when DH wraps the level, and a player's server key when they join: changing
+    `levelKeys.prefix` or `levelKeys.serverKey` shows only after a restart or a rejoin.
+  - `pregen` reads each section of its spiral from disk unless it is fully generated; with generation off, DH's missing
+    queue leaves each such section pending for the two-minute expiry, with a warning. Its status line depends on timing,
+    so only `status` and `stop` without a run are compared. `/dh debug` lists the Java side's thread pools and object
+    pools; Calcite's shows the version, the levels and the pregen status.
+
 ## Notes for milestone 5
 
 - **The file.** DH loads `config/DistantHorizons.toml` with night-config and always writes it back whole

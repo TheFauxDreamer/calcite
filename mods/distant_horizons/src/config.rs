@@ -35,6 +35,8 @@ pub struct Config {
     pub world_compression: WorldCompression,
     /// `common.multiThreading.numberOfThreads`: half the processors unless set.
     pub threads: usize,
+    /// `generationProgressDisplayIntervalInSeconds`.
+    pub generation_log_interval: i64,
 }
 
 /// `ThreadPresetConfigEventHandler.getDefaultThreadCount`: half the processors, at least one.
@@ -68,6 +70,7 @@ impl Default for Config {
             data_compression: Compression::ZstdBlock,
             world_compression: WorldCompression::VisuallyEqual,
             threads: default_threads(),
+            generation_log_interval: 2,
         }
     }
 }
@@ -122,6 +125,7 @@ impl Config {
             data_compression: building.and_then(|table| table.get("dataCompression")).and_then(toml::Value::as_str).and_then(Compression::parse).unwrap_or(defaults.data_compression),
             world_compression: building.and_then(|table| table.get("worldCompression")).and_then(toml::Value::as_str).and_then(WorldCompression::parse).unwrap_or(defaults.world_compression),
             threads: usize::try_from(integer(threading, "numberOfThreads", defaults.threads as i32)).unwrap_or(1).max(1),
+            generation_log_interval: i64::from(integer(generator, "generationProgressDisplayIntervalInSeconds", 2)),
         }
     }
 

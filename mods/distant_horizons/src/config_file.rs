@@ -285,6 +285,80 @@ pub struct Loaded {
     pub values: toml::Table,
     pub text: String,
     pub logs: Vec<(LogLevel, String)>,
+    pub model: Model,
+}
+
+/// night-config's tables as DH left them, to change an entry and write the file again (`ConfigEntry.set`, `save`).
+pub struct Model {
+    table: Table,
+    known: HashMap<String, Known>,
+    /// Entries DH never writes to the file (`ONLY_IN_GUI`), such as the thread preset.
+    hidden: HashMap<String, toml::Value>,
+}
+
+/// `Config.Client.threadPresetSetting`'s comment: the entry is not in the file to read it from.
+const THREAD_PRESET_COMMENT: &str = "Modifies how many threads Distant Horizons will use. \n\nIncreasing this setting will increase the Distant Generator's speed and LOD loading speed, \nbut will also increase CPU/memory usage and may introduce stuttering. \n\nNote: This is a CPU relative setting. \nIt should put an equal amount of strain on a 2 core CPU as a 64 core CPU.";
+
+/// Where DH registers an entry among the others; the thread preset, which is not in the file, comes first.
+pub fn registration_index(path: &str) -> usize {
+    if path == "client.threadPresetSetting" {
+        return 0;
+    }
+    ENTRIES.lines().filter(|line| !line.starts_with('#') && !line.is_empty()).position(|line| line == path).map_or(usize::MAX, |at| at + 1)
+}
+
+impl Model {
+    pub fn get(&self, path: &str) -> Option<&toml::Value> {
+        if let Some(value) = self.hidden.get(path) {
+            return Some(value);
+        }
+        let parts: Vec<&str> = path.split('.').collect();
+        self.table.get(&parts)
+    }
+
+    pub fn set(&mut self, path: &str, value: toml::Value) {
+        if !self.known.contains_key(path) {
+            self.hidden.insert(path.to_owned(), value);
+            return;
+        }
+        let parts: Vec<&str> = path.split('.').collect();
+        self.table.set(&parts, value);
+    }
+
+    pub fn render(&self) -> String {
+        let mut text = String::new();
+        self.table.write(&mut Vec::new(), &self.known, &mut text);
+        text
+    }
+
+    /// The entry's comment as DH holds it (`getComment().trim()`), from the lines night-config writes.
+    pub fn comment(&self, path: &str) -> String {
+        if path == "client.threadPresetSetting" {
+            return THREAD_PRESET_COMMENT.trim().to_owned();
+        }
+        let Some(entry) = self.known.get(path) else {
+            return String::new();
+        };
+        let lines: Vec<&str> = entry.comment.iter().skip(1).map(|line| line.strip_prefix("# ").or_else(|| line.strip_prefix('#')).unwrap_or(line)).collect();
+        lines.join("\n").trim().to_owned()
+    }
+
+    /// The values of DH's entries.
+    pub fn values(&self) -> toml::Table {
+        let mut values = toml::Table::new();
+        for path in ENTRIES.lines().filter(|line| !line.starts_with('#') && !line.is_empty()) {
+            let Some(value) = self.get(path) else {
+                continue;
+            };
+            let parts: Vec<&str> = path.split('.').collect();
+            let mut current = &mut values;
+            for part in &parts[..parts.len() - 1] {
+                current = current.entry((*part).to_owned()).or_insert_with(|| toml::Value::Table(toml::Table::new())).as_table_mut().expect("sections are tables");
+            }
+            current.insert(parts[parts.len() - 1].to_owned(), value.clone());
+        }
+        values
+    }
 }
 
 /// `loadFromFile`, then the save: the file's values where DH takes them, its defaults otherwise, a new random server
@@ -338,9 +412,8 @@ pub fn load(text: Option<&str>, random_server_id: i32) -> Loaded {
         current.insert(parts[parts.len() - 1].to_owned(), value);
     }
     table.set(&[VERSION_KEY], toml::Value::Integer(VERSION));
-    let mut text = String::new();
-    table.write(&mut Vec::new(), &known, &mut text);
-    Loaded { values, text, logs }
+    let model = Model { table, known, hidden: HashMap::new() };
+    Loaded { values, text: model.render(), logs, model }
 }
 
 /// Reads, settles and writes the file in `config_dir`.

@@ -36,6 +36,16 @@ const PARENT_TASKS_PER_THREAD: usize = 10;
 /// `HIGHEST_DOWNSAMPLE_DETAIL_LEVEL`.
 const HIGHEST_DOWNSAMPLE_DETAIL: u8 = 6 + 6;
 
+/// What closing a level's world generation queue logs (`WorldGenerationQueue.close`).
+pub const CLOSING_GENERATION: [&str; 6] = [
+    "Closing world gen queue",
+    "Closing WorldGenerationQueue...",
+    "Shutting down world generator thread pool...",
+    "World generator thread pool shutdown with [0] incomplete tasks.",
+    "Closing [DhChunkGenerator]",
+    "Finished closing WorldGenerationQueue",
+];
+
 /// What a level needs to know of a player: where they are, and their session.
 #[derive(Debug, Clone)]
 pub struct PlayerView {
@@ -58,16 +68,21 @@ pub enum Job {
     Cancel { player: PlayerId, request: i32 },
     /// The player left: their limiters go.
     Left(PlayerId),
+    /// `/dh pregen start` in this level.
+    Pregen(Arc<crate::pregen::Pregen>),
 }
 
 /// What every level shares.
 pub struct Shared {
     pub palette: Palette,
-    pub config: Config,
+    /// The config as `/dh config` leaves it.
+    pub config: std::sync::RwLock<Config>,
     pub remote: Arc<dyn Remote>,
     pub sender: Arc<Sender>,
     pub players: Players,
     pub threads: usize,
+    /// `PregenManager.pregenFuture`: the one pregen the world runs at a time.
+    pub pregen: Mutex<Option<Arc<crate::pregen::Pregen>>>,
 }
 
 /// What a level is made with.
@@ -80,6 +95,12 @@ pub struct LevelSetup {
     pub bounds: (i32, i32),
     /// Its saved chunks, for LODs of chunks nobody has loaded since DH came.
     pub saved: Option<Arc<dyn SavedChunks>>,
+}
+
+impl Shared {
+    pub fn config(&self) -> Config {
+        self.config.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
+    }
 }
 
 /// A running level.
@@ -165,6 +186,8 @@ struct Worker {
     last_propagation: Instant,
     limiters: Arc<Mutex<HashMap<PlayerId, Limiters>>>,
     waiting: HashMap<i64, Vec<Waiting>>,
+    /// The running pregen and its pending sections, with when each went pending.
+    pregen: Option<(Arc<crate::pregen::Pregen>, Vec<(i64, Instant)>)>,
 }
 
 impl Worker {
@@ -189,6 +212,7 @@ impl Worker {
             last_propagation: Instant::now(),
             limiters: Arc::default(),
             waiting: HashMap::new(),
+            pregen: None,
         }
     }
 
@@ -197,11 +221,11 @@ impl Worker {
     }
 
     fn compression(&self) -> Compression {
-        self.shared.config.data_compression
+        self.shared.config().data_compression
     }
 
     fn world_compression(&self) -> WorldCompression {
-        self.shared.config.world_compression
+        self.shared.config().world_compression
     }
 
     fn log(&self, level: LogLevel, message: &str) {
@@ -210,14 +234,20 @@ impl Worker {
 
     fn run(&mut self, jobs: &Receiver<Job>, dimension: &str) {
         let started = Instant::now();
-        let mut generation_announced = false;
+        let mut generating = false;
+        let thread = format!("DH-Request Module Ticker [{dimension}] Thread[0]");
         loop {
-            // `LodRequestModule`'s ticker starts the world generation queue half a second in, when generation is on.
-            if !generation_announced && started.elapsed() >= Duration::from_millis(500) {
-                generation_announced = true;
-                if self.shared.config.generator_plan.generation_enabled() {
-                    let thread = format!("DH-Request Module Ticker [{dimension}] Thread[0]");
-                    for line in ["Creating world gen queue".to_owned(), "Created world gen queue".to_owned(), format!("Set world gen queue for level [{dimension}].")] {
+            // `LodRequestModule`'s ticker, from half a second in: the world generation queue follows the generator plan.
+            if started.elapsed() >= Duration::from_millis(500) {
+                let wanted = self.shared.config().generator_plan.generation_enabled();
+                if wanted != generating {
+                    generating = wanted;
+                    let lines: Vec<String> = if wanted {
+                        vec!["Creating world gen queue".to_owned(), "Created world gen queue".to_owned(), format!("Set world gen queue for level [{dimension}].")]
+                    } else {
+                        CLOSING_GENERATION.iter().map(|line| (*line).to_owned()).collect()
+                    };
+                    for line in lines {
                         self.shared.remote.log(&thread, LogLevel::Info, &line);
                     }
                 }
@@ -232,6 +262,7 @@ impl Worker {
             }
             self.process_pre_updates();
             self.dispatch_updates();
+            self.drive_pregen();
             if self.last_cleanup.elapsed() >= SAVE_DELAY {
                 self.last_cleanup = Instant::now();
                 self.clean_up_saves();
@@ -249,6 +280,7 @@ impl Worker {
             Job::Chunk(snapshot) => self.queue_chunk(snapshot),
             Job::Request { player, request, section, client_timestamp } => self.request(player, request, section, client_timestamp),
             Job::Cancel { player, request } => self.cancel(player, request),
+            Job::Pregen(pregen) => self.pregen = Some((pregen, Vec::new())),
             Job::Left(player) => {
                 lock(&self.limiters).remove(&player);
                 for waiting in self.waiting.values_mut() {
@@ -256,6 +288,56 @@ impl Worker {
                 }
             }
         }
+    }
+
+    /// `PregenState.fillPendingQueue`: sections from the spiral while fewer than the thread count are pending. One that
+    /// is fully generated is done at once; one that is not goes through the generation queue, or, with generation off,
+    /// waits for the two-minute expiry DH's missing queue leaves it to.
+    fn drive_pregen(&mut self) {
+        let Some((pregen, mut pending)) = self.pregen.take() else {
+            return;
+        };
+        let say = |shared: &Shared, text: &str| {
+            if let Some(player) = pregen.source {
+                shared.remote.send_message(player, &calcite_mod_api::Text::literal(text), true);
+            }
+        };
+        if pregen.cancelled.load(std::sync::atomic::Ordering::Relaxed) {
+            say(&self.shared, "Pregen is cancelled");
+            *lock(&self.shared.pregen) = None;
+            return;
+        }
+        pending.retain(|&(section, since)| {
+            if since.elapsed() < Duration::from_secs(120) {
+                return true;
+            }
+            self.shared.remote.log("DH-Pregen", LogLevel::Warn, &format!("Generation for section {} has expired!", pos::describe(section)));
+            pregen.finished();
+            false
+        });
+        let config = self.shared.config();
+        while pending.len() < config.threads {
+            let index = pregen.next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if index > pregen.total {
+                say(&self.shared, "Pregen is complete");
+                *lock(&self.shared.pregen) = None;
+                return;
+            }
+            if pregen.due_to_log(config.generation_log_interval) {
+                self.shared.remote.log("DH-Pregen", LogLevel::Info, &pregen.status());
+            }
+            let section = pregen.section(index);
+            let generated = self.get(section).is_some_and(|source| fully_generated(&source));
+            if generated {
+                pregen.finished();
+            } else if config.generator_plan.generation_enabled() {
+                self.retrieve(section);
+                pregen.finished();
+            } else {
+                pending.push((section, Instant::now()));
+            }
+        }
+        self.pregen = Some((pregen, pending));
     }
 
     /// `SharedApi.applyChunkUpdate`: a chunk already queued is not queued again; DH reads its live chunk when it gets
@@ -281,7 +363,7 @@ impl Worker {
         for mut queued in std::mem::take(&mut self.pre_update) {
             let palette = &self.shared.palette;
             queued.chunk.create_height_maps(palette);
-            if !self.shared.config.disable_unchanged_chunk_check {
+            if !self.shared.config().disable_unchanged_chunk_check {
                 let old = self.repo.chunk_hash(queued.chunk.x, queued.chunk.z).ok().flatten().unwrap_or(0);
                 if old == queued.chunk.block_biome_hash(palette) {
                     continue;
@@ -395,10 +477,10 @@ impl Worker {
     /// `onDataSourceSaveAsync`: the section into the database, the players who follow it, then its chunks' hashes.
     fn save_section(&mut self, mut section: DataSource) {
         self.update_data_source(&section);
-        if self.shared.config.real_time_updates {
+        if self.shared.config().real_time_updates {
             self.send_partial_updates(&mut section);
         }
-        if !self.shared.config.disable_unchanged_chunk_check
+        if !self.shared.config().disable_unchanged_chunk_check
             && let Some(chunks) = self.updated_chunks.remove(&section.pos)
         {
             let hashes: Vec<((i32, i32), i32)> = chunks.into_iter().filter_map(|at| self.chunk_hashes.remove(&at).map(|hash| (at, hash))).collect();
@@ -574,7 +656,7 @@ impl Worker {
         let Some(view) = view else {
             return;
         };
-        let config = &self.shared.config;
+        let config = &self.shared.config();
         let session = view.session.unwrap_or_else(|| config.session());
         let distance = pos::chebyshev_distance(section, view.position[0] as i32, view.position[2] as i32) / 16;
         match client_timestamp {
@@ -604,7 +686,7 @@ impl Worker {
         if !session.synchronize_on_load {
             return self.refuse(player, request, Refusal::Rejected, "Operation is disabled in config.");
         }
-        let limit = self.shared.config.sync_on_load_rate_limit;
+        let limit = self.shared.config().sync_on_load_rate_limit;
         if !lock(&self.limiters).entry(player).or_default().sync.try_acquire(limit) {
             return self.refuse(player, request, Refusal::RateLimited, format!("Sync on login rate limit: {}", session.sync_on_load_rate_limit));
         }
@@ -622,7 +704,7 @@ impl Worker {
     /// `queueWorldGenForRequestMessage`, with saved LODs only: generating missing terrain is out of this port's
     /// scope, so a section that is not fully generated waits for players to load its chunks.
     fn generation_request(&mut self, player: PlayerId, request: i32, section: i64, session: &SessionConfig) {
-        let config = &self.shared.config;
+        let config = &self.shared.config();
         if !config.generator_plan.generation_enabled() {
             return self.refuse(player, request, Refusal::Rejected, "Operation is disabled in config.");
         }
@@ -633,7 +715,7 @@ impl Worker {
         let Some(mut source) = self.get(section) else {
             return;
         };
-        if self.shared.config.saved_lods_only {
+        if self.shared.config().saved_lods_only {
             if source.is_empty {
                 source.fill_with_air(self.palette(), self.height, self.world_compression());
             }
@@ -715,7 +797,7 @@ impl Worker {
             result.update_from(&source::from_chunk(palette, chunk, world_compression), palette, world_compression);
             hashes.push(((chunk.x, chunk.z), chunk.block_biome_hash(palette)));
         }
-        if !self.shared.config.disable_unchanged_chunk_check {
+        if !self.shared.config().disable_unchanged_chunk_check {
             let _ = self.repo.in_transaction(|repo| hashes.iter().try_for_each(|&((x, z), hash)| repo.save_chunk_hash(x, z, hash)));
         }
         self.update_data_source(&result);

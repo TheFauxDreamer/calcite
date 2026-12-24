@@ -44,13 +44,13 @@ struct PlayerQueue {
 /// Every player's transfers, sent by one thread at `TICK_RATE`.
 pub struct Sender {
     players: Mutex<HashMap<PlayerId, PlayerQueue>>,
-    global_limit: i32,
+    global_limit: AtomicI32,
     remote: Arc<dyn Remote>,
 }
 
 impl Sender {
     pub fn start(remote: Arc<dyn Remote>, global_limit: i32) -> Arc<Sender> {
-        let sender = Arc::new(Sender { players: Mutex::default(), global_limit, remote });
+        let sender = Arc::new(Sender { players: Mutex::default(), global_limit: AtomicI32::new(global_limit), remote });
         let ticking = Arc::downgrade(&sender);
         std::thread::Builder::new()
             .name("FullDataPayloadSender".to_owned())
@@ -67,6 +67,11 @@ impl Sender {
             })
             .expect("the payload sender thread starts");
         sender
+    }
+
+    /// `globalBandwidthLimit` changed.
+    pub fn set_global_limit(&self, limit: i32) {
+        self.global_limit.store(limit, Ordering::Relaxed);
     }
 
     /// A player's session began: its sender ticks from now on.
@@ -98,7 +103,10 @@ impl Sender {
     /// One `tick` of every player's sender.
     fn tick(&self) {
         let mut players = self.lock();
-        let global = if self.global_limit == 0 { i32::MAX } else { self.global_limit };
+        let global = match self.global_limit.load(Ordering::Relaxed) {
+            0 => i32::MAX,
+            limit => limit,
+        };
         let share = global / (players.len().max(1) as i32);
         for (&player, queue) in players.iter_mut() {
             let rate = queue.limit.min(share);

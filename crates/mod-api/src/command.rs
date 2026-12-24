@@ -30,6 +30,8 @@ pub enum ArgType {
     BlockPos,
     /// `minecraft:vec3`
     Vec3,
+    /// `minecraft:column_pos`: `x z`, with `~` and `^`; the value is a `BlockPos` with y 0.
+    ColumnPos,
     /// `minecraft:message`: the rest of the line, where operators may use selectors.
     Message,
     /// `minecraft:dimension`: an identifier, such as `minecraft:the_nether`. As with `DimensionArgument`, whether such a

@@ -5,12 +5,14 @@
 
 pub mod blocks;
 pub mod chunk;
+pub mod commands;
 pub mod config;
 pub mod config_file;
 pub mod dto;
 pub mod level;
 pub mod light;
 pub mod pos;
+pub mod pregen;
 pub mod protocol;
 pub mod repo;
 pub mod sender;
@@ -37,6 +39,8 @@ struct Session {
     /// The client's config once it sent one: the session is ready.
     client_config: Option<SessionConfig>,
     closed: bool,
+    /// `ServerPlayerState.serverKey`, fixed when the player joined.
+    server_key: String,
 }
 
 #[derive(Default)]
@@ -51,6 +55,10 @@ pub struct DistantHorizons {
     keys: HashMap<String, String>,
     players: Players,
     shared: Option<Arc<Shared>>,
+    /// The config file as night-config holds it, for `/dh config` to change and save.
+    model: Option<config_file::Model>,
+    /// Players in the order they joined, as DH's config listeners fire.
+    joined: Vec<u128>,
 }
 
 impl Mod for DistantHorizons {
@@ -62,7 +70,11 @@ impl Mod for DistantHorizons {
         for line in ["Initializing Distant Horizons server, firing DhApiBeforeDhInitEvent event...".to_owned(), format!("Distant Horizons, Version: {VERSION}"), "Initialising config for [DistantHorizons]".to_owned()] {
             registrar.log(LogLevel::Info, line);
         }
-        let (config, logs) = Config::load(&calcite_mod_api::config::path(""));
+        let mut loaded = config_file::load_and_write(&calcite_mod_api::config::path(""));
+        let (config, logs) = (Config::from_values(&loaded.values), loaded.logs);
+        // `setUiOnlyConfigValues`: the preset that matches the thread settings.
+        apply_thread_preset(&mut loaded.model, THREADS);
+        self.model = Some(loaded.model);
         self.config = config;
         for (level, line) in logs {
             registrar.log(level, line);
@@ -81,6 +93,7 @@ impl Mod for DistantHorizons {
         registrar.on_chunk_load(|mod_, _, event| mod_.chunk_changed(event));
         registrar.on_chunk_save(|mod_, _, event| mod_.chunk_changed(event));
         registrar.on_end_server_tick(|mod_, ctx| mod_.track_players(ctx));
+        commands::register(registrar);
     }
 }
 
@@ -101,7 +114,7 @@ impl DistantHorizons {
         let palette = Palette::new(&ctx.block_states(), &ctx.biome_names());
         let remote = ctx.remote();
         let sender = sender::Sender::start(Arc::clone(&remote), self.config.global_bandwidth_limit);
-        let shared = Arc::new(Shared { palette, config: self.config.clone(), remote, sender, players: Arc::clone(&self.players), threads: self.config.threads });
+        let shared = Arc::new(Shared { palette, config: std::sync::RwLock::new(self.config.clone()), remote, sender, players: Arc::clone(&self.players), threads: self.config.threads, pregen: std::sync::Mutex::new(None) });
         let hashed_seed = ctx.hashed_seed();
         // `LocalSaveStructure.toString` lists the folder of every level it has handed out so far.
         let mut folders: Vec<String> = Vec::new();
@@ -149,14 +162,7 @@ impl DistantHorizons {
             }
             if self.config.generator_plan.generation_enabled() {
                 // `LodRequestModule.close`: the level's world generation queue, which Calcite runs without generating.
-                for line in [
-                    "Closing world gen queue",
-                    "Closing WorldGenerationQueue...",
-                    "Shutting down world generator thread pool...",
-                    "World generator thread pool shutdown with [0] incomplete tasks.",
-                    "Closing [DhChunkGenerator]",
-                    "Finished closing WorldGenerationQueue",
-                ] {
+                for line in level::CLOSING_GENERATION {
                     ctx.log(LogLevel::Info, line);
                 }
             }
@@ -172,7 +178,8 @@ impl DistantHorizons {
     /// `registerJoinedPlayer`, then the messages that came before.
     fn joined(&mut self, ctx: &mut Ctx<'_, Self>, player: &PlayerInfo) {
         ctx.log(LogLevel::Info, &format!("Player [{}] joined.", player.name));
-        self.sessions.insert(player.id.0, Session::default());
+        self.sessions.insert(player.id.0, Session { server_key: self.config.sent_server_key(), ..Session::default() });
+        self.joined.push(player.id.0);
         if let Some(shared) = &self.shared {
             shared.sender.add_player(player.id, self.config.player_bandwidth_limit);
         }
@@ -240,12 +247,10 @@ impl DistantHorizons {
                     self.close(player.id);
                     return;
                 }
-                let message = Message::LevelInit {
-                    level_key: self.config.level_key(&dimension, ctx.hashed_seed()),
-                    dimension,
-                    server_key: self.config.sent_server_key(),
-                    server_time: now_millis(),
-                };
+                // The level's key as its wrapper made it at startup, the server key as the player's state did at join.
+                let level_key = self.keys.get(&dimension).cloned().unwrap_or_else(|| self.config.level_key(&dimension, ctx.hashed_seed()));
+                let server_key = self.sessions.get(&player.id.0).map(|session| session.server_key.clone()).unwrap_or_default();
+                let message = Message::LevelInit { level_key, dimension, server_key, server_time: now_millis() };
                 send(ctx, player.id, &message);
             }
             // The other messages have no handler on the server.
@@ -253,16 +258,116 @@ impl DistantHorizons {
         }
     }
 
-    /// `sendConfigMessage`: the generation centre scaled to the player's level, constrained by the client's config.
+    /// `sendConfigMessage`: the generation centre scaled to the player's level, constrained by the client's config once
+    /// it sent one.
     fn send_config(&self, ctx: &mut Ctx<'_, Self>, player: &PlayerInfo) {
-        let Some(client) = self.sessions.get(&player.id.0).and_then(|session| session.client_config) else {
+        let Some(session) = self.sessions.get(&player.id.0) else {
             return;
         };
         let scale = ctx.coordinate_scale(&player.level);
         let mut server = self.config.session();
         server.generation_center_chunk_x = (f64::from(self.config.generation_center_chunk_x) / scale) as i32;
         server.generation_center_chunk_z = (f64::from(self.config.generation_center_chunk_z) / scale) as i32;
-        send(ctx, player.id, &Message::SessionConfig(server.constrained_by(&client)));
+        let sent = match session.client_config {
+            Some(client) => server.constrained_by(&client),
+            None => server,
+        };
+        send(ctx, player.id, &Message::SessionConfig(sent));
+    }
+
+    /// `ConfigCommand`'s description of an entry.
+    pub(crate) fn describe(&self, chat: &str, path: &str) -> String {
+        let model = self.model.as_ref();
+        let comment = model.map(|model| model.comment(path)).unwrap_or_default();
+        let value = model.and_then(|model| model.get(path)).map(commands::shown).unwrap_or_default();
+        let (category, name) = path.rsplit_once('.').unwrap_or(("", path));
+        format!("\nDescription of §l{chat}§r:\n§o{comment}§r\n§7Config file name: §f{name}§7, category: §f{category}\n\nCurrent value of {chat} is §n{value}§r")
+    }
+
+    /// `ConfigEntry.set` from `/dh config`: the value and what its listeners change, the file saved, the players sent
+    /// their session config again where it follows the entry, then the answer to the source and the other operators.
+    pub(crate) fn set_config(&mut self, ctx: &mut Ctx<'_, Self>, context: &mut calcite_mod_api::CommandContext, chat: &str, path: &str, value: toml::Value) -> calcite_mod_api::CommandResult {
+        let Some(model) = self.model.as_mut() else {
+            return Ok(1);
+        };
+        model.set(path, value.clone());
+        if path == PRESET {
+            // `AbstractPresetConfigEventHandler`: the preset's values come three seconds later.
+            let chosen = value.as_str().unwrap_or_default().to_owned();
+            ctx.schedule(60, move |mod_, _| mod_.apply_preset(&chosen));
+        } else {
+            apply_thread_preset(model, path);
+        }
+        let _ = std::fs::write(calcite_mod_api::config::path("").join(config_file::FILE), model.render());
+        self.config = Config::from_values(&model.values());
+        if let Some(shared) = &self.shared {
+            *shared.config.write().unwrap_or_else(std::sync::PoisonError::into_inner) = self.config.clone();
+            shared.sender.set_global_limit(self.config.global_bandwidth_limit);
+        }
+        if commands::SESSION_PATHS.contains(&path) {
+            for id in self.joined.clone() {
+                if self.sessions.get(&id).is_some_and(|session| !session.closed)
+                    && let Some(player) = ctx.player(PlayerId(id))
+                {
+                    self.send_config(ctx, &player);
+                }
+            }
+        }
+        context.reply_to_ops(calcite_mod_api::Text::literal(format!("Changed the value of [{chat}] to [{}]", commands::shown(&value))));
+        Ok(1)
+    }
+
+    pub(crate) fn pregen_status(&self) -> Option<String> {
+        let shared = self.shared.as_ref()?;
+        let running = shared.pregen.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+        running.map(|pregen| pregen.status())
+    }
+
+    /// `pregenStop`: whether a pregen was running to cancel.
+    pub(crate) fn stop_pregen(&mut self) -> bool {
+        let Some(shared) = &self.shared else {
+            return false;
+        };
+        let running = shared.pregen.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+        match running {
+            Some(pregen) => {
+                pregen.cancelled.store(true, std::sync::atomic::Ordering::Relaxed);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// `PregenManager.startPregen`; a second one fails as DH's future does.
+    pub(crate) fn start_pregen(&mut self, ctx: &mut Ctx<'_, Self>, dimension: &str, origin: (i32, i32), radius: i32, source: Option<PlayerId>) {
+        let Some(shared) = self.shared.clone() else {
+            return;
+        };
+        let mut slot = shared.pregen.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if slot.is_some() {
+            if let Some(player) = source {
+                let failure = calcite_mod_api::Text::literal("Pregen failed: Pregen is already running.\n Check the logs for more details.").color(calcite_mod_api::Color::Red);
+                ctx.send_message(player, &failure);
+            }
+            return;
+        }
+        let pregen = Arc::new(pregen::Pregen::new(dimension.to_owned(), origin, radius, source));
+        *slot = Some(Arc::clone(&pregen));
+        if let Some(handle) = self.levels.get(dimension) {
+            handle.send(Job::Pregen(pregen));
+        }
+    }
+
+    /// `/dh debug`: `F3Screen.addStringToDisplay` for a dedicated server, with what Calcite's port has to show.
+    pub(crate) fn debug_text(&self) -> String {
+        let mut lines = vec![String::new(), format!("Distant Horizons: {VERSION}"), String::new()];
+        for dimension in self.keys.keys() {
+            lines.push(format!("Level: {dimension}"));
+        }
+        if let Some(status) = self.pregen_status() {
+            lines.push(status);
+        }
+        lines.join("\n")
     }
 
     /// `CloseReasonMessage`, then the session closes.
@@ -284,6 +389,7 @@ impl DistantHorizons {
     /// `unregisterLeftPlayer`.
     fn left(&mut self, player: PlayerId) {
         self.sessions.remove(&player.0);
+        self.joined.retain(|id| *id != player.0);
         if let Some(shared) = &self.shared {
             shared.sender.remove_player(player);
         }
@@ -320,6 +426,51 @@ impl DistantHorizons {
         if let Some(handle) = self.levels.get(&event.level.0) {
             handle.send(Job::Chunk(Arc::clone(&event.chunk)));
         }
+    }
+}
+
+const PRESET: &str = "client.threadPresetSetting";
+const THREADS: &str = "common.multiThreading.numberOfThreads";
+const RATIO: &str = "common.multiThreading.threadRunTimeRatio";
+
+/// `ThreadPresetConfigEventHandler`'s presets: the thread count and run-time ratio each sets.
+fn thread_presets() -> [(&'static str, i64, f64); 5] {
+    let processors = std::thread::available_parallelism().map_or(1, |count| count.get()) as i64;
+    let count = |percent: f64| ((processors as f64 * percent).ceil() as i64).clamp(1, processors);
+    [("MINIMAL_IMPACT", count(0.1), 0.5), ("LOW_IMPACT", count(0.25), 1.0), ("BALANCED", count(0.5), 1.0), ("AGGRESSIVE", count(0.75), 1.0), ("I_PAID_FOR_THE_WHOLE_CPU", processors, 1.0)]
+}
+
+impl DistantHorizons {
+    /// `applyPreset`: the preset's thread settings, saved, and the preset as the settings now match.
+    fn apply_preset(&mut self, chosen: &str) {
+        let Some(model) = self.model.as_mut() else {
+            return;
+        };
+        let Some((_, threads, ratio)) = thread_presets().into_iter().find(|(name, _, _)| *name == chosen) else {
+            return;
+        };
+        model.set(THREADS, toml::Value::Integer(threads));
+        model.set(RATIO, toml::Value::String(commands::java_double(ratio)));
+        apply_thread_preset(model, THREADS);
+        let _ = std::fs::write(calcite_mod_api::config::path("").join(config_file::FILE), model.render());
+        self.config = Config::from_values(&model.values());
+        if let Some(shared) = &self.shared {
+            *shared.config.write().unwrap_or_else(std::sync::PoisonError::into_inner) = self.config.clone();
+        }
+    }
+}
+
+/// `onConfigValueChanged` for the thread settings: the preset becomes the one that matches both, or `CUSTOM`.
+fn apply_thread_preset(model: &mut config_file::Model, path: &str) {
+    let presets = thread_presets();
+    match path {
+        THREADS | RATIO => {
+            let threads = model.get(THREADS).and_then(toml::Value::as_integer).unwrap_or(0);
+            let ratio = model.get(RATIO).and_then(toml::Value::as_str).and_then(|text| text.parse::<f64>().ok()).unwrap_or(0.0);
+            let matched = presets.iter().find(|(_, preset_threads, preset_ratio)| *preset_threads == threads && (*preset_ratio - ratio).abs() < 1e-9).map_or("CUSTOM", |(name, _, _)| *name);
+            model.set(PRESET, toml::Value::String(matched.to_owned()));
+        }
+        _ => {}
     }
 }
 

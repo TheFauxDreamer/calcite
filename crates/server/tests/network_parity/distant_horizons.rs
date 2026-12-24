@@ -45,6 +45,8 @@ pub const SAVED_FILES: &[(&str, &str)] = &[(
     "[server]\nserverId = 12345\nenableRealTimeUpdates = false\nplayerBandwidthLimit = 0\n\n[common.worldGenerator]\ngeneratorPlan = \"CHUNKS_ONLY\"\nchunkGeneratorMode = \"PRE_EXISTING_ONLY\"\n\n[client.advanced.autoUpdater]\nenableAutoUpdater = false\n",
 )];
 
+pub const COMMANDS_GROUP: &str = "distant-horizons-commands";
+
 /// Long enough for a saved chunk's LOD to pass the debounce and the save cache and reach the players.
 const UPDATING: Duration = Duration::from_secs(6);
 
@@ -278,4 +280,43 @@ pub fn compare_config(fabric: &std::path::Path, ours: &std::path::Path) -> Vec<S
         None if theirs.lines().count() != mine.lines().count() => vec![format!("{CONFIG} has {} lines on Fabric and {} here", theirs.lines().count(), mine.lines().count())],
         None => Vec::new(),
     }
+}
+
+pub fn compare_commands(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_parties((fabric, None), (ours, None), COMMANDS_GROUP, dh_commands)
+}
+
+/// `/dh` for a level-4 operator: the tree in the commands packet, help, an entry's description, values set (the
+/// session config sent again, the world generation queue started, the thread preset), and pregen without one running.
+fn dh_commands(party: &mut Party) {
+    join(party, OPERATOR);
+    join(party, LISTENER);
+    party.step(LISTENER, "sends its config", &[message(&Message::SessionConfig(CLIENT))]);
+    command(party, OPERATOR, "op Listener");
+    for line in [
+        "dh help",
+        "dh config generation.plan",
+        "dh config syncOnLoad.rateLimit",
+        "dh config syncOnLoad.rateLimit 30",
+        "dh config generation.bounds.centerChunk.x 5",
+        "dh config levelKeys.prefix \"my prefix\"",
+        "dh config realTimeUpdates.enable false",
+        "dh config threading.threadRunTimeRatio 0.5",
+        "dh config common.threadPreset AGGRESSIVE",
+    ] {
+        command(party, LISTENER, line);
+    }
+    // DH applies a preset three seconds after it is set.
+    party.step_for(LISTENER, "waits for the preset to apply", &[], Duration::from_secs(4));
+    for line in [
+        "dh config threading.numberOfThreads",
+        "dh config generation.plan CHUNKS_ONLY",
+        "dh config syncOnLoad.rateLimit 500",
+        "dh pregen status",
+        "dh pregen stop",
+    ] {
+        command(party, LISTENER, line);
+    }
+    party.step(LISTENER, "asks for the overworld's key", &[request_level("minecraft:overworld")]);
+    party.leave(LISTENER);
 }

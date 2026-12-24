@@ -98,6 +98,7 @@ fn parser(argument: &ArgType) -> Parser {
         ArgType::Players => Parser::Entity { single: false, players_only: true },
         ArgType::BlockPos => Parser::Coordinates(CoordinateType::BlockPos),
         ArgType::Vec3 => Parser::Coordinates(CoordinateType::Vec3),
+        ArgType::ColumnPos => Parser::Coordinates(CoordinateType::ColumnPos),
         ArgType::Message => Parser::Message,
         ArgType::Dimension => Parser::Dimension,
         ArgType::Uuid => Parser::Uuid,
@@ -191,6 +192,10 @@ fn argument(game: &mut Game, context: &Ctx, name: &str, parser: &Parser) -> Resu
         Parser::Coordinates(CoordinateType::BlockPos) => {
             let [x, y, z] = position(context, name).block_pos(source);
             ArgValue::BlockPos(calcite_mod_api::BlockPos::new(x, y, z))
+        }
+        Parser::Coordinates(CoordinateType::ColumnPos) => {
+            let [x, _, z] = position(context, name).block_pos(source);
+            ArgValue::BlockPos(calcite_mod_api::BlockPos::new(x, 0, z))
         }
         Parser::Coordinates(_) => ArgValue::Vec3(position(context, name).position(source)),
         Parser::Message => {

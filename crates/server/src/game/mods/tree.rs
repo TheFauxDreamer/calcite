@@ -166,6 +166,7 @@ pub(in crate::game) fn argument_type(argument: &ArgType) -> &'static str {
         ArgType::Player | ArgType::Players => "minecraft:entity",
         ArgType::BlockPos => "minecraft:block_pos",
         ArgType::Vec3 => "minecraft:vec3",
+        ArgType::ColumnPos => "minecraft:column_pos",
         ArgType::Message => "minecraft:message",
         ArgType::Dimension => "minecraft:dimension",
         ArgType::Uuid => "minecraft:uuid",
