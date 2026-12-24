@@ -908,6 +908,15 @@ const GROUPS: &[Group] = &[
         },
     },
     Group {
+        name: "waypoint-teleports",
+        mode: Mode::Offline,
+        whitelisted: &[players::OPERATOR, combat::MEDIC],
+        run: |pair| {
+            let (vanilla, ours) = pair.addresses();
+            waypoint::compare_teleports(vanilla, ours)
+        },
+    },
+    Group {
         name: locator_rule::GROUP,
         mode: Mode::Offline,
         whitelisted: &[players::OPERATOR, combat::MEDIC],

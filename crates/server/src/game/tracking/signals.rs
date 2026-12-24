@@ -276,6 +276,15 @@ impl Game {
         }
     }
 
+    /// `Entity.setPosRaw` for a player a command teleports: their waypoint and what they receive follow them before
+    /// the position packet goes out, as `teleportSetPosition` moves them first. The `Moved` signal that follows finds
+    /// the connections already up to date.
+    pub(in crate::game) fn waypoints_before_teleport(&mut self, level: usize, id: ConnectionId, position: [f64; 3]) {
+        if self.player(id).is_some_and(|player| !player.first_tick()) {
+            self.waypoint_moved(level, id, position);
+        }
+    }
+
     fn waypoint_moved(&mut self, level: usize, id: ConnectionId, position: [f64; 3]) -> bool {
         let Some((transmit_range, receive_range)) = self.player(id).map(|player| (player.transmit_range(), player.receive_range())) else {
             return false;

@@ -592,5 +592,6 @@ What porting F&F's mobs taught (milestone 3):
   (`on_connection_payload`).
 - **A Chunky scene flake.** A command block on grass for a few ticks can have the grass under it turned to dirt by a
   random tick on one server only; the scene holds random ticks meanwhile.
-- **Locator bar after a teleport.** Vanilla resends a player's waypoint to a player teleported 48 blocks away; Calcite
-  does not yet. The voice chat scenes turn `locator_bar` off.
+- **Locator bar after a teleport.** `teleportSetPosition` moves a teleported player before the position packet goes
+  out, and `setPosRaw` updates waypoints, so a waypoint the move brings back comes before the position. Calcite sent it
+  after; fixed for `/tp` and `/teleport` (`waypoints_before_teleport`), with the `waypoint-teleports` vanilla group.

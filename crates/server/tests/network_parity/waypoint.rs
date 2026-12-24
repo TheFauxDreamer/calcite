@@ -51,6 +51,35 @@ const TOGETHER: &[&str] = &[
 ];
 const WAYPOINT_SUGGESTIONS: &[&str] = &["/waypoint ", "/waypoint modify @s ", "/waypoint modify @s color ", "/waypoint modify @s style "];
 
+/// Teleports with the locator bar on: a teleport moves the player before the position packet goes out
+/// (`teleportSetPosition`), so the waypoints they now see, and the one they show, come first. A spectator's waypoint is
+/// dropped, and the next move of a player who saw it brings it back.
+const TELEPORTS: &[&str] = &[
+    "tp Medic ~48 ~ ~",
+    "tp Medic ~ ~ ~",
+    "gamemode spectator",
+    "gamemode creative",
+    "tp Medic ~48 ~ ~",
+    "tp Medic ~20 ~ ~5",
+    "teleport Medic ~ ~ ~-30",
+    "tp @s Medic",
+    // Last: a player coming back from this far is spawned again at the position last synced, which in vanilla
+    // depends on whether a sync ran before tracking stopped.
+    "tp Medic ~400 ~ ~",
+];
+
+pub fn compare_teleports(vanilla: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_parties((vanilla, None), (ours, None), "waypoint-teleports", teleports)
+}
+
+fn teleports(party: &mut Party<'_>) {
+    party.join(OPERATOR);
+    party.join(MEDIC);
+    for line in TELEPORTS {
+        command(party, OPERATOR, &[line]);
+    }
+}
+
 pub fn compare(vanilla: SocketAddr, ours: SocketAddr) -> Vec<String> {
     compare_parties((vanilla, None), (ours, None), "waypoint", waypoints)
 }

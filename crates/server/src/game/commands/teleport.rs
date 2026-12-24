@@ -202,6 +202,7 @@ fn perform(
                 return Ok(());
             }
             game.remove_player_vehicle(id);
+            game.waypoints_before_teleport(level, id, position);
             let Some(peer) = game.peers.get_mut(&id) else {
                 return Ok(());
             };

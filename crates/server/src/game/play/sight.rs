@@ -421,6 +421,11 @@ impl PlayListener {
         self.sight.first_tick
     }
 
+    /// `Entity.firstTick`: the player has not ticked since joining or changing dimension.
+    pub fn first_tick(&self) -> bool {
+        self.sight.first_tick
+    }
+
     pub(super) fn restart_first_tick(&mut self) {
         self.sight.first_tick = true;
     }
