@@ -16,11 +16,17 @@ const TIMING_DEPENDENT: [&str; 7] = [
     "Failed to deliver packet, sending fallback",
     "tried to set invalid beacon effects",
 ];
-const NOT_PORTED: [&str; 3] = [
+const NOT_PORTED: [&str; 6] = [
     "Error sending packet clientbound/minecraft:disconnect",
     "Flushed metrics to ",
     "Negative index in crash report handler",
+    // Distant Horizons' rough surface generator sizing up the dimension's density functions: Calcite generates nothing.
+    "No caveless density candidates found, using final density.",
+    "Caveless density doesn't match the world's terrain, using slower final density.",
+    "Unable to use caveless density, using slower final density.",
 ];
+/// Distant Horizons' own threads, named `DH-…`, which log while the server thread runs.
+const DH_PREFIX: &str = "[DH-";
 const LOOPBACK: &str = "/127.0.0.1:";
 const IDENTITY_HASHED: [&str; 4] = ["$1@", "Packet@", "BlockHitResult@", "EntityTooltipInfo@"];
 const SCORES_HEADER_MIDDLE: &str = " has ";
@@ -42,13 +48,18 @@ pub fn compare(vanilla: &Path, ours: &Path) -> Vec<String> {
     let vanilla_records = records(vanilla);
     let our_records = records(ours);
     let mut failures = Vec::new();
-    for thread in [Thread::Server, Thread::Network, Thread::Authenticator, Thread::Voice] {
+    for thread in [Thread::Server, Thread::Network, Thread::Authenticator, Thread::Voice, Thread::Dh] {
         let pick = |records: &[String]| -> Vec<String> {
-            records
+            let mut picked: Vec<String> = records
                 .iter()
                 .filter(|record| Thread::of(record) == thread)
                 .cloned()
-                .collect()
+                .collect();
+            if thread == Thread::Dh {
+                // Each thread's lines in order; the threads among themselves in no particular one.
+                picked.sort_by(|left, right| left.split_once("]: ").map(|(name, _)| name).cmp(&right.split_once("]: ").map(|(name, _)| name)));
+            }
+            picked
         };
         failures.extend(compare_records(&pick(&vanilla_records), &pick(&our_records)));
     }
@@ -62,6 +73,8 @@ enum Thread {
     Authenticator,
     /// Simple Voice Chat's own threads, which log while the server thread runs.
     Voice,
+    /// Distant Horizons' own threads.
+    Dh,
 }
 
 impl Thread {
@@ -72,6 +85,8 @@ impl Thread {
             Thread::Authenticator
         } else if record.starts_with(super::voice_chat::THREAD_PREFIX) {
             Thread::Voice
+        } else if record.starts_with(DH_PREFIX) {
+            Thread::Dh
         } else {
             Thread::Server
         }
@@ -149,15 +164,25 @@ fn records(dir: &Path) -> Vec<String> {
 const LEVEL_SAVE: &str = "Saving chunks for level";
 /// Lines a server writes once per level, in its level order: vanilla's comes from the dimension registry and changes
 /// from run to run, Calcite's does not.
-const PER_LEVEL: [&str; 2] = [LEVEL_SAVE, "Closed DHLevel for"];
+const PER_LEVEL: [&str; 1] = [LEVEL_SAVE];
 
 fn sorted_level_saves(mut records: Vec<String>) -> Vec<String> {
     let kind = |record: &str| PER_LEVEL.iter().position(|marker| record.contains(marker));
     for run in records.chunk_by_mut(|left, right| kind(left).is_some() && kind(left) == kind(right)) {
         run.sort_unstable();
     }
+    // Distant Horizons closes each level with the same lines before its own, so its levels' lines are sorted where
+    // they stand.
+    let places: Vec<usize> = (0..records.len()).filter(|&index| records[index].contains(CLOSED_DH_LEVEL)).collect();
+    let mut closed: Vec<String> = places.iter().map(|&index| records[index].clone()).collect();
+    closed.sort_unstable();
+    for (index, record) in places.into_iter().zip(closed) {
+        records[index] = record;
+    }
     records
 }
+
+const CLOSED_DH_LEVEL: &str = "Closed DHLevel for";
 
 const LEFT_THE_GAME: &str = " left the game";
 const KICKED: &str = ": Kicked ";

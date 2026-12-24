@@ -1154,6 +1154,15 @@ const GROUPS: &[Group] = &[
         },
     },
     Group {
+        name: distant_horizons::SAVED_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            distant_horizons::compare_saved(fabric, ours)
+        },
+    },
+    Group {
         name: voice_chat::GROUP,
         mode: Mode::Offline,
         whitelisted: &[],

@@ -30,7 +30,7 @@ pub mod brewing;
 pub mod brushing;
 pub mod blocks;
 pub mod reshaped;
-mod chunk_io;
+pub(crate) mod chunk_io;
 pub mod chunk_report;
 mod chunk_lifecycle;
 mod chunk_link;
@@ -191,7 +191,7 @@ use containers::Containers;
 use drops::{Drops, SharedSequences};
 use fluids::LevelFluids;
 use generation::{FLAT, Generator, NOISE, WorldgenEntities, encoded_stem};
-pub use generation::{GenerationHooks, OriginalSpawn, SpawnedMobs};
+pub use generation::{GenerationHooks, OriginalSpawn, SpawnedMobs, Worldgen};
 use proto::{Draft, Proto};
 use redstone::Redstone;
 pub use workers::Relayed;
@@ -559,6 +559,21 @@ impl World {
             level.note_hazard(self.difficulty, &self.clocks);
             level.update_sky_brightness();
         }
+    }
+
+    /// The level's world generator, where it has one, for reads from other threads.
+    #[cfg_attr(not(feature = "mods"), allow(dead_code))]
+    pub(crate) fn worldgen(&self, level: usize) -> Option<Arc<Worldgen>> {
+        match &self.levels.get(level)?.generator {
+            generation::Generator::Flat(worldgen) | generation::Generator::Noise(worldgen) | generation::Generator::Debug(worldgen) => Some(Arc::clone(worldgen)),
+            generation::Generator::Unsupported => None,
+        }
+    }
+
+    /// A handle on the chunk IO thread, for reads from other threads.
+    #[cfg_attr(not(feature = "mods"), allow(dead_code))]
+    pub(crate) fn io_handle(&self) -> Option<chunk_io::IoHandle> {
+        self.io.handle()
     }
 
     pub fn level_index(&self, name: &str) -> Option<usize> {

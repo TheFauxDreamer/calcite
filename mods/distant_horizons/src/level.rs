@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use calcite_mod_api::{ChunkSnapshot, LogLevel, PlayerId, Remote};
+use calcite_mod_api::{ChunkSnapshot, LogLevel, PlayerId, Remote, SavedChunk, SavedChunks};
 
 use crate::blocks::Palette;
 use crate::chunk::{Adjacent, Beam, DhChunk, active_beacons};
@@ -70,6 +70,18 @@ pub struct Shared {
     pub threads: usize,
 }
 
+/// What a level is made with.
+pub struct LevelSetup {
+    pub dimension: String,
+    pub level_key: String,
+    pub database: PathBuf,
+    pub has_sky_light: bool,
+    /// The level's lowest block y and height.
+    pub bounds: (i32, i32),
+    /// Its saved chunks, for LODs of chunks nobody has loaded since DH came.
+    pub saved: Option<Arc<dyn SavedChunks>>,
+}
+
 /// A running level.
 pub struct LevelHandle {
     jobs: Channel<Job>,
@@ -78,15 +90,16 @@ pub struct LevelHandle {
 
 impl LevelHandle {
     /// Opens the level's database, `ran` hearing each update script it runs, and starts the level's thread.
-    pub fn start(shared: Arc<Shared>, dimension: String, level_key: String, database: PathBuf, has_sky_light: bool, height: i32, ran: &mut dyn FnMut(&str)) -> std::io::Result<LevelHandle> {
+    pub fn start(shared: Arc<Shared>, setup: LevelSetup, ran: &mut dyn FnMut(&str)) -> std::io::Result<LevelHandle> {
         let (jobs, receiver) = channel();
-        if let Some(folder) = database.parent() {
+        if let Some(folder) = setup.database.parent() {
             std::fs::create_dir_all(folder)?;
         }
-        let repo = Repo::open(&database, ran).map_err(std::io::Error::other)?;
-        let thread = std::thread::Builder::new().name(format!("DH Level [{dimension}]")).spawn(move || {
-            let mut worker = Worker::new(shared, level_key, repo, has_sky_light, height);
-            worker.run(&receiver);
+        let repo = Repo::open(&setup.database, ran).map_err(std::io::Error::other)?;
+        let thread = std::thread::Builder::new().name(format!("DH Level [{}]", setup.dimension)).spawn(move || {
+            let dimension = setup.dimension.clone();
+            let mut worker = Worker::new(shared, setup, repo);
+            worker.run(&receiver, &dimension);
         })?;
         Ok(LevelHandle { jobs, thread: Some(thread) })
     }
@@ -134,7 +147,11 @@ struct Worker {
     level_key: String,
     repo: Repo,
     max_sky_light: u8,
+    min_y: i32,
     height: i32,
+    saved: Option<Arc<dyn SavedChunks>>,
+    /// The chunk file errors DH has logged, once each.
+    logged: HashSet<String>,
     pre_update: Vec<Queued>,
     update: Vec<Queued>,
     neighbours: HashMap<(i32, i32), (DhChunk, Instant)>,
@@ -151,13 +168,16 @@ struct Worker {
 }
 
 impl Worker {
-    fn new(shared: Arc<Shared>, level_key: String, repo: Repo, has_sky_light: bool, height: i32) -> Worker {
+    fn new(shared: Arc<Shared>, setup: LevelSetup, repo: Repo) -> Worker {
         Worker {
             shared,
-            level_key,
+            level_key: setup.level_key,
             repo,
-            max_sky_light: if has_sky_light { 15 } else { 0 },
-            height,
+            max_sky_light: if setup.has_sky_light { 15 } else { 0 },
+            min_y: setup.bounds.0,
+            height: setup.bounds.1,
+            saved: setup.saved,
+            logged: HashSet::new(),
             pre_update: Vec::new(),
             update: Vec::new(),
             neighbours: HashMap::new(),
@@ -188,8 +208,20 @@ impl Worker {
         self.shared.remote.log("DH Level", level, message);
     }
 
-    fn run(&mut self, jobs: &Receiver<Job>) {
+    fn run(&mut self, jobs: &Receiver<Job>, dimension: &str) {
+        let started = Instant::now();
+        let mut generation_announced = false;
         loop {
+            // `LodRequestModule`'s ticker starts the world generation queue half a second in, when generation is on.
+            if !generation_announced && started.elapsed() >= Duration::from_millis(500) {
+                generation_announced = true;
+                if self.shared.config.generator_plan.generation_enabled() {
+                    let thread = format!("DH-Request Module Ticker [{dimension}] Thread[0]");
+                    for line in ["Creating world gen queue".to_owned(), "Created world gen queue".to_owned(), format!("Set world gen queue for level [{dimension}].")] {
+                        self.shared.remote.log(&thread, LogLevel::Info, &line);
+                    }
+                }
+            }
             match jobs.recv_timeout(Duration::from_millis(10)) {
                 Ok(job) => self.handle(job),
                 Err(RecvTimeoutError::Timeout) => {}
@@ -615,6 +647,126 @@ impl Worker {
             return self.refuse(player, request, Refusal::RequiresSplitting, "Section requires splitting");
         }
         self.waiting.entry(section).or_default().push(Waiting { player, request });
+        self.retrieve(section);
+    }
+
+    /// A world generation task as `DhChunkGenerator` runs it in `PRE_EXISTING_ONLY` mode, which is how Calcite runs
+    /// every mode: the section's 4 by 4 chunks as saved, DH's block light and beacons among them, their LODs merged
+    /// into the stored section and their hashes kept; then the requests waiting on it are answered with what there is.
+    fn retrieve(&mut self, section: i64) {
+        let (min_x, min_z) = (pos::min_block_x(section) >> 4, pos::min_block_z(section) >> 4);
+        let wide = pos::CHUNKS_WIDE;
+        // The event's chunks in `ArrayGridList` order (z, then x): as saved, or, where there is no usable save, the
+        // biome steps on an empty proto chunk. Around them, DH's region border: always empty proto chunks given
+        // biomes, whatever is saved there, which light passes through and beacon bases never stand on.
+        let mut chunks: Vec<DhChunk> = Vec::new();
+        let saved = self.saved.clone();
+        for chunk_z in min_z - 1..min_z + wide + 1 {
+            for chunk_x in min_x - 1..min_x + wide + 1 {
+                let inside = (min_x..min_x + wide).contains(&chunk_x) && (min_z..min_z + wide).contains(&chunk_z);
+                let read = match (&saved, inside) {
+                    (Some(saved), true) => match saved.read(chunk_x, chunk_z) {
+                        Ok(Some(stored)) => self.from_saved(stored, chunk_x, chunk_z),
+                        Ok(None) => None,
+                        Err(error) => {
+                            self.log(LogLevel::Warn, &format!("Couldn't load or make chunk [[{chunk_x}, {chunk_z}]]. Error: [{error}]."));
+                            None
+                        }
+                    },
+                    _ => None,
+                };
+                let chunk = read.or_else(|| saved.as_ref().and_then(|saved| saved.biomes_only(chunk_x, chunk_z)).map(DhChunk::new));
+                chunks.extend(chunk);
+            }
+        }
+        let event: Vec<usize> = (0..chunks.len()).filter(|&index| (min_x..min_x + wide).contains(&chunks[index].x) && (min_z..min_z + wide).contains(&chunks[index].z)).collect();
+        let shared = Arc::clone(&self.shared);
+        let palette = &shared.palette;
+        for &index in &event {
+            chunks[index].create_height_maps(palette);
+            light::bake_among(palette, &mut chunks, index);
+        }
+        // DH bakes every chunk of the region on the same wrappers, and each bake first sets the light sources of the
+        // chunks around it to their emission; every chunk has a neighbour baked after it, so its sources end at that.
+        for &index in &event {
+            let (chunk_x, chunk_z) = (chunks[index].x, chunks[index].z);
+            let sources = chunks[index].light_sources().to_vec();
+            for [x, y, z] in sources {
+                let (rel_x, rel_z) = ((x - chunk_x * 16) as usize, (z - chunk_z * 16) as usize);
+                let emission = palette.block(chunks[index].block(palette, rel_x, y, rel_z)).light_emission;
+                chunks[index].block_light.set(rel_x, y, rel_z, emission);
+            }
+        }
+        for &index in &event {
+            let center = chunks[index].clone();
+            let neighbours: Vec<DhChunk> = chunks.iter().enumerate().filter(|(other, _)| *other != index).map(|(_, chunk)| chunk.clone()).collect();
+            let beams = active_beacons(palette, &mut Adjacent::new(center, neighbours));
+            if !beams.is_empty() {
+                self.queue_beacons(chunks[index].x, chunks[index].z, beams);
+            }
+        }
+        let mut chunks: Vec<DhChunk> = event.iter().map(|&index| chunks[index].clone()).collect();
+        let world_compression = self.world_compression();
+        let mut result = DataSource::empty(section);
+        result.apply_to_children = Some(pos::detail(section) > pos::SECTION_BLOCK_DETAIL_LEVEL);
+        result.apply_to_parent = Some(pos::detail(section) < ROOT_DETAIL);
+        let mut hashes = Vec::new();
+        for chunk in &mut chunks {
+            result.update_from(&source::from_chunk(palette, chunk, world_compression), palette, world_compression);
+            hashes.push(((chunk.x, chunk.z), chunk.block_biome_hash(palette)));
+        }
+        if !self.shared.config.disable_unchanged_chunk_check {
+            let _ = self.repo.in_transaction(|repo| hashes.iter().try_for_each(|&((x, z), hash)| repo.save_chunk_hash(x, z, hash)));
+        }
+        self.update_data_source(&result);
+        // `onWorldGenTaskComplete`: the task is done, so the waiting requests get what the section holds.
+        let Some(waiting) = self.waiting.remove(&section) else {
+            return;
+        };
+        let Some(mut source) = self.get(section) else {
+            return;
+        };
+        let Some((buffer_id, bytes, beams)) = self.payload(&mut source) else {
+            return;
+        };
+        for Waiting { player, request } in waiting {
+            let then = Message::FullDataSourceResponse { request, payload: Some(Payload { buffer_id, beacon_beams: beams.clone() }) };
+            self.shared.sender.send(player, buffer_id, Arc::clone(&bytes), then, Some(self.releaser(player, true)));
+        }
+    }
+
+    /// `ChunkCompoundTagParser.createFromTag`: a chunk with blocks, in its place; `None` for what DH turns into an empty
+    /// proto chunk.
+    fn from_saved(&mut self, stored: SavedChunk, chunk_x: i32, chunk_z: i32) -> Option<DhChunk> {
+        if stored.stored_pos != (chunk_x, chunk_z) {
+            if stored.stored_pos == (0, 0) {
+                if self.logged.insert("zero chunk pos".to_owned()) {
+                    self.log(
+                        LogLevel::Warn,
+                        &format!(
+                            "Chunk file at [[{chunk_x}, {chunk_z}]] doesn't have a chunk pos. \nThis might happen if the world was created using an external program. \nDH will attempt to parse the chunk anyway and won't log this message again.\nIf issues arise please try optimizing your world to fix this issue. \nWorld optimization can be done from the singleplayer world selection screen. "
+                        ),
+                    );
+                }
+            } else {
+                let (stored_x, stored_z) = stored.stored_pos;
+                self.log(
+                    LogLevel::Error,
+                    &format!(
+                        "Chunk file at [[{chunk_x}, {chunk_z}]] is in the wrong location. \nPlease try optimizing your world to fix this issue. \nWorld optimization can be done from the singleplayer world selection screen. \n(Expected pos: [[{chunk_x}, {chunk_z}]], actual [[{stored_x}, {stored_z}]]) "
+                    ),
+                );
+                return None;
+            }
+        }
+        if !stored.has_block_states {
+            return None;
+        }
+        let mut chunk = DhChunk::new(stored.chunk);
+        let palette = &self.shared.palette;
+        chunk.create_height_maps(palette);
+        let has_blocks = (0..16).any(|x| (0..16).any(|z| chunk.light_blocking_height(x, z).max(chunk.solid_height(x, z)) != self.min_y));
+        has_blocks.then_some(chunk)
     }
 
     /// A saved section may now answer the generation requests waiting on it (`onWorldGenTaskComplete`).

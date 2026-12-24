@@ -54,7 +54,7 @@ pub use command::{
     ArgType, ArgValue, CommandContext, CommandError, CommandResult, CommandSource, CommandSpec, Node, Requirement, SuggestionProvider, SuggestionRequest, Suggested, argument,
     literal,
 };
-pub use chunk::{BlockStateInfo, ChunkData, ChunkSnapshot};
+pub use chunk::{BlockStateInfo, ChunkData, ChunkSnapshot, SavedChunk, SavedChunks};
 pub use events::{AttackBlock, AttackEntity, BlockBreak, ChatDelivery, ChatMessage, ChunkEvent, ChunkLoaded, EntityInfo, OutgoingChat, Payload, UseBlock, UseEntity, UseItem};
 pub use server::{Remote, Server};
 pub use text::{Color, Text};

@@ -1016,6 +1016,12 @@ impl Server for GameView<'_> {
         calcite_world::biome_registry().iter().map(|name| (*name).to_owned()).collect()
     }
 
+    fn saved_chunks(&self, level: &LevelId) -> Option<std::sync::Arc<dyn calcite_mod_api::SavedChunks>> {
+        let world = &self.game.shared.world;
+        let index = world.level_index(level.as_str())?;
+        Some(std::sync::Arc::new(chunks::Saved { io: world.io_handle()?, level: index, dimension: world.levels[index].dimension_type, worldgen: world.worldgen(index) }))
+    }
+
     fn has_sky_light(&self, level: &LevelId) -> bool {
         self.game.shared.world.levels.iter().find(|known| known.name == level.0).is_none_or(|known| known.dimension_type.has_skylight)
     }

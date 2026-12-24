@@ -101,6 +101,7 @@ none.
 | A mixin on `ChunkMap.save` for full chunks | `registrar.on_chunk_save(\|m, ctx, event\| ...)`, with the chunk as it was saved |
 | `BlockState` facts (`isAir`, `getLightEmission`, `canOcclude`, `propagatesSkylightDown`, fluid, collision and outline shapes, block tags) and the biome registry | `ctx.block_states()` (by the state ids `ChunkData::block` gives), `ctx.biome_names()` |
 | `dimensionType().hasSkyLight()`, `getMinY()` and `getHeight()` | `ctx.has_sky_light(&level)`, `ctx.level_bounds(&level)` |
+| `IOWorker.load` and parsing a chunk's NBT off the server thread | `ctx.saved_chunks(&level)`: `read(x, z)` gives a `SavedChunk` (blocks and biomes whatever the status, the stored position, each section's light arrays); `biomes_only(x, z)` gives an all-air chunk with the generator's biomes, saving nothing |
 | Logging from a payload codec or `DISCONNECT`, which Fabric runs on the Netty thread | `ctx.network_thread(player)` names that thread for `ctx.remote().log(...)` |
 | `player.getEyePosition()`, `player.getCamera()` | `PlayerInfo::eye_position()`, `PlayerInfo.camera` |
 | Threads of the mod's own sending packets or logging (`new Thread(...)`) | `ctx.remote()`, an `Arc<dyn Remote>` any thread may use: `send_payload` and `send_action_bar` go out at once, `send_message` as soon as the server thread is free, and `log(thread, level, line)` logs as the named thread |

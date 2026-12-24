@@ -38,6 +38,13 @@ pub const UPDATES_FILES: &[(&str, &str)] = &[(
     CONFIG,
     "[server]\nserverId = 12345\nplayerBandwidthLimit = 0\n\n[common.worldGenerator]\ngeneratorPlan = \"DISABLED\"\n\n[client.advanced.autoUpdater]\nenableAutoUpdater = false\n",
 )];
+pub const SAVED_GROUP: &str = "distant-horizons-saved";
+/// The chunk generator on, run in `PRE_EXISTING_ONLY` mode: LODs of chunks on disk, nothing generated.
+pub const SAVED_FILES: &[(&str, &str)] = &[(
+    CONFIG,
+    "[server]\nserverId = 12345\nenableRealTimeUpdates = false\nplayerBandwidthLimit = 0\n\n[common.worldGenerator]\ngeneratorPlan = \"CHUNKS_ONLY\"\nchunkGeneratorMode = \"PRE_EXISTING_ONLY\"\n\n[client.advanced.autoUpdater]\nenableAutoUpdater = false\n",
+)];
+
 /// Long enough for a saved chunk's LOD to pass the debounce and the save cache and reach the players.
 const UPDATING: Duration = Duration::from_secs(6);
 
@@ -234,4 +241,30 @@ fn updates(party: &mut Party) {
     party.step_for(OPERATOR, "waits for the parents", &[], UPDATING);
     party.step(OPERATOR, "asks for its parent", &[request(2, &level, pos::parent(home), Some(0))]);
     party.leave(LISTENER);
+}
+
+pub fn compare_saved(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_parties((fabric, None), (ours, None), SAVED_GROUP, saved)
+}
+
+/// LODs from chunks on disk: the player leaves spawn, so the chunks generated around it short of full, which no load
+/// ever gave DH, are saved; generation requests then read them back, as DH's generator does in `PRE_EXISTING_ONLY`.
+fn saved(party: &mut Party) {
+    join(party, OPERATOR);
+    party.session(OPERATOR).transcript.confirm_teleports = true;
+    party.step(OPERATOR, "sends its config", &[message(&Message::SessionConfig(SessionConfig { real_time_updates: false, synchronize_on_load: true, ..CLIENT }))]);
+    party.step(OPERATOR, "asks for the overworld's key", &[request_level("minecraft:overworld")]);
+    let level = overworld_key(party, OPERATOR);
+    party.step_for(OPERATOR, "waits while the LODs build", &[], BUILDING);
+    command(party, OPERATOR, "tp @s 2000 -60 2000");
+    party.step_for(OPERATOR, "waits for spawn to unload and save", &[], BUILDING);
+    let mut id = 1;
+    for (x, z) in [(2, 0), (-3, 0), (0, 2), (0, -3), (2, 2), (-3, -3), (2, -3), (-3, 2), (3, 3)] {
+        let section = pos::encode(6, x, z);
+        party.step(OPERATOR, &format!("asks for {} to be generated", pos::describe(section)), &[request(id, &level, section, None)]);
+        id += 1;
+    }
+    let parent = pos::encode(7, 1, 0);
+    party.step(OPERATOR, "asks for a detail 7 section to be generated", &[request(id, &level, parent, None)]);
+    party.step(OPERATOR, "asks for a read section again, to sync", &[request(id + 1, &level, pos::encode(6, 2, 0), Some(0))]);
 }

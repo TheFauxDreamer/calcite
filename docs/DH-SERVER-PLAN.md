@@ -145,18 +145,26 @@ Each milestone ends with its parity groups passing and a commit.
     beams. The scene lets the beam reach the database before updates come on.
   - A beacon chimes every 80 ticks to players within 16 blocks, which keeps a parity step from going quiet; the scene's
     beacon stands 56 blocks away.
-- **Still to do in milestone 3:** LODs from chunks saved on disk for generation requests, as DH's
-  `EDhApiDistantGeneratorMode.PRE_EXISTING_ONLY` makes them (Calcite runs every generator mode as that one, since it
-  generates nothing). Read so far:
-  - `DhChunkGenerator.generateChunks`: each chunk of the event is read with `ChunkFileReader.createEmptyOrPreExistingChunkWrapperAsync`
-    (the NBT through `IOWorker.load`, which includes pending writes; `ChunkCompoundTagParser.createFromTag`; a fresh
-    `ProtoChunk` when there is none or it fails), an 8-chunk border of empty proto chunks around it, then in
-    `PRE_EXISTING_ONLY` only the biome step, then per chunk not `EMPTY`: DH height maps, block light only if the saved
-    light was missing (`ChunkCompoundTagParser.readLight` gives the saved sky and block light, used as DH's light
-    when not empty), beacons; chunks at `BIOMES` or later go to `LodDataBuilder`.
-  - `GeneratedFullDataSourceProvider`: tasks per section through `WorldGenerationQueue` (`submitRetrievalTask`), the
-    result merged by `dataUpdater.updateDataSource`, then `onWorldGenTaskComplete` answers the waiting requests; its own
-    delayed save cache holds 10 s. `getRequiredWorldGenStep`: SURFACE for `SURFACE_ONLY` or for detail above 6 with
-    surface generation on, FEATURES otherwise.
-  - Still to read: `WorldGenerationQueue` (task sizes, order, splitting), `ChunkCompoundTagParser` (which statuses it
-    accepts, light), `ChunkPosGenStream`, the biome step for missing chunks.
+- **Milestone 3 finished, 2026-12-24.** LODs from chunks on disk, checked by the `distant-horizons-saved` group (the
+  chunk generator on, `PRE_EXISTING_ONLY`): the player leaves spawn so the chunks generated short of full around it
+  are saved, then nine generation requests read them back; the sections match Fabric, including one with no chunk on
+  disk at all. Calcite runs every generator mode and plan as `PRE_EXISTING_ONLY`, since it generates nothing; a section
+  above detail 6 that is not fully generated is refused as needing splitting, which brings the client down to detail 6.
+  Mod API: `saved_chunks` (`SavedChunks::read`, through the chunk IO thread so a pending save counts, any status;
+  `SavedChunks::biomes_only`). What DH does, found on the way:
+  - `DhChunkGenerator` reads each chunk of the 4 by 4 event through `IOWorker.load` and its own NBT parser
+    (`ChunkCompoundTagParser`), whatever the chunk's status; a chunk that fails, has no `block_states`, or shows no
+    blocks in DH's height maps becomes an empty proto chunk.
+  - In `PRE_EXISTING_ONLY` it then runs the biome steps on those empty proto chunks and on the 8-chunk border, so a
+    chunk that was never generated gives air with real biomes (`SavedChunks::biomes_only`, from the level's generator
+    without saving anything), and the border is air whatever is saved there.
+  - The branch that would use the saved Minecraft light never runs (every chunk is already in the map it checks), so DH
+    bakes its own block light. It bakes the whole region on shared wrappers; as light reaches 14 blocks at most, the
+    only trace of that is in the light sources' own cells, which a later neighbour's bake resets to their emission.
+  - The result goes straight to the updater (no real-time update), the chunks' hashes are saved, and the waiting
+    requests are answered with what the section then holds.
+  - With generation on, DH logs its world generation queue per level half a second after start, from
+    `DH-Request Module Ticker [<dimension>] Thread[0]`, and six closing lines before each `Closed DHLevel`; the rough
+    surface generator's density check line (`No caveless density candidates found…`) is left out, and the harness
+    drops it, as Calcite does not run that generator. The harness compares DH's own threads apart, each thread in
+    order.

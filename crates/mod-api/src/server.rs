@@ -173,6 +173,11 @@ pub trait Server {
         None
     }
 
+    /// The level's saved chunks, for a mod's own threads to read.
+    fn saved_chunks(&self, _level: &LevelId) -> Option<std::sync::Arc<dyn crate::SavedChunks>> {
+        None
+    }
+
     /// A handle a mod's own threads keep, to reach players while the server thread is busy: see [`Remote`].
     fn remote(&self) -> std::sync::Arc<dyn Remote> {
         std::sync::Arc::new(Unreachable)

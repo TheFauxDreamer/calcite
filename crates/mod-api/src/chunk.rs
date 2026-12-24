@@ -37,6 +37,29 @@ pub trait ChunkData: Send + Sync {
 /// A shared [`ChunkData`].
 pub type ChunkSnapshot = Arc<dyn ChunkData>;
 
+/// A chunk as stored on disk, read whatever its status, for mods that build from saved chunks the way they would
+/// from loaded ones.
+pub struct SavedChunk {
+    /// The blocks and biomes of its sections; air and plains where it has none.
+    pub chunk: ChunkSnapshot,
+    /// `xPos` and `zPos` as stored.
+    pub stored_pos: (i32, i32),
+    /// Whether any section has `block_states`.
+    pub has_block_states: bool,
+    /// Each entry of `sections` in stored order: its `BlockLight` and `SkyLight` arrays where present.
+    pub light: Vec<(Option<Vec<u8>>, Option<Vec<u8>>)>,
+}
+
+/// A level's saved chunks, readable from any thread: `IOWorker.load`, so a save not yet written counts.
+pub trait SavedChunks: Send + Sync {
+    /// The chunk at `x` and `z`; `None` when none was saved, an error when the region file cannot be read.
+    fn read(&self, x: i32, z: i32) -> Result<Option<SavedChunk>, String>;
+
+    /// A chunk that was never generated, as far as the generator's biome steps take it: all air, with the biomes the
+    /// level's generator gives each block (`ChunkStatus.BIOMES` on an empty proto chunk). Nothing is saved.
+    fn biomes_only(&self, x: i32, z: i32) -> Option<ChunkSnapshot>;
+}
+
 /// What `BlockState` answers about one state, at the default `BlockGetter` (`EmptyBlockGetter`, `BlockPos.ZERO`) where
 /// the answer takes one.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

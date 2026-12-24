@@ -71,6 +71,93 @@ impl ChunkData for Snapshot {
     }
 }
 
+/// A level's saved chunks through the chunk IO thread, which answers with a pending save before the file.
+pub(super) struct Saved {
+    pub io: crate::world::chunk_io::IoHandle,
+    pub level: usize,
+    pub dimension: &'static calcite_data::DimensionType,
+    pub worldgen: Option<Arc<crate::world::Worldgen>>,
+}
+
+/// An empty proto chunk after the biome steps: air, each block's biome from the generator.
+struct BiomesOnly {
+    x: i32,
+    z: i32,
+    min_y: i32,
+    sections: usize,
+    level: usize,
+    worldgen: Arc<crate::world::Worldgen>,
+}
+
+impl ChunkData for BiomesOnly {
+    fn x(&self) -> i32 {
+        self.x
+    }
+
+    fn z(&self) -> i32 {
+        self.z
+    }
+
+    fn min_y(&self) -> i32 {
+        self.min_y
+    }
+
+    fn section_count(&self) -> usize {
+        self.sections
+    }
+
+    fn section_has_only_air(&self, _index: usize) -> bool {
+        true
+    }
+
+    fn block(&self, _x: usize, _y: i32, _z: usize) -> u32 {
+        0
+    }
+
+    fn biome(&self, x: i32, y: i32, z: i32) -> u32 {
+        let y = y.clamp(self.min_y, self.min_y + self.sections as i32 * 16 - 1);
+        self.worldgen.uncached_biome(self.level, [self.x * 16 + (x & 15), y, self.z * 16 + (z & 15)])
+    }
+
+    fn light_sources(&self) -> Vec<[i32; 3]> {
+        Vec::new()
+    }
+}
+
+impl calcite_mod_api::SavedChunks for Saved {
+    fn read(&self, x: i32, z: i32) -> Result<Option<calcite_mod_api::SavedChunk>, String> {
+        let Some(nbt) = self.io.scan(self.level, (x, z))? else {
+            return Ok(None);
+        };
+        let mut recoverable = calcite_world::Recoverable::default();
+        let (chunk, _) = calcite_world::parse_partial(&nbt, x, z, self.dimension, &mut recoverable)?;
+        let sections: Vec<&calcite_nbt::Compound> = nbt
+            .list("sections")
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|tag| match tag {
+                calcite_nbt::Tag::Compound(section) => Some(section),
+                _ => None,
+            })
+            .collect();
+        let bytes = |section: &calcite_nbt::Compound, key: &str| match section.get(key) {
+            Some(calcite_nbt::Tag::ByteArray(bytes)) => Some(bytes.iter().map(|&byte| byte as u8).collect()),
+            _ => None,
+        };
+        Ok(Some(calcite_mod_api::SavedChunk {
+            chunk: Arc::new(Snapshot(Arc::new(chunk))),
+            stored_pos: (nbt.int("xPos").unwrap_or(0), nbt.int("zPos").unwrap_or(0)),
+            has_block_states: sections.iter().any(|section| matches!(section.get("block_states"), Some(calcite_nbt::Tag::Compound(_)))),
+            light: sections.iter().map(|section| (bytes(section, "BlockLight"), bytes(section, "SkyLight"))).collect(),
+        }))
+    }
+
+    fn biomes_only(&self, x: i32, z: i32) -> Option<calcite_mod_api::ChunkSnapshot> {
+        let worldgen = Arc::clone(self.worldgen.as_ref()?);
+        Some(Arc::new(BiomesOnly { x, z, min_y: self.dimension.min_y, sections: self.dimension.section_count(), level: self.level, worldgen }))
+    }
+}
+
 /// `EmptyBlockGetter.INSTANCE`: air everywhere.
 struct Nothing;
 

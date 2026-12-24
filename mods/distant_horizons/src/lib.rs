@@ -108,11 +108,17 @@ impl DistantHorizons {
             let key = self.config.level_key(&level.0, hashed_seed);
             self.keys.insert(level.0.clone(), key.clone());
             let folder = ctx.level_dir(&level).unwrap_or_else(|| ctx.world_dir()).join("data");
-            let has_sky_light = ctx.has_sky_light(&level);
-            let height = ctx.level_bounds(&level).map_or(384, |(_, height)| height);
+            let setup = level::LevelSetup {
+                dimension: level.0.clone(),
+                level_key: key,
+                database: level::database_in(&folder),
+                has_sky_light: ctx.has_sky_light(&level),
+                bounds: ctx.level_bounds(&level).unwrap_or((-64, 384)),
+                saved: ctx.saved_chunks(&level),
+            };
             let shown = level_data_folder(&level);
             let mut scripts = Vec::new();
-            let started = LevelHandle::start(Arc::clone(&shared), level.0.clone(), key, level::database_in(&folder), has_sky_light, height, &mut |name| scripts.push(name.to_owned()));
+            let started = LevelHandle::start(Arc::clone(&shared), setup, &mut |name| scripts.push(name.to_owned()));
             for name in scripts {
                 ctx.log(LogLevel::Info, &format!("Running SQL update script: [sqlScripts/{name}], for repo: [{shown}/{}]", repo::FILE));
             }
@@ -139,6 +145,19 @@ impl DistantHorizons {
         for level in &levels {
             if let Some(handle) = self.levels.remove(&level.0) {
                 handle.close();
+            }
+            if self.config.generator_plan.generation_enabled() {
+                // `LodRequestModule.close`: the level's world generation queue, which Calcite runs without generating.
+                for line in [
+                    "Closing world gen queue",
+                    "Closing WorldGenerationQueue...",
+                    "Shutting down world generator thread pool...",
+                    "World generator thread pool shutdown with [0] incomplete tasks.",
+                    "Closing [DhChunkGenerator]",
+                    "Finished closing WorldGenerationQueue",
+                ] {
+                    ctx.log(LogLevel::Info, line);
+                }
             }
             ctx.log(LogLevel::Info, &format!("Closed DHLevel for [{}].", wrapped_level(ctx, level)));
         }
