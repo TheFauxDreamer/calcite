@@ -268,3 +268,14 @@ fn saved(party: &mut Party) {
     party.step(OPERATOR, "asks for a detail 7 section to be generated", &[request(id, &level, parent, None)]);
     party.step(OPERATOR, "asks for a read section again, to sync", &[request(id + 1, &level, pos::encode(6, 2, 0), Some(0))]);
 }
+
+/// The config file DH rewrote at startup, compared line by line.
+pub fn compare_config(fabric: &std::path::Path, ours: &std::path::Path) -> Vec<String> {
+    let read = |dir: &std::path::Path| std::fs::read_to_string(dir.join(CONFIG)).unwrap_or_default();
+    let (theirs, mine) = (read(fabric), read(ours));
+    match theirs.lines().zip(mine.lines()).enumerate().find(|(_, (left, right))| left != right) {
+        Some((line, (left, right))) => vec![format!("{CONFIG} differs at line {}:\n  fabric: {left}\n  ours:   {right}", line + 1)],
+        None if theirs.lines().count() != mine.lines().count() => vec![format!("{CONFIG} has {} lines on Fabric and {} here", theirs.lines().count(), mine.lines().count())],
+        None => Vec::new(),
+    }
+}

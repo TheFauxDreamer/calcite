@@ -6,6 +6,7 @@
 pub mod blocks;
 pub mod chunk;
 pub mod config;
+pub mod config_file;
 pub mod dto;
 pub mod level;
 pub mod light;
@@ -58,17 +59,17 @@ impl Mod for DistantHorizons {
     }
 
     fn init(&mut self, registrar: &mut Registrar<Self>) {
-        for line in [
-            "Initializing Distant Horizons server, firing DhApiBeforeDhInitEvent event...".to_owned(),
-            format!("Distant Horizons, Version: {VERSION}"),
-            "Initialising config for [DistantHorizons]".to_owned(),
-            "[DistantHorizons] Config initialised".to_owned(),
-            "Dimension ignoring disabled, DH will render all dimensions.".to_owned(),
-            "Distant Horizons server Initialized, adding event subscribers...".to_owned(),
-        ] {
+        for line in ["Initializing Distant Horizons server, firing DhApiBeforeDhInitEvent event...".to_owned(), format!("Distant Horizons, Version: {VERSION}"), "Initialising config for [DistantHorizons]".to_owned()] {
             registrar.log(LogLevel::Info, line);
         }
-        self.config = Config::load(&calcite_mod_api::config::path(""));
+        let (config, logs) = Config::load(&calcite_mod_api::config::path(""));
+        self.config = config;
+        for (level, line) in logs {
+            registrar.log(level, line);
+        }
+        for line in ["[DistantHorizons] Config initialised", "Dimension ignoring disabled, DH will render all dimensions.", "Distant Horizons server Initialized, adding event subscribers..."] {
+            registrar.log(LogLevel::Info, line);
+        }
         registrar.on_server_starting(|mod_, ctx| mod_.levels_loaded(ctx));
         registrar.on_server_stopped(|mod_, ctx| mod_.levels_closed(ctx));
         registrar.on_join(|mod_, ctx, player| mod_.joined(ctx, player));

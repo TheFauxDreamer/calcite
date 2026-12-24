@@ -1132,7 +1132,9 @@ const GROUPS: &[Group] = &[
         whitelisted: &[],
         run: |pair| {
             let (fabric, ours) = pair.addresses();
-            distant_horizons::compare(fabric, ours)
+            let mut failures = distant_horizons::compare(fabric, ours);
+            failures.extend(distant_horizons::compare_config(&pair.vanilla.dir, &pair.ours.dir));
+            failures
         },
     },
     Group {

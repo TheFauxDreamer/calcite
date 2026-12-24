@@ -168,3 +168,42 @@ Each milestone ends with its parity groups passing and a commit.
     surface generator's density check line (`No caveless density candidates found…`) is left out, and the harness
     drops it, as Calcite does not run that generator. The harness compares DH's own threads apart, each thread in
     order.
+
+- **Milestone 5, the config file, 2026-12-24.** `config_file.rs` writes `DistantHorizons.toml` as DH does, checked by the
+  `distant-horizons` group, which now compares both servers' rewritten files line by line. night-config keeps each
+  table in a Java `HashMap`: keys by bucket (`String.hashCode`, spread, masked to the capacity the table grew to), ties
+  in insertion order, plain values before tables, a table's header only where it has plain values. Keys go in as the
+  file lists them, then DH's missing entries in registration order (`config/entries.txt`, the fields of `Config.java`
+  walked depth first through each `ConfigCategory` to its destination), then `_version`. Comments and defaults come
+  from `config/DistantHorizons.default.toml`, except the thread count, which is half the processors. A file without
+  `_version` counts as current: DH's version read throws inside a catch that ignores it.
+
+## Notes for milestone 5
+
+- **The file.** DH loads `config/DistantHorizons.toml` with night-config and always writes it back whole
+  (`ConfigFileHandler.loadFromFile`, then `save`): every entry, client ones included, each with its comment, keys in
+  Java `HashMap` order (by key hash, not declaration order). The order depends only on the keys, so a file DH 3.5.0
+  wrote from scratch on Fabric is the template: `mods/distant_horizons/config/DistantHorizons.default.toml` (taken
+  2026-12-24 from a throwaway Fabric server with `.modpacks/dh`); only the values change. `serverId` is random when
+  missing. A file with `_version` below 6 is deleted and made again with a warning; a newer one only warns.
+- **Values are not clamped** (`ConfigEntry.get` returns what was loaded; the range only bounds the command
+  argument); a value of the wrong type logs an error and takes the default; enums read by name, ignoring case.
+- **`/dh`** needs permission level 4 (`Permissions.COMMANDS_OWNER`): `help` (a fixed text), `debug`
+  (`F3Screen.addStringToDisplay`), `config <name> [value]` for the 28 entries with a chat command name, and
+  `pregen status|start <dimension> <x> <z> <chunkRadius>|stop` (generation: what Calcite answers is to decide).
+  `config <name>` describes the entry (comment, file name, category, value); `config <name> <value>` sets it, saves the
+  file and answers `Changed the value of [name] to [value]` to the source and the other operators. Enum entries take
+  one literal per selectable value (not `@DisallowSelectingViaConfigGui`); integers and doubles take a bounded
+  argument; strings `string()`. Setting a value fires the entry's listeners: the session config goes again to every
+  player (`SessionConfig.AnyChangeListener`), and a generator plan change starts or stops the world generation queue.
+- The 28 entries, in source order: `common.threadPreset`, `generation.plan`, `generation.chunkMode`,
+  `generation.logInterval` (1 to 14,400), `generation.bounds.centerChunk.x` and `.z`, `generation.bounds.radiusInChunks`
+  (0 up), `threading.numberOfThreads` (1 to the processors), `threading.threadRunTimeRatio` (0.01 to 1), six
+  `logging.*` levels, `levelKeys.send`, `levelKeys.serverKey`, `levelKeys.prefix`, `generation.requestRateLimit` (1 to
+  100), `generation.maxRequestDistance` (256 to 4,096), `generation.savedLodsOnly`, `realTimeUpdates.enable`,
+  `realTimeUpdates.playerDistance` (32 to 4,096), `syncOnLoad.enable`, `syncOnLoad.rateLimit` (1 to 100),
+  `syncOnLoad.maxRequestDistance` (256 to 4,096), `common.playerBandwidthLimit` (0 to 1,000,000),
+  `common.globalBandwidthLimit` (0 to 10,000,000).
+- Testing the commands needs a level-4 player: the parity Operator is level 3 and can `/op` another player, who gets
+  level 4 and with it the `/dh` tree in the commands packet.
+

@@ -7,7 +7,6 @@ use crate::dto::Compression;
 use crate::protocol::{GeneratorPlan, SessionConfig};
 use crate::source::WorldCompression;
 
-const FILE: &str = "DistantHorizons.toml";
 
 /// The server's settings, as `Config.Server` and the common sections the server reads hold them.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,13 +73,17 @@ impl Default for Config {
 }
 
 impl Config {
-    /// Reads the file, each missing or unreadable value at its default and numbers put in their range.
-    pub fn load(config_dir: &Path) -> Config {
-        let text = std::fs::read_to_string(config_dir.join(FILE)).unwrap_or_default();
-        let table: toml::Table = text.parse().unwrap_or_default();
+    /// Reads the file as DH does and writes it back whole (`ConfigFileHandler`), with what DH logged doing so.
+    pub fn load(config_dir: &Path) -> (Config, Vec<(calcite_mod_api::LogLevel, String)>) {
+        let loaded = crate::config_file::load_and_write(config_dir);
+        (Config::from_values(&loaded.values), loaded.logs)
+    }
+
+    /// The values DH settled on; nothing is clamped, as `ConfigEntry.get` returns what was loaded.
+    pub fn from_values(table: &toml::Table) -> Config {
         let defaults = Config::default();
         let section = |path: &[&str]| -> Option<&toml::Table> {
-            let mut current = &table;
+            let mut current = table;
             for part in path {
                 current = current.get(*part)?.as_table()?;
             }
@@ -91,34 +94,34 @@ impl Config {
         let building = section(&["common", "lodBuilding"]);
         let threading = section(&["common", "multiThreading"]);
         let boolean = |table: Option<&toml::Table>, key: &str, default: bool| table.and_then(|table| table.get(key)).and_then(toml::Value::as_bool).unwrap_or(default);
-        let integer = |table: Option<&toml::Table>, key: &str, default: i32, min: i32, max: i32| {
-            table.and_then(|table| table.get(key)).and_then(toml::Value::as_integer).and_then(|value| i32::try_from(value).ok()).map_or(default, |value| value.clamp(min, max))
+        let integer = |table: Option<&toml::Table>, key: &str, default: i32| {
+            table.and_then(|table| table.get(key)).and_then(toml::Value::as_integer).and_then(|value| i32::try_from(value).ok()).unwrap_or(default)
         };
         let text = |table: Option<&toml::Table>, key: &str| table.and_then(|table| table.get(key)).and_then(toml::Value::as_str).unwrap_or_default().to_owned();
         Config {
             send_level_keys: boolean(server, "sendLevelKeys", defaults.send_level_keys),
-            server_id: integer(server, "serverId", defaults.server_id, i32::MIN, i32::MAX),
+            server_id: integer(server, "serverId", defaults.server_id),
             server_key: text(server, "serverKey"),
             level_key_prefix: text(server, "levelKeyPrefix"),
-            generation_request_rate_limit: integer(server, "generationRequestRateLimit", 20, 1, 100),
-            max_generation_request_distance: integer(server, "maxGenerationRequestDistance", 4096, 256, 4096),
+            generation_request_rate_limit: integer(server, "generationRequestRateLimit", 20),
+            max_generation_request_distance: integer(server, "maxGenerationRequestDistance", 4096),
             saved_lods_only: boolean(server, "savedLodsOnly", false),
             real_time_updates: boolean(server, "enableRealTimeUpdates", true),
-            real_time_update_distance: integer(server, "realTimeUpdateDistanceRadiusInChunks", 256, 32, 4096),
+            real_time_update_distance: integer(server, "realTimeUpdateDistanceRadiusInChunks", 256),
             synchronize_on_load: boolean(server, "synchronizeOnLoad", true),
-            sync_on_load_rate_limit: integer(server, "syncOnLoadRateLimit", 50, 1, 100),
-            max_sync_on_load_distance: integer(server, "maxSyncOnLoadRequestDistance", 4096, 256, 4096),
-            player_bandwidth_limit: integer(server, "playerBandwidthLimit", 500, 0, 1_000_000),
-            global_bandwidth_limit: integer(server, "globalBandwidthLimit", 0, 0, 10_000_000),
+            sync_on_load_rate_limit: integer(server, "syncOnLoadRateLimit", 50),
+            max_sync_on_load_distance: integer(server, "maxSyncOnLoadRequestDistance", 4096),
+            player_bandwidth_limit: integer(server, "playerBandwidthLimit", 500),
+            global_bandwidth_limit: integer(server, "globalBandwidthLimit", 0),
             adaptive_transfer_speed: boolean(server, "enableAdaptiveTransferSpeed", false),
             generator_plan: generator.and_then(|table| table.get("generatorPlan")).and_then(toml::Value::as_str).and_then(GeneratorPlan::parse).unwrap_or(defaults.generator_plan),
-            generation_center_chunk_x: integer(generator, "generationCenterChunkX", 0, i32::MIN, i32::MAX),
-            generation_center_chunk_z: integer(generator, "generationCenterChunkZ", 0, i32::MIN, i32::MAX),
-            generation_max_chunk_radius: integer(generator, "generationMaxChunkRadius", 0, 0, i32::MAX),
+            generation_center_chunk_x: integer(generator, "generationCenterChunkX", 0),
+            generation_center_chunk_z: integer(generator, "generationCenterChunkZ", 0),
+            generation_max_chunk_radius: integer(generator, "generationMaxChunkRadius", 0),
             disable_unchanged_chunk_check: boolean(building, "disableUnchangedChunkCheck", false),
             data_compression: building.and_then(|table| table.get("dataCompression")).and_then(toml::Value::as_str).and_then(Compression::parse).unwrap_or(defaults.data_compression),
             world_compression: building.and_then(|table| table.get("worldCompression")).and_then(toml::Value::as_str).and_then(WorldCompression::parse).unwrap_or(defaults.world_compression),
-            threads: integer(threading, "numberOfThreads", defaults.threads as i32, 1, std::thread::available_parallelism().map_or(1, |count| count.get() as i32)) as usize,
+            threads: usize::try_from(integer(threading, "numberOfThreads", defaults.threads as i32)).unwrap_or(1).max(1),
         }
     }
 
