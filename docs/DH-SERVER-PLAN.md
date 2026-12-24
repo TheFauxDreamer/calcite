@@ -134,5 +134,29 @@ Each milestone ends with its parity groups passing and a commit.
     per-level shutdown lines as it sorts `Saving chunks for level`.
   - Generation requests with the generator on and `savedLodsOnly` off wait for a fully generated section, refused
     with `SectionRequiresSplittingException` above detail 6: what DH does when it has no generator to run.
-- **Still to do in milestone 3:** LODs from chunks saved on disk for generation requests (DH's generator reads region
-  files before generating).
+- **Milestone 4, 2026-12-24.** Real-time updates, checked by the `distant-horizons-updates` group: a glowstone and a
+  beacon under red glass go in while updates are off, then one changed block sends one `FullDataPartialUpdate` to the
+  player with updates on (the beam included, its red tint as DH mixes it), and the stored section and its parent match
+  Fabric with DH's block light around the glowstone. Dimensions need nothing more: DH's only hook (`MixinServerPlayer`)
+  makes a player's level the destination during a teleport; requests name their level by key, and partial updates go
+  to the players in that level. Found on the way:
+  - Whether the first update after a beacon appears lists its beam is a race on Fabric: DH's cleanup thread visits its
+    save caches in identity-hash order, and the section's update is asynchronous; Calcite saves the section, then the
+    beams. The scene lets the beam reach the database before updates come on.
+  - A beacon chimes every 80 ticks to players within 16 blocks, which keeps a parity step from going quiet; the scene's
+    beacon stands 56 blocks away.
+- **Still to do in milestone 3:** LODs from chunks saved on disk for generation requests, as DH's
+  `EDhApiDistantGeneratorMode.PRE_EXISTING_ONLY` makes them (Calcite runs every generator mode as that one, since it
+  generates nothing). Read so far:
+  - `DhChunkGenerator.generateChunks`: each chunk of the event is read with `ChunkFileReader.createEmptyOrPreExistingChunkWrapperAsync`
+    (the NBT through `IOWorker.load`, which includes pending writes; `ChunkCompoundTagParser.createFromTag`; a fresh
+    `ProtoChunk` when there is none or it fails), an 8-chunk border of empty proto chunks around it, then in
+    `PRE_EXISTING_ONLY` only the biome step, then per chunk not `EMPTY`: DH height maps, block light only if the saved
+    light was missing (`ChunkCompoundTagParser.readLight` gives the saved sky and block light, used as DH's light
+    when not empty), beacons; chunks at `BIOMES` or later go to `LodDataBuilder`.
+  - `GeneratedFullDataSourceProvider`: tasks per section through `WorldGenerationQueue` (`submitRetrievalTask`), the
+    result merged by `dataUpdater.updateDataSource`, then `onWorldGenTaskComplete` answers the waiting requests; its own
+    delayed save cache holds 10 s. `getRequiredWorldGenStep`: SURFACE for `SURFACE_ONLY` or for detail above 6 with
+    surface generation on, FEATURES otherwise.
+  - Still to read: `WorldGenerationQueue` (task sizes, order, splitting), `ChunkCompoundTagParser` (which statuses it
+    accepts, light), `ChunkPosGenStream`, the biome step for missing chunks.

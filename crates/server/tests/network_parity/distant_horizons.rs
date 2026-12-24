@@ -32,6 +32,15 @@ pub const LODS_FILES: &[(&str, &str)] = &[(
     CONFIG,
     "[server]\nserverId = 12345\nenableRealTimeUpdates = false\nplayerBandwidthLimit = 0\n\n[common.worldGenerator]\ngeneratorPlan = \"DISABLED\"\n\n[client.advanced.autoUpdater]\nenableAutoUpdater = false\n",
 )];
+pub const UPDATES_GROUP: &str = "distant-horizons-updates";
+/// Real-time updates on, as by default; no bandwidth limit.
+pub const UPDATES_FILES: &[(&str, &str)] = &[(
+    CONFIG,
+    "[server]\nserverId = 12345\nplayerBandwidthLimit = 0\n\n[common.worldGenerator]\ngeneratorPlan = \"DISABLED\"\n\n[client.advanced.autoUpdater]\nenableAutoUpdater = false\n",
+)];
+/// Long enough for a saved chunk's LOD to pass the debounce and the save cache and reach the players.
+const UPDATING: Duration = Duration::from_secs(6);
+
 /// Long enough for both servers to build the LODs of the chunks around spawn and carry them up to the root.
 const BUILDING: Duration = Duration::from_secs(15);
 
@@ -92,6 +101,9 @@ fn view(aliases: &mut Vec<u128>, channel: &str, data: &[u8]) -> Option<String> {
         }
         Decoded::Message(Message::FullDataSourceResponse { request, payload: Some(Payload { buffer_id, beacon_beams }) }) => {
             format!("dh response {request} buffer {} beams {beacon_beams:?}", buffer_alias(aliases, buffer_id))
+        }
+        Decoded::Message(Message::FullDataPartialUpdate { level, payload: Payload { buffer_id, beacon_beams } }) => {
+            format!("dh partial update {level} buffer {} beams {beacon_beams:?}", buffer_alias(aliases, buffer_id))
         }
         Decoded::Message(message) => format!("dh {message:?}"),
         other => format!("dh {other:?}"),
@@ -186,4 +198,40 @@ fn lods(party: &mut Party) {
     ask(party, "asks for a section too far away".to_owned(), pos::encode(6, 3000, 0), Some(0));
     ask(party, "asks for a section to be generated".to_owned(), home, None);
     party.step(OPERATOR, "cancels a request that is done", &[message(&Message::Cancel { request: 1 })]);
+}
+
+pub fn compare_updates(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_parties((fabric, None), (ours, None), UPDATES_GROUP, updates)
+}
+
+fn command(party: &mut Party, actor: &str, command: &str) {
+    party.step(actor, &format!("/{command}"), &[calcite_protocol::play::chat_command(command)]);
+}
+
+/// Real-time updates: off while the LODs build and while a glowstone (for DH's block light) and a beacon under red
+/// glass go in, as how many updates those send rides on DH's save caches' clocks; then on for one player, who sees
+/// the one chunk that changes after, with the beam the database holds by then.
+fn updates(party: &mut Party) {
+    join(party, OPERATOR);
+    join(party, LISTENER);
+    let quiet = SessionConfig { real_time_updates: false, synchronize_on_load: true, ..CLIENT };
+    party.step(OPERATOR, "sends its config without real-time updates", &[message(&Message::SessionConfig(quiet))]);
+    party.step(LISTENER, "sends its config without real-time updates", &[message(&Message::SessionConfig(quiet))]);
+    party.step(OPERATOR, "asks for the overworld's key", &[request_level("minecraft:overworld")]);
+    let level = overworld_key(party, OPERATOR);
+    party.step_for(OPERATOR, "waits while the LODs build", &[], BUILDING);
+    // No random ticks, so the grass under the glowstone keeps; the beacon beyond hearing, as it chimes every 80 ticks.
+    command(party, OPERATOR, "gamerule random_tick_speed 0");
+    for line in ["setblock 3 -60 3 minecraft:glowstone", "fill 40 -61 40 42 -61 42 minecraft:iron_block", "setblock 41 -60 41 minecraft:beacon", "setblock 41 -59 41 minecraft:red_stained_glass"] {
+        command(party, OPERATOR, line);
+    }
+    party.step_for(OPERATOR, "waits for the chunks to save and settle", &[], BUILDING);
+    party.step(OPERATOR, "turns real-time updates on", &[message(&Message::SessionConfig(SessionConfig { real_time_updates: true, ..quiet }))]);
+    command(party, OPERATOR, "setblock 44 -60 44 minecraft:stone");
+    party.step_for(OPERATOR, "waits for the update", &[], UPDATING);
+    let home = pos::encode(6, 0, 0);
+    party.step(OPERATOR, "asks for the changed section", &[request(1, &level, home, Some(0))]);
+    party.step_for(OPERATOR, "waits for the parents", &[], UPDATING);
+    party.step(OPERATOR, "asks for its parent", &[request(2, &level, pos::parent(home), Some(0))]);
+    party.leave(LISTENER);
 }
