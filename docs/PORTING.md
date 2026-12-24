@@ -68,7 +68,7 @@ none.
 | `server.execute(...)` later, or a tick counter | `ctx.schedule(ticks, \|m, ctx\| ...)` |
 | `ServerPlayNetworking.send` | `ctx.send_payload(id, "mod:channel", &bytes)` |
 | `ServerPlayNetworking.registerGlobalReceiver` | `registrar.on_payload("mod:channel", \|m, ctx, payload\| ...)` |
-| `ServerPlayNetworking.registerReceiver` at `ServerPlayConnectionEvents.INIT` | `registrar.on_payload` too: it is announced the same way |
+| `ServerPlayNetworking.registerReceiver` at `ServerPlayConnectionEvents.INIT` | `registrar.on_connection_payload`: handled as `on_payload`, but announced after the global receivers, as Fabric does |
 | `ServerPlayNetworking.unregisterReceiver(handler, channel)` | `ctx.unregister_channel(player, "mod:channel")` |
 | `buf.writeNbt(tag)` / NBT in a payload or file | `calcite_mod_api::nbt`: `nbt::write_any(Some(&tag), &mut bytes)`; `Compound::into_java_order` for Java's key order |
 | `player.getEnderChestInventory().storeAsSlots(...)` | `ctx.ender_chest(player)`, a list of filled slots as vanilla saves them |
@@ -126,7 +126,8 @@ blocks and items are their identifiers such as `minecraft:oak_log[axis=y]`.
   runs at once.
 - `on_join` runs where Fabric's `ServerPlayConnectionEvents.JOIN` does, early in the join: after the login and
   difficulty packets, before the abilities, so what it sends comes first. `minecraft:register` with the mods' channels
-  follows it, in the order a Java `HashSet` gives them.
+  follows it, in Fabric API's order: the global receivers in a `HashMap` in the order the mods register them, copied
+  into the connection's map, then the connection's own, all copied into a `HashSet`.
 - A mod that panics logs the error and the server goes on. Its other callbacks keep running.
 - Custom payloads from client mods reach `on_payload` in play only, not during configuration. The server announces the
   mods' channels with `minecraft:register` when a player joins, which Fabric clients read to decide what they may send.

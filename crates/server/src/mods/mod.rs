@@ -191,10 +191,21 @@ fn install_mods(all: Vec<Box<dyn Loaded>>) {
         .flat_map(|(index, loaded)| loaded.iter().flat_map(move |loaded| loaded.commands().iter().cloned().map(move |spec| (index, spec))))
         .collect();
     let _ = COMMANDS.set(commands);
-    let mut channels: Vec<String> = slots.iter().flatten().flat_map(|loaded| loaded.channels()).collect();
+    let mut global: Vec<String> = Vec::new();
+    let mut connection: Vec<String> = Vec::new();
+    for loaded in slots.iter().flatten() {
+        let own = loaded.connection_channels();
+        for channel in loaded.channels() {
+            let list = if own.contains(&channel) { &mut connection } else { &mut global };
+            if !list.contains(&channel) {
+                list.push(channel);
+            }
+        }
+    }
+    connection.retain(|channel| !global.contains(channel));
+    let _ = CHANNELS.set(registered_order(&global, &connection));
+    let mut channels: Vec<String> = global.into_iter().chain(connection).collect();
     channels.sort();
-    channels.dedup();
-    let _ = CHANNELS.set(channels.clone());
     calcite_protocol::custom_payload::keep_channels(channels);
     if !ids.is_empty() {
         log::info(&format!("Loaded {} mod{}: {}", ids.len(), if ids.len() == 1 { "" } else { "s" }, ids.join(", ")));
@@ -227,6 +238,25 @@ pub fn commands() -> &'static [(usize, CommandSpec)] {
 }
 
 /// The custom payload channels the mods receive on.
+/// The order `minecraft:register` lists the channels in, as Fabric API builds it: the global receivers go into
+/// `GlobalReceiverRegistry`'s `HashMap` in the order the mods register them, are copied in that map's order into the
+/// connection's own `HashMap`, which then takes the receivers registered at `INIT`, and `getReceivableChannels` copies
+/// that map's keys into a `HashSet`.
+fn registered_order(global: &[String], connection: &[String]) -> Vec<String> {
+    fn hash(channel: &str) -> i32 {
+        let (namespace, path) = channel.split_once(':').unwrap_or(("minecraft", channel));
+        calcite_java::string_hash(namespace).wrapping_mul(31).wrapping_add(calcite_java::string_hash(path))
+    }
+    let in_order = |channels: &[String], order: Vec<usize>| -> Vec<String> { order.into_iter().map(|index| channels[index].clone()).collect() };
+    let hashes = |channels: &[String]| -> Vec<i32> { channels.iter().map(|channel| hash(channel)).collect() };
+    let registry = in_order(global, calcite_java::hash_map_order(&hashes(global)));
+    let handlers: Vec<String> = registry.into_iter().chain(connection.iter().cloned()).collect();
+    let handlers = in_order(&handlers, calcite_java::hash_map_order(&hashes(&handlers)));
+    let capacity = calcite_java::collection_set_capacity(handlers.len());
+    in_order(&handlers, calcite_java::hash_map_order_in(&hashes(&handlers), capacity))
+}
+
+/// The mods' channels, in the order `minecraft:register` lists them.
 pub fn channels() -> &'static [String] {
     CHANNELS.get().map_or(&[], Vec::as_slice)
 }

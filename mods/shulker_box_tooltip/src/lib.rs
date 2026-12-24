@@ -211,8 +211,9 @@ impl Mod for ShulkerBoxTooltip {
         if !self.config.client_integration {
             return;
         }
-        registrar.on_payload(HANDSHAKE_START, ShulkerBoxTooltip::handshake);
-        registrar.on_payload(ENDER_CHEST_UPDATE_REQUEST, |_: &mut ShulkerBoxTooltip, ctx, payload: &Payload| send_ender_chest(ctx, payload.player.id));
+        // `C2SMessages.registerAllFor`, at `ServerPlayConnectionEvents.INIT`.
+        registrar.on_connection_payload(HANDSHAKE_START, ShulkerBoxTooltip::handshake);
+        registrar.on_connection_payload(ENDER_CHEST_UPDATE_REQUEST, |_: &mut ShulkerBoxTooltip, ctx, payload: &Payload| send_ender_chest(ctx, payload.player.id));
         registrar.on_disconnect(|tooltip: &mut ShulkerBoxTooltip, _, player: &PlayerInfo| tooltip.remove_client(player));
         registrar.on_player_change_level(ShulkerBoxTooltip::changed_level);
         registrar.on_ender_chest_changed(|tooltip: &mut ShulkerBoxTooltip, ctx, player: &PlayerId| tooltip.ender_chest_changed(ctx, *player));

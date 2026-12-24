@@ -115,6 +115,9 @@ pub trait Loaded: Send {
     /// The custom payload channels it receives on.
     fn channels(&self) -> Vec<String>;
 
+    /// Those of [`channels`](Self::channels) it registers for each connection rather than globally.
+    fn connection_channels(&self) -> Vec<String>;
+
     fn notify(&mut self, server: &mut dyn Server, notice: &Notice<'_>);
 
     /// `false` when one of its listeners refused.
@@ -257,6 +260,10 @@ impl<M: Mod> Loaded for LoadedMod<M> {
         let mut channels: Vec<String> = self.listeners.payloads.iter().map(|(channel, _)| channel.clone()).collect();
         channels.dedup();
         channels
+    }
+
+    fn connection_channels(&self) -> Vec<String> {
+        self.listeners.connection_channels.clone()
     }
 
     fn notify(&mut self, server: &mut dyn Server, notice: &Notice<'_>) {

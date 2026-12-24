@@ -97,6 +97,7 @@ pub(crate) struct Listeners<M> {
     pub(crate) chat: Vec<Callback<M, ChatMessage, ()>>,
     pub(crate) send_chat: Vec<Callback<M, OutgoingChat, ChatDelivery>>,
     pub(crate) payloads: Vec<(String, Callback<M, Payload, ()>)>,
+    pub(crate) connection_channels: Vec<String>,
     pub(crate) ender_chest_changed: Vec<Callback<M, PlayerId, ()>>,
     pub(crate) change_level: Vec<Callback<M, PlayerInfo, ()>>,
     pub(crate) send_level_info: Vec<Callback<M, PlayerInfo, ()>>,
@@ -127,6 +128,7 @@ impl<M> Default for Listeners<M> {
             chat: Vec::new(),
             send_chat: Vec::new(),
             payloads: Vec::new(),
+            connection_channels: Vec::new(),
             ender_chest_changed: Vec::new(),
             change_level: Vec::new(),
             send_level_info: Vec::new(),
@@ -381,6 +383,15 @@ impl<M: 'static> Registrar<M> {
     /// `mymod:sync`.
     pub fn on_payload(&mut self, channel: impl Into<String>, callback: impl FnMut(&mut M, &mut Ctx<'_, M>, &Payload) + Send + 'static) {
         self.listeners.payloads.push((channel.into(), Box::new(callback)));
+    }
+
+    /// `ServerPlayNetworking.registerReceiver` for each connection at `ServerPlayConnectionEvents.INIT`: the same as
+    /// [`on_payload`](Self::on_payload), except where the channel falls in `minecraft:register`, which lists a
+    /// connection's own receivers after the global ones.
+    pub fn on_connection_payload(&mut self, channel: impl Into<String>, callback: impl FnMut(&mut M, &mut Ctx<'_, M>, &Payload) + Send + 'static) {
+        let channel = channel.into();
+        self.listeners.connection_channels.push(channel.clone());
+        self.listeners.payloads.push((channel, Box::new(callback)));
     }
 
     /// `CommandRegistrationCallback`: adds the command `name`, built by `build`.

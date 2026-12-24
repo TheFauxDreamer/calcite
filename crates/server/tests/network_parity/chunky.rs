@@ -99,10 +99,13 @@ fn commands(session: &mut Session) {
 fn generates(session: &mut Session) {
     // Silent mode keeps the progress boss bar hidden: its updates follow wall time.
     run(session, "chunky silent");
+    // No random ticks while the block stands on the grass, which one could turn to dirt on one server only.
+    run(session, "gamerule random_tick_speed 0");
     run(session, "setblock 4 -60 4 minecraft:command_block{Command:\"chunky start minecraft:overworld square 0 0 40\"}");
     run(session, "setblock 4 -60 5 minecraft:redstone_block");
     // The block saves when and what it last ran, which differs between the servers: it goes once it has run.
     run(session, "fill 4 -60 4 4 -60 5 minecraft:air");
+    run(session, "gamerule random_tick_speed 3");
     session.step("waits for the square", &[], GENERATION);
     run(session, "save-all flush");
     run(session, "chunky radius 400");

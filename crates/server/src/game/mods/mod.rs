@@ -188,7 +188,7 @@ impl Game {
         {
             let mut packet = PacketWriter::new(clientbound::CUSTOM_PAYLOAD);
             if packet.utf(REGISTER_CHANNEL, MAX_CHANNEL).is_ok() {
-                send(&peer.commands, packet.bytes(java_set_order(channels).join("\0").as_bytes()).finish());
+                send(&peer.commands, packet.bytes(channels.join("\0").as_bytes()).finish());
             }
         }
     }
@@ -1016,18 +1016,6 @@ impl Server for GameView<'_> {
             }
         }
     }
-}
-
-/// Channels in the order a Java `HashSet<Identifier>` iterates them, which is how Fabric API lists them.
-fn java_set_order(channels: &[String]) -> Vec<&str> {
-    let hashes: Vec<i32> = channels
-        .iter()
-        .map(|channel| {
-            let (namespace, path) = channel.split_once(':').unwrap_or(("minecraft", channel));
-            calcite_java::string_hash(namespace).wrapping_mul(31).wrapping_add(calcite_java::string_hash(path))
-        })
-        .collect();
-    calcite_java::hash_map_order(&hashes).into_iter().map(|index| channels[index].as_str()).collect()
 }
 
 /// Channels unregistered for single players (`ServerPlayNetworking.unregisterReceiver`), until they leave.

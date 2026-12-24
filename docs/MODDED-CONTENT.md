@@ -584,5 +584,13 @@ What porting F&F's mobs taught (milestone 3):
   thread's name, which the console check compares on its own (`Thread::Voice`).
 - **Two servers, one machine.** Every Fabric group's config asks the voice server for a free port (`port=0`), and the
   parity client reads the port from the secret.
+- **The order of `minecraft:register`.** Fabric API puts global receivers in `GlobalReceiverRegistry`'s `HashMap` in
+  the order mods register them, copies that map into the connection's own, adds what mods register at
+  `ServerPlayConnectionEvents.INIT` (Shulker Box Tooltip does), and lists `new HashSet<>(keySet())`. Voice Chat's
+  channels share hash buckets with Shulker Box Tooltip's, so the stages matter; Calcite had sorted the channels by name
+  into one set, which matched only by chance. Mods now say which receivers are per connection
+  (`on_connection_payload`).
+- **A Chunky scene flake.** A command block on grass for a few ticks can have the grass under it turned to dirt by a
+  random tick on one server only; the scene holds random ticks meanwhile.
 - **Locator bar after a teleport.** Vanilla resends a player's waypoint to a player teleported 48 blocks away; Calcite
   does not yet. The voice chat scenes turn `locator_bar` off.

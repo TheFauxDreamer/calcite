@@ -104,7 +104,7 @@ and the Minecraft range its `fabric.mod.json` declares (Fabric Loader refuses a 
 | No Chat Reports | (not in the folder) | v2.22.0 (26.4, 26.4.1) | Yes | Its 26.4 port changes nothing on the server side |
 | Simple Voice Chat | 2.6.28+26.4 (pinned to `26.4`) | 2.6.28+26.4.1 (2026-12-17) | **No** | Same version, built for 26.4.1, which breaks Fabric API below 0.169.5. Ported against it (`mods/voice_chat`) |
 | Distant Horizons | 3.4.1-26.4 | 3.4.1-26.4 | Client-only for now | Nothing yet |
-| Fabric API | 0.169.4+26.4.1 | 0.170.1+26.4.1 (2026-12-22) | Yes | From 0.169.5, on 26.4.1-rc.4 and later, registry sync also syncs `minecraft:game_rule`, and `brigadier:` entries no longer count as vanilla (so `command_argument_type` counts as modded). Calcite's handshake follows 0.169.4, which the modpacks pin; moving to 0.170 means following those two changes |
+| Fabric API | 0.169.4+26.4.1 | 0.170.1+26.4.1 (2026-12-22) | Yes | Needed: Simple Voice Chat 2.6.28+26.4.1 breaks anything below 0.169.5. From 0.169.5 registry sync also syncs `minecraft:game_rule` and counts `brigadier:` entries as modded; neither changes the handshake for these mods, which add no game rules or argument types. 0.170.1's Convention Tags apply tag alias groups, which Calcite now does too. `.modpacks/serverside` runs 0.170.1 since 2026-12-24 (0.169.4's is kept as `.modpacks/serverside-0169`) |
 | Cloth Config, YACL, spark | 26.4.173, 3.9.12, 1.10.201 | Same | Yes | Not needed |
 | Lithium, C2ME, ScalableLux, Krypton, FerriteCore | 0.27.0, 0.4.2-alpha.0.159, 0.3.0-alpha.0.10, 0.3.3, 9.0.0 | 0.27.1, 0.4.2-alpha.0.175, 0.3.0-alpha.0.11, 0.3.3, 9.0.0 | Yes | Not needed on Calcite |
 | Disable Player Reporting | 1.2 (`~26.4`, client) | Not on Modrinth | Yes | Ignored |
@@ -114,6 +114,9 @@ and the Minecraft range its `fabric.mod.json` declares (Fabric Loader refuses a 
 1. ~~Copper Rails pilot: modded blocks, Fabric registry sync, and "behaves like" lookups.~~ Done 2026-12-20.
 2. ~~Friends & Foes plan, built on what the pilot taught, then Beekeeper Hut and Flowery Mooblooms.~~ Done 2026-12-23:
    all six milestones, checked together with the other mods (`.modpacks/serverside`).
+   Since 2026-12-24 `.modpacks/serverside` holds every server mod at the version the server should run on 26.4.1
+   (Fabric API 0.170.1, Friends & Foes 5.0.9, Chunky 1.5.123, Clumps 26.4.1.1, Simple Voice Chat 2.6.28+26.4.1), and all
+   30 Fabric groups pass on it together.
 3. ~~Small ports: Clumps, Chunky, Xaero's server half, Shulker Box Tooltip's server half.~~ Done 2026-12-21.
 4. Switch the server to Calcite.
 5. ~~Simple Voice Chat.~~ Done 2026-12-24, before the switch.
