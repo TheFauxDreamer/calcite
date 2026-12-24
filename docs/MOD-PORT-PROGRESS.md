@@ -106,8 +106,18 @@ and the Minecraft range its `fabric.mod.json` declares (Fabric Loader refuses a 
 | Distant Horizons | 3.4.1-26.4 | 3.4.1-26.4 | Client-only for now | Nothing yet |
 | Fabric API | 0.169.4+26.4.1 | 0.170.1+26.4.1 (2026-12-22) | Yes | Needed: Simple Voice Chat 2.6.28+26.4.1 breaks anything below 0.169.5. From 0.169.5 registry sync also syncs `minecraft:game_rule` and counts `brigadier:` entries as modded; neither changes the handshake for these mods, which add no game rules or argument types. 0.170.1's Convention Tags apply tag alias groups, which Calcite now does too. `.modpacks/serverside` runs 0.170.1 since 2026-12-24 (0.169.4's is kept as `.modpacks/serverside-0169`) |
 | Cloth Config, YACL, spark | 26.4.173, 3.9.12, 1.10.201 | Same | Yes | Not needed |
-| Lithium, C2ME, ScalableLux, Krypton, FerriteCore | 0.27.0, 0.4.2-alpha.0.159, 0.3.0-alpha.0.10, 0.3.3, 9.0.0 | 0.27.1, 0.4.2-alpha.0.175, 0.3.0-alpha.0.11, 0.3.3, 9.0.0 | Yes | Not needed on Calcite |
+| Lithium, C2ME, ScalableLux, Krypton, FerriteCore | 0.27.0, 0.4.2-alpha.0.159, 0.3.0-alpha.0.10, 0.3.3, 9.0.0 | 0.27.1, 0.4.2-alpha.0.175, 0.3.0-alpha.0.11, 0.3.3, 9.0.0 | **No** for Lithium 0.27.0, whose `LevelChunkMixin` finds no target in 26.4.1's `LevelChunk` and stops the game; its range alone allows 26.4.1 | Not needed on Calcite; clients that keep them need the 26.4.1 builds |
 | Disable Player Reporting | 1.2 (`~26.4`, client) | Not on Modrinth | Yes | Ignored |
+
+### The mods folder for clients (2026-12-24)
+
+`/Users/paul/Desktop/mods` now holds versions that load on 26.4.1: Clumps 26.4.1.1, Simple Voice Chat 2.6.28+26.4.1,
+Fabric API 0.170.1, Friends & Foes 5.0.9, Chunky 1.5.123, Lithium 0.27.1, C2ME 0.4.2-alpha.0.175 and ScalableLux
+0.3.0-alpha.0.11, the first five byte-for-byte those `.modpacks/serverside` was checked with. The jars they replaced are
+in `/Users/paul/Desktop/mods-replaced-26.4`. A Fabric 26.4.1 server with the whole folder starts and stops cleanly
+(Fabric Loader 0.20.1, which Clumps, C2ME and Voice Chat need). What only a client loads, such as Disable Player
+Reporting and the client halves of Xaero's maps, Shulker Box Tooltip, YACL and Cloth Config, still wants a try with a
+real 26.4.1 client; Xaero's builds are marked for 26.4.1 by their authors, the others are the newest there are.
 
 ## Work order
 
