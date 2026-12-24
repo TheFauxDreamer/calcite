@@ -60,7 +60,7 @@ pub fn install(properties: &mut crate::properties::ServerProperties) {
     });
     let _ = PERMISSIONS.set(permissions);
     let choice = Choice::read();
-    let chosen = calcite_mods::all()
+    let wanted: Vec<(&'static str, calcite_mods::Constructor)> = calcite_mods::all()
         .into_iter()
         .filter(|(id, _)| {
             let wanted = choice.wants(id);
@@ -69,6 +69,10 @@ pub fn install(properties: &mut crate::properties::ServerProperties) {
             }
             wanted
         })
+        .collect();
+    calcite_mod_api::host::set_mod_list(wanted.iter().map(|(id, _)| (*id).to_owned()).collect());
+    let chosen = wanted
+        .into_iter()
         .map(|(id, construct)| {
             let mut loaded = construct();
             if loaded.id() != id {

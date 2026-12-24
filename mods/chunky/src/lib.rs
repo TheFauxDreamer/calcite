@@ -34,6 +34,9 @@ use selection::{Pattern, Selection};
 use task::{Outcome, Task};
 
 /// The permission the command needs, with the operator level that stands in for it.
+/// The signal for `GenerationProgressEvent`, with [`task::Progress::signal_args`]: what `ChunkyAPI.onGenerationProgress`
+/// listeners hear, such as Distant Horizons' Chunky support.
+pub const GENERATION_PROGRESS: &str = "chunky:generation_progress";
 const COMMAND_PERMISSION: &str = "chunky.command";
 const BOSS_BAR_PERMISSION: &str = "chunky.progress.bossbar";
 const GAMEMASTERS: u8 = 2;
@@ -407,15 +410,18 @@ impl Chunky {
     fn carry_out(&mut self, ctx: &mut Ctx<'_, Chunky>, world: &str, outcomes: Vec<Outcome>) {
         for outcome in outcomes {
             match outcome {
-                Outcome::Load { chunk, check } => {
+                Outcome::Load { chunk, check, window } => {
                     let level = LevelId(world.to_owned());
                     if check && ctx.chunk_loaded(&level, chunk.0, chunk.1) {
-                        self.chunk_done(ctx, world, None, chunk, false);
+                        // `isChunkGenerated` says yes: done at once, and counted like any chunk it loaded.
+                        if let Some(task) = self.task_or_finishing(world) {
+                            task.rate.release(task::now_millis(), window);
+                        }
+                        self.chunk_done(ctx, world, None, chunk, true);
                         continue;
                     }
                     if let Some(request) = ctx.load_chunk(&level, chunk.0, chunk.1) {
                         self.requests.insert(request, world.to_owned());
-                        let window = self.task_or_finishing(world).map_or(0, |task| task.rate.window());
                         if let Some(task) = self.task_or_finishing(world) {
                             task.in_flight.insert(request, (chunk, window));
                         }
@@ -433,6 +439,7 @@ impl Chunky {
                     }
                 }
                 Outcome::BossBar(progress) => self.boss_bar(ctx, world, &progress),
+                Outcome::Generated(progress) => ctx.signal(GENERATION_PROGRESS, progress.signal_args()),
             }
         }
     }

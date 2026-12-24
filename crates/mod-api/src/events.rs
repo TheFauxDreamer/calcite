@@ -127,6 +127,18 @@ pub struct Payload {
     pub data: Vec<u8>,
 }
 
+/// What a mod announces to the others with [`Ctx::signal`](crate::Ctx::signal), as a Fabric mod's own API fires
+/// events that other mods subscribe to (`ChunkyAPI.onGenerationProgress`, which Distant Horizons listens for).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Signal {
+    /// The id of the mod that sent it.
+    pub from: String,
+    /// What happened, named by the sending mod: `<mod id>:<event>`.
+    pub name: String,
+    /// The event's fields, in an order the sending mod documents.
+    pub args: Vec<String>,
+}
+
 /// A chunk a mod asked for with [`Server::load_chunk`](crate::Server::load_chunk) is loaded at full status. The server
 /// has removed the mod's ticket, so the chunk unloads as vanilla would, unless something else keeps it.
 #[derive(Debug, Clone, PartialEq)]

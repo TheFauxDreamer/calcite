@@ -1039,6 +1039,15 @@ impl Server for GameView<'_> {
         remote::remote(&self.game.shared.events)
     }
 
+    /// The other mods hear the signal at once, as an event bus calls its subscribers; the sender, out of its slot while
+    /// it runs, is passed over.
+    fn signal(&mut self, signal: &calcite_mod_api::Signal) {
+        host::each::<()>(Kind::Signal, "hearing another mod", |loaded| {
+            loaded.notify(&mut *self, &Notice::Signal(signal));
+            None
+        });
+    }
+
     fn command_usage(&self, command: &str, source: &calcite_mod_api::CommandSource) -> Vec<String> {
         let tree = &super::commands::COMMANDS.tree;
         let Some(node) = tree.child(calcite_brigadier::ROOT, command) else {

@@ -55,7 +55,7 @@ pub use command::{
     literal,
 };
 pub use chunk::{BlockStateInfo, ChunkData, ChunkSnapshot, SavedChunk, SavedChunks};
-pub use events::{AttackBlock, AttackEntity, BlockBreak, ChatDelivery, ChatMessage, ChunkEvent, ChunkLoaded, EntityInfo, OutgoingChat, Payload, UseBlock, UseEntity, UseItem};
+pub use events::{AttackBlock, AttackEntity, BlockBreak, ChatDelivery, ChatMessage, ChunkEvent, ChunkLoaded, EntityInfo, OutgoingChat, Payload, Signal, UseBlock, UseEntity, UseItem};
 pub use server::{Remote, Server};
 pub use text::{Color, Text};
 pub use types::{ActionResult, BlockPos, BossBar, BossBarColor, Direction, GameMode, Hand, ItemSpec, LevelId, LogLevel, PlayerId, PlayerInfo, Spawn, TitleTimes, WorldBorder};
@@ -112,6 +112,7 @@ pub(crate) struct Listeners<M> {
     pub(crate) chunk_loaded: Vec<Callback<M, ChunkLoaded, ()>>,
     pub(crate) chunk_load: Vec<Callback<M, ChunkEvent, ()>>,
     pub(crate) chunk_save: Vec<Callback<M, ChunkEvent, ()>>,
+    pub(crate) signals: Vec<(String, Callback<M, Signal, ()>)>,
 }
 
 impl<M> Default for Listeners<M> {
@@ -147,6 +148,7 @@ impl<M> Default for Listeners<M> {
             chunk_loaded: Vec::new(),
             chunk_load: Vec::new(),
             chunk_save: Vec::new(),
+            signals: Vec::new(),
         }
     }
 }
@@ -413,6 +415,18 @@ impl<M: 'static> Registrar<M> {
         self.listeners.chunk_save.push(Box::new(callback));
     }
 
+    /// `FabricLoader.isModLoaded`: whether the server loads the mod with this id, whatever order they start in.
+    pub fn mod_loaded(&self, id: &str) -> bool {
+        host::mod_listed(id)
+    }
+
+    /// Another mod's [`Signal`] by that name, delivered while the sending mod is still in the call that sent it, as an
+    /// event bus calls its subscribers: `ChunkyAPI.onGenerationProgress(listener)` is
+    /// `on_signal("chunky:generation_progress", …)`.
+    pub fn on_signal(&mut self, name: impl Into<String>, callback: impl FnMut(&mut M, &mut Ctx<'_, M>, &Signal) + Send + 'static) {
+        self.listeners.signals.push((name.into(), Box::new(callback)));
+    }
+
     /// `ServerPlayNetworking.registerGlobalReceiver`: bytes a client mod sent on a custom payload channel, such as
     /// `mymod:sync`.
     pub fn on_payload(&mut self, channel: impl Into<String>, callback: impl FnMut(&mut M, &mut Ctx<'_, M>, &Payload) + Send + 'static) {
@@ -507,6 +521,13 @@ impl<'a, M> Ctx<'a, M> {
 
     pub fn server(&mut self) -> &mut dyn Server {
         self.server
+    }
+
+    /// Announces `name` with `args` to the mods that listen for it ([`Registrar::on_signal`]), which run before this
+    /// returns. The sending mod does not hear its own signals.
+    pub fn signal(&mut self, name: &str, args: Vec<String>) {
+        let signal = Signal { from: self.mod_id.to_owned(), name: name.to_owned(), args };
+        self.server.signal(&signal);
     }
 }
 

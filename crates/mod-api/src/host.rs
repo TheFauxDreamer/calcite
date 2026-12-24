@@ -1,7 +1,7 @@
 //! The side of the API the server drives. Mods do not need anything here.
 
 use crate::command::{CommandContext, CommandResult, CommandSpec, Executor};
-use crate::events::{AttackBlock, AttackEntity, BlockBreak, ChatDelivery, ChatMessage, OutgoingChat, Payload, UseBlock, UseEntity, UseItem};
+use crate::events::{AttackBlock, AttackEntity, BlockBreak, ChatDelivery, ChatMessage, OutgoingChat, Payload, Signal, UseBlock, UseEntity, UseItem};
 use crate::server::Server;
 use crate::text::Text;
 use crate::types::{ActionResult, PlayerId, PlayerInfo};
@@ -30,6 +30,7 @@ pub enum Notice<'e> {
     ChunkLoaded(&'e crate::events::ChunkLoaded),
     ChunkLoad(&'e crate::events::ChunkEvent),
     ChunkSave(&'e crate::events::ChunkEvent),
+    Signal(&'e Signal),
 }
 
 /// The events a mod can veto with `false`.
@@ -79,10 +80,11 @@ pub enum Kind {
     ChunkLoaded,
     ChunkLoad,
     ChunkSave,
+    Signal,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 29] = [
+    pub const ALL: [Kind; 30] = [
         Kind::ServerStarted,
         Kind::ServerStopping,
         Kind::ServerStarting,
@@ -112,7 +114,20 @@ impl Kind {
         Kind::ChunkLoaded,
         Kind::ChunkLoad,
         Kind::ChunkSave,
+        Kind::Signal,
     ];
+}
+
+static MOD_LIST: std::sync::RwLock<Vec<String>> = std::sync::RwLock::new(Vec::new());
+
+/// The ids of the mods the server loads, set before any of them runs `init`: what
+/// [`Registrar::mod_loaded`](crate::Registrar::mod_loaded) answers from.
+pub fn set_mod_list(ids: Vec<String>) {
+    *MOD_LIST.write().unwrap_or_else(std::sync::PoisonError::into_inner) = ids;
+}
+
+pub(crate) fn mod_listed(id: &str) -> bool {
+    MOD_LIST.read().unwrap_or_else(std::sync::PoisonError::into_inner).iter().any(|listed| listed == id)
 }
 
 /// A mod after `init`, as the server holds it.
@@ -269,6 +284,7 @@ impl<M: Mod> Loaded for LoadedMod<M> {
             Kind::ChunkLoaded => !listeners.chunk_loaded.is_empty(),
             Kind::ChunkLoad => !listeners.chunk_load.is_empty(),
             Kind::ChunkSave => !listeners.chunk_save.is_empty(),
+            Kind::Signal => !listeners.signals.is_empty(),
         }
     }
 
@@ -313,6 +329,15 @@ impl<M: Mod> Loaded for LoadedMod<M> {
             Notice::ChunkLoaded(event) => each!(self, server, chunk_loaded, |callback, state, ctx| callback(state, &mut ctx, event)),
             Notice::ChunkLoad(event) => each!(self, server, chunk_load, |callback, state, ctx| callback(state, &mut ctx, event)),
             Notice::ChunkSave(event) => each!(self, server, chunk_save, |callback, state, ctx| callback(state, &mut ctx, event)),
+            Notice::Signal(signal) => {
+                let LoadedMod { id, state, listeners, tasks, .. } = self;
+                let mut ctx = Ctx::new(server, id, tasks);
+                for (name, callback) in &mut listeners.signals {
+                    if *name == signal.name {
+                        callback(state, &mut ctx, signal);
+                    }
+                }
+            }
         }
     }
 
@@ -586,6 +611,35 @@ mod tests {
         loaded.notify(&mut server, &Notice::Join(&player()));
         loaded.notify(&mut server, &Notice::Join(&player()));
         assert_eq!(server.messages, vec![(PlayerId(7), "join 1".to_owned()), (PlayerId(7), "join 2".to_owned())]);
+    }
+
+    /// A mod hears the signals it listens for by name, and its own `Ctx::signal` goes to the server to hand on.
+    #[test]
+    fn signals_reach_listeners_by_name() {
+        #[derive(Default)]
+        struct Listener {
+            heard: Vec<String>,
+        }
+        impl Mod for Listener {
+            fn id(&self) -> &'static str {
+                "listener"
+            }
+            fn init(&mut self, registrar: &mut Registrar<Self>) {
+                registrar.on_signal("other:event", |state, ctx, signal| {
+                    state.heard.push(format!("{} {}", signal.from, signal.args.join(",")));
+                    ctx.signal("listener:heard", vec![signal.name.clone()]);
+                });
+            }
+        }
+        let mut loaded = crate::load(Listener::default());
+        let mut server = crate::testing::FakeServer::default();
+        assert!(loaded.listens(Kind::Signal));
+        for name in ["other:event", "other:unrelated"] {
+            let signal = Signal { from: "other".to_owned(), name: name.to_owned(), args: vec!["a".to_owned(), "b".to_owned()] };
+            loaded.notify(&mut server, &Notice::Signal(&signal));
+        }
+        let heard = Signal { from: "listener".to_owned(), name: "listener:heard".to_owned(), args: vec!["other:event".to_owned()] };
+        assert_eq!(server.signals, vec![heard]);
     }
 
     #[test]

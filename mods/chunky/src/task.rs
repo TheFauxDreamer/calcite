@@ -40,6 +40,24 @@ pub struct Progress {
 }
 
 impl Progress {
+    /// `GenerationProgressEvent`'s fields, as the `chunky:generation_progress` signal carries them: the world, the chunk
+    /// count, whether it is complete, the percentage, the hours, minutes and seconds left, the rate, and the chunk's x
+    /// and z.
+    pub fn signal_args(&self) -> Vec<String> {
+        vec![
+            self.world.clone(),
+            self.chunk_count.to_string(),
+            self.complete.to_string(),
+            self.percent.to_string(),
+            self.hours.to_string(),
+            self.minutes.to_string(),
+            self.seconds.to_string(),
+            self.rate.to_string(),
+            self.chunk.0.to_string(),
+            self.chunk.1.to_string(),
+        ]
+    }
+
     /// The message `Progress.sendUpdate` sends: its key and arguments.
     pub fn message(&self) -> (&'static str, Vec<String>) {
         let percent = crate::input::fixed(f64::from(self.percent), 2);
@@ -68,19 +86,21 @@ impl Progress {
 /// What a step of a task wants said or done, which the mod carries out with the server at hand.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Outcome {
+    /// `GenerationProgressEvent` on Chunky's event bus, which other mods hear through `ChunkyAPI.onGenerationProgress`.
+    Generated(Progress),
     /// Progress for the console (and, when the task is done, its owner): `Progress.sendUpdate`.
     Progress(Progress),
     /// `GenerationTaskUpdateEvent`: the boss bar follows the progress.
     BossBar(Progress),
     /// Load this chunk; with `check`, unless it is loaded in full already (`World.isChunkGenerated` for a chunk the
-    /// region files say nothing of).
-    Load { chunk: Chunk, check: bool },
+    /// region files say nothing of). `window` is the rate limiter's window it went in, to release once done.
+    Load { chunk: Chunk, check: bool, window: u64 },
 }
 
 /// Where a chunk the walk reached stands.
 enum Waiting {
-    /// Its region's files are being read.
-    Region(Chunk),
+    /// Its region's files are being read; it went in the rate limiter's window given.
+    Region(Chunk, u64),
 }
 
 pub struct Task {
@@ -101,6 +121,9 @@ pub struct Task {
     /// Loads asked for, by request, with their rate window.
     pub in_flight: HashMap<u64, (Chunk, u64)>,
     waiting: VecDeque<Waiting>,
+    /// A chunk past the walk's checks, waiting for a free slot and the rate limit: the walk blocks on it, as
+    /// `working.acquire` and `rateLimiter.acquire` do.
+    held: Option<Chunk>,
     regions: HashMap<Chunk, Option<RegionStatus>>,
     incomplete: HashSet<Chunk>,
     reads: (Sender<(Chunk, RegionStatus)>, Receiver<(Chunk, RegionStatus)>),
@@ -137,6 +160,7 @@ impl Task {
             rate,
             in_flight: HashMap::new(),
             waiting: VecDeque::new(),
+            held: None,
             regions: HashMap::new(),
             incomplete: HashSet::new(),
             reads: channel(),
@@ -198,16 +222,18 @@ impl Task {
             self.regions.insert(region, Some(status));
         }
         let mut still = VecDeque::new();
-        while let Some(Waiting::Region(chunk)) = self.waiting.pop_front() {
+        while let Some(Waiting::Region(chunk, window)) = self.waiting.pop_front() {
             let region = (chunk.0 >> 5, chunk.1 >> 5);
             if matches!(self.regions.get(&region), Some(Some(_))) {
                 if generated.contains(&chunk) {
-                    self.update(chunk, false, generated, out);
+                    // `GENERATED`: the future completes at once, and the chunk counts as done like any it loaded.
+                    self.rate.release(now_millis(), window);
+                    self.update(chunk, true, generated, out);
                 } else {
-                    out.push(Outcome::Load { chunk, check: !self.incomplete.contains(&chunk) });
+                    out.push(Outcome::Load { chunk, check: !self.incomplete.contains(&chunk), window });
                 }
             } else {
-                still.push_back(Waiting::Region(chunk));
+                still.push_back(Waiting::Region(chunk, window));
             }
         }
         self.waiting = still;
@@ -215,18 +241,28 @@ impl Task {
             return;
         }
         loop {
-            if self.working() >= MAX_WORKING || self.rate.delay(now_millis(), self.working()) > 0 {
-                return;
-            }
-            let Some(chunk) = self.iterator.next() else {
-                self.ended = true;
-                return;
+            // Chunks outside the shape and those known generated are done at once; only the rest wait for a slot and
+            // the rate limit, counting themselves among those working.
+            let chunk = match self.held.take() {
+                Some(chunk) => chunk,
+                None => {
+                    let Some(chunk) = self.iterator.next() else {
+                        self.ended = true;
+                        return;
+                    };
+                    let center = (f64::from((chunk.0 << 4) + 8), f64::from((chunk.1 << 4) + 8));
+                    if !self.shape.is_bounding(center.0, center.1) || (!force_load && generated.contains(&chunk)) {
+                        self.update(chunk, false, generated, out);
+                        continue;
+                    }
+                    chunk
+                }
             };
-            let center = (f64::from((chunk.0 << 4) + 8), f64::from((chunk.1 << 4) + 8));
-            if !self.shape.is_bounding(center.0, center.1) || (!force_load && generated.contains(&chunk)) {
-                self.update(chunk, false, generated, out);
-                continue;
+            if self.working() >= MAX_WORKING || self.rate.delay(now_millis(), self.working() + 1) > 0 {
+                self.held = Some(chunk);
+                return;
             }
+            let window = if self.rate.limit() > 0 { self.rate.window() } else { 0 };
             match (force_load, region_dir) {
                 (false, Some(dir)) => {
                     let region = (chunk.0 >> 5, chunk.1 >> 5);
@@ -241,9 +277,9 @@ impl Task {
                             })
                             .ok();
                     }
-                    self.waiting.push_back(Waiting::Region(chunk));
+                    self.waiting.push_back(Waiting::Region(chunk, window));
                 }
-                _ => out.push(Outcome::Load { chunk, check: !force_load }),
+                _ => out.push(Outcome::Load { chunk, check: !force_load, window }),
             }
         }
     }
@@ -292,6 +328,7 @@ impl Task {
         self.progress.minutes = (time - self.progress.hours * 3600) / 60;
         self.progress.seconds = time - self.progress.hours * 3600 - self.progress.minutes * 60;
         self.progress.chunk = chunk;
+        out.push(Outcome::Generated(self.progress.clone()));
         if self.progress.complete {
             out.push(Outcome::Progress(self.progress.clone()));
             out.push(Outcome::BossBar(self.progress.clone()));
@@ -302,5 +339,36 @@ impl Task {
             out.push(Outcome::BossBar(self.progress.clone()));
             self.update_time = now;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::*;
+
+    /// The last chunk of a task fires `GenerationProgressEvent` before the progress line and the boss bar, as
+    /// `GenerationTask.update` calls the event bus first.
+    #[test]
+    fn the_progress_event_comes_before_the_updates() {
+        let mut selection = Selection::new("minecraft:overworld");
+        selection.radius_x = 8.0;
+        selection.radius_z = 8.0;
+        let iterator = ChunkIterator::new(&selection, 0, Path::new("."), Path::new("."));
+        let total = iterator.total();
+        let mut task = Task::new(selection, iterator, 0, 0, false, false);
+        let mut generated = HashSet::new();
+        let mut out = Vec::new();
+        for index in 0..total {
+            out.clear();
+            task.update((index as i32, 0), true, &mut generated, &mut out);
+        }
+        let Some(Outcome::Generated(progress)) = out.first() else {
+            panic!("no progress event first: {out:?}");
+        };
+        assert!(progress.complete);
+        assert_eq!(progress.signal_args()[0], "minecraft:overworld");
+        assert!(matches!(out.get(1), Some(Outcome::Progress(_))));
     }
 }

@@ -52,6 +52,8 @@ pub struct FakeServer {
     pub world_dir: std::path::PathBuf,
     /// Chunks asked for with [`Server::load_chunk`], by request: deliver them with [`FakeServer::finish_chunks`].
     pub chunk_requests: Vec<(u64, LevelId, i32, i32)>,
+    /// What the mod announced with [`Ctx::signal`](crate::Ctx::signal).
+    pub signals: Vec<crate::Signal>,
 }
 
 impl FakeServer {
@@ -187,6 +189,10 @@ impl FakeServer {
 }
 
 impl Server for FakeServer {
+    fn signal(&mut self, signal: &crate::Signal) {
+        self.signals.push(signal.clone());
+    }
+
     fn players(&self) -> Vec<PlayerInfo> {
         self.players.clone()
     }

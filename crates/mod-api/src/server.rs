@@ -178,6 +178,10 @@ pub trait Server {
         None
     }
 
+    /// Hands a mod's [`Signal`](crate::Signal) to the other mods that listen for it, at once: see
+    /// [`Ctx::signal`](crate::Ctx::signal).
+    fn signal(&mut self, _signal: &crate::Signal) {}
+
     /// A handle a mod's own threads keep, to reach players while the server thread is busy: see [`Remote`].
     fn remote(&self) -> std::sync::Arc<dyn Remote> {
         std::sync::Arc::new(Unreachable)
