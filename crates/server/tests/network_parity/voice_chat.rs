@@ -519,9 +519,7 @@ fn talk(party: &mut Party) {
     speak(party, &voices, LISTENER, 9, false);
     step(party, &voices, OPERATOR, "leaves the group", &[payload(LEAVE_GROUP, &[])]);
     step(party, &voices, LISTENER, "leaves the group", &[payload(LEAVE_GROUP, &[])]);
-    // Spectators speak like anyone with the default settings; range is the broadcast range. The locator bar is off:
-    // Calcite does not yet resend a waypoint after a long teleport as vanilla does, which is no part of the mod.
-    command(party, &voices, OPERATOR, "gamerule locator_bar false");
+    // Spectators speak like anyone with the default settings; range is the broadcast range.
     command(party, &voices, OPERATOR, "gamemode spectator");
     speak(party, &voices, OPERATOR, 10, false);
     command(party, &voices, OPERATOR, "gamemode creative");
@@ -576,7 +574,6 @@ fn configured(party: &mut Party) {
     connect(party, &mut voices, OPERATOR);
     connect(party, &mut voices, LISTENER);
     speak(party, &voices, OPERATOR, 1, true);
-    command(party, &voices, OPERATOR, "gamerule locator_bar false");
     command(party, &voices, OPERATOR, "tp Listener ~25 ~ ~");
     speak(party, &voices, OPERATOR, 2, false);
     command(party, &voices, OPERATOR, "tp Listener ~35 ~ ~");

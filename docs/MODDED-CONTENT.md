@@ -594,4 +594,4 @@ What porting F&F's mobs taught (milestone 3):
   random tick on one server only; the scene holds random ticks meanwhile.
 - **Locator bar after a teleport.** `teleportSetPosition` moves a teleported player before the position packet goes
   out, and `setPosRaw` updates waypoints, so a waypoint the move brings back comes before the position. Calcite sent it
-  after; fixed for `/tp` and `/teleport` (`waypoints_before_teleport`), with the `waypoint-teleports` vanilla group.
+  after; fixed for `/tp` and `/teleport` (`waypoints_before_teleport`), with the `waypoint-teleports` vanilla group; the voice chat scenes no longer turn the locator bar off.
