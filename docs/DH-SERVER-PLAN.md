@@ -1,83 +1,92 @@
-# Distant Horizons: server side on Calcite (for later)
+# Distant Horizons: server side on Calcite
 
-Distant Horizons is client-only on the server for now (2026-12-20). This is the plan for adding its server side later.
+The plan for porting Distant Horizons' server side (`mods/distant_horizons`). Started 2026-12-24, when Paul asked for the
+port; it replaces the outline from 2026-12-20.
 
-Decisions (2026-12-20): serve LODs for the existing world, rebuild them on chunk save, no generation of unvisited
-terrain. Later the same day, DH was moved to client-only for now.
+## Target
 
-**Feasibility:**
+- **Version:** Distant Horizons 3.5.0 for 26.4.1 (`DistantHorizons-3.5.0-26.4.1-fabric-neoforge.jar`, released
+  2026-12-24), network protocol 17. Clients on 26.4.1 install that build; 3.4.1 was for 26.4.
+- **Licence:** LGPL-3. Adapting it is allowed, unlike the All-Rights-Reserved mods. The source is public: core and main
+  repositories on GitLab, tag `3.5.0` (core `2070b08`, main `8c36bea`). Read the source, not decompiled classes.
+- **Reference:** DH runs on a dedicated Fabric server as well as on clients (`FabricServerProxy`, entrypoint `server`),
+  so a Fabric 26.4.1 server with Fabric API 0.170.1 and DH is the parity reference, in `.modpacks/dh`.
 
-- **Client:** DH 3.4.1 supports 26.4, and players keep it as it is. Calcite would speak DH's server protocol: one plugin
-  channel and about 10 messages, in play only.
-- **Existing reimplementation:** the Paper plugin "DH Support" (gitlab.com/distant-horizons-team/distant-horizons-server-plugin,
-  about 75 Java files, protocol 17 on `develop`) already does this.
-- **Calcite's data:**
-  - full-chunk saves pass an `Arc<Chunk>` through `crates/server/src/world/chunk_io.rs:224`
-  - `IoHandle::scan` and `calcite_world::chunk::parse` read saved chunks
+## Scope
 
-**Protocol facts:**
+Paul decided on 2026-12-20: serve LODs for the existing world, rebuild them when chunks change, no generation of
+unvisited terrain. In DH's terms:
 
-- **Channel:** `distant_horizons:msg`, according to DHS.
-- **Framing:** a u16 protocol version, a u16 message id, an i32 tracker on trackable messages, then the body.
-- **Messages:**
-  1. CloseReason
-  2. LevelInit
-  3. RequestLevelInit
-  4. SessionConfig
-  5. Cancel
-  6. Exception
-  7. FullDataSourceRequest
-  8. FullDataSourceResponse
-  9. FullDataPartialUpdate
-  10. FullDataSplit (16 KiB)
-- **LOD unit:** a detail-6 section (64×64 columns, or 4×4 chunks).
-  - Each column holds 64-bit points, top to bottom: id (32 bits), height (12), bottom Y (12), sky light (4), block
-    light (4).
-  - The id map holds strings `<biome>_DH-BSW_<block state>`.
-  - DHS compresses with LZMA.
-- **Unconfirmed:**
-  - the helper encodings
-  - the id-map string format
-  - the `SessionConfig` codecs
-  - the compression byte
-  - whether DH 3.4.1 speaks protocol 17
+- **In:** everything a DH server does except generating chunks that were never generated: the session handshake,
+  level keys, the LOD data built from chunks as they load and save, LODs for chunks already saved on disk (DH's
+  generator reads those from the region files before it would generate), storage in DH's own SQLite file, responses,
+  split payloads and bandwidth limits, sync on load, real-time updates, the config file and the server's chat commands.
+- **Out:** DH's distant generation of chunks that do not exist yet (`DhRoughSurfaceGenerator`, `DhChunkGenerator`,
+  `DhLightingEngine` for generated chunks, about 15,000 lines), and everything client-only (rendering, client storage).
+  A section whose chunks were never generated gets what DH sends when it cannot generate.
 
-**Steps:**
+## Facts so far (DH 3.5.0)
 
-1. **Pin the protocol.** Shallow-clone the DH core (3.4.1 tag), DH Fabric and DHS. The GitLab API rate-limits.
-   - Read `AbstractNetworkMessage` and `AbstractTrackableMessage`, `CommonPacketPayload`, the protocol constant, and
-     `SessionConfig`.
-   - Read `ClientNetworkState` and `ServerPlayerStateManager`, `FullDataSourceV2DTO`, `BlockBiomeWrapperPair.serialize`
-     and `EDhApiDataCompressionMode`.
-   - Write the result to `docs/dh-protocol.md`.
-2. **Mod API additions:**
-   - `ChunkSnapshot` (`Send + Sync`, backed by `Arc<Chunk>`)
-   - `registrar.chunk_saved_stream()`, fed from the save path in `chunk_io.rs`
-   - a `ChunkReader` handle that wraps `IoHandle::scan` and `parse`
-   - `on_change_level`, hooked in `Game::teleport_player_across` (`crates/server/src/game/dimensions.rs:88`)
-3. **`mods/distant_horizons`:**
-   - `protocol.rs` and `session.rs`: SessionConfig takes the stricter value, generation is off, and LevelInit is sent
-     per dimension.
-   - `builder.rs`: 16 chunks make one section; runs of the same biome and block state are merged, as in DHS
-     `FullBuilder`.
-   - `store.rs`: plain files under `<world>/data/calcite_mods/distant_horizons/`.
-   - Requests are served from the store or built on a worker thread, with rate limits, 16 KiB splits and a bandwidth
-     limit.
-   - Partial updates are sent on chunk save, within the real-time radius.
-   - The mod reads the original `config/DistantHorizons.toml` and adds a `/dh stats` command.
-   - It needs an LZMA crate.
-4. **Record:** update `docs/PORTING.md` and the progress file.
+- **Channel:** `distant_horizons:msg`, play only, registered as a serverbound and (on dedicated servers) clientbound
+  payload type (`FabricServerProxy`, `CommonPacketPayload`).
+- **Framing** (`AbstractPluginPacketSender`): a short protocol version (17; anything else becomes
+  `IncompatibleMessageInternalEvent`, answered with `CloseReasonMessage("Incompatible protocol version")` and the
+  session closed), an unsigned short message id, the message, and no bytes left over. A decode failure logs three
+  errors (`Failed to decode message`, the buffer, its hex) and becomes `ProtocolErrorInternalEvent`, answered with
+  `CloseReasonMessage("Internal error on other side")`.
+- **Message ids** (`MessageRegistry`, from 1): CloseReason, LevelInit, RequestLevelInit, SessionConfig, Cancel,
+  Exception, FullDataSourceRequest, FullDataSourceResponse, FullDataPartialUpdate, FullDataSplit. CodecCrash only in dev
+  builds.
+- **Trackable messages** (`AbstractTrackableMessage`) start with an int: the low 32 bits of `futureId` (request id,
+  bit 31 set when the server created it). A response copies the request's id.
+- **Encodings** (`INetworkObject`): optional = boolean then value; string = unsigned short byte length then UTF-8;
+  collection = int count then items; enums = byte ordinal.
+- **Sessions** (`ServerPlayerStateManager`, `ServerPlayerState`, `NetworkSession`): a player's state is made on join
+  (Fabric `JOIN`) and closed on disconnect. Messages that arrive before are queued. A session is ready once the
+  client's `SessionConfigMessage` arrived; the server answers with its own constrained config. `RequestLevelInit`
+  answers `LevelInit(dimension, serverKey, levelKey)` while `sendLevelKeys` is on.
+- **Requests** (`AbstractDhServerLevel.registerNetworkHandlers`, `FullDataSourceRequestHandler`): a request without a
+  client timestamp is a generation request (range checks against `maxGenerationRequestDistance` and the generation
+  bounds, then `SectionRequiresSplittingException` for detail levels above 6 unless surface generation or
+  `savedLodsOnly`), with one a sync-on-load request (`maxSyncOnLoadRequestDistance`). Both are rate limited per player
+  and level. `Cancel` drops a queued request.
+- **Payloads** (`FullDataPayload`, `FullDataPayloadSender`): the data source's DTO is encoded once, sent ahead in
+  `FullDataSplit` pieces (`bufferId`, length, bytes, `isFirst`) within the player's and the shared bandwidth limits,
+  then referenced by `dtoBufferId` with the beacon beams.
+- **Data:** `FullDataSourceV2` per section position (detail level 6 = 64×64 columns of 4×4 chunks), built from chunks
+  by `LodDataBuilder`, encoded by `FullDataSourceV2DTO`, compressed with Zstandard blocks by default
+  (`EDhApiDataCompressionMode`: 0 none, 1 LZ4, 4 Z_STD_BLOCK, 2 Z_STD_STREAM (old), 3 LZMA2). Ids map to biome and
+  block-state strings (`FullDataPointIdMap`).
+- **Storage:** `<level folder>/data/DistantHorizons.sqlite` (`ISaveStructure.DATABASE_NAME`), with `FullDataSourceV2Repo`,
+  `BeaconBeamRepo` and `ChunkHashRepo`, migrated by `DatabaseUpdater`. Keeping DH's schema lets a world move between
+  Fabric and Calcite with its LODs.
+- **Game hooks:** server starting and stopped, level load and unload, `ServerChunkEvents.CHUNK_LOAD`, player join and
+  disconnect, the payload receiver, and Mixins: `ChunkMap.save` (rebuild on save), the player's dimension change
+  destination (`teleport`, `setServerLevel`), and generator internals (out of scope).
+- **Updates** (`AbstractDhServerLevel.updateDataSourcesAsync`): a changed data source goes to every ready player in the
+  level with real-time updates on, within `getMaxUpdateDistanceRadius`, as `FullDataPartialUpdate`.
+- **Config:** `config/DistantHorizons.toml` (night-config), with a `server` section (level keys, rate limits, request
+  distances, `savedLodsOnly`, real-time updates, sync on load, bandwidth limits) and the common sections the server
+  reads (generator plan and bounds, data compression, logging). Entries with a chat command name are server commands.
+- **Crates:** Zstandard, LZ4, LZMA2 and SQLite need new dependencies (`zstd`, `lz4_flex`, an LZMA2 crate, `rusqlite`
+  with bundled SQLite); crates.io is reachable.
 
-**Verification:**
+## Milestones
 
-- message round trips
-- builder unit tests
-- a Java harness that decodes Calcite's bytes with DH 3.4.1's own classes, using `.vanilla/jdk-25`
-- a scripted request, plus an update after `save-all`, in `tests/mods.rs`
-- a real DH client on a copy of the world
+1. **Reference and handshake.** `.modpacks/dh` (Fabric API 0.170.1 + DH 3.5.0). A parity client that speaks the
+   protocol. The mod: channel, framing, every message's codec, sessions, session config (encode, constrain, answer),
+   level init, close reasons, protocol errors, incompatible versions. A `distant-horizons` parity group for the
+   handshake.
+2. **LOD data.** `FullDataSourceV2` and its id map, `LodDataBuilder` from Calcite chunks (with what it needs from the
+   game: block states, biomes, light, heights), lower detail levels, the DTO with all four compressors, beacon beams.
+   Unit tests against DH's own encoding (a Java harness decoding Calcite's bytes with DH's classes).
+3. **Storage and serving.** The SQLite repos with DH's schema and migrations, chunk load and save hooks (mod API),
+   LODs from saved chunks for generation requests, responses, splits, bandwidth limits, rate limits, cancels,
+   exceptions, sync on load. Parity groups that request sections and compare the decoded data.
+4. **Real-time updates and dimensions.** Partial updates on chunk save within the update radius, dimension changes,
+   players leaving.
+5. **Config and commands.** `DistantHorizons.toml` read and rewritten as DH writes it, the server's chat commands,
+   DH's console lines. Config parity groups.
+6. **With the other mods.** Add DH to `.modpacks/serverside`, run all Fabric groups together; record in the docs.
 
-**Risks:**
-
-- the protocol changes about every 3 to 4 months
-- block-state and biome strings must match exactly
-- LOD building costs CPU and disk
+Each milestone ends with its parity groups passing and a commit.
