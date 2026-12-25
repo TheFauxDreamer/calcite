@@ -23,6 +23,15 @@ use crate::{light, pos};
 
 /// `ChunkUpdateQueueManager.UPDATE_DEBOUNCE_NANOS`.
 const UPDATE_DEBOUNCE: Duration = Duration::from_millis(250);
+/// `MAX_UPDATING_CHUNK_COUNT_PER_THREAD_AND_PLAYER`: the queues hold this many chunks for each thread and each player
+/// (and one more for the server), so they cannot pile up when chunks come faster than DH builds them.
+const MAX_QUEUED_PER_THREAD_AND_PLAYER: usize = 1000;
+/// `MIN_MS_BETWEEN_OVERLOADED_LOG_MESSAGE`, across every level's queue.
+const OVERLOAD_WARNING_EVERY: Duration = Duration::from_secs(30);
+static LAST_OVERLOAD_WARNING: Mutex<Option<Instant>> = Mutex::new(None);
+/// `MinecraftTextFormat.ORANGE` and `CLEAR_FORMATTING`, which DH logs as they are.
+const ORANGE: &str = "\u{a7}6";
+const CLEAR_FORMATTING: &str = "\u{a7}r";
 /// How long `queuedChunkWrapperByChunkPos` keeps a chunk after it was last read.
 const NEIGHBOUR_EXPIRY: Duration = Duration::from_secs(10);
 /// `DelayedDataSourceSaveCache` and `DelayedBeaconSaveCache`'s delay, and `CLEANUP_CHECK_TIME_IN_MS`.
@@ -175,6 +184,8 @@ struct Worker {
     logged: HashSet<String>,
     pre_update: Vec<Queued>,
     update: Vec<Queued>,
+    /// `ChunkUpdateQueueManager`'s thread, named for the level.
+    queue_thread: String,
     neighbours: HashMap<(i32, i32), (DhChunk, Instant)>,
     saves: HashMap<i64, Pending>,
     /// `updatedChunkPosSetBySectionPos` and `updatedChunkHashesByChunkPos`.
@@ -203,6 +214,7 @@ impl Worker {
             logged: HashSet::new(),
             pre_update: Vec::new(),
             update: Vec::new(),
+            queue_thread: format!("DH-Chunk Update Queue [{}] Thread[0]", setup.dimension),
             neighbours: HashMap::new(),
             saves: HashMap::new(),
             updated_chunks: HashMap::new(),
@@ -342,7 +354,55 @@ impl Worker {
 
     /// `SharedApi.applyChunkUpdate`: a chunk already queued is not queued again; DH reads its live chunk when it gets
     /// to it, so the newer copy replaces the queued one.
+    /// `ChunkUpdateQueueManager.maxSize` on a dedicated server: per thread, and per player and the server.
+    fn max_queued(&self) -> usize {
+        let players = lock(&self.shared.players).len();
+        MAX_QUEUED_PER_THREAD_AND_PLAYER * self.shared.config().threads.max(1) * (1 + players)
+    }
+
+    fn queued(&self) -> usize {
+        self.pre_update.len() + self.update.len()
+    }
+
+    /// `addItemToQueue`, before it adds: with no slot left, the chunk queued furthest from the centre goes, which on a
+    /// dedicated server stays at chunk 0, 0.
+    fn make_room(&mut self, update: bool) {
+        if self.queued() < self.max_queued() {
+            return;
+        }
+        let queue = if update { &mut self.update } else { &mut self.pre_update };
+        if let Some(index) = queue.iter().enumerate().max_by_key(|(_, queued)| centre_distance(&queued.chunk)).map(|(index, _)| index) {
+            let dropped = queue.remove(index);
+            self.neighbours.remove(&(dropped.chunk.x, dropped.chunk.z));
+        }
+    }
+
+    /// `sendOverloadMessage`, after adding, when no slot is left: at most every 30 seconds, and a dedicated server always
+    /// logs it.
+    fn warn_if_full(&self, thread: &str) {
+        let max = self.max_queued();
+        if self.queued() < max {
+            return;
+        }
+        let mut last = lock(&LAST_OVERLOAD_WARNING);
+        if last.is_some_and(|last| last.elapsed() < OVERLOAD_WARNING_EVERY) {
+            return;
+        }
+        *last = Some(Instant::now());
+        let message = format!(
+            "{ORANGE}Distant Horizons overloaded, too many chunks queued for LOD processing. {CLEAR_FORMATTING}\nThis may result in holes in your LODs. \nFix: move through the world slower, decrease your vanilla render distance, slow down your world pre-generator (IE Chunky), or increase the Distant Horizons' CPU thread counts. \nMax queue count [{max}] ([{MAX_QUEUED_PER_THREAD_AND_PLAYER}] per thread+players)."
+        );
+        self.shared.remote.log(thread, LogLevel::Warn, &message);
+    }
+
     fn queue_chunk(&mut self, snapshot: ChunkSnapshot) {
+        // `addItemToPreUpdateQueue`, which the server thread calls as the chunk loads or saves.
+        self.make_room(false);
+        self.queue_chunk_now(snapshot);
+        self.warn_if_full("Server thread");
+    }
+
+    fn queue_chunk_now(&mut self, snapshot: ChunkSnapshot) {
         let at = (snapshot.x(), snapshot.z());
         if let Some(queued) = self.pre_update.iter_mut().chain(self.update.iter_mut()).find(|queued| (queued.chunk.x, queued.chunk.z) == at) {
             let mut fresh = DhChunk::new(snapshot);
@@ -358,9 +418,12 @@ impl Worker {
         self.pre_update.push(Queued { chunk, first_queued: Instant::now() });
     }
 
-    /// `processQueuedChunkPreUpdate`: height maps, then the chunk goes on only if its hash changed.
+    /// `processQueuedChunkPreUpdate`, closest to the centre first: height maps, then the chunk goes on only if its hash
+    /// changed.
     fn process_pre_updates(&mut self) {
-        for mut queued in std::mem::take(&mut self.pre_update) {
+        // Furthest first, so the closest comes off the end; the ones still waiting count against the queue's room.
+        self.pre_update.sort_by_key(|queued| std::cmp::Reverse(centre_distance(&queued.chunk)));
+        while let Some(mut queued) = self.pre_update.pop() {
             let palette = &self.shared.palette;
             queued.chunk.create_height_maps(palette);
             if !self.shared.config().disable_unchanged_chunk_check {
@@ -369,17 +432,23 @@ impl Worker {
                     continue;
                 }
             }
+            let thread = self.queue_thread.clone();
+            self.make_room(true);
             self.update.push(queued);
+            self.warn_if_full(&thread);
         }
     }
 
-    /// `tryDispatchReadyChunkUpdate` for each update past its debounce.
+    /// `tryDispatchReadyChunkUpdate`, again and again: the update closest to the centre goes once it is past its
+    /// debounce, and until it is, none behind it does.
     fn dispatch_updates(&mut self) {
         let now = Instant::now();
-        let (ready, waiting): (Vec<Queued>, Vec<Queued>) = std::mem::take(&mut self.update).into_iter().partition(|queued| now.duration_since(queued.first_queued) >= UPDATE_DEBOUNCE);
-        self.update = waiting;
         self.neighbours.retain(|_, (_, read)| now.duration_since(*read) < NEIGHBOUR_EXPIRY);
-        for queued in ready {
+        while let Some(index) = self.update.iter().enumerate().min_by_key(|(_, queued)| centre_distance(&queued.chunk)).map(|(index, _)| index) {
+            if now.duration_since(self.update[index].first_queued) < UPDATE_DEBOUNCE {
+                break;
+            }
+            let queued = self.update.remove(index);
             self.process_chunk_update(queued.chunk);
         }
     }
@@ -905,6 +974,11 @@ impl Worker {
             self.release(player, true);
         }
     }
+}
+
+/// `ChunkPosQueue.squaredDistanceToCenter`, the centre at chunk 0, 0 on a dedicated server.
+fn centre_distance(chunk: &DhChunk) -> i64 {
+    i64::from(chunk.x) * i64::from(chunk.x) + i64::from(chunk.z) * i64::from(chunk.z)
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
