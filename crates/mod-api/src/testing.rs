@@ -54,6 +54,8 @@ pub struct FakeServer {
     pub chunk_requests: Vec<(u64, LevelId, i32, i32)>,
     /// What the mod announced with [`Ctx::signal`](crate::Ctx::signal).
     pub signals: Vec<crate::Signal>,
+    /// Each player's experience level, 0 when unset.
+    pub experience: HashMap<PlayerId, i32>,
 }
 
 impl FakeServer {
@@ -191,6 +193,19 @@ impl FakeServer {
 impl Server for FakeServer {
     fn signal(&mut self, signal: &crate::Signal) {
         self.signals.push(signal.clone());
+    }
+
+    fn experience_level(&self, player: PlayerId) -> Option<i32> {
+        self.player(player).map(|_| self.experience.get(&player).copied().unwrap_or(0))
+    }
+
+    fn take_experience_levels(&mut self, player: PlayerId, levels: i32) -> bool {
+        if self.player(player).is_none() {
+            return false;
+        }
+        let level = self.experience.entry(player).or_insert(0);
+        *level = (*level - levels.max(0)).max(0);
+        true
     }
 
     fn players(&self) -> Vec<PlayerInfo> {

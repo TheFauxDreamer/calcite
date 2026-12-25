@@ -19,10 +19,12 @@ datapacks. Performance mods are not needed.
 
 Without `--features mods` the server is upstream Calcite: every hook compiles to nothing.
 
-Every listed mod loads unless `config/calcite-mods.toml` turns it off, for example to leave out the reference mods:
+Every listed mod loads unless `config/calcite-mods.toml` turns it off, except the examples (`welcome`, `claims`), which
+would change a server that moved from Fabric and load only when asked for:
 
 ```toml
-disabled = ["welcome", "homes", "claims"]
+disabled = ["homes"]
+enabled = ["welcome", "claims"]
 ```
 
 The `CALCITE_MODS` environment variable, a comma-separated list of ids, names the only mods to load; set it empty to load
@@ -106,6 +108,7 @@ none.
 | `IOWorker.load` and parsing a chunk's NBT off the server thread | `ctx.saved_chunks(&level)`: `read(x, z)` gives a `SavedChunk` (blocks and biomes whatever the status, the stored position, each section's light arrays); `biomes_only(x, z)` gives an all-air chunk with the generator's biomes, saving nothing |
 | `ColumnPosArgument.columnPos()` | `ArgType::ColumnPos`, read with `context.block_pos(name)` (y is 0) |
 | `FabricLoader.getInstance().isModLoaded(id)` | `registrar.mod_loaded(id)`, in `init` or later |
+| `player.experienceLevel`, `player.giveExperienceLevels(-n)` | `ctx.experience_level(player)`, `ctx.take_experience_levels(player, n)` (never below 0) |
 | Another mod's API events (`ChunkyAPI.onGenerationProgress(listener)`) | `registrar.on_signal("chunky:generation_progress", \|m, ctx, signal\| ...)`: `signal.args` holds the event's fields as the sending mod lists them |
 | A mod's own events for other mods (its event bus calling subscribers) | `ctx.signal(name, args)`: the listening mods run before it returns |
 | Mixins on `ServerboundChatPacket`, `ServerboundChatCommandSignedPacket` and `ServerboundChatSessionUpdatePacket.handle` and on `PlayerList.verifyChatTrusted` that keep chat unsigned | `registrar.unsigned_chat_only()`: session updates ignored, signatures taken off as chat arrives, all chat trusted (no `[Not Secure]` in the console) |
@@ -180,9 +183,9 @@ cargo test --release -p calcite-server --features mods --test mods
 
 | Mod | Crate | Notes |
 |---|---|---|
-| Reference: welcome message | `mods/welcome` | `JOIN` and saved data |
-| Reference: homes | `mods/homes` | commands, permission nodes, saved data, teleport |
-| Reference: chunk claims | `mods/claims` | every cancellable interaction event |
+| Example: welcome message (loads only when enabled) | `mods/welcome` | `JOIN` and saved data |
+| Homes | `mods/homes` | `/sethome`, `/home`, `/delhome`, `/homes`; each `/home` costs experience levels (`config/homes.toml`, 5 by default; `homes.free` in `permissions.toml` exempts a player) |
+| Example: chunk claims (loads only when enabled) | `mods/claims` | every cancellable interaction event |
 | [No Chat Reports](https://github.com/Aizistral-Studios/No-Chat-Reports) 2.22.0 (server side) | `mods/no_chat_reports` | everything its server half does: chat sessions ignored, with `demandOnClient` disconnecting players who start one; signatures taken off chat and signed commands; chat sent as system messages (`convertToGameMessage`); `enforce-secure-profile` read as off; `preventsChatReports` in the status ping; its debug log; the original `config/NoChatReports/NCR-Common.json`, written back at startup with the readme. Three `no-chat-reports` parity groups match the Fabric server. A settings file it cannot read leaves the defaults in place and the file alone, where NCR stops the game |
 | [Copper Rails](https://modrinth.com/mod/copper-rails) 1.1.0 | `mods/copper_rails` | needs a modpack build; reads the original `config/copper_rails.properties`; the `copper-rails` parity group matches the Fabric server packet for packet |
 | [ShulkerBoxTooltip](https://modrinth.com/mod/shulkerboxtooltip) 5.4.4 (server side) | `mods/shulker_box_tooltip` | reads and rewrites the original `config/shulkerboxtooltip.json5`; the `shulker-box-tooltip` parity groups match the Fabric server packet for packet, with each `enderChestSyncType` and with `clientIntegration` off |

@@ -144,6 +144,7 @@ pub fn install(properties: &mut crate::properties::ServerProperties) {
 /// environment variable, a comma-separated list of ids, names the only ones to load.
 struct Choice {
     disabled: Vec<String>,
+    enabled: Vec<String>,
     only: Option<Vec<String>>,
 }
 
@@ -152,6 +153,9 @@ struct Choice {
 struct ModsFile {
     #[serde(default)]
     disabled: Vec<String>,
+    /// The example mods to load (`calcite_mods::EXAMPLES`), which otherwise stay off.
+    #[serde(default)]
+    enabled: Vec<String>,
 }
 
 const MODS_FILE: &str = "config/calcite-mods.toml";
@@ -159,23 +163,41 @@ const MODS_VARIABLE: &str = "CALCITE_MODS";
 
 impl Choice {
     fn read() -> Choice {
-        let disabled = match fs::read_to_string(MODS_FILE) {
-            Ok(text) => toml::from_str::<ModsFile>(&text).map(|file| file.disabled).unwrap_or_else(|error| {
-                log::error(&format!("{MODS_FILE} is not valid, so every mod loads: {error}"));
-                Vec::new()
+        let file = match fs::read_to_string(MODS_FILE) {
+            Ok(text) => toml::from_str::<ModsFile>(&text).unwrap_or_else(|error| {
+                log::error(&format!("{MODS_FILE} is not valid, so every mod but the examples loads: {error}"));
+                ModsFile::default()
             }),
-            Err(_) => Vec::new(),
+            Err(_) => ModsFile::default(),
         };
         let only = std::env::var(MODS_VARIABLE).ok().map(|ids| ids.split(',').map(str::trim).filter(|id| !id.is_empty()).map(str::to_owned).collect());
-        Choice { disabled, only }
+        Choice { disabled: file.disabled, enabled: file.enabled, only }
     }
 
+    fn example(id: &str) -> bool {
+        calcite_mods::EXAMPLES.contains(&id)
+    }
+
+    /// Every listed mod but those `disabled` names, or only those `CALCITE_MODS` names; an example only when `enabled`
+    /// or `CALCITE_MODS` asks for it.
     fn wants(&self, id: &str) -> bool {
-        !self.disabled.iter().any(|known| known == id) && self.only.as_ref().is_none_or(|only| only.iter().any(|known| known == id))
+        if self.disabled.iter().any(|known| known == id) {
+            return false;
+        }
+        match &self.only {
+            Some(only) => only.iter().any(|known| known == id),
+            None => !Choice::example(id) || self.enabled.iter().any(|known| known == id),
+        }
     }
 
     fn why_not(&self, id: &str) -> String {
-        if self.disabled.iter().any(|known| known == id) { format!("it is disabled in {MODS_FILE}") } else { format!("{MODS_VARIABLE} leaves it out") }
+        if self.disabled.iter().any(|known| known == id) {
+            format!("it is disabled in {MODS_FILE}")
+        } else if self.only.is_some() {
+            format!("{MODS_VARIABLE} leaves it out")
+        } else {
+            format!("it is an example; enable it in {MODS_FILE}")
+        }
     }
 }
 
@@ -473,5 +495,18 @@ mod tests {
         assert!(!file.exists());
         assert!(file.with_extension("json.unreadable").exists());
         let _ = fs::remove_dir_all(&world);
+    }
+
+    #[test]
+    fn examples_load_only_when_asked_for() {
+        let plain = Choice { disabled: Vec::new(), enabled: Vec::new(), only: None };
+        assert!(plain.wants("homes"));
+        assert!(!plain.wants("welcome") && !plain.wants("claims"));
+        let enabled = Choice { disabled: Vec::new(), enabled: vec!["welcome".to_owned()], only: None };
+        assert!(enabled.wants("welcome") && !enabled.wants("claims"));
+        let only = Choice { disabled: Vec::new(), enabled: Vec::new(), only: Some(vec!["claims".to_owned()]) };
+        assert!(only.wants("claims") && !only.wants("homes"));
+        let disabled = Choice { disabled: vec!["homes".to_owned()], enabled: Vec::new(), only: None };
+        assert!(!disabled.wants("homes"));
     }
 }

@@ -1076,6 +1076,18 @@ impl Server for GameView<'_> {
         remote::remote(&self.game.shared.events)
     }
 
+    fn experience_level(&self, player: PlayerId) -> Option<i32> {
+        let connection = self.game.mod_connection(player)?;
+        self.game.player(connection).map(PlayListener::experience_level)
+    }
+
+    fn take_experience_levels(&mut self, player: PlayerId, levels: i32) -> bool {
+        let Some(connection) = self.game.mod_connection(player) else {
+            return false;
+        };
+        self.game.player_mut(connection).map(|listener| listener.give_experience_levels(-levels.max(0))).is_some()
+    }
+
     /// The other mods hear the signal at once, as an event bus calls its subscribers; the sender, out of its slot while
     /// it runs, is passed over.
     fn signal(&mut self, signal: &calcite_mod_api::Signal) {

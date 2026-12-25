@@ -178,6 +178,17 @@ pub trait Server {
         None
     }
 
+    /// `player.experienceLevel`: the player's experience level, or `None` when they are not in the game.
+    fn experience_level(&self, _player: PlayerId) -> Option<i32> {
+        None
+    }
+
+    /// `player.giveExperienceLevels(-levels)`, as `/xp add <player> -<levels> levels` does: the level never goes below 0.
+    /// `false` when the player is not in the game.
+    fn take_experience_levels(&mut self, _player: PlayerId, _levels: i32) -> bool {
+        false
+    }
+
     /// Hands a mod's [`Signal`](crate::Signal) to the other mods that listen for it, at once: see
     /// [`Ctx::signal`](crate::Ctx::signal).
     fn signal(&mut self, _signal: &crate::Signal) {}

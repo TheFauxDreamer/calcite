@@ -222,6 +222,9 @@ Risks, most serious first:
    - build with `CALCITE_MODPACK=.modpacks/serverside` and `--features mods` (`docs/MODDED-CONTENT.md`)
    - copy the Fabric server's `config/` files the ports read (Copper Rails, Shulker Box Tooltip, Chunky, Xaero's maps,
      Voice Chat, Distant Horizons, No Chat Reports)
+   - homes is on and each `/home` costs 5 experience levels (`config/homes.toml`, written at first start; set
+     `home_cost_levels` there, or grant `homes.free` in `permissions.toml`); the example mods `welcome` and `claims`
+     stay off unless `config/calcite-mods.toml` lists them under `enabled`
    - join with a real 26.4.1 client with the client mods in `/Users/paul/Desktop/mods` plus Distant Horizons 3.5.0, and
      go through the checks under "No real client yet"
 2. **Bring `mod-api` up to date with upstream** before each test on the real world, then run the end-to-end test and

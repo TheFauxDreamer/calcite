@@ -447,6 +447,9 @@ fn reference_mods_work_on_a_real_server() {
         ),
     )
     .unwrap();
+    // The examples load only when asked for; homes loads anyway, and each /home costs its default 5 levels.
+    fs::create_dir_all(dir.join("config")).unwrap();
+    fs::write(dir.join("config/calcite-mods.toml"), "enabled = [\"welcome\", \"claims\"]\n").unwrap();
     let mut server = Server::start(&dir, port);
 
     // JOIN comes early in the join, as Fabric's does, so the welcome arrives before the rest of it, which settles.
@@ -472,10 +475,14 @@ fn reference_mods_work_on_a_real_server() {
     steve.until("the second console teleport", |packet| packet_id(packet) == Some(play_out::PLAYER_POSITION));
     steve.settle(Duration::from_millis(300));
     steve.command("home base");
+    steve.until_chat("Teleporting home costs 5 levels; you have 0");
+    server.console("xp add Steve 7 levels");
+    steve.settle(Duration::from_millis(300));
+    steve.command("home base");
     steve.until("the teleport home", |packet| packet_id(packet) == Some(play_out::PLAYER_POSITION));
     let home = steve.position.as_ref().map(|home| (home.x, home.z));
     assert_eq!(home, Some((9.5, 9.5)), "Steve is back at his home");
-    steve.until_chat("Teleported to base");
+    steve.until_chat("Teleported to base for 5 levels");
     steve.command("home attic");
     steve.until_chat("You have no home called attic");
 

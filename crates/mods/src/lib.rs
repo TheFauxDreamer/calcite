@@ -1,7 +1,8 @@
 //! The mods compiled into this build. To add one, put its crate under `mods/`, add it to this crate's dependencies and
 //! list it below by id, with the entrypoint its original starts from.
 //!
-//! A server owner turns a listed mod off in `config/calcite-mods.toml` with `disabled = ["<id>"]`.
+//! A server owner turns a listed mod off in `config/calcite-mods.toml` with `disabled = ["<id>"]`. The examples
+//! (`welcome`, `claims`) load only when asked for, with `enabled = ["<id>"]` there or in `CALCITE_MODS`.
 
 use calcite_mod_api::host::Loaded;
 use calcite_mod_api::load;
@@ -26,7 +27,7 @@ fn listed() -> Vec<(&'static str, Entrypoint, Constructor)> {
         ("clumps", Main, || load(calcite_mod_clumps::Clumps)),
         ("copper_rails", Main, || load(calcite_mod_copper_rails::CopperRails::default())),
         ("distanthorizons", Server, || load(calcite_mod_distant_horizons::DistantHorizons::default())),
-        ("homes", Main, || load(calcite_mod_homes::Homes::default())),
+        ("homes", Main, || load(calcite_mod_homes::Homes::from_file())),
         ("nochatreports", Main, || load(calcite_mod_no_chat_reports::NoChatReports::from_file())),
         ("shulkerboxtooltip", Main, || load(calcite_mod_shulker_box_tooltip::ShulkerBoxTooltip::default())),
         ("voicechat", Main, || load(calcite_mod_voice_chat::VoiceChat::default())),
@@ -36,6 +37,10 @@ fn listed() -> Vec<(&'static str, Entrypoint, Constructor)> {
         ("xaeroworldmap", Server, || load(calcite_mod_xaero::MapMod::world_map())),
     ]
 }
+
+/// The example mods, which show what the API does and load only when asked for: they would change a server that
+/// moved from Fabric.
+pub const EXAMPLES: [&str; 2] = ["claims", "welcome"];
 
 /// The mods in the order their events run: the `main` ones, then the `server` ones, each by id, as Fabric Loader sorts
 /// the mods it resolves before it runs their entrypoints, so commands and listeners register in the order they do on
