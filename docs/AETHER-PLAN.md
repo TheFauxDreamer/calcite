@@ -125,3 +125,17 @@ PARITY_ONLY=aether-<group> CALCITE_MODPACK=$PWD/.modpacks/aether CARGO_TARGET_DI
 ### Part A
 
 - 2026-12-25: branch `aether` cut from `mod-api` at 38f57f5. Nitrogen, Cumulus and The Aether cloned locally.
+- 2026-12-25, milestone 1 done:
+  - **Nitrogen** 1.2.10 on Fabric 26.4.1 (`nitrogen-fabric` 95cc18f): builds, and a Fabric 26.4.1 server starts with it and
+    every server-side mixin applied (checked with a mixin audit mod that loads every target class in one run). Dropped:
+    JEI/REI integrations and data generators, the NeoForge-style biome modifiers (the Aether uses none), the compost and
+    fuel data map bridges (26.1 made both the item components `COMPOSTABLE` and `COOKING_FUEL`). `Holder` is sealed in 26.1;
+    the class tweaker makes it extendable for `DeferredHolder`. Client mixins are not checked yet (needs a client run).
+  - **Cumulus** 2.0.15 (`cumulus-fabric` 4775786), from its 26.1 multi-loader branch (the Aether 1.5.11 was built against
+    2.0.8, not the 1.1.1 of `1.21.1-fabric-develop`), flattened into one Fabric project. Client-only: a server never loads it.
+  - **Accessories** replaced by a built-in accessory inventory (Paul's choice).
+- The Aether (`aether-fabric`, branch `26.4.1-fabric`): build moved to Loom 1.20 / Fabric API 0.170.1; scripted renames
+  applied; first compile 4,482 errors. Systems 26.x reworked: tools and armor as item components, worldgen features (no
+  configured features, patches as placement modifiers), data-driven block transformers, dispense behaviours and fuels,
+  world clocks instead of day time, submit-based rendering and GUI extraction. The committed generated data is in 1.21.1
+  formats, so the data generators are ported too and rerun.
