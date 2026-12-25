@@ -181,8 +181,9 @@ fn blocks(session: &mut Session) {
     }
     run(session, EMPTIED);
     step_ticks_at_once(session, STAGE_TICKS);
-    run(session, CLEARED);
+    // While the far square is still loaded: once it is not, `setblock` there finds no chunk.
     resave_chunks(session, RESAVED);
+    run(session, CLEARED);
 }
 
 /// Long enough for `/locate` to search its hundred chunks around the player: the Fabric server assembles each candidate
@@ -397,7 +398,8 @@ const SHORN: &[&str] = &[
     "data get entity @e[type=minecraft:cow,limit=1] Invulnerable",
     "data get entity @e[type=minecraft:cow,limit=1] PersistenceRequired",
     "data get entity @e[type=minecraft:cow,limit=1] Rotation",
-    "execute if entity @e[type=minecraft:item,nbt={Item:{id:\"minecraft:lilac\",count:1}}]",
+    // The five lilacs it drops are in the player's hands by now: counted, not taken.
+    "clear @s minecraft:lilac 0",
     // The cow has a cow's AI, which, over ticks run as fast as they go, looks at the player as the player's packets
     // happen to land: different from run to run on either server.
     "data merge entity @e[type=minecraft:cow,limit=1] {NoAI:1b}",

@@ -23,6 +23,9 @@ pub const GROUP: &str = "chunky";
 pub const PROPERTIES: &str = "enable-command-block=true\n";
 /// The settings file, written at startup.
 pub const CONFIG: &str = "config/chunky/config.json";
+/// The Operator at level 4 here, so `/save-all flush` (an owner's command) writes the generated chunks before the maps
+/// are drawn from the region files.
+pub const FILES: &[(&str, &str)] = &[("ops.json", "[{\"uuid\": \"c56edac6-1134-3a46-a76a-95dc980838f5\", \"name\": \"Operator\", \"level\": 4, \"bypassesPlayerLimit\": false}]")];
 /// Console lines whose numbers depend on how fast chunks generate.
 pub const TIMING_DEPENDENT: [&str; 2] = ["[Chunky] Task running for ", "[Chunky] Task finished for "];
 

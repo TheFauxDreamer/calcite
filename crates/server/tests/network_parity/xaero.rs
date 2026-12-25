@@ -240,7 +240,8 @@ fn respawns(session: &mut Session) {
 /// Losing operator status takes the profiles away on the next tick.
 fn deops(session: &mut Session) {
     session.step("shakes hands", &[handshake(MINIMAP), handshake(WORLD_MAP)], QUIET);
-    run(session, "deop @s");
+    // By name: `@s` could be any entity, which `/deop` refuses ("Only players may be affected…").
+    run(session, "deop Operator");
     session.step("waits a tick", &[], QUIET);
     session.step("asks for the profile", &[channel(MINIMAP), request(DEFAULT)], QUIET);
 }

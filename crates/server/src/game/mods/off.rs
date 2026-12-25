@@ -68,7 +68,6 @@ impl Game {
     pub(in crate::game) fn mods_chunk_housekeeping(&mut self, _: u64) {}
 
     #[inline(always)]
-    #[inline(always)]
     pub(in crate::game) fn mods_rewrite(&mut self, _: ConnectionId, packet: Serverbound) -> Option<Serverbound> {
         Some(packet)
     }

@@ -195,7 +195,7 @@ pub fn settings(group: &str) -> String {
 }
 type GroupSetting = (&'static str, &'static str, &'static [(&'static str, &'static str)]);
 const GROUP_SETTINGS: [GroupSetting; 32] = [
-    (chunky::GROUP, chunky::PROPERTIES, &[]),
+    (chunky::GROUP, chunky::PROPERTIES, chunky::FILES),
     (xaero::GROUP, "", xaero::FILES),
     (xaero::TRACKING_GROUP, "", xaero::TRACKING_FILES),
     (shulker_box_tooltip::PASSIVE_GROUP, "", shulker_box_tooltip::PASSIVE_FILES),
