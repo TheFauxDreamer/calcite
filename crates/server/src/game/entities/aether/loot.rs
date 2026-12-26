@@ -4,9 +4,9 @@ use calcite_loot::LootEffect;
 use calcite_random::RandomSource;
 
 use super::super::create_entity;
+use super::super::tnt::TNT_PRESENT;
 use crate::game::Game;
 
-const TNT_PRESENT: &str = "aether:tnt_present";
 
 impl Game {
     pub(in crate::game) fn do_loot_effects(&mut self, level: usize) {
@@ -26,7 +26,8 @@ impl Game {
         let Some(mut entity) = calcite_data::entity_type_id(TNT_PRESENT).and_then(|kind| create_entity(kind, self.shared.next_entity_id())) else {
             return;
         };
-        entity.body.position = origin;
+        let turn = self.shared.world.levels[level].random.next_double();
+        super::super::tnt::prime_present(&mut entity, origin, turn);
         self.spawn_entity(level, entity);
         let seed = self.shared.world.levels[level].random.next_long();
         self.play_primed_sound(level, origin, seed);

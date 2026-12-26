@@ -296,6 +296,7 @@ impl Level {
         let Some(direction) = facing(state) else {
             return;
         };
+        self.aether_neighbors_notified(pos);
         let behind = direction.opposite().relative(pos);
         let orientation = self.initial_orientation(Some(direction.opposite()), up);
         self.neighbor_changed_at(behind, state.block(), orientation);

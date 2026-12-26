@@ -44,18 +44,22 @@ const CENTER: f64 = 0.5;
 const BLOCK_DESTROY: &str = "minecraft:block_destroy";
 const WATERLOGGED: &str = "waterlogged";
 const ANVIL_LANDS: i32 = 1031;
-const ANVIL_BREAKS: i32 = 1029;
+pub(super) const ANVIL_BREAKS: i32 = 1029;
 
 pub struct FallingState {
     pub state: BlockState,
-    time: i32,
-    drop_item: bool,
-    cancel_drop: bool,
+    pub(super) time: i32,
+    pub(super) drop_item: bool,
+    pub(super) cancel_drop: bool,
     hurt_entities: bool,
     fall_damage_per_distance: f32,
     fall_damage_max: i32,
-    block_data: Option<Compound>,
+    pub(super) block_data: Option<Compound>,
     requires_precise_position: bool,
+    /// The Aether's `FloatingBlockEntity`, which is one of these that floats up.
+    pub(super) floats: bool,
+    /// Whether the block floated off by itself rather than by a player's tool.
+    pub(super) natural: bool,
 }
 
 impl FallingState {
@@ -72,8 +76,15 @@ impl FallingState {
             fall_damage_max: DEFAULT_FALL_DAMAGE_MAX,
             block_data: None,
             requires_precise_position: false,
+            floats: false,
+            natural: true,
         };
         (state, data)
+    }
+
+    pub fn floating() -> (FallingState, SynchedData) {
+        let (state, data) = FallingState::new();
+        (FallingState { floats: true, ..state }, data)
     }
 
     pub fn load(&mut self, input: &mut Input) {
@@ -86,6 +97,9 @@ impl FallingState {
         self.drop_item = input.boolean_or("DropItem", true);
         self.block_data = input.read("TileEntityData", compound_tag);
         self.cancel_drop = input.boolean_or("CancelDrop", false);
+        if self.floats {
+            self.natural = input.boolean_or("Natural", true);
+        }
     }
 
     pub fn save(&self, put: &mut impl FnMut(&str, Tag)) {
@@ -97,6 +111,9 @@ impl FallingState {
         put("FallHurtMax", Tag::Int(self.fall_damage_max));
         if let Some(data) = &self.block_data {
             put("TileEntityData", Tag::Compound(data.clone()));
+        }
+        if self.floats {
+            put("Natural", Tag::Byte(i8::from(self.natural)));
         }
         put("CancelDrop", Tag::Byte(i8::from(self.cancel_drop)));
     }
@@ -120,6 +137,16 @@ pub fn start_falling(entity: &mut Entity, fall: &Fall) {
     }
 }
 
+/// `new FloatingBlockEntity` at a block's place.
+pub fn start_floating(entity: &mut Entity, pos: [i32; 3], floating: BlockState, natural: bool) {
+    let [x, y, z] = pos;
+    entity.body.position = [f64::from(x) + CENTER, f64::from(y), f64::from(z) + CENTER];
+    entity.data.set(START_POS, EntityValue::BlockPos(pack_block_position(x, y, z)));
+    let state = state(entity);
+    state.state = floating;
+    state.natural = natural;
+}
+
 fn sand() -> BlockState {
     Block::from_name(SAND).expect("vanilla has sand").default_state()
 }
@@ -132,7 +159,7 @@ fn in_block_tag(name: &str, block: Block) -> bool {
     tagged(BLOCK_REGISTRY, name, u32::from(block.id()))
 }
 
-fn state(entity: &mut Entity) -> &mut FallingState {
+pub(super) fn state(entity: &mut Entity) -> &mut FallingState {
     match &mut entity.behavior {
         Behavior::Falling(falling) => falling,
         _ => unreachable!("only falling blocks tick as falling blocks"),
@@ -140,6 +167,9 @@ fn state(entity: &mut Entity) -> &mut FallingState {
 }
 
 pub fn tick(entity: &mut Entity, world: &mut World, level: usize, entity_drops: bool) -> Vec<Effect> {
+    if state(entity).floats {
+        return super::aether::floating::tick(entity, world, level, entity_drops);
+    }
     let mut effects = Vec::new();
     if state(entity).state.is_air() {
         entity.removed = true;
@@ -165,7 +195,7 @@ pub fn tick(entity: &mut Entity, world: &mut World, level: usize, entity_drops: 
     effects
 }
 
-fn stuck_in_water(entity: &Entity, place: &Level, old_position: [f64; 3]) -> Option<[i32; 3]> {
+pub(super) fn stuck_in_water(entity: &Entity, place: &Level, old_position: [f64; 3]) -> Option<[i32; 3]> {
     let pos = block_of(entity.body.position);
     let stuck = place.block(pos).fluid().is_water().then_some(pos);
     if length_squared(entity.body.delta) <= 1.0 {
@@ -254,7 +284,7 @@ fn settle(entity: &mut Entity, (world, level): (&mut World, usize), (old_positio
     }
 }
 
-fn on_land(entity: &Entity, block: Block, pos: [i32; 3]) -> Vec<Effect> {
+pub(super) fn on_land(entity: &Entity, block: Block, pos: [i32; 3]) -> Vec<Effect> {
     if is_anvil(block) && !entity.data.boolean(SILENT) {
         return vec![Effect::LevelEvent(ANVIL_LANDS, pos, 0)];
     }
@@ -282,7 +312,7 @@ fn broken_after_fall(entity: &mut Entity, block: Block, pos: [i32; 3]) -> Vec<Ef
     ]
 }
 
-fn replaceable_by_falling(state: BlockState) -> bool {
+pub(super) fn replaceable_by_falling(state: BlockState) -> bool {
     match state.block().name() {
         "minecraft:pitcher_crop" | "minecraft:scaffolding" => false,
         "minecraft:snow" => state.with_named("layers", "1") == Some(state),

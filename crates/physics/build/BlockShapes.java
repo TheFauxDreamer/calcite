@@ -45,6 +45,10 @@ public class BlockShapes {
     static final int RULE_NONE = 0;
     static final int RULE_SCAFFOLDING = 1;
     static final int RULE_POWDER_SNOW = 2;
+    static final int RULE_AERCLOUD = 7;
+    static final int RULE_BLUE_AERCLOUD = 8;
+    static final int RULE_AETHER_DOORWAY = 9;
+    static final int RULE_AETHER_BERRY_BUSH = 10;
     static final int RULE_LIQUID = 3;
     static final int RULE_MOVING_PISTON = 4;
     static final int RULE_LIGHT = 5;
@@ -191,6 +195,9 @@ public class BlockShapes {
         if (block instanceof ShulkerBoxBlock) {
             return state.getValue(ShulkerBoxBlock.FACING).ordinal();
         }
+        if (extendsClass(block, AETHER + "dungeon.DoorwayBlock")) {
+            return state.getProperties().stream().anyMatch(property -> property.getName().equals("invisible") && state.getValue(property).equals(true)) ? 1 : 0;
+        }
         return 0;
     }
 
@@ -199,7 +206,31 @@ public class BlockShapes {
         return BuiltInRegistries.FLUID.getId(fluid.getType()) | fluid.getAmount() << 8 | (fluid.isSource() ? 1 << 12 : 0) | family << 13;
     }
 
+    static final String AETHER = "com.aetherteam.aether.block.";
+
+    /** Whether a mod's class, which this extractor is not compiled against, is the block's or one it extends. */
+    static boolean extendsClass(Block block, String name) {
+        for (Class<?> type = block.getClass(); type != null; type = type.getSuperclass()) {
+            if (type.getName().equals(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static int rule(Block block) {
+        if (extendsClass(block, AETHER + "natural.BlueAercloudBlock")) {
+            return RULE_BLUE_AERCLOUD;
+        }
+        if (extendsClass(block, AETHER + "natural.AercloudBlock")) {
+            return RULE_AERCLOUD;
+        }
+        if (extendsClass(block, AETHER + "dungeon.DoorwayBlock")) {
+            return RULE_AETHER_DOORWAY;
+        }
+        if (extendsClass(block, AETHER + "natural.BerryBushBlock")) {
+            return RULE_AETHER_BERRY_BUSH;
+        }
         if (block instanceof ScaffoldingBlock) {
             return RULE_SCAFFOLDING;
         }

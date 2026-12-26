@@ -50,6 +50,13 @@ fn board(kind: Kind) -> Option<Board> {
             accounted: (0..FURNACE_SLOTS).collect(),
             simple: false,
         }),
+        Kind::Incubator(_) => Some(Board {
+            size: 1,
+            inputs: vec![FURNACE_INPUT],
+            clear: vec![FURNACE_INPUT],
+            accounted: vec![0, 1],
+            simple: false,
+        }),
         _ => None,
     }
 }
@@ -57,6 +64,7 @@ fn board(kind: Kind) -> Option<Board> {
 fn menu_family(kind: Kind) -> (Family, &'static str) {
     match kind {
         Kind::Furnace { .. } => (Family::Cooking, "AbstractCookingRecipe"),
+        Kind::Incubator(_) => (Family::Incubation, "IncubationRecipe"),
         _ => (Family::Crafting, "CraftingRecipe"),
     }
 }
@@ -201,6 +209,10 @@ impl PlayListener {
     fn recipe_placed(&self, recipe: u16, acting: &Acting) -> bool {
         let menu = self.menus.active();
         match menu.kind {
+            Kind::Incubator(_) => {
+                let input = self.menu_item(acting, FURNACE_INPUT);
+                recipes().mods.incubations.iter().find(|incubation| incubation.recipe == recipe).zip(input).is_some_and(|(incubation, input)| incubation.input.contains(&input.item))
+            }
             Kind::Furnace { .. } => {
                 let input = self.menu_item(acting, FURNACE_INPUT);
                 recipes().cooking_recipe(recipe).zip(input).is_some_and(|(cooking, input)| matches(cooking, input.item))

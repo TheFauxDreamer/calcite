@@ -154,6 +154,10 @@ pub enum Trigger {
     ZombieHorseTrap { lightning: Box<[LootCondition]>, bystander: Box<[LootCondition]> },
     /// Friends & Foes' `friendsandfoes:complete_hide_and_seek_game`: a rascal's reward.
     HideAndSeek { rascal: Box<[LootCondition]>, item: Option<ToolTest> },
+    /// The Aether's `aether:incubation_trigger`: the egg that hatched.
+    Incubated(Option<ToolTest>),
+    /// The Aether's `aether:lore_entry`: the item read about in a Book of Lore.
+    LoreEntry(Option<ToolTest>),
     Levitation { distance: Option<DistanceTest>, duration: IntBounds },
     EffectsChanged { effects: Option<Box<[EffectTest]>>, source: Box<[LootCondition]> },
     CuredZombieVillager { zombie: Box<[LootCondition]>, villager: Box<[LootCondition]> },

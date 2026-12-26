@@ -37,7 +37,7 @@ fn blocks_still_valid(level: &Level, (kind, owners): (Kind, &[(Pos, u64)]), near
         Kind::Crafting(pos) => level.block(pos).block().use_rule() == UseRule::CraftingTable && near(pos),
         Kind::Chest { storage, .. } => storage.positions().into_iter().all(|pos| still_there(level, storage, pos) && near(pos)),
         Kind::Station { pos, station } => level.block(pos).block().use_rule() == station.use_rule() && near(pos),
-        Kind::ShulkerBox(pos) | Kind::Dispenser(pos) | Kind::Hopper(pos) | Kind::Brewing(pos) | Kind::Furnace { pos, .. } | Kind::Crafter(pos) => {
+        Kind::ShulkerBox(pos) | Kind::Dispenser(pos) | Kind::Hopper(pos) | Kind::Brewing(pos) | Kind::Furnace { pos, .. } | Kind::Incubator(pos) | Kind::Crafter(pos) => {
             level.block(pos);
             level.container_items(pos).is_some() && near(pos)
         }
@@ -66,14 +66,14 @@ impl Kind {
     fn owner_positions(self) -> Vec<Pos> {
         match self {
             Kind::Chest { storage, .. } => storage.positions(),
-            Kind::ShulkerBox(pos) | Kind::Dispenser(pos) | Kind::Hopper(pos) | Kind::Brewing(pos) | Kind::Furnace { pos, .. } | Kind::Crafter(pos) | Kind::Lectern(pos) => vec![pos],
+            Kind::ShulkerBox(pos) | Kind::Dispenser(pos) | Kind::Hopper(pos) | Kind::Brewing(pos) | Kind::Furnace { pos, .. } | Kind::Incubator(pos) | Kind::Crafter(pos) | Kind::Lectern(pos) => vec![pos],
             Kind::Inventory | Kind::Crafting(_) | Kind::Station { .. } | Kind::HopperCart(_) | Kind::Mount { .. } | Kind::Merchant(_) => Vec::new(),
         }
     }
 
     fn opened_positions(self) -> Vec<Pos> {
         match self {
-            Kind::Inventory | Kind::Crafting(_) | Kind::Furnace { .. } | Kind::Brewing(_) | Kind::Station { .. } | Kind::Lectern(_) | Kind::Crafter(_) | Kind::HopperCart(_) | Kind::Mount { .. } | Kind::Merchant(_) => Vec::new(),
+            Kind::Inventory | Kind::Crafting(_) | Kind::Furnace { .. } | Kind::Incubator(_) | Kind::Brewing(_) | Kind::Station { .. } | Kind::Lectern(_) | Kind::Crafter(_) | Kind::HopperCart(_) | Kind::Mount { .. } | Kind::Merchant(_) => Vec::new(),
             Kind::Chest { storage, .. } => storage.positions(),
             Kind::ShulkerBox(pos) | Kind::Dispenser(pos) | Kind::Hopper(pos) => vec![pos],
         }

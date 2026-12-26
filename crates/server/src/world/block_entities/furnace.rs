@@ -22,6 +22,8 @@ pub struct Furnace {
     pub speed_multiplier: f32,
     pub recipes_used: Vec<(String, i32)>,
     pub last_recipe: Option<std::sync::Arc<str>>,
+    /// The Aether's machines: what an ingredient left behind (`remainderItem`), which hoppers may take.
+    pub remainder: Option<u32>,
 }
 
 impl PartialEq for Furnace {
@@ -50,11 +52,12 @@ impl Default for Furnace {
             speed_multiplier: DEFAULT_SPEED_MULTIPLIER,
             recipes_used: Vec::new(),
             last_recipe: None,
+            remainder: None,
         }
     }
 }
 
-fn recipes_used(tag: &Compound) -> Vec<(String, i32)> {
+pub(super) fn recipes_used(tag: &Compound) -> Vec<(String, i32)> {
     let Some(Tag::Compound(used)) = tag.get("RecipesUsed") else {
         return Vec::new();
     };
@@ -75,6 +78,7 @@ impl Furnace {
             speed_multiplier: tag.get("speed_multiplier").and_then(Tag::float_value).unwrap_or(DEFAULT_SPEED_MULTIPLIER),
             recipes_used: recipes_used(tag),
             last_recipe: self.last_recipe.clone(),
+            remainder: self.remainder,
             ..Furnace::default()
         };
         load_items(tag, &mut furnace.items);

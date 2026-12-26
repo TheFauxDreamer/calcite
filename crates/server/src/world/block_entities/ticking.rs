@@ -58,6 +58,8 @@ pub enum Ticker {
     TrialSpawner,
     Beehive,
     Bell,
+    Incubator,
+    Icestone,
 }
 
 fn ticker(kind: u16, state: BlockState) -> Option<Ticker> {
@@ -67,7 +69,7 @@ fn ticker(kind: u16, state: BlockState) -> Option<Ticker> {
         "minecraft:piston" => Some(Ticker::MovingPiston),
         "minecraft:hopper" => Some(Ticker::Hopper),
         "minecraft:shulker_box" => Some(Ticker::ShulkerBox),
-        "minecraft:furnace" | "minecraft:blast_furnace" | "minecraft:smoker" => Some(Ticker::Furnace),
+        "minecraft:furnace" | "minecraft:blast_furnace" | "minecraft:smoker" | "aether:altar" | "aether:freezer" => Some(Ticker::Furnace),
         "minecraft:brewing_stand" => Some(Ticker::Brewing),
         "minecraft:beacon" => Some(Ticker::Beacon),
         "minecraft:crafter" => Some(Ticker::Crafter),
@@ -75,7 +77,7 @@ fn ticker(kind: u16, state: BlockState) -> Option<Ticker> {
         "minecraft:end_gateway" => Some(Ticker::Gateway),
         "minecraft:sculk_sensor" | "minecraft:calibrated_sculk_sensor" | "minecraft:sculk_shrieker" => Some(Ticker::Vibrations),
         "minecraft:sculk_catalyst" => Some(Ticker::Catalyst),
-        "minecraft:sign" | "minecraft:hanging_sign" => Some(Ticker::Sign),
+        "minecraft:sign" | "minecraft:hanging_sign" | "aether:skyroot_sign" | "aether:skyroot_hanging_sign" => Some(Ticker::Sign),
         "minecraft:daylight_detector" => Some(Ticker::DaylightDetector),
         "minecraft:mob_spawner" => Some(Ticker::Spawner),
         "minecraft:conduit" => Some(Ticker::Conduit),
@@ -83,6 +85,8 @@ fn ticker(kind: u16, state: BlockState) -> Option<Ticker> {
         "minecraft:trial_spawner" => Some(Ticker::TrialSpawner),
         "minecraft:beehive" => Some(Ticker::Beehive),
         "minecraft:bell" => Some(Ticker::Bell),
+        "aether:incubator" => Some(Ticker::Incubator),
+        "aether:icestone" => Some(Ticker::Icestone),
         "minecraft:creaking_heart" if interaction::value(state, CREAKING_HEART_STATE) != Some(UPROOTED) => Some(Ticker::CreakingHeart),
         "minecraft:potent_sulfur" if interaction::value(state, POTENT_SULFUR_STATE) != Some(DRY) => Some(Ticker::PotentSulfur),
         _ => None,
@@ -378,6 +382,8 @@ impl Level {
             Ticker::TrialSpawner => return Some(BlockEntityStep::TrialSpawner(pos)),
             Ticker::Beehive => return self.tick_beehive(pos).map(BlockEntityStep::Hive),
             Ticker::Bell => self.tick_bell(pos),
+            Ticker::Incubator => self.tick_incubator(pos),
+            Ticker::Icestone => self.tick_icestone(pos),
         }
         None
     }

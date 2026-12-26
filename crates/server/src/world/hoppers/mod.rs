@@ -214,14 +214,14 @@ impl Level {
             let Some(stack) = remaining.take() else {
                 break;
             };
-            remaining = self.try_move_in(from, into, stack, slot);
+            remaining = self.try_move_in(from, into, stack, (slot, face));
         }
         remaining
     }
 
-    fn try_move_in(&mut self, from: Option<Inventory>, into: &mut Inventory, mut stack: ItemStack, slot: usize) -> Option<ItemStack> {
+    fn try_move_in(&mut self, from: Option<Inventory>, into: &mut Inventory, mut stack: ItemStack, (slot, face): (usize, Option<Direction>)) -> Option<ItemStack> {
         let target = *into;
-        if !self.can_place_in(target, slot, &stack) {
+        if !self.can_place_in(target, slot, &stack, face) {
             return Some(stack);
         }
         let was_empty = self.inventory_empty(target);

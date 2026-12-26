@@ -302,6 +302,8 @@ pub struct Level {
     tickers: Tickers,
     game_listeners: game_events::GameListeners,
     posted: Vec<game_events::Posted>,
+    /// The Aether's boss doorways something was tried on, which smoke with the next effects.
+    refused_doorways: std::cell::RefCell<Vec<blocks::Pos>>,
     stale_vibrations: Vec<blocks::Pos>,
     containers: Containers,
     fluids: LevelFluids,
@@ -736,6 +738,7 @@ impl Level {
             tickers: Tickers::default(),
             game_listeners: game_events::GameListeners::default(),
             posted: Vec::new(),
+            refused_doorways: std::cell::RefCell::default(),
             stale_vibrations: Vec::new(),
             containers: Containers::default(),
             fluids: LevelFluids::default(),

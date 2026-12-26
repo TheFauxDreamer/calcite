@@ -134,7 +134,7 @@ impl PlayListener {
     }
 
     fn dig_from(&mut self, pos: Pos, direction: Direction, state: BlockState, commands: &Outbox, shared: &mut Shared, scores: &mut Scores) {
-        let progress = if state.is_air() { 1.0 } else { self.destroy_progress(state) };
+        let progress = if state.is_air() { 1.0 } else { self.destroy_progress(state, shared.world.levels[self.level].treasure(pos)) };
         if !state.is_air() && progress >= 1.0 {
             self.destroy_and_ack(pos, commands, shared, scores);
             return;
@@ -180,7 +180,7 @@ impl PlayListener {
         if state.is_air() {
             return;
         }
-        let progress = self.destroy_progress(state) * (ticks + 1) as f32;
+        let progress = self.destroy_progress(state, shared.world.levels[self.level].treasure(pos)) * (ticks + 1) as f32;
         if progress >= EARLY_FINISH {
             self.interaction.digging.destroying = false;
             self.destroy_block_progress(pos, CLEARED);
@@ -273,7 +273,7 @@ impl PlayListener {
 
     fn increment_destroy_progress(&mut self, shared: &Shared, pos: Pos, ticks: i32) -> f32 {
         let state = shared.world.levels[self.level].block(pos);
-        let progress = self.destroy_progress(state) * (ticks + 1) as f32;
+        let progress = self.destroy_progress(state, shared.world.levels[self.level].treasure(pos)) * (ticks + 1) as f32;
         let stage = (progress * STAGES) as i32;
         if stage != self.interaction.digging.last_sent {
             self.destroy_block_progress(pos, stage);

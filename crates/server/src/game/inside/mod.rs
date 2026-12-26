@@ -52,6 +52,8 @@ pub enum Outcome {
     CrackIce([i32; 3]),
     StampEgg([i32; 3]),
     SensorStep([i32; 3], [f64; 3], Source),
+    /// A player steps on a trapped block of The Aether's.
+    SpringTrap([i32; 3], BlockState, ([f64; 3], f32)),
     Splash([f64; 3]),
     Hopper([i32; 3]),
 }
@@ -115,6 +117,23 @@ pub trait Insider {
     }
 
     fn boat(&self) -> bool {
+        false
+    }
+
+    fn projectile(&self) -> bool {
+        false
+    }
+
+    /// A player flying in creative mode.
+    fn flying(&self) -> bool {
+        false
+    }
+
+    /// A vehicle that a player steers.
+    fn shift_key_down(&self) -> bool {
+        false
+    }
+    fn steered_by_player(&self) -> bool {
         false
     }
 

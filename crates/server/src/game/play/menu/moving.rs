@@ -94,6 +94,7 @@ impl PlayListener {
                 }
                 _ => vec![(CRAFTING_GRID_END, CRAFTING_END, false)],
             },
+            Kind::Incubator(_) => vec![super::furnace::incubator_moves(index, clicked)],
             Kind::Furnace { cooking, .. } => vec![furnace_moves(cooking, index, clicked)],
             Kind::Station { station, .. } => self.station_moves(station, index, clicked).into_iter().collect(),
             Kind::Lectern(_) => Vec::new(),

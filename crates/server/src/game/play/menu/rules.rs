@@ -1,9 +1,10 @@
+use calcite_data::CookingKind;
 use calcite_items::{EquipmentSlot, ItemStack};
 
 use super::super::advancements::Broadcast;
 use super::super::slots::equippable_in_player_slot;
 use super::super::{CREATIVE, PlayListener};
-use super::layout::{Place, Rule, gear_index};
+use super::layout::{Kind, Place, Rule, gear_index};
 use super::{Acting, item, present};
 use crate::game::send;
 use crate::world::brewing::{is_brewing_fuel, is_potion_input, is_reagent};
@@ -48,6 +49,9 @@ impl PlayListener {
             return;
         }
         let stack = present(stack);
+        if self.rule(index) == Rule::IncubatorEgg {
+            self.note_egg_placed(index, stack.as_ref(), acting);
+        }
         let menu = self.menus.open.as_mut().unwrap_or(&mut self.menus.inventory);
         match menu.kind.slot(index).0 {
             Place::Result => menu.contents.result = stack,
@@ -61,6 +65,17 @@ impl PlayListener {
                 }
             }
             Place::Gear(id, slot) => self.put_gear(id, slot, stack, acting),
+        }
+    }
+
+    /// `IncubatorItemSlot.set`: whoever puts another egg in gets the credit for what hatches.
+    fn note_egg_placed(&self, index: usize, stack: Option<&ItemStack>, acting: &mut Acting) {
+        let Some(egg) = stack else {
+            return;
+        };
+        let present = self.menu_item(acting, index).is_some_and(|present| present.item == egg.item);
+        if let (false, Kind::Incubator(pos)) = (present, self.menus.active().kind) {
+            acting.world_level_mut().egg_placed_by(pos, self.uuid());
         }
     }
 
@@ -140,7 +155,10 @@ impl PlayListener {
             Rule::Armor(slot) => equippable_in_player_slot(stack, slot),
             Rule::Gear(slot) => self.gear_may_place(slot, stack, acting),
             Rule::Shulker => stack.can_fit_inside_containers(),
-            Rule::Fuel => is_fuel(stack) || is_bucket(stack),
+            Rule::Fuel => is_fuel(CookingKind::Smelting, stack) || is_bucket(stack),
+            Rule::MachineFuel(kind) => is_fuel(kind, stack),
+            Rule::IncubatorFuel => super::furnace::is_incubator_fuel(stack),
+            Rule::IncubatorEgg => true,
             Rule::Potion => is_potion_input(stack),
             Rule::Reagent => is_reagent(stack),
             Rule::BrewingFuel => is_brewing_fuel(stack),
@@ -188,6 +206,8 @@ impl PlayListener {
                         | Rule::Armor(_)
                         | Rule::Gear(_)
                         | Rule::Fuel
+                        | Rule::MachineFuel(_)
+                        | Rule::IncubatorFuel
                         | Rule::FurnaceResult
                         | Rule::Product(_)
                         | Rule::Trade

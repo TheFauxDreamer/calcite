@@ -65,8 +65,32 @@ impl PlayListener {
             (UseItemRule::Lectern, held) => self.use_on_lectern(state, hit.pos, slot, held, commands, shared),
             (UseItemRule::Shelf, _) => self.use_on_shelf(state, hit, slot, commands, shared),
             (UseItemRule::Vault, Some(stack)) => self.use_on_vault(state, hit.pos, slot, stack, commands, shared, scores),
+            (UseItemRule::TreasureChest, held) => self.use_on_treasure_chest(hit.pos, slot, held, commands, shared, scores),
             _ => BlockUse::TryEmptyHand,
         }
+    }
+
+    /// `TreasureChestBlock.useItemOn`: the key of the chest's dungeon opens its lock.
+    fn use_on_treasure_chest(&mut self, pos: Pos, slot: EquipmentSlot, held: Option<ItemStack>, commands: &Outbox, shared: &mut Shared, scores: &mut Scores) -> BlockUse {
+        let level = &mut shared.world.levels[self.level];
+        let Some(message) = level.treasure(pos).filter(|treasure| treasure.locked).map(|treasure| treasure.locked_message()) else {
+            return BlockUse::TryEmptyHand;
+        };
+        if let Some(mut key) = held
+            && level.unlock_treasure(pos, &key)
+        {
+            let mut effects = Vec::new();
+            level.drain_events(&mut effects);
+            self.apply_effects(commands, effects);
+            self.award_item_used(key.item, commands, scores);
+            if !self.abilities.instabuild() {
+                key.count -= 1;
+            }
+            self.inventory.set_item_by_slot(slot, Some(key));
+            return BlockUse::Used(Outcome::default());
+        }
+        send(commands, play::system_chat(&compound(vec![("translate", text(&message))]), true));
+        BlockUse::TryEmptyHand
     }
 
     fn light_tnt(

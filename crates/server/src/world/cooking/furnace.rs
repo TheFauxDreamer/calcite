@@ -1,7 +1,7 @@
 use calcite_data::{CookingKind, CookingRecipe, RecipeData, crafting_remainder, recipes};
-use calcite_items::{ItemStack, Patch};
+use calcite_items::{ItemStack, Patch, item_tag};
 
-use super::{cooking_kind, cooking_recipe, find_recipe, is_bucket, item_id, result_of, total_cook_time};
+use super::{is_aether_machine, cooking_kind, cooking_recipe, find_recipe, is_bucket, item_id, result_of, total_cook_time};
 use crate::world::block_entities::{Data, Furnace};
 use crate::world::blocks::{Pos, UPDATE_ALL};
 use crate::world::drops::center;
@@ -14,6 +14,7 @@ const RESULT: usize = 2;
 const CONTAINER_MAX_STACK_SIZE: i32 = 99;
 const BURN_COOL_SPEED: i32 = 2;
 const DEFAULT_COOKING_TIME: i32 = 200;
+const SAVE_NBT_IN_RECIPE: &str = "aether:save_nbt_in_recipe";
 const LIT: &str = "lit";
 const WET_SPONGE: &str = "minecraft:wet_sponge";
 const WATER_BUCKET: &str = "minecraft:water_bucket";
@@ -68,6 +69,36 @@ fn burn(items: &mut [Option<ItemStack>], result: &ItemStack) {
         input.count -= 1;
     }
     items[INPUT] = present(items[INPUT].take());
+}
+
+/// `AbstractAetherFurnaceBlockEntity.burn`: an item enchanted into itself, or tagged to, keeps its components, and a
+/// repaired one loses its damage. An ingredient's container is left in its slot.
+fn burn_in_aether_machine(items: &mut [Option<ItemStack>], result: &ItemStack) {
+    let Some(input) = items[INPUT].clone() else {
+        return;
+    };
+    let mut made = result.clone();
+    if input.item == made.item || item_tag(SAVE_NBT_IN_RECIPE).is_some_and(|kept| kept.contains(&made.item)) {
+        made = ItemStack::new(made.item, 1, input.patch.clone());
+    }
+    if input.item == made.item {
+        made.set_damage_value(0);
+    }
+    let made_remainder = crafting_remainder(made.item);
+    match items[RESULT].as_mut() {
+        Some(existing) if existing.item == made.item => existing.count += made.count,
+        Some(_) => {}
+        None => items[RESULT] = Some(made),
+    }
+    match crafting_remainder(input.item) {
+        Some((item, amount)) if made_remainder.map(|(item, _)| item) != Some(item) => items[INPUT] = Some(ItemStack::new(item, amount, Patch::default())),
+        _ => {
+            if let Some(input) = items[INPUT].as_mut() {
+                input.count -= 1;
+            }
+            items[INPUT] = present(items[INPUT].take());
+        }
+    }
 }
 
 fn use_recipe(furnace: &mut Furnace, data: &RecipeData, recipe: &CookingRecipe) {
@@ -134,7 +165,7 @@ fn light(furnace: &mut Furnace, recipe: &CookingRecipe, lighting: Lighting, step
     }
 }
 
-fn cook(furnace: &mut Furnace, data: &RecipeData, recipe: &CookingRecipe, result: &ItemStack, step: &mut Step) {
+fn cook(furnace: &mut Furnace, (kind, data): (CookingKind, &RecipeData), recipe: &CookingRecipe, result: &ItemStack, step: &mut Step) {
     if !step.is_lit {
         furnace.cooking_timer = 0;
         return;
@@ -143,7 +174,11 @@ fn cook(furnace: &mut Furnace, data: &RecipeData, recipe: &CookingRecipe, result
     if furnace.cooking_timer >= furnace.cooking_total_time {
         furnace.cooking_timer = 0;
         furnace.cooking_total_time = total_cook_time(recipe, furnace.speed_multiplier);
-        burn(&mut furnace.items, result);
+        if is_aether_machine(kind) {
+            burn_in_aether_machine(&mut furnace.items, result);
+        } else {
+            burn(&mut furnace.items, result);
+        }
         use_recipe(furnace, data, recipe);
         step.changed = true;
     }
@@ -183,7 +218,7 @@ impl Level {
         if let Some((recipe, result)) = cookable(furnace, kind, &data, &step) {
             if !step.is_lit {
                 let fuel = furnace.items[FUEL].clone().unwrap_or_else(ItemStack::empty);
-                let lit_time = self.burn_duration(&fuel, pos);
+                let lit_time = self.burn_duration(kind, &fuel, pos);
                 let speed_multiplier = self.speed_multiplier(&fuel, pos);
                 let Some((_, furnace)) = furnace_at(self, pos) else {
                     return;
@@ -193,7 +228,14 @@ impl Level {
             let Some((_, furnace)) = furnace_at(self, pos) else {
                 return;
             };
-            cook(furnace, &data, recipe, &result, &mut step);
+            cook(furnace, (kind, &data), recipe, &result, &mut step);
+        }
+        if is_aether_machine(kind)
+            && let Some((_, furnace)) = furnace_at(self, pos)
+            && furnace.items[INPUT].is_none()
+            && furnace.items[RESULT].is_none()
+        {
+            furnace.remainder = None;
         }
         if let Some(spill) = step.spill {
             self.spill(pos, spill);

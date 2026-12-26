@@ -18,6 +18,11 @@ pub struct CollidingEntity {
     pub stands_on_lava: bool,
     pub liquid_shape: VoxelShape,
     pub player: bool,
+    /// A living entity gliding on elytra, a player in creative mode, and the entity's type: The Aether's clouds and
+    /// doorways ask for them.
+    pub gliding: bool,
+    pub creative: bool,
+    pub kind: Option<usize>,
 }
 
 impl CollidingEntity {
@@ -30,6 +35,9 @@ impl CollidingEntity {
             stands_on_lava: false,
             liquid_shape: VoxelShape::empty(),
             player: false,
+            gliding: false,
+            creative: false,
+            kind: None,
         }
     }
 
@@ -40,6 +48,9 @@ impl CollidingEntity {
             && self.living == other.living
             && self.stands_on_lava == other.stands_on_lava
             && self.player == other.player
+            && self.gliding == other.gliding
+            && self.creative == other.creative
+            && self.kind == other.kind
             && self.liquid_shape.same(&other.liquid_shape)
     }
 }

@@ -30,11 +30,38 @@ pub(super) fn furnace_data(holders: &Holders, pos: Pos) -> [i32; 4] {
     }
 }
 
+pub(super) fn incubator_data(holders: &Holders, pos: Pos) -> [i32; 7] {
+    match holders.level.block_entity(pos).map(|entity| &entity.data) {
+        Some(Data::Incubator(incubator)) => incubator.data(pos),
+        _ => [0; 7],
+    }
+}
+
+/// `IncubatorMenu.quickMoveStack`.
+pub(super) fn incubator_moves(index: usize, clicked: &ItemStack) -> (usize, usize, bool) {
+    const START: usize = 2;
+    const HOTBAR: usize = 29;
+    const END: usize = 38;
+    match index {
+        0..START => (START, END, false),
+        _ if recipes().property_set("aether:incubator_input").binary_search(&clicked.item).is_ok() => (0, 1, false),
+        _ if is_incubator_fuel(clicked) => (1, 2, false),
+        START..HOTBAR => (HOTBAR, END, false),
+        _ => (START, HOTBAR, false),
+    }
+}
+
+pub(super) fn is_incubator_fuel(stack: &ItemStack) -> bool {
+    calcite_data::block_recipes::burn_times().incubator(stack.item).is_some()
+}
+
 fn accepts_input(cooking: CookingKind, item: u32) -> bool {
     recipes().property_set(match cooking {
         CookingKind::Blasting => "minecraft:blast_furnace_input",
         CookingKind::Smoking => "minecraft:smoker_input",
         CookingKind::Smelting | CookingKind::Campfire => "minecraft:furnace_input",
+        CookingKind::Altar => "aether:altar_input",
+        CookingKind::Freezer => "aether:freezer_input",
     })
     .binary_search(&item)
     .is_ok()
@@ -45,7 +72,7 @@ pub(super) fn furnace_moves(cooking: CookingKind, index: usize, clicked: &ItemSt
         RESULT_SLOT => (INVENTORY_START, SLOTS_END, true),
         INPUT_SLOT | FUEL_SLOT => (INVENTORY_START, SLOTS_END, false),
         _ if accepts_input(cooking, clicked.item) => (INPUT_SLOT, INPUT_SLOT + 1, false),
-        _ if is_fuel(clicked) => (FUEL_SLOT, FUEL_SLOT + 1, false),
+        _ if is_fuel(cooking, clicked) => (FUEL_SLOT, FUEL_SLOT + 1, false),
         INVENTORY_START..HOTBAR_START => (HOTBAR_START, SLOTS_END, false),
         _ => (INVENTORY_START, HOTBAR_START, false),
     }

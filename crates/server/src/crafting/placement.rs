@@ -4,6 +4,8 @@ use calcite_data::{CookingKind, CraftingRule, Ingredient, RecipeData, SmithingRe
 pub enum Family {
     Crafting,
     Cooking,
+    /// The Aether's incubations.
+    Incubation,
     Other,
 }
 
@@ -30,6 +32,9 @@ pub fn placement_info(data: &RecipeData, id: u16) -> Option<Placement> {
 fn placement(data: &RecipeData, id: u16) -> Option<Placement> {
     if let Some(cooking) = data.cooking_recipe(id) {
         return Some(listed(vec![cooking.input.clone()], Family::Cooking));
+    }
+    if let Some(incubation) = data.mods.incubations.iter().find(|incubation| incubation.recipe == id) {
+        return Some(listed(vec![incubation.input.clone()], Family::Incubation));
     }
     if let Some(cutting) = data.stonecutter_recipe(id) {
         return Some(listed(vec![cutting.input.clone()], Family::Other));
@@ -97,6 +102,8 @@ pub fn recipe_class(data: &RecipeData, id: u16) -> &'static str {
             CookingKind::Blasting => "BlastingRecipe",
             CookingKind::Smoking => "SmokingRecipe",
             CookingKind::Campfire => "CampfireCookingRecipe",
+            CookingKind::Altar => "AltarRecipe",
+            CookingKind::Freezer => "FreezingRecipe",
         };
     }
     if data.stonecutter_recipe(id).is_some() {

@@ -76,7 +76,8 @@ impl Level {
                 };
                 can_survive(grown.default_state(), self, pos) && self.is_empty_block([x, y + 1, z]) && self.is_inside_build_height(y + 1)
             }
-            BonemealRule::Grass | BonemealRule::Nylium => self.open_above(pos),
+            BonemealRule::Grass | BonemealRule::Nylium | BonemealRule::AetherGrass => self.open_above(pos),
+            BonemealRule::BerryBushStem => true,
             BonemealRule::FeaturePlacer => self.feature_placer_can_grow(pos),
             BonemealRule::Mushroom => self.mushroom_can_grow(state, pos),
             BonemealRule::Netherrack => self.netherrack_can_grow(pos),
@@ -122,6 +123,7 @@ impl Level {
     fn bonemeal_success(&mut self, rule: BonemealRule, state: BlockState) -> bool {
         match rule {
             BonemealRule::Mushroom => self.mushroom_succeeds(),
+            BonemealRule::BerryBushStem => self.berry_bush_stem_takes_bonemeal(),
             BonemealRule::Fungus => f64::from(self.random.next_float()) < FUNGUS_ODDS,
             BonemealRule::Propagule if is_true(state, HANGING) => !propagule_grown(state),
             BonemealRule::Sapling | BonemealRule::Propagule | BonemealRule::Azalea => self.random.next_float() < TREE_ODDS,
@@ -212,6 +214,8 @@ impl Level {
     fn perform_growth(&mut self, rule: BonemealRule, state: BlockState, pos: Pos) {
         let [x, y, z] = pos;
         match rule {
+            BonemealRule::AetherGrass => self.grow_aether_grass(state, pos),
+            BonemealRule::BerryBushStem => self.ripen_berry_bush(state, pos),
             BonemealRule::Fungus => self.grow_fungus(state, pos),
             BonemealRule::Bamboo => self.bamboo_bonemeal(pos),
             BonemealRule::BambooSapling => self.grow_bamboo_sapling(pos),

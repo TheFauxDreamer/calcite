@@ -1,3 +1,4 @@
+mod aether;
 mod beacon;
 mod bell;
 mod beehive;
@@ -52,6 +53,7 @@ use crate::world::conduit::Conduit;
 use crate::world::creaking_heart::CreakingHeart;
 use crate::world::interaction;
 
+pub use aether::{Icestone, Incubator, Treasure, incubator_burn_time, key_kind};
 pub use beacon::{Beacon, effect_tier as beacon_effect_tier, valid_effect as valid_beacon_effect};
 pub use brewing::{BrewingStand, INGREDIENT_SLOT};
 pub use beehive::Beehive;
@@ -102,6 +104,8 @@ const CUSTOM_NAME_COMPONENT: &str = "minecraft:custom_name";
 const SHERDS_DROP: &str = "minecraft:sherds";
 const CONTENTS_DROP: &str = "minecraft:contents";
 const SHULKER_BOX: &str = "minecraft:shulker_box";
+pub const TREASURE_CHEST: &str = "aether:treasure_chest";
+const TREASURE_CHEST_SIZE: usize = 27;
 const CHAIN_COMMAND_BLOCK: &str = "minecraft:chain_command_block";
 const COUNTDOWN: &str = "countdown";
 pub const NO_COUNTDOWN: i32 = -1;
@@ -148,6 +152,9 @@ enum Family {
     CreakingHeart,
     Vault,
     TrialSpawner,
+    TreasureChest,
+    Incubator,
+    Icestone,
 }
 
 fn family(kind: u16) -> Family {
@@ -164,10 +171,10 @@ fn family(kind: u16) -> Family {
             size: 27,
             also_when_empty: false,
         },
-        "minecraft:sign" | "minecraft:hanging_sign" => Family::Sign,
-        "minecraft:enchanting_table" => Family::Named,
+        "minecraft:sign" | "minecraft:hanging_sign" | "aether:skyroot_sign" | "aether:skyroot_hanging_sign" => Family::Sign,
+        "minecraft:enchanting_table" | "aether:sun_altar" => Family::Named,
         "minecraft:comparator" => Family::Comparator,
-        "minecraft:furnace" | "minecraft:blast_furnace" | "minecraft:smoker" => Family::Furnace,
+        "minecraft:furnace" | "minecraft:blast_furnace" | "minecraft:smoker" | "aether:altar" | "aether:freezer" => Family::Furnace,
         "minecraft:brewing_stand" => Family::Brewing,
         "minecraft:beacon" => Family::Beacon,
         "minecraft:lectern" => Family::Lectern,
@@ -200,7 +207,10 @@ fn family(kind: u16) -> Family {
         "minecraft:vault" => Family::Vault,
         "minecraft:trial_spawner" => Family::TrialSpawner,
         "minecraft:bell" => Family::Bell,
-        "minecraft:bed" | "minecraft:ender_chest" | "minecraft:end_portal" | "minecraft:daylight_detector" => Family::Empty,
+        "minecraft:bed" | "minecraft:ender_chest" | "minecraft:end_portal" | "minecraft:daylight_detector" | "aether:chest_mimic" | "aether:flower" => Family::Empty,
+        TREASURE_CHEST => Family::TreasureChest,
+        "aether:incubator" => Family::Incubator,
+        "aether:icestone" => Family::Icestone,
         other => unreachable!("the block entity type {other} has no family"),
     }
 }
@@ -259,6 +269,8 @@ pub enum Data {
     Vault(Box<Vault>),
     TrialSpawner(Box<TrialSpawner>),
     StructureBlock(Box<StructureBlock>),
+    Incubator(Box<Incubator>),
+    Icestone(Icestone),
 }
 
 pub struct EntityLoot {
@@ -289,6 +301,9 @@ impl BlockEntity {
             Family::Empty => Data::Empty,
             Family::Bell => Data::Bell(Box::default()),
             Family::Container { size, also_when_empty } => Data::Container(Container::new(size, also_when_empty)),
+            Family::TreasureChest => Data::Container(Container::treasure(TREASURE_CHEST_SIZE)),
+            Family::Incubator => Data::Incubator(Box::default()),
+            Family::Icestone => Data::Icestone(Icestone::default()),
             Family::Sign => Data::Sign(Box::default()),
             Family::Named => Data::Named(None),
             Family::Comparator => Data::Comparator(0),
@@ -363,6 +378,15 @@ impl BlockEntity {
                 _ => Data::Bell(Box::default()),
             },
             Family::Container { size, also_when_empty } => Data::Container(Container::load(tag, size, also_when_empty)),
+            Family::TreasureChest => Data::Container(Container::load_treasure(tag, TREASURE_CHEST_SIZE)),
+            Family::Incubator => Data::Incubator(Box::new(match &self.data {
+                Data::Incubator(incubator) => incubator.load(tag),
+                _ => Incubator::default().load(tag),
+            })),
+            Family::Icestone => match &self.data {
+                Data::Icestone(icestone) => Data::Icestone(icestone.clone()),
+                _ => Data::Icestone(Icestone::default()),
+            },
             Family::Sign => Data::Sign(Box::new(match &self.data {
                 Data::Sign(sign) => sign.load(tag, matches!(loading, Loading::InLevel)),
                 _ => Sign::default().load(tag, matches!(loading, Loading::InLevel)),
@@ -486,11 +510,26 @@ impl BlockEntity {
         }
     }
 
+    pub fn treasure(&self) -> Option<&Treasure> {
+        match &self.data {
+            Data::Container(container) => container.treasure.as_deref(),
+            _ => None,
+        }
+    }
+
+    pub fn treasure_mut(&mut self) -> Option<&mut Treasure> {
+        match &mut self.data {
+            Data::Container(container) => container.treasure.as_deref_mut(),
+            _ => None,
+        }
+    }
+
     pub fn lock(&self) -> Option<&Value> {
         match &self.data {
             Data::Furnace(furnace) => furnace.lock.as_ref(),
             Data::Brewing(stand) => stand.lock.as_ref(),
             Data::Beacon(beacon) => beacon.lock.as_ref(),
+            Data::Incubator(incubator) => incubator.lock.as_ref(),
             _ => self.container()?.lock.as_ref(),
         }
     }
@@ -498,7 +537,7 @@ impl BlockEntity {
     pub fn save_custom_only(&self) -> Compound {
         let mut tag = Compound::new();
         match &self.data {
-            Data::Empty | Data::Bell(_) | Data::Statue => {}
+            Data::Empty | Data::Bell(_) | Data::Statue | Data::Icestone(_) => {}
             Data::Container(container) => container.save(&mut tag),
             Data::Sign(sign) => sign.save(&mut tag),
             Data::Named(name) => {
@@ -510,6 +549,7 @@ impl BlockEntity {
                 tag.insert("OutputSignal".to_owned(), Tag::Int(*output));
             }
             Data::Furnace(furnace) => furnace.save(&mut tag),
+            Data::Incubator(incubator) => incubator.save(&mut tag),
             Data::Brewing(stand) => stand.save(&mut tag),
             Data::Beacon(beacon) => beacon.save(&mut tag),
             Data::Lectern(lectern) => lectern.save(&mut tag),
@@ -580,6 +620,7 @@ impl BlockEntity {
             Data::TrialSpawner(ref spawner) => spawner.update_tag(interaction::value(self.state, TRIAL_SPAWNER_STATE) == Some(ACTIVE)).into_java_order(),
             Data::Brushable(ref brushable) => brushable.update_tag().into_java_order(),
             Data::Banner(_) => self.save_without_metadata(),
+            Data::Container(Container { treasure: Some(_), .. }) => self.save_without_metadata(),
             _ => Compound::new(),
         }
     }
@@ -588,6 +629,7 @@ impl BlockEntity {
         matches!(
             self.data,
             Data::Sign(_)
+                | Data::Container(Container { treasure: Some(_), .. })
                 | Data::Beacon(_)
                 | Data::Banner(_)
                 | Data::Skull(_)
@@ -636,6 +678,7 @@ impl BlockEntity {
         match &self.data {
             Data::Furnace(furnace) => Some(furnace.name.as_deref()),
             Data::Brewing(stand) => Some(stand.name.as_deref()),
+            Data::Incubator(incubator) => Some(incubator.name.as_deref()),
             Data::Named(name) => Some(name.as_deref()),
             Data::Beacon(beacon) => Some(beacon.name.as_deref()),
             Data::Banner(banner) => Some(banner.name.as_deref()),

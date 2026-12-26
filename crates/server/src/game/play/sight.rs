@@ -103,6 +103,10 @@ pub enum Signal {
     CatalystKill(crate::world::game_events::CatalystKill),
     Trample(crate::game::fall_blocks::Trampled),
     CrackEgg(Pos, Option<calcite_data::BlockState>),
+    /// What a block of The Aether's asks of the entities around it.
+    Aether(Box<crate::world::modded::aether::AetherEvent>),
+    /// A berry bush of The Aether's broken by a player, whose stem stays.
+    BushHarvested(Pos, calcite_data::BlockState),
     MeltBrokenIce(Pos, calcite_data::BlockState),
     Geyser(crate::world::potent_sulfur::Geyser),
     Bell(crate::world::bell::BellCall),

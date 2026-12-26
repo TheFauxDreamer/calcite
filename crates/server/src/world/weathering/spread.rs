@@ -49,7 +49,7 @@ impl Level {
         }
     }
 
-    fn can_stay_alive(&self, state: BlockState, [x, y, z]: Pos) -> bool {
+    pub(in crate::world) fn can_stay_alive(&self, state: BlockState, [x, y, z]: Pos) -> bool {
         let above = self.block([x, y + 1, z]);
         if above.block() == known().snow && value(above, LAYERS) == Some(THIN_SNOW) {
             return true;
@@ -60,7 +60,7 @@ impl Level {
         light_dampening_into(state, above, Direction::Up) < OPAQUE
     }
 
-    fn can_propagate(&self, state: BlockState, [x, y, z]: Pos) -> bool {
+    pub(in crate::world) fn can_propagate(&self, state: BlockState, [x, y, z]: Pos) -> bool {
         self.can_stay_alive(state, [x, y, z]) && !known().water.contains_fluid(self.block([x, y + 1, z]))
     }
 }

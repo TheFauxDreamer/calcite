@@ -148,7 +148,11 @@ impl Level {
         let heard = !visits.is_empty();
         let (mut by_distance, immediate): (Vec<Visit>, Vec<Visit>) = visits.into_iter().partition(|visit| visit.kind.by_distance());
         for visit in immediate {
-            self.hear_vibration(visit.pos, visit.kind, event, position, context);
+            if visit.kind == ListenerKind::Icestone {
+                self.icestone_heard(visit.pos, event, position, &context);
+            } else {
+                self.hear_vibration(visit.pos, visit.kind, event, position, context);
+            }
         }
         self.posted.push(Posted { event, position, context, heard });
         by_distance.sort_by(|a, b| distance_to(position, a.pos).total_cmp(&distance_to(position, b.pos)));

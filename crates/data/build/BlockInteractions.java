@@ -173,6 +173,9 @@ public class BlockInteractions {
         if (block instanceof ChestBlock chest) {
             return new int[] {sound(chest.getOpenChestSound()), sound(chest.getCloseChestSound()), 1};
         }
+        if (block.getClass().getSimpleName().equals("TreasureChestBlock")) {
+            return new int[] {sound(SoundEvents.CHEST_OPEN), sound(SoundEvents.CHEST_CLOSE), 1};
+        }
         if (block instanceof BarrelBlock) {
             return new int[] {sound(SoundEvents.BARREL_OPEN), sound(SoundEvents.BARREL_CLOSE), 1};
         }

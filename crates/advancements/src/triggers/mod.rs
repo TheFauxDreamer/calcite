@@ -186,6 +186,8 @@ fn typed<'a>(kind: &str, members: &'a Members, decoder: &LootDecoder) -> DataRes
             let item = fields.take(json::optional_field(members, "item", tool_test));
             rascal.zip(item).map(|(rascal, item)| Trigger::HideAndSeek { rascal: owned_slice(rascal.into_iter().collect()), item })
         }
+        "aether:incubation_trigger" => fields.take(json::optional_field(members, "item", tool_test)).map(Trigger::Incubated),
+        "aether:lore_entry" => fields.take(json::optional_field(members, "item", tool_test)).map(Trigger::LoreEntry),
         "player_killed_entity" | "entity_killed_player" | "kill_mob_near_sculk_catalyst" => {
             combat::kill(&mut fields, members, decoder).map(|criterion| match name {
                 "player_killed_entity" => Trigger::KilledEntity(criterion),

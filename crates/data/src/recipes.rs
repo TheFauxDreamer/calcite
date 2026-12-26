@@ -109,6 +109,10 @@ pub enum CookingKind {
     Blasting,
     Smoking,
     Campfire,
+    /// The Aether's Altar, `aether:enchanting` and `aether:repairing`.
+    Altar,
+    /// The Aether's Freezer, `aether:freezing`.
+    Freezer,
 }
 
 pub struct CookingRecipe {

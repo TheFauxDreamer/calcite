@@ -243,7 +243,8 @@ impl PlayListener {
         if !suppressed {
             let held = self.inventory.item_by_slot(slot).filter(|stack| !stack.is_empty()).cloned();
             let offhand = self.offhand().cloned();
-            let user = (state.block().use_item_rule() == UseItemRule::Composter).then(|| self.loot_facts(shared));
+            let looted = state.block().use_item_rule() == UseItemRule::Composter || matches!(state.block().use_rule(), UseRule::AetherBerryBush | UseRule::CrystalFruitLeaves);
+            let user = looted.then(|| self.loot_facts(shared));
             let hand = Hand {
                 user: user.as_ref(),
                 held: held.as_ref(),
@@ -257,6 +258,7 @@ impl PlayListener {
                 position: self.position(),
                 may_build: self.abilities.may_build(),
                 game_master: self.can_use_game_master_blocks(shared),
+                creative: self.game_mode == super::CREATIVE,
                 can_eat: self.abilities.invulnerable() || self.food.level() < MAX_FOOD,
                 main: request.hand == MAIN_HAND,
                 source: Some(self.vibration_source()),

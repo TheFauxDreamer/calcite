@@ -111,6 +111,8 @@ pub enum ReplaceRule {
     PlantBody,
     Never,
     Held,
+    /// The Aether's boss doorways refuse to be built over, with a puff of smoke.
+    Doorway,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -166,6 +168,20 @@ pub enum UseRule {
     DaylightDetector,
     GameMasterScreen,
     CommandBlock,
+    /// The Aether's `BerryBushBlock`.
+    AetherBerryBush,
+    /// The Aether's `CrystalFruitLeavesBlock`.
+    CrystalFruitLeaves,
+    /// The Aether's `DoorwayBlock`.
+    AetherDoorway,
+    /// The Aether's `ChestMimicBlock`.
+    ChestMimic,
+    /// The Aether's `TreasureChestBlock`.
+    TreasureChest,
+    /// The Aether's `IncubatorBlock`.
+    Incubator,
+    /// The Aether's `SunAltarBlock`.
+    SunAltar,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -196,6 +212,8 @@ pub enum UseItemRule {
     WeatheringCopperGolemStatue,
     Shelf,
     Vault,
+    /// The Aether's `TreasureChestBlock`.
+    TreasureChest,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -216,6 +234,8 @@ pub enum CloneRule {
     Light,
     PistonHead,
     TestBlock,
+    /// The Aether's `TreasureChestBlock`.
+    TreasureChest,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -239,6 +259,8 @@ pub enum PlayerDestroyRule {
     TurtleEgg,
     /// Friends & Foes' `CrabEggBlock`.
     CrabEgg,
+    /// The Aether's `BerryBushBlock`.
+    AetherBerryBush,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -436,6 +458,8 @@ pub enum AfterBreakRule {
     Experience(ExperienceRange),
     Spawner,
     Infestation,
+    /// The Aether's chest mimic shows itself when it is broken.
+    ChestMimic,
 }
 
 pub(crate) struct StateInteraction {

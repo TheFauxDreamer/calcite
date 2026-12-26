@@ -82,6 +82,7 @@ impl Game {
             AfterBreakRule::Experience(range) => self.drop_experience(level, pos, &tool, range),
             AfterBreakRule::Spawner => self.drop_spawner_experience(level, pos),
             AfterBreakRule::Infestation if !has_enchantment_tagged(&tool, PREVENTS_INFESTED_SPAWNS) => self.spawn_infestation(level, pos),
+            AfterBreakRule::ChestMimic => self.aether_event(level, crate::world::modded::aether::AetherEvent::Mimic { pos, state }),
             AfterBreakRule::Infestation | AfterBreakRule::Nothing => {}
         }
     }

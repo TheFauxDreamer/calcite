@@ -133,6 +133,7 @@ fn item<'a>(kind: Kind, contents: &'a Contents, holders: &Holders<'a>, index: us
 fn data(kind: Kind, contents: &Contents, holders: &Holders) -> Vec<i32> {
     match kind {
         Kind::Furnace { pos, .. } => furnace::furnace_data(holders, pos).to_vec(),
+        Kind::Incubator(pos) => furnace::incubator_data(holders, pos).to_vec(),
         Kind::Brewing(pos) => brewing::brewing_data(holders, pos).to_vec(),
         Kind::Station { pos, station: Station::Beacon } => stations::beacon_data(holders, pos),
         Kind::Lectern(pos) => lectern::lectern_data(holders, pos),

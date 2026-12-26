@@ -57,6 +57,7 @@ const BREWING: &[Read] = &[
 ];
 const BEACON: &[Read] = &[Read::Effect("primary_effect"), Read::Effect("secondary_effect"), Read::Name(CUSTOM_NAME), Read::Lock];
 const BANNER: &[Read] = &[Read::Name(CUSTOM_NAME), Read::Component("patterns", "minecraft:banner_patterns")];
+const INCUBATOR: &[Read] = &[Read::Lock, Read::Name(CUSTOM_NAME), Read::Items, Read::Number("LitTime"), Read::Number("IncubationProgress"), Read::Number("IncubationTotalTime")];
 const NAMED: &[Read] = &[Read::Name(CUSTOM_NAME)];
 const BOOKSHELF: &[Read] = &[Read::Items, Read::Number("last_interacted_slot")];
 const SHELF: &[Read] = &[Read::Items, Read::Number("align_items_to_bottom")];
@@ -86,7 +87,8 @@ const SPAWNER: &[Read] = &[
 
 fn reads(family: Family) -> &'static [Read] {
     match family {
-        Family::Container { .. } => CONTAINER,
+        Family::Container { .. } | Family::TreasureChest => CONTAINER,
+        Family::Incubator => INCUBATOR,
         Family::Hopper => HOPPER,
         Family::Crafter => CRAFTER,
         Family::Furnace => FURNACE,

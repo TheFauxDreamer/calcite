@@ -40,6 +40,16 @@ impl PlayerAdvancements {
         self.award_all(matched, rewards);
     }
 
+    pub fn incubated(&mut self, egg: &ItemStack, rewards: &mut Rewards) {
+        let matched = self.registered_matching(&self.set.listeners.incubated, rewards, |trigger| matches!(trigger, Trigger::Incubated(wanted) if item_match(wanted, egg)));
+        self.award_all(matched, rewards);
+    }
+
+    pub fn lore_entry(&mut self, item: &ItemStack, rewards: &mut Rewards) {
+        let matched = self.registered_matching(&self.set.listeners.lore_entry, rewards, |trigger| matches!(trigger, Trigger::LoreEntry(wanted) if item_match(wanted, item)));
+        self.award_all(matched, rewards);
+    }
+
     pub fn slept_in_bed(&mut self, rewards: &mut Rewards) {
         self.award_listening(|set| &set.listeners.slept_in_bed, rewards);
     }

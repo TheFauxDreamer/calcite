@@ -47,6 +47,14 @@ pub enum RandomTickRule {
     CrabEgg,
     DriedGhast,
     NetherPortal,
+    /// The Aether's `AetherGrassBlock`.
+    AetherGrass,
+    /// The Aether's `EnchantedAetherGrassBlock`.
+    EnchantedAetherGrass,
+    /// The Aether's `BerryBushStemBlock`.
+    BerryBushStem,
+    /// The Aether's `UnstableObsidianBlock`.
+    UnstableObsidian,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -90,6 +98,10 @@ pub enum BonemealRule {
     MangroveLeaves,
     PitcherCrop,
     ShelfMushroom,
+    /// The Aether's `AetherGrassBlock` and `EnchantedAetherGrassBlock`.
+    AetherGrass,
+    /// The Aether's `BerryBushStemBlock`.
+    BerryBushStem,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

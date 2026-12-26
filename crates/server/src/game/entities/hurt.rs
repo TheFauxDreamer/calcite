@@ -34,6 +34,12 @@ impl Entity {
                 }
                 true
             }
+            Behavior::Tnt(tnt) if tnt.is_present() => {
+                if !invulnerable {
+                    self.sync_velocity = true;
+                }
+                false
+            }
             Behavior::Falling(_) => {
                 if !invulnerable {
                     self.sync_velocity = true;

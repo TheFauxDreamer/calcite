@@ -4,10 +4,13 @@ use calcite_data::effect_ids::{CONDUIT_POWER, HASTE, MINING_FATIGUE};
 use calcite_data::BlockState;
 use calcite_items::{ItemStack, Value};
 
+use crate::world::block_entities::Treasure;
 use super::PlayListener;
 
 const TOOL: &str = "minecraft:tool";
 const UNBREAKABLE_TIME: f32 = -1.0;
+/// The Aether's treasure chests can be mined once their lock is open.
+const UNLOCKED_TREASURE_TIME: f32 = 3.0;
 const CORRECT_TOOL_DIVISOR: f32 = 30.0;
 const WRONG_TOOL_DIVISOR: f32 = 100.0;
 const AIRBORNE_DIVISOR: f32 = 5.0;
@@ -107,8 +110,11 @@ impl PlayListener {
         speed
     }
 
-    pub(super) fn destroy_progress(&mut self, state: BlockState) -> f32 {
-        let time = state.block().destroy_time();
+    pub(super) fn destroy_progress(&mut self, state: BlockState, treasure: Option<&Treasure>) -> f32 {
+        let time = match treasure {
+            Some(treasure) if !treasure.locked => UNLOCKED_TREASURE_TIME,
+            _ => state.block().destroy_time(),
+        };
         if time == UNBREAKABLE_TIME {
             return 0.0;
         }

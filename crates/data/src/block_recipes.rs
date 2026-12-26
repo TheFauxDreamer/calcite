@@ -103,24 +103,6 @@ impl PlacementBan {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FuelStation {
-    Altar,
-    Freezer,
-}
-
-/// A recipe of the Altar or the Freezer.
-pub struct FuelRecipe {
-    pub recipe: u16,
-    pub station: FuelStation,
-    /// `AltarRepairRecipe`: gives the item back undamaged.
-    pub repair: bool,
-    pub input: Ingredient,
-    pub result: CraftedStack,
-    pub time: i32,
-    pub experience: f32,
-}
-
 pub struct Incubation {
     pub recipe: u16,
     pub input: Ingredient,
@@ -134,7 +116,6 @@ pub struct Incubation {
 pub struct ModRecipes {
     pub conversions: Vec<BlockConversion>,
     pub bans: Vec<PlacementBan>,
-    pub fuelled: Vec<FuelRecipe>,
     pub incubations: Vec<Incubation>,
 }
 
@@ -150,6 +131,24 @@ static BURN_TIMES: std::sync::RwLock<Option<std::sync::Arc<BurnTimes>>> = std::s
 
 pub fn burn_times() -> std::sync::Arc<BurnTimes> {
     BURN_TIMES.read().expect("the burn time lock is never poisoned").clone().unwrap_or_default()
+}
+
+impl BurnTimes {
+    fn of(times: &[(u32, i32)], item: u32) -> Option<i32> {
+        times.iter().find(|(fuel, _)| *fuel == item).map(|(_, time)| *time)
+    }
+
+    pub fn altar(&self, item: u32) -> Option<i32> {
+        BurnTimes::of(&self.altar, item)
+    }
+
+    pub fn freezer(&self, item: u32) -> Option<i32> {
+        BurnTimes::of(&self.freezer, item)
+    }
+
+    pub fn incubator(&self, item: u32) -> Option<i32> {
+        BurnTimes::of(&self.incubator, item)
+    }
 }
 
 pub fn install_burn_times(times: BurnTimes) {

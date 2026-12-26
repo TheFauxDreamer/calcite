@@ -499,6 +499,14 @@ pub fn create_entity(kind: usize, id: i32) -> Option<Entity> {
             let (falling, data) = FallingState::new();
             Some(Entity::new(id, kind, Behavior::Falling(falling), data))
         }
+        aether::floating::FLOATING_BLOCK => {
+            let (falling, data) = FallingState::floating();
+            Some(Entity::new(id, kind, Behavior::Falling(falling), data))
+        }
+        tnt::TNT_PRESENT => {
+            let (tnt, data) = TntState::present();
+            Some(Entity::new(id, kind, Behavior::Tnt(tnt), data))
+        }
         TNT => {
             let (tnt, data) = TntState::new();
             Some(Entity::new(id, kind, Behavior::Tnt(tnt), data))

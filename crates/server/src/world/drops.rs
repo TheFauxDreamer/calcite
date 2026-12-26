@@ -199,7 +199,7 @@ pub fn after_break_experience(rule: AfterBreakRule, random: &mut LegacyRandom) -
     match rule {
         AfterBreakRule::Experience(range) => sample_experience(range, random),
         AfterBreakRule::Spawner => spawner_experience(random),
-        AfterBreakRule::Infestation | AfterBreakRule::Nothing => 0,
+        AfterBreakRule::Infestation | AfterBreakRule::ChestMimic | AfterBreakRule::Nothing => 0,
     }
 }
 
@@ -236,6 +236,9 @@ impl Level {
         let rule = state.block().after_break_rule();
         if rule == AfterBreakRule::Infestation {
             self.queue_effect(Effect::Infest(pos));
+        }
+        if rule == AfterBreakRule::ChestMimic {
+            self.reveal_mimic(state, pos);
         }
         let experience = after_break_experience(rule, &mut self.random);
         if experience > 0 {
@@ -459,6 +462,7 @@ impl Level {
             released.push(effect);
         }
         released.extend(drops.map(|(_, drop)| Effect::Drop(drop)));
+        released.extend(self.refused_doorways());
         released.extend(self.take_posted().into_iter().map(Effect::Posted));
         released
     }

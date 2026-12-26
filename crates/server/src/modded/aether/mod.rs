@@ -22,5 +22,6 @@ pub fn install() {
         holiday_tree_always: config.generate_holiday_tree_always,
         holiday_tree_seasonally: config.generate_holiday_tree_seasonally,
     });
+    calcite_physics::set_berry_bush_passable(config.berry_bush_consistency);
     calcite_loot::set_config_flags(config::flag);
 }

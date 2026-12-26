@@ -24,6 +24,7 @@ const FIRE: &str = "minecraft:fire";
 const GUARDED_BY_PIGLINS: &str = "minecraft:guarded_by_piglins";
 const MINING_EXHAUSTION: f32 = 0.005;
 const ENCHANTMENTS: &str = "minecraft:enchantments";
+const SILK_TOUCH: &str = "minecraft:silk_touch";
 const ENCHANTMENT_REGISTRY: &str = "minecraft:enchantment";
 const BREAKS_DECORATED_POTS: &str = "minecraft:breaks_decorated_pots";
 const PREVENTS_SHATTERING: &str = "minecraft:prevents_decorated_pot_shattering";
@@ -47,6 +48,11 @@ pub struct BlockDrop {
 fn shatters_pots(tool: &ItemStack) -> bool {
     let breaks = item_tag(BREAKS_DECORATED_POTS).is_some_and(|items| items.contains(&tool.item));
     breaks && !has_enchantment_tagged(tool, PREVENTS_SHATTERING)
+}
+
+/// Whether a tool has Silk Touch, which picks a berry bush of The Aether's up whole.
+fn silk_touches(tool: &ItemStack) -> bool {
+    calcite_data::entry_id(ENCHANTMENT_REGISTRY, SILK_TOUCH).is_some_and(|silk| tool.enchantment_level(silk) > 0)
 }
 
 pub(in crate::game) fn has_enchantment_tagged(tool: &ItemStack, tag: &str) -> bool {
@@ -138,6 +144,7 @@ impl PlayListener {
             self.food.cause_exhaustion(MINING_EXHAUSTION, self.abilities.invulnerable());
             let rule = state.block().player_destroy_rule();
             let hive = block_entity.is_some() && rule == PlayerDestroyRule::Beehive;
+            let leaves_stem = rule == PlayerDestroyRule::AetherBerryBush && tool.as_ref().is_none_or(|tool| !silk_touches(tool));
             let melts = tool.as_ref().is_none_or(|tool| !has_enchantment_tagged(tool, PREVENTS_ICE_MELTING));
             if rule != PlayerDestroyRule::DoublePlant {
                 let miner = calcite_loot::EntityParams { this: self.loot_facts(shared), ..calcite_loot::EntityParams::default() };
@@ -148,6 +155,7 @@ impl PlayListener {
                     let melted = state.block().melts_into().expect("an ice block melts into a state");
                     self.signal(Signal::MeltBrokenIce(pos, melted));
                 }
+                PlayerDestroyRule::AetherBerryBush if leaves_stem => self.signal(Signal::BushHarvested(pos, adjusted)),
                 PlayerDestroyRule::TurtleEgg | PlayerDestroyRule::CrabEgg => self.signal(Signal::CrackEgg(pos, Some(adjusted))),
                 _ => {}
             }

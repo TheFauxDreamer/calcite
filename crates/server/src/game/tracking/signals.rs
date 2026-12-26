@@ -200,6 +200,11 @@ impl Game {
                     let state = broken.unwrap_or_else(|| self.shared.world.levels[level].block(pos));
                     self.crack_turtle_egg(level, pos, state);
                 }
+                Signal::Aether(event) => self.aether_event(level, *event),
+                Signal::BushHarvested(pos, state) => {
+                    self.shared.world.levels[level].berry_bush_harvested(state, pos);
+                    self.send_level_events(level);
+                }
                 Signal::MeltBrokenIce(pos, melted) => {
                     self.shared.world.levels[level].melt_broken_ice(pos, melted);
                     self.send_level_events(level);

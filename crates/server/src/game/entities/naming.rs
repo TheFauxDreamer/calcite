@@ -47,6 +47,7 @@ impl Title {
     }
 }
 
+const FLOATING_BLOCK_NAME: &str = "entity.aether.floating_block_type";
 const FALLING_BLOCK_NAME: &str = "entity.minecraft.falling_block_type";
 const ITEM_CUSTOM_NAME: &str = "minecraft:custom_name";
 const ITEM_ENTITY_DATA: &str = "minecraft:entity_data";
@@ -139,7 +140,7 @@ impl Entity {
             (Behavior::Falling(falling), None) => {
                 let block = falling.state.block().name().replacen(':', ".", 1);
                 let name = translatable(&format!("block.{block}"), Vec::new());
-                translatable(FALLING_BLOCK_NAME, vec![Argument::Component(Box::new(name))])
+                translatable(if falling.floats { FLOATING_BLOCK_NAME } else { FALLING_BLOCK_NAME }, vec![Argument::Component(Box::new(name))])
             }
             (Behavior::Item(_), Some(name)) => name.clone(),
             (_, Some(name)) => name.without_click(),

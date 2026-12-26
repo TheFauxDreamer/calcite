@@ -160,9 +160,10 @@ impl Entity {
     }
 
     pub fn collider(&self) -> Collider {
-        let mut collider = Collider { falling_block: matches!(self.behavior, Behavior::Falling(_)), ..Collider::default() };
+        let mut collider = Collider { falling_block: matches!(self.behavior, Behavior::Falling(_)), kind: Some(self.kind), ..Collider::default() };
         if let Behavior::Mob(mob) = &self.behavior {
             collider.living = true;
+            collider.gliding = mob::fall_flying(self);
             let boots = mob.equipment.get(EquipmentSlot::Feet).is_some_and(|stack| Some(stack.item) == calcite_data::entry_id(ITEM_REGISTRY, LEATHER_BOOTS));
             collider.walks_on_powder_snow = boots || calcite_data::walks_on_powder_snow(self.kind);
             collider.held_item = mob.equipment.get(EquipmentSlot::MainHand).map(|stack| stack.item);
@@ -227,6 +228,14 @@ impl Insider for EntityInsider<'_> {
 
     fn boat(&self) -> bool {
         matches!(self.entity.behavior, Behavior::Boat(_))
+    }
+
+    fn projectile(&self) -> bool {
+        matches!(self.entity.behavior, Behavior::Projectile(_) | Behavior::Arrow(_) | Behavior::Hook(_))
+    }
+
+    fn steered_by_player(&self) -> bool {
+        !self.entity.body.authoritative()
     }
 
     fn simulates_movement(&self) -> bool {

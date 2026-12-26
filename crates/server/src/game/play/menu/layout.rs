@@ -3,6 +3,7 @@ use calcite_items::EquipmentSlot;
 
 use super::stations::Station;
 use crate::world::blocks::Pos;
+use crate::world::cooking::is_aether_machine;
 
 const MENU_TYPES: &str = "minecraft:menu";
 const ROW: usize = 9;
@@ -18,6 +19,8 @@ const BOTTLE_SLOTS: usize = 3;
 const REAGENT_SLOT: usize = 3;
 const FURNACE_SIZE: usize = 3;
 const FURNACE_DATA: usize = 4;
+const INCUBATOR_SIZE: usize = 2;
+const INCUBATOR_DATA: usize = 7;
 const LECTERN_SLOTS: usize = 1;
 const LECTERN_DATA: usize = 1;
 const JUKEBOX_DATA: usize = 1;
@@ -66,6 +69,8 @@ pub enum Kind {
     HopperCart(i32),
     Brewing(Pos),
     Furnace { pos: Pos, cooking: CookingKind },
+    /// The Aether's incubator.
+    Incubator(Pos),
     Station { pos: Pos, station: Station },
     Lectern(Pos),
     Crafter(Pos),
@@ -93,6 +98,10 @@ pub enum Rule {
     Offhand,
     Shulker,
     Fuel,
+    /// The fuel slot of The Aether's altar or freezer.
+    MachineFuel(CookingKind),
+    IncubatorEgg,
+    IncubatorFuel,
     FurnaceResult,
     Potion,
     Reagent,
@@ -155,6 +164,7 @@ impl Kind {
             Kind::Hopper(_) | Kind::HopperCart(_) => HOPPER_SIZE,
             Kind::Brewing(_) => BREWING_SIZE,
             Kind::Furnace { .. } => FURNACE_SIZE,
+            Kind::Incubator(_) => INCUBATOR_SIZE,
             Kind::Station { station, .. } => station.inputs() + usize::from(station.has_result()),
             Kind::Lectern(_) => LECTERN_SLOTS,
             Kind::Crafter(_) => CRAFTER_SIZE,
@@ -175,6 +185,7 @@ impl Kind {
     pub fn data_count(self) -> usize {
         match self {
             Kind::Furnace { .. } => FURNACE_DATA,
+            Kind::Incubator(_) => INCUBATOR_DATA,
             Kind::Brewing(_) => BREWING_DATA,
             Kind::Station { station, .. } => station.data_count(),
             Kind::Lectern(_) => LECTERN_DATA,
@@ -216,7 +227,10 @@ impl Kind {
                 CookingKind::Blasting => "minecraft:blast_furnace",
                 CookingKind::Smoking => "minecraft:smoker",
                 CookingKind::Smelting | CookingKind::Campfire => "minecraft:furnace",
+                CookingKind::Altar => "aether:altar",
+                CookingKind::Freezer => "aether:freezer",
             },
+            Kind::Incubator(_) => "aether:incubator",
             Kind::Station { station, .. } => station.menu_type(),
             Kind::Lectern(_) => "minecraft:lectern",
             Kind::Crafter(_) => "minecraft:crafter_3x3",
@@ -248,8 +262,10 @@ impl Kind {
                 };
                 self.container_slot(index, |slot| Place::Block(pos, slot), rule)
             }
-            Kind::Furnace { pos, .. } => {
+            Kind::Incubator(pos) => self.container_slot(index, |slot| Place::Block(pos, slot), if index == 0 { Rule::IncubatorEgg } else { Rule::IncubatorFuel }),
+            Kind::Furnace { pos, cooking } => {
                 let rule = match index {
+                    1 if is_aether_machine(cooking) => Rule::MachineFuel(cooking),
                     1 => Rule::Fuel,
                     2 => Rule::FurnaceResult,
                     _ => Rule::Plain,

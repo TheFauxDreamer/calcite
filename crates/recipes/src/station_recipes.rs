@@ -3,8 +3,8 @@
 
 use calcite_codec::json::{self, Members};
 use calcite_codec::{DataResult, Fields, json_nbt};
-use calcite_data::block_recipes::{FuelRecipe, FuelStation, Incubation, burn_times};
-use calcite_data::{CraftedStack, entry_id};
+use calcite_data::block_recipes::{Incubation, burn_times};
+use calcite_data::{CookingKind, CraftedStack, entry_id};
 use calcite_loot::decode::holders::by_name;
 use calcite_nbt::Tag;
 
@@ -33,18 +33,15 @@ fn group<'a>(fields: &mut Fields<'a>, members: &'a Members) -> Option<String> {
 }
 
 /// `AbstractAetherCookingRecipe.fuelsOf`.
-fn fuels(station: FuelStation) -> Slot {
+fn fuels(kind: CookingKind) -> Slot {
     let times = burn_times();
-    let items = match station {
-        FuelStation::Altar => &times.altar,
-        FuelStation::Freezer => &times.freezer,
-    };
+    let items = if kind == CookingKind::Freezer { &times.freezer } else { &times.altar };
     if items.is_empty() { Slot::Empty } else { Slot::Composite(items.iter().map(|(item, _)| Slot::Item(*item)).collect()) }
 }
 
 pub fn fuelled<'a>(kind: &str, members: &'a Members) -> DataResult<'a, Decoded> {
     let repair = kind == "aether:repairing";
-    let (at, default_time) = if kind == "aether:freezing" { (FuelStation::Freezer, FREEZING_TIME) } else { (FuelStation::Altar, ENCHANTING_TIME) };
+    let (at, default_time) = if kind == "aether:freezing" { (CookingKind::Freezer, FREEZING_TIME) } else { (CookingKind::Altar, ENCHANTING_TIME) };
     let mut fields = Fields::new();
     let show_notification = show_notification(&mut fields, members);
     let group = group(&mut fields, members);
@@ -64,10 +61,7 @@ pub fn fuelled<'a>(kind: &str, members: &'a Members) -> DataResult<'a, Decoded> 
     fields.finish(|| {
         let (input, result, experience, time) = (input?, result?, experience?, time?);
         let category = category?;
-        let (block, property) = match at {
-            FuelStation::Altar => ("aether:altar", "aether:altar_input"),
-            FuelStation::Freezer => ("aether:freezer", "aether:freezer_input"),
-        };
+        let (block, property) = if at == CookingKind::Freezer { ("aether:freezer", "aether:freezer_input") } else { ("aether:altar", "aether:altar_input") };
         let display = Display::Furnace {
             ingredient: Slot::Tag(input.clone()),
             fuel: fuels(at),
@@ -76,9 +70,9 @@ pub fn fuelled<'a>(kind: &str, members: &'a Members) -> DataResult<'a, Decoded> 
             duration: time,
             experience,
         };
-        let recipe = FuelRecipe { recipe: 0, station: at, repair, input: input.items.clone(), result, time, experience };
+        let recipe = Station::Cooking { kind: at, input: input.items.clone(), result, time, experience };
         let common = Common { show_notification: show_notification?, group: group?, category };
-        let mut decoded = Decoded::learnable(Station::Fuelled(recipe), common, BOOK[category]);
+        let mut decoded = Decoded::learnable(recipe, common, BOOK[category]);
         decoded.displays.push(display);
         decoded.properties.push((property, input.clone()));
         decoded.requirements = vec![input];

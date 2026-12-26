@@ -149,6 +149,10 @@ impl Game {
                     self.remove_protector(level, removal, None);
                     continue;
                 }
+                Effect::Aether(event) => {
+                    self.aether_event(level, *event);
+                    continue;
+                }
                 Effect::Beacon(event) => {
                     self.beacon_event(level, event);
                     continue;

@@ -4,6 +4,7 @@ use calcite_worldgen::feature::survive::can_survive;
 use super::super::game_events::{is_catalyst, is_shrieker};
 use super::super::frogspawn::is_frogspawn;
 use super::super::hatching::{is_sniffer_egg, is_turtle_egg};
+use super::super::modded::aether::{is_aether_frosted_ice, is_unstable_obsidian};
 use super::super::modded::friendsandfoes::{is_crab_egg, is_penguin_egg};
 use super::super::golem_building::is_pumpkin_head;
 use super::super::creaking_heart::is_creaking_heart;
@@ -25,6 +26,8 @@ impl Level {
             self.rail_neighbor_changed(state, pos, source, moved);
         } else if is_frosted_ice(state.block()) {
             self.frosted_ice_neighbor_changed(state, pos, source);
+        } else if is_aether_frosted_ice(state.block()) || is_unstable_obsidian(state.block()) {
+            self.melting_block_neighbor_changed(state, pos, source);
         } else if state.block().projectile_hit_rule() == ProjectileHitRule::BigDripleaf {
             self.dripleaf_neighbor_changed(state, pos);
         } else if state.block().shape_rule() == ShapeRule::Jukebox {
@@ -39,6 +42,7 @@ impl Level {
             ShapeRule::Liquid => self.liquid_tick(state, pos),
             ShapeRule::BubbleColumn => self.bubble_column_tick(state, pos),
             ShapeRule::Falling | ShapeRule::ConcretePowder => self.falling_tick(state, pos),
+            ShapeRule::Floating => self.floating_tick(state, pos),
             ShapeRule::Scaffolding => self.scaffolding_tick(state, pos),
             ShapeRule::Brushable => self.brushable_tick(state, pos),
             ShapeRule::HangingMoss => {
@@ -50,6 +54,7 @@ impl Level {
             _ if state.block().redstone_rule() == RedstoneRule::DetectorRail => self.detector_rail_tick(state, pos),
             _ if state.block().use_rule() == UseRule::Composter => self.composter_tick(state, pos),
             _ if is_frosted_ice(state.block()) => self.frosted_ice_tick(state, pos),
+            _ if is_aether_frosted_ice(state.block()) || is_unstable_obsidian(state.block()) => self.melting_block_tick(state, pos),
             _ if is_chorus(state.block()) => self.chorus_tick(state, pos),
             _ if is_frogspawn(state.block()) => self.frogspawn_tick(state, pos),
             _ if is_sniffer_egg(state.block()) => self.sniffer_egg_tick(state, pos),
@@ -79,6 +84,8 @@ impl Level {
             self.rail_placed(state, pos, old, moved);
         } else if is_frosted_ice(state.block()) {
             self.frosted_ice_placed(pos);
+        } else if is_aether_frosted_ice(state.block()) {
+            self.aether_ice_placed(state, pos);
         } else if is_frogspawn(state.block()) {
             self.frogspawn_placed(state, pos);
         } else if is_turtle_egg(state.block()) {

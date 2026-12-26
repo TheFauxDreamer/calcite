@@ -74,6 +74,10 @@ impl PlayListener {
         self.trigger(arena, |advancements, rewards| advancements.bee_nest_destroyed(state, tool, bees, rewards));
     }
 
+    pub fn trigger_incubated(&mut self, egg: &calcite_items::ItemStack, arena: &mut Arena) {
+        self.trigger(arena, |advancements, rewards| advancements.incubated(egg, rewards));
+    }
+
     pub fn trigger_villager_trade(&mut self, bought: &calcite_items::ItemStack, villager: calcite_loot::EntityFacts, arena: &mut Arena) {
         let level = &arena.shared.world.levels[self.level];
         let traded = Interaction { entity: villager, origin: self.movement.body.position, level };

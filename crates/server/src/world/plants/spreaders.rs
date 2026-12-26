@@ -77,7 +77,7 @@ impl Level {
         }
     }
 
-    fn place_configured(&mut self, feature: FeatureId, origin: Pos) -> bool {
+    pub(in crate::world) fn place_configured(&mut self, feature: FeatureId, origin: Pos) -> bool {
         self.grow_feature(|level, random| level.place_feature(random, feature, origin))
     }
 

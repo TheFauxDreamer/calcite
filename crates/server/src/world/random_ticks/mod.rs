@@ -215,6 +215,12 @@ impl Level {
             RandomTickRule::CrabEgg => self.crab_egg_random_tick(state, pos),
             RandomTickRule::DriedGhast => self.dried_ghast_random_tick(state, pos),
             RandomTickRule::NetherPortal => self.nether_portal_random_tick(pos, rules.spawning_monsters),
+            RandomTickRule::AetherGrass => self.aether_grass_random_tick(state, pos),
+            RandomTickRule::EnchantedAetherGrass => {
+                self.enchanted_aether_grass_random_tick(state, pos);
+            }
+            RandomTickRule::BerryBushStem => self.berry_bush_stem_random_tick(state, pos),
+            RandomTickRule::UnstableObsidian => self.melting_block_tick(state, pos),
             RandomTickRule::None => {}
         }
     }
