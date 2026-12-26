@@ -49,6 +49,9 @@ const PORTAL_FORCED: &str = concat!(
     "execute in minecraft:the_end run forceload add -144 0 159 159\n",
 );
 const NETHER_FULL_CHUNKS: RangeInclusive<i32> = -6..=5;
+const TICKING_BEYOND_FORCED: i32 = 2;
+const FULL: &str = "minecraft:full";
+const FLUID_TICKS: &str = "fluid_ticks";
 const NOISE_FULL_RADIUS: i32 = 5;
 const FINISH_COMMANDS: &str = "forceload remove all\nexecute in minecraft:the_nether run forceload remove all\nexecute in minecraft:the_end run forceload remove all\nstop\n";
 const OVERWORLD_REGIONS: &str = "dimensions/minecraft/overworld/region";
@@ -86,7 +89,7 @@ const NOISE: Recipe = Recipe {
     settle: |_| {},
 };
 const PORTAL: Recipe = Recipe {
-    name: "portal-world",
+    name: "settled-portal-world",
     release: Release::Current,
     kind: FLAT_TYPE,
     forced: PORTAL_FORCED,
@@ -192,7 +195,35 @@ impl World {
 
 fn settle_portal(world: &Path) {
     check_square(world, NETHER_REGIONS, NETHER_FULL_CHUNKS);
+    settle_lava(world);
     settle_dragon_fight(world);
+}
+
+/// Drops the running fluid ticks of the Nether's chunks. Vanilla doesn't save a chunk again when its last ticks change
+/// nothing, so they stay in the file, and a later server keeps or runs them depending on the tick it saves the chunk in.
+/// Ticks without a delay are world generation's, in chunks that never ticked.
+fn settle_lava(world: &Path) {
+    let mut storage = ChunkStorage::new(world.join(NETHER_REGIONS));
+    let ticking = NETHER_FULL_CHUNKS.start() - TICKING_BEYOND_FORCED..=NETHER_FULL_CHUNKS.end() + TICKING_BEYOND_FORCED;
+    for x in ticking.clone() {
+        for z in ticking.clone() {
+            let Some(mut chunk) = storage.read(x, z).unwrap_or_else(|error| panic!("chunk {x},{z} can't be read: {error}")) else {
+                continue;
+            };
+            if chunk.string("status") != Some(FULL) {
+                continue;
+            }
+            let Some(Tag::List(ticks)) = chunk.get_mut(FLUID_TICKS) else {
+                continue;
+            };
+            let saved = ticks.len();
+            ticks.retain(|tick| !matches!(tick, Tag::Compound(tick) if tick.int("t").is_some_and(|delay| delay > 0)));
+            if ticks.len() != saved {
+                storage.write(x, z, &chunk).unwrap_or_else(|error| panic!("chunk {x},{z} can't be written: {error}"));
+            }
+        }
+    }
+    storage.close().expect("the Nether's regions can be closed");
 }
 
 fn settle_dragon_fight(world: &Path) {
@@ -328,7 +359,7 @@ fn check_chunks(world: &Path, regions: &str, xs: RangeInclusive<i32>, zs: RangeI
                 .unwrap_or_else(|| panic!("vanilla did not save chunk {x},{z}"));
             assert_eq!(
                 chunk.string("status").or_else(|| chunk.string("Status")),
-                Some("minecraft:full"),
+                Some(FULL),
                 "chunk {x},{z} is not fully generated; raise GENERATION_TIME"
             );
         }

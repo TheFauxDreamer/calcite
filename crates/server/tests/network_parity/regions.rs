@@ -19,6 +19,7 @@ const EXACT_STATUSES: [&str; 6] = [
     "minecraft:surface",
     "minecraft:carvers",
 ];
+const BEFORE_TERRAIN: [&str; 4] = ["minecraft:structure_starts", "minecraft:structure_references", "minecraft:noise_biomes", "minecraft:biomes"];
 const WORLDGEN_HEIGHTMAPS: [&str; 2] = ["WORLD_SURFACE_WG", "OCEAN_FLOOR_WG"];
 const DECORATED_STATUSES: [&str; 4] = ["minecraft:features", "minecraft:initialize_light", "minecraft:light", "minecraft:spawn"];
 
@@ -278,9 +279,25 @@ fn normalized(read: Result<Option<Compound>, String>) -> Result<Option<Compound>
             if let Some(Tag::List(sections)) = chunk.get_mut("sections") {
                 sections.retain(|section| !is_dark_layer_below_world(section, below_world));
             }
+            drop_empty_early_heightmaps(&mut chunk);
             chunk
         })
     })
+}
+
+/// Reading a chunk without terrain back from disk gives it empty worldgen heightmaps, so they only tell whether it was
+/// unloaded in between. That varies between two runs of vanilla.
+fn drop_empty_early_heightmaps(chunk: &mut Compound) {
+    if !chunk.string("status").is_some_and(|status| BEFORE_TERRAIN.contains(&status)) {
+        return;
+    }
+    if let Some(Tag::Compound(heightmaps)) = chunk.get_mut("Heightmaps") {
+        for key in WORLDGEN_HEIGHTMAPS {
+            if heightmaps.long_array(key).is_some_and(|heights| heights.iter().all(|&height| height == 0)) {
+                heightmaps.remove(key);
+            }
+        }
+    }
 }
 
 fn is_dark_layer_below_world(section: &Tag, below_world: Option<i32>) -> bool {
