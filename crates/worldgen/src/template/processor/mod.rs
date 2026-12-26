@@ -1,3 +1,4 @@
+pub mod aether;
 mod aging;
 mod defs;
 pub mod modded;
@@ -51,6 +52,7 @@ pub enum Processor {
     /// A mod's entity processor (Friends & Foes' `StructureEntityProcessor`): blocks pass, and the template's entities
     /// go through it, placed as F&F's own placement places them (`template::entities`).
     Entities(modded::EntityProcessor),
+    Aether(aether::AetherProcessor),
 }
 
 #[derive(Clone)]
@@ -119,7 +121,7 @@ impl Processor {
 
     pub fn process<L: LevelReader, R: RandomSource>(&self, context: &mut Context<L, R>, relative: [i32; 3], info: Processed) -> Option<Processed> {
         match self {
-            Processor::Rule(rules) => Some(apply_rules(rules, context, info)),
+            Processor::Rule(rules) => Some(apply_rules(rules, context, relative, info)),
             Processor::BlockRot { rottable, integrity } => {
                 let rots = rottable.as_ref().is_none_or(|set| set.contains(info.state));
                 (!rots || context.next_float(info.pos) <= *integrity).then_some(info)
@@ -150,6 +152,7 @@ impl Processor {
             Processor::CitadelBottom { target, output } => Some(modded::citadel_bottom(context, *target, *output, info)),
             Processor::ShackBrewingStand => Some(modded::shack_brewing_stand(context, info)),
             Processor::Entities(_) => Some(info),
+            Processor::Aether(processor) => Some(processor.process(context, info)),
         }
     }
 
@@ -202,12 +205,12 @@ fn location_matches<L: LevelReader>(location: &RuleTestDef, level: &mut L, pos: 
     location.test(world, pos, random)
 }
 
-fn apply_rules<L: LevelReader, R>(rules: &[Rule], context: &mut Context<L, R>, info: Processed) -> Processed {
+fn apply_rules<L: LevelReader, R>(rules: &[Rule], context: &mut Context<L, R>, relative: [i32; 3], info: Processed) -> Processed {
     let mut random = positional(info.pos);
     for rule in rules {
         if rule.input.test(info.state, info.pos, &mut random)
             && location_matches(&rule.location, context.level, info.pos, &mut random)
-            && rule.position.test(info.pos, context.reference, &mut random)
+            && rule.position.test(relative, info.pos, context.reference, &mut random)
         {
             let tag = match rule.modifier {
                 Modifier::Passthrough => info.tag,

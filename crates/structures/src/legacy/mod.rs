@@ -10,7 +10,8 @@ pub mod stronghold;
 
 use calcite_data::Direction;
 
-use crate::definition::PortalPlacement;
+use crate::aether::{Aercloud, GlowstonePortal};
+use crate::definition::{PortalPlacement, SavedProcessors};
 use crate::geometry::BoundingBox;
 use crate::place::monument::Layout;
 use fortress::FortressData;
@@ -29,6 +30,10 @@ pub enum LegacyData {
     Stronghold(StrongholdData),
     EndCity { overwrite: bool },
     Monument(Box<Layout>),
+    /// The Aether's template pieces, each with a processor list of its own.
+    AetherTemplate(SavedProcessors),
+    Aercloud(Aercloud),
+    GlowstonePortal(GlowstonePortal),
 }
 
 pub const MAIN_CHEST: usize = 0;

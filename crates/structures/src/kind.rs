@@ -56,9 +56,24 @@ pub enum PieceKind {
     ShipwreckPiece,
     NetherFossil,
     Jigsaw,
+    LargeAercloud,
+    BronzeBossRoom,
+    BronzeDungeonRoom,
+    BronzeTunnel,
+    BronzeSurfaceRuins,
+    SilverTemplePiece,
+    SilverFloorPiece,
+    SilverDungeonRoom,
+    SilverBossRoom,
+    GoldBossRoom,
+    GoldIsland,
+    GoldStub,
+    GoldTunnel,
+    GumdropCave,
+    GlowstoneRuinedPortal,
 }
 
-const IDS: [(PieceKind, &str); 56] = [
+const IDS: [(PieceKind, &str); 71] = [
     (PieceKind::MineShaftCorridor, "minecraft:mscorridor"),
     (PieceKind::MineShaftCrossing, "minecraft:mscrossing"),
     (PieceKind::MineShaftRoom, "minecraft:msroom"),
@@ -115,6 +130,21 @@ const IDS: [(PieceKind, &str); 56] = [
     (PieceKind::ShipwreckPiece, "minecraft:shipwreck"),
     (PieceKind::NetherFossil, "minecraft:nefos"),
     (PieceKind::Jigsaw, "minecraft:jigsaw"),
+    (PieceKind::LargeAercloud, "aether:alc"),
+    (PieceKind::BronzeBossRoom, "aether:bbossroom"),
+    (PieceKind::BronzeDungeonRoom, "aether:bdungeonroom"),
+    (PieceKind::BronzeTunnel, "aether:btunnel"),
+    (PieceKind::BronzeSurfaceRuins, "aether:bsurface"),
+    (PieceKind::SilverTemplePiece, "aether:stemplepiece"),
+    (PieceKind::SilverFloorPiece, "aether:sfloorpiece"),
+    (PieceKind::SilverDungeonRoom, "aether:sdungeonroom"),
+    (PieceKind::SilverBossRoom, "aether:sbossroom"),
+    (PieceKind::GoldBossRoom, "aether:gbossroom"),
+    (PieceKind::GoldIsland, "aether:gisland"),
+    (PieceKind::GoldStub, "aether:gstub"),
+    (PieceKind::GoldTunnel, "aether:gtunnel"),
+    (PieceKind::GumdropCave, "aether:gumdropcave"),
+    (PieceKind::GlowstoneRuinedPortal, "aether:glowstoneruins"),
 ];
 const RENAMED_TO_JIGSAW: [&str; 4] = ["minecraft:nvi", "minecraft:pcp", "minecraft:bastionremnant", "minecraft:runtime"];
 

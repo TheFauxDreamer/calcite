@@ -1,3 +1,4 @@
+mod aether;
 pub mod builder;
 mod buried_treasure;
 mod desert_pyramid;
@@ -122,6 +123,7 @@ pub fn is_ported(structure: usize) -> bool {
             | StructureKind::EndCity
             | StructureKind::RuinedPortal { .. }
             | StructureKind::WoodlandMansion
+            | StructureKind::Aether(_)
     )
 }
 
@@ -216,12 +218,28 @@ fn place_in_chunk<L: TemplateLevel>(start: &mut StructureStart, placing: &mut Pl
     match structures()[start.structure].kind {
         StructureKind::DesertPyramid => desert_pyramid::after_place(&start.pieces, placing),
         StructureKind::WoodlandMansion => mansion::after_place(&start.pieces, placing),
+        StructureKind::Aether(ref structure) => aether::after_place(structure, &start.pieces, placing),
         _ => {}
     }
 }
 
 fn post_process<L: TemplateLevel>(piece: &mut Piece, placing: &mut Placing<L>) {
     match piece.kind {
+        PieceKind::LargeAercloud
+        | PieceKind::BronzeBossRoom
+        | PieceKind::BronzeDungeonRoom
+        | PieceKind::BronzeTunnel
+        | PieceKind::BronzeSurfaceRuins
+        | PieceKind::SilverTemplePiece
+        | PieceKind::SilverFloorPiece
+        | PieceKind::SilverDungeonRoom
+        | PieceKind::SilverBossRoom
+        | PieceKind::GoldBossRoom
+        | PieceKind::GoldIsland
+        | PieceKind::GoldStub
+        | PieceKind::GoldTunnel
+        | PieceKind::GumdropCave
+        | PieceKind::GlowstoneRuinedPortal => aether::post_process(piece, placing),
         PieceKind::Jigsaw => jigsaw::post_process(piece, placing),
         PieceKind::Igloo => igloo::post_process(piece, placing),
         PieceKind::ShipwreckPiece => shipwreck::post_process(piece, placing),

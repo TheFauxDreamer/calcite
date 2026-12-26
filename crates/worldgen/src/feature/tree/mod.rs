@@ -1,5 +1,5 @@
 mod cherry;
-mod decorators;
+pub(in crate::feature) mod decorators;
 pub mod defs;
 mod fallen;
 mod fancy;
@@ -8,7 +8,7 @@ mod leaves;
 mod poplar;
 mod roots;
 mod shelf;
-mod trunk;
+pub(in crate::feature) mod trunk;
 
 use calcite_data::BlockState;
 
@@ -40,9 +40,9 @@ struct Sets {
     decorations: PosSet,
 }
 
-struct Grower<'g, L: FeatureLevel> {
+pub(in crate::feature) struct Grower<'g, L: FeatureLevel> {
     level: &'g mut L,
-    random: &'g mut L::Random,
+    pub(in crate::feature) random: &'g mut L::Random,
     def: &'static TreeDef,
     sets: Sets,
 }

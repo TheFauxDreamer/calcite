@@ -1,4 +1,5 @@
 
+use crate::aether;
 use crate::context::{Context, Logged};
 use crate::definition::{ModdedJigsaw, StructureDef, StructureKind};
 use crate::generate::Stub;
@@ -34,6 +35,7 @@ pub fn find_generation_point<'g>(def: &'static StructureDef, ctx: &mut Context) 
         StructureKind::OceanMonument => ocean_monument(ctx),
         StructureKind::EndCity => end_city(ctx),
         StructureKind::WoodlandMansion => woodland_mansion(ctx),
+        StructureKind::Aether(structure) => aether::find_generation_point(structure, ctx),
         StructureKind::Jigsaw(jigsaw) => {
             let height = ctx.dimension.sample_height(&jigsaw.start_height, &mut ctx.random);
             let position = [ctx.min_block_x(), height, ctx.min_block_z()];

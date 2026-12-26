@@ -48,6 +48,11 @@ pub enum DispenseBehavior {
     SpawnTnt,
     SpawnWitherFromWitherSkeletonSkull,
     TransformBlock(u32),
+    AetherConvertBlock(u32),
+    AetherEmptySkyrootBucket,
+    AetherEquipAccessory,
+    AetherFillSkyrootBucket,
+    AetherShootDurable(ShootProjectile),
 }
 
 impl DispenseBehavior {
@@ -75,6 +80,9 @@ impl DispenseBehavior {
             "minecraft:spawn_mob" => DispenseBehavior::SpawnMob,
             "minecraft:spawn_tnt" => DispenseBehavior::SpawnTnt,
             "minecraft:spawn_wither_from_wither_skeleton_skull" => DispenseBehavior::SpawnWitherFromWitherSkeletonSkull,
+            "aether:empty_skyroot_bucket" => DispenseBehavior::AetherEmptySkyrootBucket,
+            "aether:equip_accessory" => DispenseBehavior::AetherEquipAccessory,
+            "aether:fill_skyroot_bucket" => DispenseBehavior::AetherFillSkyrootBucket,
             _ => return None,
         })
     }

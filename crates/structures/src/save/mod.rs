@@ -7,6 +7,7 @@ use calcite_data::{Direction, identifier};
 use calcite_nbt::{Compound, Tag};
 use calcite_random::LegacyRandom;
 
+use crate::aether::facing;
 use crate::definition::{structure_index, structures};
 use crate::generate::StructureStart;
 use crate::geometry::{BoundingBox, data_2d, from_2d, random_horizontal};
@@ -118,7 +119,24 @@ fn load_piece(tag: &Compound, kind: PieceKind, problems: &mut Vec<Problem>) -> O
         | PieceKind::OceanRuin
         | PieceKind::RuinedPortal
         | PieceKind::EndCityPiece
-        | PieceKind::WoodlandMansionPiece => Piece::template(kind, gen_depth, load_template(kind, tag)?),
+        | PieceKind::GlowstoneRuinedPortal
+        | PieceKind::WoodlandMansionPiece => Piece::template(kind, gen_depth, load_template(kind, tag, problems)?),
+        PieceKind::BronzeBossRoom
+        | PieceKind::BronzeDungeonRoom
+        | PieceKind::BronzeTunnel
+        | PieceKind::SilverTemplePiece
+        | PieceKind::SilverFloorPiece
+        | PieceKind::SilverDungeonRoom
+        | PieceKind::SilverBossRoom
+        | PieceKind::GoldBossRoom
+        | PieceKind::GoldIsland
+        | PieceKind::GoldStub
+        | PieceKind::GoldTunnel => {
+            let template = load_template(kind, tag, problems)?;
+            Piece { orientation: Some(facing(template.rotation)), ..Piece::template(kind, gen_depth, template) }
+        }
+        PieceKind::BronzeSurfaceRuins => Piece { kind, bb, orientation: Some(Direction::South), gen_depth, data: PieceData::Plain },
+        PieceKind::GumdropCave => Piece { kind, bb, orientation, gen_depth, data: PieceData::Plain },
         PieceKind::BuriedTreasurePiece => Piece { kind, bb, orientation, gen_depth, data: PieceData::Plain },
         _ => Piece { kind, bb, orientation, gen_depth, data: PieceData::Legacy(legacy::load(kind, tag)?) },
     };

@@ -46,7 +46,7 @@ const BLEND_TO_GRAY: Schema = Schema::Record(&[required("brightness", &UNIT_FLOA
 const FLOAT_WITH_ALPHA_FULL: Schema = Schema::Record(&[required("value", &FLOAT), defaulted("alpha", &UNIT_FLOAT, Preset::Float(1.0))]);
 const FLOAT_WITH_ALPHA: Schema = Schema::Custom(&FloatWithAlpha);
 const TRI_STATE: Schema = Schema::Custom(&TriState);
-pub const MOB_CATEGORIES: Schema = Schema::Enum(&["monster", "creature", "ambient", "axolotls", "underground_water_creature", "water_creature", "water_ambient", "misc"]);
+pub const MOB_CATEGORIES: Schema = Schema::Custom(&MobCategoryName);
 const ENTITY_TYPE: Schema = by_name("minecraft:entity_type");
 const SPAWNER: Schema = Schema::Record(&[required("type", &ENTITY_TYPE), required("count", &INT_PROVIDER)]);
 const WEIGHTED_SPAWNER: Schema = Schema::Record(&[inline(&SPAWNER), required("weight", &NON_NEGATIVE_INT)]);
@@ -57,6 +57,22 @@ const MOB_SPAWN_SETTINGS: Schema = Schema::Record(&[
     required("spawns_by_category", &Schema::Map(&MOB_CATEGORIES, &PROMOTED_SPAWNERS)),
     required("spawn_costs", &Schema::Map(&ENTITY_TYPE, &SPAWN_COST)),
 ]);
+
+/// A mob category's name; a build with a mod's categories has theirs too.
+pub struct MobCategoryName;
+
+impl Custom for MobCategoryName {
+    fn decode<'a>(&self, _: &Decoding, input: &'a JsonElement) -> DataResult<'a, Value> {
+        json::string(input).flat_map(|name| match calcite_data::mob_category(name) {
+            Some(_) => DataResult::Success(Value::String(name.to_owned())),
+            None => DataResult::error(move || format!("Unknown element name: {name}")),
+        })
+    }
+
+    fn encode(&self, value: &Value) -> Tag {
+        Tag::String(value.text().to_owned())
+    }
+}
 
 pub struct TriState;
 

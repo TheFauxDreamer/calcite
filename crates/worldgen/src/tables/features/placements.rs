@@ -46,6 +46,10 @@ fn modifier(value: &Value) -> ModifierDef {
         14 => ModifierDef::InSquare,
         15 => ModifierDef::Offset([int_def(body.at(0)), int_def(body.at(1)), int_def(body.at(2))]),
         16 => ModifierDef::RandomlySelected(placement(body.at(0))),
+        18 => ModifierDef::AetherConfig(leak::text(body.at(0).text())),
+        19 => ModifierDef::AetherDungeonBlacklist,
+        20 => ModifierDef::AetherHoliday,
+        21 => ModifierDef::AetherImprovedLayer { heightmap: heightmap(body.at(0)), count: int_def(body.at(1)), vertical_bounds: body.at(2).int() },
         _ => ModifierDef::Fixed(leak::slice(body.at(0).items().iter().map(offset).collect())),
     }
 }

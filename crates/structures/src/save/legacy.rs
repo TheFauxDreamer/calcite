@@ -1,3 +1,8 @@
+use std::sync::Mutex;
+
+use calcite_worldgen::tables::structures::load_provider;
+use crate::aether::Aercloud;
+use crate::definition::SavedProvider;
 use calcite_nbt::{Compound, Tag};
 
 use super::names::{DOORS, name_of, value_of};
@@ -67,7 +72,13 @@ pub fn save(kind: PieceKind, data: &LegacyData, tag: &mut Writer) {
             tag.string("EntryDoor", name_of(&DOORS, stronghold.entry_door));
             save_room(&stronghold.room, tag);
         }
+        LegacyData::Aercloud(cloud) => {
+            tag.put("Positions", Tag::List(cloud.positions.iter().map(|position| Tag::IntArray(position.to_vec())).collect()));
+            tag.put("Blocks", cloud.blocks.tag.clone());
+        }
         LegacyData::None
+        | LegacyData::AetherTemplate(_)
+        | LegacyData::GlowstonePortal(_)
         | LegacyData::Shipwreck { .. }
         | LegacyData::OceanRuin { .. }
         | LegacyData::RuinedPortal { .. }
@@ -106,6 +117,26 @@ fn int(tag: &Compound, key: &str) -> i32 {
     tag.int(key).unwrap_or(0)
 }
 
+fn position(tag: &Tag) -> Option<[i32; 3]> {
+    match tag {
+        Tag::IntArray(values) => values.as_slice().try_into().ok(),
+        Tag::List(values) => values.iter().map(Tag::int_value).collect::<Option<Vec<i32>>>()?.try_into().ok(),
+        _ => None,
+    }
+}
+
+/// The provider a cloud saved. Clouds share a few, so each is read once.
+fn provider(tag: &Tag) -> Option<SavedProvider> {
+    static READ: Mutex<Vec<(Tag, SavedProvider)>> = Mutex::new(Vec::new());
+    let mut read = READ.lock().expect("no thread panics while it holds the read providers");
+    if let Some((_, provider)) = read.iter().find(|(known, _)| known == tag) {
+        return Some(*provider);
+    }
+    let provider = load_provider(tag).ok()?;
+    read.push((tag.clone(), provider));
+    Some(provider)
+}
+
 pub fn load(kind: PieceKind, tag: &Compound) -> Option<LegacyData> {
     if let Some(piece) = fortress_piece(kind) {
         return Some(LegacyData::Fortress(FortressData {
@@ -131,6 +162,10 @@ pub fn load(kind: PieceKind, tag: &Compound) -> Option<LegacyData> {
         PieceKind::MineShaftCorridor | PieceKind::MineShaftCrossing | PieceKind::MineShaftRoom | PieceKind::MineShaftStairs => {
             LegacyData::Mineshaft { mesa: int(tag, "MST") == 1, shaft: shaft(kind, tag) }
         }
+        PieceKind::LargeAercloud => LegacyData::Aercloud(Aercloud {
+            positions: tag.list("Positions").unwrap_or_default().iter().filter_map(position).collect(),
+            blocks: provider(tag.get("Blocks")?)?,
+        }),
         _ => LegacyData::None,
     })
 }

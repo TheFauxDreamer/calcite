@@ -11,6 +11,7 @@ use crate::fast_enchantments::json::{float_provider, get, kind, leak, list, numb
 use crate::inline;
 use crate::load::LoadedRegistry;
 
+const RECIPE_TYPES: &str = "minecraft:recipe_type";
 const SOUND_EVENTS: &str = "minecraft:sound_event";
 const BLOCK_TRANSFORMERS: &str = "minecraft:block_transformer";
 
@@ -31,6 +32,11 @@ fn behavior(value: &Json) -> DispenseBehavior {
     }
     match name {
         "minecraft:shoot_projectile" => DispenseBehavior::ShootProjectile(shoot_projectile(value)),
+        "aether:shoot_durable_projectile" => DispenseBehavior::AetherShootDurable(shoot_projectile(value)),
+        "aether:convert_block" => {
+            let recipe_type = get(value, "recipe_type").and_then(text).expect("a convert behavior names its recipe type");
+            DispenseBehavior::AetherConvertBlock(entry_id(RECIPE_TYPES, recipe_type).expect("recipe types are checked when they decode"))
+        }
         "minecraft:transform_block" => {
             let transformer = get(value, "transformer").and_then(text).expect("a transform behavior names its transformer");
             DispenseBehavior::TransformBlock(entry_id(BLOCK_TRANSFORMERS, transformer).expect("block transformers are checked when they decode"))

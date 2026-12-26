@@ -1,6 +1,7 @@
 use calcite_data::Direction;
 use calcite_random::RandomSource;
 
+use crate::feature::aether::trees as aether;
 use crate::feature::blocks::{HORIZONTAL, dist_manhattan, offset, relative};
 use crate::feature::defs::{FoliageDef, FoliageKind};
 use crate::feature::level::FeatureLevel;
@@ -17,7 +18,8 @@ impl FoliageDef {
             | FoliageKind::Jungle(height) => *height,
             FoliageKind::Acacia => 0,
             FoliageKind::DarkOak => 4,
-            FoliageKind::Spruce(trunk_height) => 4.max(tree_height - trunk_height.sample(random)),
+            FoliageKind::AetherGoldenOak => 7,
+            FoliageKind::Spruce(trunk_height) | FoliageKind::AetherCrystal(trunk_height) | FoliageKind::AetherHoliday(trunk_height) => 4.max(tree_height - trunk_height.sample(random)),
             FoliageKind::Pine(height) | FoliageKind::MegaPine(height) => height.sample(random),
             FoliageKind::RandomSpread { height, .. }
             | FoliageKind::Cherry { height, .. }
@@ -48,7 +50,8 @@ impl FoliageDef {
                     dx == radius && dz == radius && radius > 0
                 }
             }
-            FoliageKind::Spruce(_) | FoliageKind::Pine(_) => dx == radius && dz == radius && radius > 0,
+            FoliageKind::AetherGoldenOak => dx * dx + (y + 2) * (y + 2) + dz * dz > 12 + random.next_int_bounded(5),
+            FoliageKind::Spruce(_) | FoliageKind::Pine(_) | FoliageKind::AetherCrystal(_) | FoliageKind::AetherHoliday(_) => dx == radius && dz == radius && radius > 0,
             FoliageKind::MegaPine(_) | FoliageKind::Jungle(_) => dx + dz >= 7 || dx * dx + dz * dz > radius * radius,
             FoliageKind::DarkOak => {
                 if y == -1 && !double_trunk {
@@ -102,7 +105,7 @@ impl FoliageDef {
 }
 
 impl<L: FeatureLevel> Grower<'_, L> {
-    fn leaves_row(&mut self, origin: [i32; 3], radius: i32, y: i32, double_trunk: bool) {
+    pub(in crate::feature) fn leaves_row(&mut self, origin: [i32; 3], radius: i32, y: i32, double_trunk: bool) {
         let extra = i32::from(double_trunk);
         for dx in -radius..=radius + extra {
             for dz in -radius..=radius + extra {
@@ -256,6 +259,9 @@ pub fn create<L: FeatureLevel>(tree: &mut Grower<L>, attachment: Attachment, fol
             tree.leaves_row_with_hanging(top, radius, -1, double_trunk, [hanging, hanging_extension]);
             tree.leaves_row_with_hanging(top, radius - 1, -2, double_trunk, [hanging, hanging_extension]);
         }
+        FoliageKind::AetherCrystal(_) => aether::crystal_foliage(tree, attachment, offset_y),
+        FoliageKind::AetherGoldenOak => aether::golden_oak_foliage(tree, attachment, foliage_height, offset_y),
+        FoliageKind::AetherHoliday(_) => aether::holiday_foliage(tree, attachment, offset_y),
         FoliageKind::Poplar { side_hole, .. } => {
             let top = offset(position, 0, offset_y, 0);
             poplar::create(tree, top, leaf_radius + radius_offset - 1, foliage_height, double_trunk, side_hole);

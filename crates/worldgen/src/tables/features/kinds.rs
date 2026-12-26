@@ -2,13 +2,13 @@ use calcite_registries::codecs::features::FEATURE_DIRECT;
 use calcite_registries::value::Value;
 
 use crate::feature::defs::{
-    BlockColumnDef, DiskDef, FeatureDef, LakeDef, MultifaceDef, MushroomDef, OreDef, PlacedId, Replacement, SculkPatchDef, SpikeDef, SpringDef,
+    AercloudDef, AetherLakeDef, BlockColumnDef, DiskDef, FeatureDef, LakeDef, MultifaceDef, MushroomDef, OreDef, PlacedId, Replacement, SculkPatchDef, ShelfDef, SpikeDef, SpringDef,
 };
 use crate::feature::traits::FluidKind;
 use crate::tables::features::Features;
 use crate::tables::features::blocks::{block, block_set, direction, offset, predicate, rule_test, state_id};
 use crate::tables::leak;
-use crate::tables::values::int_def;
+use crate::tables::values::{float_def, int_def};
 
 impl Features<'_, '_> {
     pub(super) fn feature_body(&mut self, value: &Value) -> FeatureDef {
@@ -132,6 +132,17 @@ impl Features<'_, '_> {
                 invulnerable: body.at(1).boolean(),
                 beam_target: body.field(2).map(offset),
             },
+            "aether:aercloud" => FeatureDef::AetherAercloud(leak::value(AercloudDef { bounds: body.at(0).int(), blocks: self.providers.provider(body.at(1)) })),
+            "aether:lake" => {
+                FeatureDef::AetherLake(leak::value(AetherLakeDef { fluid: self.providers.provider(body.at(0)), top: self.providers.provider(body.at(1)) }))
+            }
+            "aether:shelf" => FeatureDef::AetherShelf(leak::value(ShelfDef {
+                block: self.providers.provider(body.at(0)),
+                radius: float_def(body.at(1)),
+                y_range: [body.at(2).at(0).int(), body.at(2).at(1).int()],
+                valid: block_set(body.at(3)),
+            })),
+            "aether:crystal_island" => FeatureDef::AetherCrystalIsland { tree: self.named_feature("aether:crystal_tree") },
             _ => FeatureDef::BonusChest,
         }
     }

@@ -5,10 +5,12 @@ use crate::biome::Biome;
 use crate::seeding::AnyRandom;
 use crate::template::Template;
 use crate::template::classes::is_mob;
-use crate::template::geometry::{Mirror, Rotation, offset, transform};
+use crate::template::geometry::{Mirror, Rotation, offset, template_box, transform};
 use crate::template::hanging;
 use crate::template::level::TemplateLevel;
 use crate::template::place::{PlaceSettings, Spawning};
+use crate::template::processor::Processor;
+use crate::template::processor::aether::{AetherProcessor, dungeon_tag};
 
 const FULL_TURN: f32 = 360.0;
 const HALF_TURN: f32 = 180.0;
@@ -293,7 +295,7 @@ pub fn process_entities<R: RandomSource>(
             let spawned_at = [x + f64::from(position[0]), y + f64::from(position[1]), z + f64::from(position[2])];
             let mut tag = template.tag(entity.tag).clone();
             for processor in &settings.processors {
-                if let crate::template::processor::Processor::Entities(each) = processor {
+                if let Processor::Entities(each) = processor {
                     tag = each.process(&tag, block_pos, settings_random.as_deref_mut());
                 }
             }
@@ -341,6 +343,11 @@ pub fn place<L: TemplateLevel>(
     (level, random): (&mut L, &mut L::Random),
     mut spawning: Option<&mut Spawning>,
 ) {
+    let boss_room = settings
+        .processors
+        .iter()
+        .any(|processor| matches!(processor, Processor::Aether(AetherProcessor::BossRoom)))
+        .then(|| template_box(position, settings.rotation, settings.pivot, settings.mirror, template.size));
     for entity in &template.entities {
         let block_pos = offset(transform(entity.block_pos, settings.mirror, settings.rotation, settings.pivot), position);
         if !settings.is_inside(block_pos) {
@@ -354,7 +361,11 @@ pub fn place<L: TemplateLevel>(
         let [x, y, z] = transform_vec(entity.pos, settings.mirror, settings.rotation, settings.pivot);
         let spawned_at = [x + f64::from(position[0]), y + f64::from(position[1]), z + f64::from(position[2])];
         let loot_table = template_tag.string("LootTable").map(|table| (table.to_owned(), template_tag.long("LootTableSeed").unwrap_or(0)));
-        let mut spawned = SpawnedEntity { kind, position: spawned_at, loot_table, tag: placed_tag(kind, template_tag, spawned_at, block_pos, (settings.mirror, settings.rotation)), vehicle: None, rider_first: false, constructed: false, unsent: Vec::new(), placed: true, before: Vec::new() };
+        let mut tag = placed_tag(kind, template_tag, spawned_at, block_pos, (settings.mirror, settings.rotation));
+        if let Some(room) = &boss_room {
+            tag.insert("Dungeon".to_owned(), Tag::Compound(dungeon_tag(spawned_at, room)));
+        }
+        let mut spawned = SpawnedEntity { kind, position: spawned_at, loot_table, tag, vehicle: None, rider_first: false, constructed: false, unsent: Vec::new(), placed: true, before: Vec::new() };
         let Some(spawning) = spawning.as_deref_mut() else {
             level.add_template_entity(spawned);
             continue;

@@ -2,7 +2,7 @@ mod kinds;
 mod pools;
 mod sets;
 
-pub use pools::{element, saved_element};
+pub use pools::{element, load_placed, load_processors, load_provider, saved_element};
 
 use std::collections::HashMap;
 

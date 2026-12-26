@@ -50,6 +50,8 @@ pub enum TrunkKind {
         above_branches: IntDef,
         branch_amount: IntDef,
     },
+    AetherCrystal,
+    AetherGoldenOak,
 }
 
 pub struct FoliageDef {
@@ -71,6 +73,9 @@ pub enum FoliageKind {
     RandomSpread { height: IntDef, attempts: i32 },
     Cherry { height: IntDef, wide_bottom_hole: f32, corner_hole: f32, hanging: f32, hanging_extension: f32 },
     Poplar { height: IntDef, side_hole: f32 },
+    AetherCrystal(IntDef),
+    AetherGoldenOak,
+    AetherHoliday(IntDef),
 }
 
 pub struct RootsDef {
@@ -127,6 +132,7 @@ pub enum DecoratorDef {
     },
     CreakingHeart(f32),
     ShelfMushroom(f32),
+    AetherHoliday(ProviderDef),
 }
 
 pub struct FallenTreeDef {

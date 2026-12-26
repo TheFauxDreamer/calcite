@@ -1,10 +1,13 @@
 use super::attribute_values::{MOB_CATEGORIES, SPAWNERS};
 use super::checked::Checked;
+use super::features::PLACED_FEATURE;
 use super::height_providers::HEIGHT_PROVIDER;
 use super::placements::HEIGHTMAP;
+use super::processors::PROCESSOR_LIST;
+use super::state_providers::BLOCK_STATE_PROVIDER;
 use super::pools::{LIQUID_SETTINGS, POOL_ALIAS, TEMPLATE_POOL};
 use crate::schema::{
-    Dispatch, Field, Kinds, NON_NEGATIVE_INT, POSITIVE_FLOAT, Preset, Schema, case, codec_float_range, codec_int_range, defaulted, holder, inline, int_range,
+    Dispatch, Field, INT, Kinds, NON_NEGATIVE_INT, POSITIVE_FLOAT, Preset, Schema, case, codec_float_range, codec_int_range, defaulted, holder, inline, int_range,
     lenient, list, non_empty_list, optional, required,
 };
 use crate::value::Value;
@@ -92,6 +95,16 @@ static SETUP: Schema = Schema::Record(&[
     required("weight", &POSITIVE_FLOAT),
 ]);
 
+static GLOWSTONE_SETUP: Schema = Schema::Record(&[
+    required("placement", &Schema::Enum(&["on_land_surface", "partly_buried", "on_ocean_floor"])),
+    required("air_pocket_probability", &UNIT_FLOAT),
+    required("mossiness", &UNIT_FLOAT),
+    required("overgrown", &Schema::Bool),
+    required("vines", &Schema::Bool),
+    required("replace_with_holystone", &Schema::Bool),
+    required("weight", &POSITIVE_FLOAT),
+]);
+
 pub static STRUCTURE_DIRECT: Schema = Schema::Dispatch(Dispatch {
     key: "type",
     kinds: Kinds::Registry("minecraft:worldgen/structure_type"),
@@ -125,6 +138,68 @@ pub static STRUCTURE_DIRECT: Schema = Schema::Dispatch(Dispatch {
         case("friendsandfoes:iceologer_cabin_structure", &MOD_JIGSAW),
         case("friendsandfoes:illusioner_shack_structure", &MOD_JIGSAW),
         case("friendsandfoes:illusioner_training_grounds_structure", &MOD_JIGSAW),
+        // The Aether's (`com.aetherteam.aether.world.structure`).
+        case(
+            "aether:bronze_dungeon",
+            &Schema::Record(&[
+                inline(&SETTINGS),
+                required("maxrooms", &INT),
+                required("aboveBottom", &INT),
+                required("belowTop", &INT),
+                required(
+                    "processor_settings",
+                    &Schema::Record(&[
+                        required("generic_room_processors", &PROCESSOR_LIST),
+                        required("tunnel_processors", &PROCESSOR_LIST),
+                        required("boss_room_processors", &PROCESSOR_LIST),
+                    ]),
+                ),
+            ]),
+        ),
+        case(
+            "aether:silver_dungeon",
+            &Schema::Record(&[
+                inline(&SETTINGS),
+                required("maxY", &INT),
+                required("belowTerrain", &INT),
+                required("aboveTerrain", &INT),
+                required("minY", &INT),
+                required("rangeY", &INT),
+                required(
+                    "processor_settings",
+                    &Schema::Record(&[
+                        required("generic_room_processors", &PROCESSOR_LIST),
+                        required("floor_processors", &PROCESSOR_LIST),
+                        required("boss_room_processors", &PROCESSOR_LIST),
+                    ]),
+                ),
+            ]),
+        ),
+        case(
+            "aether:gold_dungeon",
+            &Schema::Record(&[
+                inline(&SETTINGS),
+                required("stubcount", &INT),
+                required("belowTerrain", &INT),
+                required("minY", &INT),
+                required("rangeY", &INT),
+                required("islandFoliage", &PLACED_FEATURE),
+                required("stubFoliage", &PLACED_FEATURE),
+                required(
+                    "processor_settings",
+                    &Schema::Record(&[
+                        required("island_processors", &PROCESSOR_LIST),
+                        required("tunnel_processors", &PROCESSOR_LIST),
+                        required("boss_room_processors", &PROCESSOR_LIST),
+                    ]),
+                ),
+            ]),
+        ),
+        case(
+            "aether:large_aercloud",
+            &Schema::Record(&[inline(&SETTINGS), required("blocks", &BLOCK_STATE_PROVIDER), required("size", &INT), required("rangeY", &INT)]),
+        ),
+        case("aether:ruined_portal", &Schema::Record(&[inline(&SETTINGS), required("setups", &non_empty_list(&GLOWSTONE_SETUP))])),
     ],
 });
 

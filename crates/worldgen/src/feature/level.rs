@@ -40,6 +40,7 @@ pub trait LevelReader {
     fn block_light(&self, position: [i32; 3]) -> i32;
     fn log_error(&mut self, message: String);
     fn is_server_level(&self) -> bool;
+    fn sky_light(&self, position: [i32; 3]) -> i32;
 
     fn sea_level(&self) -> i32 {
         self.generation().sea_level
@@ -93,8 +94,21 @@ pub trait LevelReader {
         None
     }
 
+    /// Whether the position is in a structure The Aether's features keep out of, for a level that is a generation region.
+    fn in_blacklisted_structure(&self, _position: [i32; 3]) -> Option<bool> {
+        None
+    }
+
+    /// Whether this is a generation region with The Aether's own terrain, whose surface rule its processors ask for.
+    fn has_aether_terrain(&self) -> bool {
+        false
+    }
+
     /// `ChunkAccess.setBlockState` on the chunk holding the position, which a mod's structure processor calls directly.
     fn set_chunk_block(&mut self, _position: [i32; 3], _state: BlockState) {}
+
+    /// `LevelWriter.setBlock` with flags 2, for a structure processor that changes the world itself.
+    fn set_processor_block(&mut self, _position: [i32; 3], _state: BlockState) {}
 
     fn any_height_at_least(&self, kind: HeightmapKind, [min_x, min_z]: [i32; 2], [max_x, max_z]: [i32; 2], min_y: i32) -> bool {
         if min_x <= max_x && min_z <= max_z && self.height(kind, (min_x + max_x) >> 1, (min_z + max_z) >> 1) >= min_y {
@@ -323,12 +337,28 @@ impl LevelReader for Region<'_> {
         Region::block_light(self, position)
     }
 
+    fn sky_light(&self, position: [i32; 3]) -> i32 {
+        Region::sky_light(self, position)
+    }
+
+    fn in_blacklisted_structure(&self, position: [i32; 3]) -> Option<bool> {
+        Some(self.in_blacklisted(position))
+    }
+
+    fn has_aether_terrain(&self) -> bool {
+        self.aether_terrain()
+    }
+
     fn generating_center(&self) -> Option<[i32; 2]> {
         Some(Region::center(self))
     }
 
     fn set_chunk_block(&mut self, position: [i32; 3], state: BlockState) {
         Region::set_chunk_block(self, position, state);
+    }
+
+    fn set_processor_block(&mut self, position: [i32; 3], state: BlockState) {
+        Region::set_block(self, position, state, 2);
     }
 }
 

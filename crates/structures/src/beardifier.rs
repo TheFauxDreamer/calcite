@@ -6,6 +6,7 @@ use crate::definition::{Projection, TerrainAdjustment, structures};
 use crate::generate::StructureStart;
 use crate::geometry::BoundingBox;
 use crate::jigsaw::projection;
+use crate::kind::PieceKind;
 use crate::piece::PieceData;
 use crate::references::References;
 
@@ -64,6 +65,8 @@ impl Beardifier {
                         continue;
                     }
                     let PieceData::Jigsaw(jigsaw) = &piece.data else {
+                        // `BronzeTunnel` asks for no terrain adjustment.
+                        let adjustment = if piece.kind == PieceKind::BronzeTunnel { TerrainAdjustment::None } else { adjustment };
                         beardifier.rigids.push(Rigid { bb: piece.bb, adjustment, ground_level_delta: 0 });
                         include(&piece.bb);
                         continue;

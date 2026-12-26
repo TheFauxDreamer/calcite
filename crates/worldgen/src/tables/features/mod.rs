@@ -18,7 +18,7 @@ use crate::feature::defs::{BiomeFeatures, FeatureDef, FeatureId, PlacedDef, Plac
 use crate::tables::leak;
 use crate::tables::processors::Processors;
 
-pub use blocks::{block_set, predicate, rule_test};
+pub use blocks::{block, block_set, predicate, rule_test};
 pub use inline::{inline_converted, inline_feature, inline_feature_def, inline_placed_def, inline_processor_list};
 pub use providers::Providers;
 pub use placements::heightmap;
@@ -37,7 +37,7 @@ pub struct FeatureTables {
 }
 
 pub struct Features<'r, 'p> {
-    providers: Providers<'r>,
+    pub(in crate::tables) providers: Providers<'r>,
     processors: &'p mut Processors<'r>,
     feature_ids: HashMap<&'r str, FeatureId>,
     placed_ids: HashMap<&'r str, PlacedId>,

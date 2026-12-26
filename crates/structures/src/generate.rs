@@ -2,7 +2,7 @@ use calcite_random::{LegacyRandom, RandomSource};
 use calcite_worldgen::{LastResult, SamplerContext};
 
 use crate::context::{Context, Dimension, Logged, set_mask};
-use crate::definition::{SelectionDef, TerrainAdjustment, structure_sets, structures};
+use crate::definition::{AetherStructure, SelectionDef, StructureKind, TerrainAdjustment, structure_sets, structures};
 use crate::geometry::BoundingBox;
 use crate::live::PerTagGeneration;
 use crate::piece::{Piece, bounding_box};
@@ -24,7 +24,10 @@ pub struct StructureStart {
 impl StructureStart {
     pub fn new(structure: usize, chunk: [i32; 2], references: i32, pieces: Vec<Piece>) -> StructureStart {
         let bb = bounding_box(&pieces);
-        let bb = if structures()[structure].terrain_adaptation == TerrainAdjustment::None {
+        let definition = &structures()[structure];
+        // `BronzeDungeonStructure.adjustBoundingBox` leaves its box as it is.
+        let as_is = matches!(definition.kind, StructureKind::Aether(AetherStructure::BronzeDungeon(_)));
+        let bb = if as_is || definition.terrain_adaptation == TerrainAdjustment::None {
             bb
         } else {
             bb.inflated_by(TERRAIN_ADAPTATION_MARGIN)
