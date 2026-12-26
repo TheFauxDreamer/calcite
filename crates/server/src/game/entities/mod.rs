@@ -175,7 +175,7 @@ use sections::{Sections, block_of, section_key};
 pub use dismount::{Alighting, Dismounted, dismount_location};
 pub use drop::{Dropped, throw_movement};
 pub use riding::{accepts, can_add_passenger, can_ride, could_accept_passenger, turned};
-pub use tnt::prime;
+pub use tnt::{TINY_TNT, prime};
 pub use slot_writes::SlotWritten;
 pub use crossing::{Arriving, Crossing};
 pub use crystal::{CrystalLoss, blast as crystal_blast};
@@ -501,6 +501,10 @@ pub fn create_entity(kind: usize, id: i32) -> Option<Entity> {
         }
         TNT => {
             let (tnt, data) = TntState::new();
+            Some(Entity::new(id, kind, Behavior::Tnt(tnt), data))
+        }
+        tnt::TINY_TNT => {
+            let (tnt, data) = TntState::tiny();
             Some(Entity::new(id, kind, Behavior::Tnt(tnt), data))
         }
         AREA_EFFECT_CLOUD => {

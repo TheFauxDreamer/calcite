@@ -5,12 +5,14 @@ use calcite_java::mth::wrap_degrees;
 use super::Game;
 use super::commands::Target;
 use super::entities::Member;
+use super::entities::aircraft::additional_shapes;
 use super::play::body::view_vector;
 use crate::messages::ConnectionId;
 use crate::physics::Aabb;
 
 const LOOKING_AT_RANGE: f64 = 100.0;
 const SEARCH_MARGIN: f64 = 1.0;
+const WING_REACH: f64 = 16.0;
 const SIGHT_RANGE: f64 = 128.0;
 
 fn turned_pitch(x_rot: f32) -> f32 {
@@ -51,6 +53,15 @@ impl Game {
             if distance < nearest_distance {
                 nearest = Some(Target::of(level, member));
                 nearest_distance = distance;
+            }
+        }
+        for entity in self.entities[level].aircraft_in(&search.inflate([WING_REACH; 3])) {
+            for location in additional_shapes(entity).iter().filter_map(|wing| wing.clip(from, to)) {
+                let distance = distance_squared(from, location);
+                if distance < nearest_distance {
+                    nearest = Some(Target::Entity(level, entity.id));
+                    nearest_distance = distance;
+                }
             }
         }
         nearest

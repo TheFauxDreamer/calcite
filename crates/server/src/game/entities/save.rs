@@ -208,7 +208,7 @@ impl Entity {
         let flags = [
             ("CustomNameVisible", self.data.boolean(CUSTOM_NAME_VISIBLE)),
             ("Silent", self.data.boolean(SILENT)),
-            ("NoGravity", self.data.boolean(NO_GRAVITY)),
+            ("NoGravity", self.no_gravity()),
             ("Glowing", self.glowing_tag),
         ];
         for (key, on) in flags {

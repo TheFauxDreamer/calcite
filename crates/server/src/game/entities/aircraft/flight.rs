@@ -144,7 +144,7 @@ fn fluid_depth(entity: &Entity, level: &Level) -> f32 {
                 if fluid.is_empty() {
                     continue;
                 }
-                let surface = f64::from(y) + f64::from(level.fluid_height(fluid, [x, y, z]));
+                let surface = f64::from(y as f32 + level.fluid_height(fluid, [x, y, z]));
                 if surface >= min[1] {
                     depth = depth.max(surface - min[1]);
                 }

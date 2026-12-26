@@ -198,7 +198,15 @@ pub fn play_packet(
             let channel = reader.utf(32767).expect("channel");
             let data = reader.rest();
             transcript.captured_payloads.push((channel.clone(), data.to_vec()));
-            view(&mut transcript.aliases, &channel, data).unwrap_or_else(|| hex(packet))
+            view(&mut transcript.aliases, &channel, data).or_else(|| crate::aircraft::shown(&channel, data)).unwrap_or_else(|| hex(packet))
+        }
+        play_out::CUSTOM_PAYLOAD => {
+            let channel = reader.utf(32767).expect("channel");
+            let data = reader.rest();
+            if crate::aircraft::told_in_passing(&channel, data, &transcript.flown) {
+                return false;
+            }
+            crate::aircraft::shown(&channel, data).unwrap_or_else(|| hex(packet))
         }
         play_out::SYSTEM_CHAT if transcript.hide_system_chat => return false,
         play_out::SYSTEM_CHAT => {

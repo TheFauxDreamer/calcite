@@ -68,6 +68,9 @@ impl Game {
         self.adopt_viewed_cargo(level, id);
         self.sync_aircraft_slot(level, id);
         self.update_aircraft_crew(level, id);
+        if let Some(entity) = self.entities[level].get_mut(id) {
+            aircraft::mount_weapons(entity);
+        }
         let game_time = self.shared.world.levels[level].game_time();
         if let Some(entity) = self.entities[level].get_mut(id) {
             aircraft::reconcile(entity);

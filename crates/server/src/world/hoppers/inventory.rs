@@ -13,7 +13,8 @@ use crate::crash_report::TICKING_BLOCK_ENTITY;
 const CHESTS: [&str; 2] = ["minecraft:chest", "minecraft:trapped_chest"];
 const SHULKER_BOX: &str = "minecraft:shulker_box";
 const SHULKER_BOX_TAG: &str = "minecraft:shulker_boxes";
-const MAX_FLAT_SLOTS: usize = 54;
+/// The largest an aircraft can be: its slots are numbered with a byte.
+const MAX_FLAT_SLOTS: usize = 256;
 const CONTAINER_MAX_STACK_SIZE: i32 = 99;
 const SINGLE_ITEM_MAX_STACK_SIZE: i32 = 1;
 const BOOKSHELF_BOOKS: &str = "minecraft:bookshelf_books";
@@ -342,7 +343,7 @@ impl Level {
             (Kind::Furnace, Some(face)) => furnace_slots_for_face(face),
             (Kind::Brewing, Some(face)) => brewing_slots_for_face(face),
             (Kind::Composter { state, .. }, face) => composter::slots(state, face),
-            _ => &FLAT_SLOTS[..self.inventory_size(inventory)],
+            _ => &FLAT_SLOTS[..self.inventory_size(inventory).min(MAX_FLAT_SLOTS)],
         }
     }
 

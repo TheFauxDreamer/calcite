@@ -1,5 +1,6 @@
 //! Immersive Aircraft's aircraft, where they meet the players: boarding, repairs, fuel, messages and weapons.
 
+mod firing;
 mod messages;
 mod ticking;
 mod using;

@@ -4,7 +4,8 @@ use calcite_protocol::Reader;
 const STAT_TYPES: &str = "minecraft:stat_type";
 const CUSTOM_STATS: &str = "minecraft:custom_stat";
 const CUSTOM: &str = "minecraft:custom";
-const TICK_COUNTED: [&str; 5] = [
+const TICK_COUNTED: [&str; 6] = [
+    "immersive_aircraft:time_in_aircraft",
     "minecraft:play_time",
     "minecraft:total_world_time",
     "minecraft:time_since_death",

@@ -295,7 +295,7 @@ mod tests {
 
     #[test]
     fn settings_read_over_the_defaults() {
-        let config = Config::read("{version: 1, \"repairSpeed\": \"0.5\", \"damagePerHealthPoint\": 12.0, \"fuelList\": {\"minecraft:stick\": 7}, \"canEnter\": null} // mine").expect("the file reads");
+        let config = Config::read("{version: 1, // mine\n \"repairSpeed\": \"0.5\", \"damagePerHealthPoint\": 12.0, \"fuelList\": {\"minecraft:stick\": 7}, \"canEnter\": null}").expect("the file reads");
         assert_eq!((config.repair_speed, config.damage_per_health_point, config.name.as_str()), (0.5, 12, UNNAMED));
         assert_eq!((config.fuel_list.get("minecraft:stick"), config.fuel_list.get("minecraft:blaze_powder")), (Some(&7), None));
         assert!(config.can_enter.0.is_empty());

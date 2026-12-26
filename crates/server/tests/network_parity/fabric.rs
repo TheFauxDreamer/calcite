@@ -8,10 +8,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
 
-use super::{MANIFEST_DIR, backpacks, chunky, clumps, copper_rails, distant_horizons, friendsandfoes, no_chat_reports, passive_shield, shulker_box_tooltip, voice_chat, xaero};
+use super::{MANIFEST_DIR, aircraft, aircraft_cargo, aircraft_flying, aircraft_weapons, backpacks, chunky, clumps, copper_rails, distant_horizons, friendsandfoes, no_chat_reports, passive_shield, shulker_box_tooltip, voice_chat, xaero};
 
 /// Groups that run against the modpack's Fabric server, each with the jar its mod comes in.
-const FABRIC_GROUPS: [(&str, &str); 49] = [
+const FABRIC_GROUPS: [(&str, &str); 66] = [
     (copper_rails::GROUP, "copper_rails-"),
     (clumps::GROUP, "Clumps-"),
     (shulker_box_tooltip::GROUP, "shulkerboxtooltip-"),
@@ -61,8 +61,25 @@ const FABRIC_GROUPS: [(&str, &str); 49] = [
     (backpacks::KEEP_GROUP, "simplebackpacks-"),
     (backpacks::SPILL_GROUP, "simplebackpacks-"),
     (backpacks::CONFIG_GROUP, "simplebackpacks-"),
+    (aircraft::GROUP, "immersive_aircraft-"),
+    (aircraft::BREAK_GROUP, "immersive_aircraft-"),
+    (aircraft::SEATS_GROUP, "immersive_aircraft-"),
+    (aircraft::STEER_GROUP, "immersive_aircraft-"),
+    (aircraft_flying::DRIFT_GROUP, "immersive_aircraft-"),
+    (aircraft_flying::FUEL_GROUP, "immersive_aircraft-"),
+    (aircraft_flying::DAMAGE_GROUP, "immersive_aircraft-"),
+    (aircraft_flying::WINGS_GROUP, "immersive_aircraft-"),
+    (aircraft_flying::SAVE_GROUP, "immersive_aircraft-"),
+    (aircraft_cargo::MENU_GROUP, "immersive_aircraft-"),
+    (aircraft_cargo::MORE_MENUS_GROUP, "immersive_aircraft-"),
+    (aircraft_cargo::RECIPES_GROUP, "immersive_aircraft-"),
+    (aircraft_cargo::CONFIG_GROUP, "immersive_aircraft-"),
+    (aircraft_cargo::CLOSED_GROUP, "immersive_aircraft-"),
+    (aircraft_weapons::WEAPONS_GROUP, "immersive_aircraft-"),
+    (aircraft_weapons::SHOTS_GROUP, "immersive_aircraft-"),
+    (aircraft_weapons::DESTRUCTIVE_GROUP, "immersive_aircraft-"),
 ];
-pub const GROUPS: [&str; 49] = [
+pub const GROUPS: [&str; 66] = [
     FABRIC_GROUPS[0].0,
     FABRIC_GROUPS[1].0,
     FABRIC_GROUPS[2].0,
@@ -112,6 +129,23 @@ pub const GROUPS: [&str; 49] = [
     FABRIC_GROUPS[46].0,
     FABRIC_GROUPS[47].0,
     FABRIC_GROUPS[48].0,
+    FABRIC_GROUPS[49].0,
+    FABRIC_GROUPS[50].0,
+    FABRIC_GROUPS[51].0,
+    FABRIC_GROUPS[52].0,
+    FABRIC_GROUPS[53].0,
+    FABRIC_GROUPS[54].0,
+    FABRIC_GROUPS[55].0,
+    FABRIC_GROUPS[56].0,
+    FABRIC_GROUPS[57].0,
+    FABRIC_GROUPS[58].0,
+    FABRIC_GROUPS[59].0,
+    FABRIC_GROUPS[60].0,
+    FABRIC_GROUPS[61].0,
+    FABRIC_GROUPS[62].0,
+    FABRIC_GROUPS[63].0,
+    FABRIC_GROUPS[64].0,
+    FABRIC_GROUPS[65].0,
 ];
 /// Each ported mod, by the start of the jar's file name and the port's id.
 /// XaeroLib comes nested in both of Xaero's map mods.
@@ -285,7 +319,10 @@ pub fn compare_files(pair: &super::pair::Pair, files: &[&str]) -> Vec<String> {
     files
         .iter()
         .filter_map(|file| {
-            let read = |dir: &Path| std::fs::read_to_string(dir.join(file)).unwrap_or_else(|_| "no file".to_owned());
+            let read = |dir: &Path| {
+                let text = std::fs::read_to_string(dir.join(file)).unwrap_or_else(|_| "no file".to_owned());
+                if *file == aircraft::CONFIG { aircraft::settings_shown(&text) } else { text }
+            };
             let (fabric, ours) = (read(&pair.vanilla.dir), read(&pair.ours.dir));
             (fabric != ours).then(|| format!("{file} differs\n  fabric:\n{fabric}\n  ours:\n{ours}"))
         })

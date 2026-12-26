@@ -16,7 +16,7 @@ use crate::modded::aircraft::matrix::{Matrix4, Quaternion};
 use crate::physics::block_floor_height;
 use crate::world::World;
 
-const GUNNER_SEAT: usize = 1;
+pub(super) const GUNNER_SEAT: usize = 1;
 const MAX_TURN: f32 = 105.0;
 const MAX_GUNNER_TURN: f32 = 45.0;
 const MAX_GUNNER_PITCH: f32 = 30.0;

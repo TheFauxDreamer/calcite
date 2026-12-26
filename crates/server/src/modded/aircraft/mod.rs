@@ -95,6 +95,11 @@ impl Weapon {
         WEAPON_ITEMS.iter().find(|(_, item)| *item == stack.item).map(|(weapon, _)| *weapon)
     }
 
+    pub fn stack(self) -> ItemStack {
+        let item = WEAPON_ITEMS.iter().find(|(weapon, _)| *weapon == self).map_or(0, |(_, item)| *item);
+        ItemStack::new(item, 1, calcite_items::Patch::default())
+    }
+
     pub fn mount(self) -> data::MountType {
         match self {
             Weapon::RotaryCannon | Weapon::Telescope => data::MountType::Rotating,

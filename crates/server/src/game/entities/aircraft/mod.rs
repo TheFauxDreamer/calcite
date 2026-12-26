@@ -8,6 +8,7 @@ mod interpolated;
 mod seats;
 mod shapes;
 mod tick;
+mod weapons;
 
 use std::sync::Arc;
 
@@ -18,6 +19,7 @@ use calcite_protocol::play::EntityValue;
 
 use super::data::SynchedData;
 use super::entity::{Behavior, Entity};
+use super::slot_writes::limit_size;
 use super::vehicle::Cargo;
 use crate::game::component;
 use crate::game::play::body::Physique;
@@ -32,6 +34,7 @@ pub use interpolated::Interpolated;
 pub use seats::{Rider, Turn, boarded, can_board, capacity, change_seat, clear_input, dismount_location, forget_seats, left, passenger_in, pilot, posture, receive_input, reconcile, rider_position, seat_of, turn_rider, validate_input};
 pub use shapes::{additional_shapes, reach_box, shapes};
 pub use tick::{above_bubble_column, speed, tick};
+pub use weapons::{Armed, Fired, Loaded, Shot, fire, gun, mount_weapons};
 
 const HEALTH: u8 = 11;
 const SEATS: u8 = 12;
@@ -59,13 +62,6 @@ pub struct Crew {
     pub gunner: Option<[f32; 2]>,
 }
 
-/// A weapon in its slot. It is made anew when the stack in the slot changes, so what is left of its ammunition goes too.
-#[derive(Clone, Default)]
-pub struct Loaded {
-    pub ammo: i32,
-    pub ammo_stack: Option<ItemStack>,
-}
-
 pub struct AircraftState {
     pub model: Model,
     pub cargo: Box<Cargo>,
@@ -75,8 +71,7 @@ pub struct AircraftState {
     pub power: Interpolated,
     pub turret: [Interpolated; 2],
     pub turret_weapon: Loaded,
-    /// The weapon in each weapon slot, one per mount, with the stack it was made for.
-    pub weapons: Vec<(usize, ItemStack, Vec<Loaded>)>,
+    pub weapons: Vec<Armed>,
     /// The item each slot was last told to the clients to hold.
     pub told: Vec<Option<u32>>,
     pub destroyed: bool,
@@ -233,7 +228,8 @@ pub fn load(entity: &mut Entity, input: &mut Input) {
     aircraft.seats = seats;
     aircraft.reconcile = true;
     aircraft.cargo.items = vec![None; aircraft.cargo.items.len()];
-    for (slot, stack) in input.tag.list("Inventory").into_iter().flatten().filter_map(ItemStack::decode_slotted) {
+    for (slot, mut stack) in input.tag.list("Inventory").into_iter().flatten().filter_map(ItemStack::decode_slotted) {
+        limit_size(&mut stack);
         if let Some(place) = aircraft.cargo.items.get_mut(usize::from(slot)) {
             *place = Some(stack);
         }

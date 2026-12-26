@@ -19,6 +19,7 @@ const LIGHTNING_BOLT: &str = "minecraft:lightning_bolt";
 const FRESH_HEAD_LIMIT: u8 = 5;
 const PLAYER_HEAD_FROM_END: usize = 2;
 const PICKUP: &str = "minecraft:entity.item.pickup";
+const NEUTRAL: i32 = 6;
 const RANDOM_SOUND_BYTES: usize = 12;
 const RANDOM_VOLUME_BYTES: usize = 16;
 const SEED_BYTES: usize = 8;
@@ -265,7 +266,9 @@ pub fn masked_sound(packet: &[u8], mut reader: Reader, exact: bool) -> String {
         return format!("sound {} position masked {}", hex(&packet[..packet.len() - POSITION_TAIL_BYTES]), hex(&packet[tail..tail + 4]));
     }
     let direct = (holder == 0).then(|| reader.identifier().expect("sound id"));
-    let random = !exact && (holder == pickup || event.is_some_and(mob_voice)) || event.is_some_and(random_pitch) || direct.as_deref().is_some_and(random_pitch);
+    // An aircraft's weapon draws its pitch from a random of its own, which nothing seeds.
+    let shot = event == Some("immersive_aircraft:cannon") || event == Some("minecraft:item.crossbow.shoot") && reader.varint() == Ok(NEUTRAL);
+    let random = shot || !exact && (holder == pickup || event.is_some_and(mob_voice)) || event.is_some_and(random_pitch) || direct.as_deref().is_some_and(random_pitch);
     let masked = if !exact && event.is_some_and(random_volume) {
         RANDOM_VOLUME_BYTES
     } else if random {

@@ -28,7 +28,7 @@ impl Game {
     }
 
     /// The aircraft the player rides: directly, or at the root of what they ride.
-    fn aircraft_of(&self, origin: ConnectionId, direct: bool) -> Option<(usize, i32)> {
+    pub(super) fn aircraft_of(&self, origin: ConnectionId, direct: bool) -> Option<(usize, i32)> {
         let player = self.player(origin)?;
         let level = player.level_index();
         let store = &self.entities[level];
@@ -66,7 +66,7 @@ impl Game {
                     aircraft::receive_input(entity, pilot, *input, game_time);
                 }
             }
-            Message::Fire { .. } => {}
+            Message::Fire { slot, index, direction } => self.fire_aircraft(origin, (*slot, *index), *direction),
             Message::ChangeSeat { vehicle, seat } => {
                 if let Some((level, id)) = self.aircraft_of(origin, true).filter(|(_, id)| id == vehicle) {
                     self.change_seat(origin, level, id, *seat);

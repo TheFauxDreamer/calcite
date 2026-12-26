@@ -19,6 +19,7 @@ use super::services::{MockServices, MojangKey};
 use super::network_threads::record_probes;
 use super::tape::Tape;
 use super::{
+    aircraft_cargo, aircraft_weapons,
     MANIFEST_DIR, broken_stats, fabric, shulker_box_tooltip, chunks, configuration_tasks, connection_ids, console, custom_trials, datapacks, demo, ender_eyes, hardcore, entity_files, explorer_maps, far_structures, intention, locate, light, maps, nether_anchor, noise, portal_rules, players, regions, returning, saved, trial_spawners,
     crossing, portal_entities, portal_spawns, portals, registry_tags, reloading, send_frames, server_settings, services, speed, startup_properties, text_filter, tick_kick, travel,
     status_request, upgraded_world, voice_chat, distant_horizons, no_chat_reports, passive_shield, backpacks, wild_mobs, world, worldgen_pack, xaero, chunky,
@@ -194,7 +195,10 @@ pub fn settings(group: &str) -> String {
     format!("{}|{:?}|{:?}|{managed}|{filtered}", view_distance(group), group_setting(group).map(|(_, properties, files)| (properties, files)), fabric::mod_files(group, own))
 }
 type GroupSetting = (&'static str, &'static str, &'static [(&'static str, &'static str)]);
-const GROUP_SETTINGS: [GroupSetting; 37] = [
+const GROUP_SETTINGS: [GroupSetting; 40] = [
+    (aircraft_cargo::CONFIG_GROUP, "", aircraft_cargo::CONFIG_FILES),
+    (aircraft_cargo::CLOSED_GROUP, "", aircraft_cargo::CLOSED_FILES),
+    (aircraft_weapons::DESTRUCTIVE_GROUP, "", aircraft_weapons::DESTRUCTIVE_FILES),
     (chunky::GROUP, chunky::PROPERTIES, chunky::FILES),
     (xaero::GROUP, "", xaero::FILES),
     (xaero::TRACKING_GROUP, "", xaero::TRACKING_FILES),
