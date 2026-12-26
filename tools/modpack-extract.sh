@@ -53,7 +53,7 @@ echo "Listing the extractors the build runs"
 rm -rf "$pack/jobs" "$pack/extracted" "$pack/reports"
 # The build reads the reports before it lists its extractors, so start from vanilla's.
 cp -R "$vanilla/generated/reports" "$pack/reports"
-(cd "$root" && CALCITE_MODPACK="$pack" CALCITE_MODPACK_LISTING=1 CARGO_TARGET_DIR="$root/target/modpack" \
+(cd "$root" && CALCITE_MODPACK="$pack" CALCITE_MODPACK_LISTING=1 CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target/modpack}" \
   cargo check --release -p calcite-data -p calcite-physics -p calcite-pathfinding -p calcite-worldgen \
   >"$pack/jobs.log" 2>&1) || true
 if ! ls "$pack/jobs/"*.txt >/dev/null 2>&1; then
@@ -140,4 +140,4 @@ for name in $vanilla_jobs; do
   cp "$source" "$pack/extracted/sources/$name"
 done
 echo "Done. Build with:"
-echo "  CALCITE_MODPACK=$pack CARGO_TARGET_DIR=$root/target/modpack cargo build --release -p calcite-server --features mods"
+echo "  CALCITE_MODPACK=$pack CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$root/target/modpack} cargo build --release -p calcite-server --features mods"

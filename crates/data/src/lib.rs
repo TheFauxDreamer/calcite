@@ -98,7 +98,7 @@ pub use loot_kinds::{ContainerKind, FloatProvider};
 pub use snapshot::Snapshot;
 pub use network::{RegistryTags, SynchronizedRegistry, Tag};
 pub use pack_files::{
-    FeaturePack, GameFiles, GameJar, ModFile, ModPack, PackFile, Stored, feature_packs, fabric_channels, fabric_registry_entries, fabric_synced_registries, mod_pack_defines_tag, install_game_files, mod_packs, modpack_build, mod_translations, vanilla_pack_files, vanilla_structure,
+    FeaturePack, GameFiles, GameJar, ModBuiltInPack, ModFile, ModPack, PackFile, Stored, feature_packs, fabric_channels, fabric_registry_entries, fabric_synced_registries, mod_built_in_packs, mod_pack_defines_tag, install_game_files, mod_packs, modpack_build, mod_translations, vanilla_pack_files, vanilla_structure,
     vanilla_structure_names,
 };
 pub use random_ticks::{BonemealRule, PrecipitationRule, RandomTickRule, TreeGrower, tree_grower, tree_growers};

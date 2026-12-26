@@ -3,7 +3,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use calcite_data::{feature_packs, mod_packs, vanilla_pack_files};
+use calcite_data::{feature_packs, mod_built_in_packs, mod_packs, vanilla_pack_files};
 use calcite_nbt::Tag;
 
 use super::super::text::Text;
@@ -52,12 +52,29 @@ pub fn discover(folder: &Path, validator: &DirectoryValidator) -> BTreeMap<Strin
         let pack = Pack {
             id: pack.id.to_owned(),
             title: Text::translatable(MOD_TITLE, vec![Tag::String(pack.name.to_owned())]).into_tag(),
-            description: Tag::String(pack.description.to_owned()),
+            description: if pack.description_is_key {
+                Text::translatable(pack.description, Vec::new()).into_tag()
+            } else {
+                Tag::String(pack.description.to_owned())
+            },
             source: PackSource::Mod,
             compatible: true,
             features: Features::default(),
             position: Position::Top,
             contents: Contents::Mod(pack),
+        };
+        found.insert(pack.id.clone(), pack);
+    }
+    for pack in mod_built_in_packs() {
+        let pack = Pack {
+            id: pack.id.to_owned(),
+            title: Text::translatable(pack.title, Vec::new()).into_tag(),
+            description: Text::translatable(pack.description, Vec::new()).into_tag(),
+            source: PackSource::ModBuiltIn { automatic: pack.automatic },
+            compatible: true,
+            features: Features::default(),
+            position: Position::Top,
+            contents: Contents::ModBuiltIn(pack.files),
         };
         found.insert(pack.id.clone(), pack);
     }

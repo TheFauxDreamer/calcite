@@ -1,7 +1,9 @@
 //! What Fabric API loads from a modpack's mod jars, built into a modpack build. `tools/modpack-extract.sh` exports it
 //! from the Fabric server:
 //! - the mods' data packs, to `<modpack>/packs/`: `index.tsv` lists each pack as id, mod name, mod version and
-//!   description, in the order of Fabric's default `initial-enabled-packs`, and `<id>/data/` holds its files,
+//!   description (then `key` when that is a translation key), in the order of Fabric's default `initial-enabled-packs`, and `<id>/data/` holds its files,
+//! - the packs a mod offers beside its own, listed in `<modpack>/packs/builtin.tsv` as id, title key, description key
+//!   and whether new worlds enable them, with their files in `<id>/data/` too,
 //! - the mods' English text, to `<modpack>/language/en_us.json`, as `[key, text]` pairs in the order Fabric adds them to
 //!   the server's language,
 //! - `<modpack>/fabric/registry_entries.dat`, the file Fabric writes into each world listing its modded registry
@@ -24,25 +26,30 @@ pub fn generate(out: &mut String) {
         });
         for line in text.lines().filter(|line| !line.is_empty()) {
             let fields: Vec<&str> = line.split('\t').collect();
-            let [id, name, version, description] = fields[..] else {
-                panic!("{} has a line without four fields: {line:?}", index.display());
+            let (id, name, version, description, description_is_key) = match fields[..] {
+                [id, name, version, description] => (id, name, version, description, false),
+                [id, name, version, description, "key"] => (id, name, version, description, true),
+                _ => panic!("{} has a line that isn't a pack: {line:?}", index.display()),
             };
-            let data = root.join(id).join("data");
-            let mut files = Vec::new();
-            walk(&data, &mut files);
-            let mut entries: Vec<(String, String, PathBuf)> = files
-                .into_iter()
-                .map(|file| {
-                    let relative = file.strip_prefix(&data).expect("walked below data").to_string_lossy().replace('\\', "/");
-                    let (namespace, path) = relative.split_once('/').unwrap_or_else(|| panic!("{} sits outside a namespace", file.display()));
-                    (namespace.to_owned(), path.to_owned(), file)
-                })
-                .collect();
-            entries.sort();
-            writeln!(out, "    crate::ModPack {{ id: {id:?}, name: {name:?}, version: {version:?}, description: {description:?}, files: &[").unwrap();
-            for (namespace, path, file) in entries {
-                writeln!(out, "        crate::ModFile {{ namespace: {namespace:?}, path: {path:?}, bytes: include_bytes!({:?}) }},", file.display().to_string()).unwrap();
-            }
+            writeln!(out, "    crate::ModPack {{ id: {id:?}, name: {name:?}, version: {version:?}, description: {description:?}, description_is_key: {description_is_key}, files: &[").unwrap();
+            pack_files(out, &root.join(id).join("data"));
+            out.push_str("    ] },\n");
+        }
+    }
+    out.push_str("];\n");
+    out.push_str("pub static MOD_BUILT_IN_PACKS: &[crate::ModBuiltInPack] = &[\n");
+    if let Some(dir) = calcite_vanilla::modpack_dir() {
+        let root = dir.join("packs");
+        let index = root.join("builtin.tsv");
+        // Modpacks extracted before any mod offered such packs have no list.
+        let text = if index.exists() { fs::read_to_string(&index).unwrap_or_else(|error| panic!("{}: {error}", index.display())) } else { String::new() };
+        for line in text.lines().filter(|line| !line.is_empty()) {
+            let fields: Vec<&str> = line.split('\t').collect();
+            let [id, title, description, automatic @ ("true" | "false")] = fields[..] else {
+                panic!("{} has a line that isn't a pack: {line:?}", index.display());
+            };
+            writeln!(out, "    crate::ModBuiltInPack {{ id: {id:?}, title: {title:?}, description: {description:?}, automatic: {automatic}, files: &[").unwrap();
+            pack_files(out, &root.join(id).join("data"));
             out.push_str("    ] },\n");
         }
     }
@@ -102,5 +109,23 @@ fn walk(dir: &Path, files: &mut Vec<PathBuf>) {
         } else {
             files.push(path);
         }
+    }
+}
+
+/// A pack's data files as `ModFile`s, sorted by namespace, then path.
+fn pack_files(out: &mut String, data: &Path) {
+    let mut files = Vec::new();
+    walk(data, &mut files);
+    let mut entries: Vec<(String, String, PathBuf)> = files
+        .into_iter()
+        .map(|file| {
+            let relative = file.strip_prefix(data).expect("walked below data").to_string_lossy().replace('\\', "/");
+            let (namespace, path) = relative.split_once('/').unwrap_or_else(|| panic!("{} sits outside a namespace", file.display()));
+            (namespace.to_owned(), path.to_owned(), file)
+        })
+        .collect();
+    entries.sort();
+    for (namespace, path, file) in entries {
+        writeln!(out, "        crate::ModFile {{ namespace: {namespace:?}, path: {path:?}, bytes: include_bytes!({:?}) }},", file.display().to_string()).unwrap();
     }
 }

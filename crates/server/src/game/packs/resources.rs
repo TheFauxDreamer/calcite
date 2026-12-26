@@ -147,6 +147,7 @@ impl Resources {
                 files: match &pack.contents {
                     Contents::BuiltIn(files) => PackFiles::Embedded(files),
                     Contents::Mod(pack) => PackFiles::Mod(pack.files),
+                    Contents::ModBuiltIn(files) => PackFiles::Mod(files),
                     Contents::Folder { root, overlays } => PackFiles::Folders(
                         overlays
                             .iter()

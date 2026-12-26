@@ -45,8 +45,23 @@ pub struct ModPack {
     pub name: &'static str,
     /// The mod's version, which clients see in the pack's known-pack entry.
     pub version: &'static str,
-    /// The pack's description, Fabric's stand-in `pack.mcmeta`'s: the mod id.
+    /// The pack's description: the mod id from Fabric's stand-in `pack.mcmeta`, or what the mod's own gives.
     pub description: &'static str,
+    /// Whether the description is a translation key.
+    pub description_is_key: bool,
+    /// Sorted by namespace, then path.
+    pub files: &'static [ModFile],
+}
+
+/// A data pack a mod offers beside its own, which `/datapack` turns on and off like any other.
+#[derive(Debug)]
+pub struct ModBuiltInPack {
+    pub id: &'static str,
+    /// Translation keys.
+    pub title: &'static str,
+    pub description: &'static str,
+    /// Whether worlds that don't know the pack enable it.
+    pub automatic: bool,
     /// Sorted by namespace, then path.
     pub files: &'static [ModFile],
 }
@@ -60,6 +75,10 @@ pub struct ModFile {
 
 pub fn mod_packs() -> &'static [ModPack] {
     crate::generated::MOD_PACKS
+}
+
+pub fn mod_built_in_packs() -> &'static [ModBuiltInPack] {
+    crate::generated::MOD_BUILT_IN_PACKS
 }
 
 /// Whether a mod pack in this build defines a tag. Until the data packs load, the tag set holds only vanilla's
