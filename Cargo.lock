@@ -705,6 +705,7 @@ dependencies = [
  "calcite-items",
  "calcite-java",
  "calcite-loot",
+ "calcite-nbt",
  "calcite-protocol",
 ]
 
@@ -822,6 +823,7 @@ dependencies = [
  "calcite-brigadier",
  "calcite-data",
  "calcite-java",
+ "calcite-lighting",
  "calcite-math",
  "calcite-nbt",
  "calcite-parity",
