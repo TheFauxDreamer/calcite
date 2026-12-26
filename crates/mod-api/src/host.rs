@@ -129,6 +129,11 @@ pub fn set_mod_list(ids: Vec<String>) {
     *MOD_LIST.write().unwrap_or_else(std::sync::PoisonError::into_inner) = ids;
 }
 
+/// `FabricLoader.isModLoaded`, for the server.
+pub fn is_mod_listed(id: &str) -> bool {
+    mod_listed(id)
+}
+
 pub(crate) fn mod_listed(id: &str) -> bool {
     MOD_LIST.read().unwrap_or_else(std::sync::PoisonError::into_inner).iter().any(|listed| listed == id)
 }

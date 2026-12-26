@@ -161,6 +161,18 @@ impl BlockSource for Level {
         self.block_entity(pos).map(BlockEntity::collect_components)
     }
 
+    fn has_container(&self, pos: [i32; 3]) -> bool {
+        self.block_entity(pos).is_some_and(|block_entity| block_entity.container().is_some())
+    }
+
+    fn random_int(&self, bound: i32) -> i32 {
+        self.random.draw_shared(|random| random.next_int_bounded(bound))
+    }
+
+    fn loot_effect(&self, origin: [f64; 3], effect: &calcite_loot::LootEffect) {
+        self.loot.deeds.push(origin, effect.clone());
+    }
+
     fn team(&self, holder: &str) -> Option<String> {
         self.loot.scores.team(holder)
     }

@@ -178,4 +178,6 @@ pub struct LootWorld {
     pub scores: ScoreMirror,
     pub storage: SharedStorage,
     pub clocks: ClockTicks,
+    /// What rolled loot still has to do to the world.
+    pub deeds: crate::modded::aether::loot::Deeds,
 }

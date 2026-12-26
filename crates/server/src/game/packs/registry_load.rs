@@ -99,6 +99,7 @@ fn parse_registry(resources: &Resources, registry: &str, thread: &str, errors: &
         let failed = format!("{STATE_EXCEPTION}: Failed to parse {id} from pack {pack}");
         match (text, json) {
             (Err(error), _) => errors.add(registry, id, vec![failed, format!("java.io.IOException: {error}")]),
+            (Ok(_), Ok(json)) if !crate::modded::conditions::hold(&json) => {}
             (Ok(_), Ok(json)) => parsed.push(ParsedFile { id, pack, json }),
             (Ok(_), Err(error)) => errors.add(registry, id, vec![failed, error.syntax_exception(), error.cause()]),
         }
@@ -185,6 +186,10 @@ pub fn load_reloadable(resources: &Resources, thread: &str) -> Result<Reloadable
                 }
             }
         }
+    }
+    if crate::modded::aether::present() {
+        data.global_modifiers = crate::modded::aether::data::global_modifiers(resources, &decoder, thread);
+        calcite_data::block_recipes::install_burn_times(crate::modded::aether::data::burn_times(resources, thread));
     }
     let outside = decoder.reads();
     let (advancements, looking_at) = load_advancements(resources, &decoder, thread, &mut errors);

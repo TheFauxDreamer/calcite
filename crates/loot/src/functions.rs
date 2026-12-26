@@ -144,6 +144,8 @@ pub(crate) fn apply<R: LootRandom>(function: &LootFunction, mut stack: ItemStack
         FunctionKind::SetItem(item) => stack = stack.transmute_copy(*item, stack.count),
         FunctionKind::SetCustomData(tag) => stack = chest_functions::set_custom_data(stack, tag),
         FunctionKind::Edit(edit) => stack = item_edits::apply_edit(edit, stack, context),
+        FunctionKind::DoubleDrops => stack = crate::modifiers::double_drops(stack, context),
+        FunctionKind::World(effect) => context.params.level.loot_effect(context.params.origin, effect),
         FunctionKind::Reference(name) => {
             if let Some(referenced) = item_modifier(name) {
                 stack = apply(&referenced, stack, context);
@@ -175,7 +177,7 @@ impl<R: LootRandom> EnchantRandom for Rolls<'_, R> {
     }
 }
 
-fn enchant_item<R: LootRandom>(stack: ItemStack, cost: i32, options: Option<&[u32]>, random: &mut R) -> ItemStack {
+pub(crate) fn enchant_item<R: LootRandom>(stack: ItemStack, cost: i32, options: Option<&[u32]>, random: &mut R) -> ItemStack {
     let every;
     let source = match options {
         Some(options) => options,

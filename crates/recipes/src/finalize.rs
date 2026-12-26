@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use calcite_data::block_recipes::{BlockConversion, FuelRecipe, Incubation, PlacementBan};
 use calcite_data::{
     BrewingRecipe, CookingRecipe, CraftingRule, RecipeData, RecipeDefinition, SmithingRecipe, StonecutterRecipe, entry_id,
 };
@@ -8,6 +9,9 @@ use calcite_protocol::{write_utf, write_varint};
 use crate::display::{self, Slot, holder_set};
 use crate::parts::Source;
 use crate::recipe::{Decoded, Station};
+
+/// The Aether's property sets (`AetherRecipePropertySets`), which a build without it leaves out.
+const MOD_PROPERTY_SETS: [&str; 3] = ["aether:altar_input", "aether:freezer_input", "aether:incubator_input"];
 
 const PROPERTY_SETS: [&str; 9] = [
     "minecraft:smithing_base",
@@ -69,6 +73,11 @@ impl Displays {
     }
 }
 
+fn property_sets() -> impl Iterator<Item = &'static str> {
+    let mods = entry_id("minecraft:recipe_type", "aether:enchanting").is_some();
+    PROPERTY_SETS.into_iter().chain(MOD_PROPERTY_SETS.into_iter().filter(move |_| mods))
+}
+
 fn placeable(recipe: &Decoded) -> bool {
     recipe.special || (!recipe.requirements.is_empty() && recipe.requirements.iter().all(|source| !source.items.is_empty()))
 }
@@ -116,7 +125,7 @@ pub fn finalize_unmapping(recipes: Vec<(String, Decoded)>, unmapped: &[String]) 
     let mut data = RecipeData::default();
     let mut warnings = Vec::new();
     let mut displays = Displays { offsets: vec![0], ..Displays::default() };
-    let sets: Vec<(&'static str, Vec<u32>)> = PROPERTY_SETS.iter().map(|key| (*key, property_set(&recipes, key, unmapped))).collect();
+    let sets: Vec<(&'static str, Vec<u32>)> = property_sets().map(|key| (key, property_set(&recipes, key, unmapped))).collect();
     let mut cutting_inputs = Vec::new();
     for (index, (name, recipe)) in recipes.into_iter().enumerate() {
         let id = index as u16;
@@ -169,6 +178,10 @@ fn station_parts(data: &mut RecipeData, recipe: u16, station: Station) -> Crafti
         Station::Brewing { input, input_test, reagent, reagent_test, result } => {
             data.brewing.push(BrewingRecipe { recipe, input, input_test, reagent, reagent_test, result })
         }
+        Station::Conversion(conversion) => data.mods.conversions.push(BlockConversion { recipe, ..conversion }),
+        Station::Ban(ban) => data.mods.bans.push(PlacementBan { recipe, ..ban }),
+        Station::Fuelled(fuelled) => data.mods.fuelled.push(FuelRecipe { recipe, ..fuelled }),
+        Station::Incubation(incubation) => data.mods.incubations.push(Incubation { recipe, ..incubation }),
         Station::Stonecutting { .. } => {}
     }
     CraftingRule::None

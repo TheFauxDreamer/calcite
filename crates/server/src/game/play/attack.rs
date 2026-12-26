@@ -114,6 +114,11 @@ impl PlayListener {
         scale.java_clamp(0.0, 1.0)
     }
 
+    /// `getAttackStrengthScale(1.0F) >= 1.0F`.
+    pub fn recharged(&self) -> bool {
+        (self.attacking.strength_ticker as f32 + 1.0) / self.attack_strength_delay() >= 1.0
+    }
+
     pub fn full_strength(&self) -> bool {
         self.attack_strength_scale() > FULL_STRENGTH
     }

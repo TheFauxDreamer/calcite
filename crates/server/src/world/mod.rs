@@ -420,7 +420,7 @@ impl World {
         let stopwatches = load_saved(MAIN_THREAD, &world_data, STOPWATCHES_FILE, |saved| Stopwatches::load(saved, 0));
         let clock_names = registry_entries(WORLD_CLOCKS).ok_or("world clocks are synchronized")?;
         let clocks = load_saved(MAIN_THREAD, &world_data, WORLD_CLOCKS_FILE, |saved| Clocks::load(saved, clock_names));
-        let loot = loot_world::LootWorld { scores: loot_world::ScoreMirror::default(), storage: loot_world::SharedStorage::new(&world_data), clocks: clocks.ticks() };
+        let loot = loot_world::LootWorld { scores: loot_world::ScoreMirror::default(), storage: loot_world::SharedStorage::new(&world_data), clocks: clocks.ticks(), deeds: Default::default() };
         let follow_ups = follow_ups::FollowUps::default();
         let baked = creation::baked(&settings.dimensions)?;
         let dimensions: Vec<_> = baked.iter().collect();

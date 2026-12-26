@@ -45,6 +45,7 @@ impl PlayListener {
             worn: Some(Box::new(WORN_SLOTS.map(|slot| self.inventory.item_by_slot(slot).cloned().unwrap_or_else(empty)))),
             position: self.movement.body.position,
             living: true,
+            weak_strike: !self.recharged(),
             state: EntityState {
                 on_ground: self.movement.body.on_ground,
                 crouching: self.entity_data.pose() == Pose::Crouching,

@@ -47,6 +47,7 @@ pub fn cooking<'a>(kind: &str, members: &'a Members) -> DataResult<'a, Decoded> 
         let (property, furnace, category) = cooking_book(kind, common.category);
         let display = Display::Furnace {
             ingredient: Slot::Tag(input.clone()),
+            fuel: Slot::AnyFuel,
             result: Slot::Stack(result.clone()),
             station: station(furnace),
             duration: time,

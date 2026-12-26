@@ -1,5 +1,6 @@
 use calcite_codec::json::{self, Members};
 use calcite_codec::Fields;
+use calcite_data::block_recipes::{BlockConversion, FuelRecipe, Incubation, PlacementBan};
 use calcite_data::{CookingKind, CraftedStack, CraftingRule, Ingredient, SmithingResult, StackTest};
 
 use crate::display::Display;
@@ -31,6 +32,11 @@ pub enum Station {
         reagent_test: Option<StackTest>,
         result: CraftedStack,
     },
+    /// A mod's recipe; its `recipe` number is set once every recipe is known.
+    Conversion(BlockConversion),
+    Ban(PlacementBan),
+    Fuelled(FuelRecipe),
+    Incubation(Incubation),
 }
 
 pub struct Decoded {

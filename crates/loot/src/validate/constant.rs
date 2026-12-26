@@ -103,6 +103,8 @@ impl<'d> Evaluation<'d> {
             LootCondition::EnvironmentAttribute { attribute, .. } if calcite_data::environment_attributes()[*attribute].positional => self.requires(&[ORIGIN]),
             LootCondition::Reference(_) => None,
             LootCondition::EnvironmentAttribute { .. }
+            | LootCondition::ConfigEnabled(_)
+            | LootCondition::TableId(_)
             | LootCondition::TableBonus { .. }
             | LootCondition::RandomChance(_)
             | LootCondition::RandomChanceWithEnchantedBonus { .. }

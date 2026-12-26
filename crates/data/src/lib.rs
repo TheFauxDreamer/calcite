@@ -1,5 +1,6 @@
 mod bounds;
 mod attributes;
+pub mod block_recipes;
 mod block_rules;
 mod block_transformers;
 mod blocks;

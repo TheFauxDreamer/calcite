@@ -5,6 +5,7 @@ mod context_functions;
 mod entity_tests;
 pub mod decode;
 mod model;
+mod modifiers;
 mod exploration;
 mod fill;
 mod functions;
@@ -33,6 +34,7 @@ pub use location_tests::{location_matches, state_matches, value_is, value_within
 pub use random::LootRandom;
 pub use slots::{reads_container, slot_copies, slot_count};
 pub use model::*;
+pub use modifiers::{ConfigFlag, GlobalModifier, LootEffect, ModifierKind, set_config_flags};
 
 pub fn conditions_hold<R: LootRandom>(conditions: &[LootCondition], params: &LootParams<'_>, random: &mut R) -> Result<bool, Escaped> {
     let mut context = LootContext::new(params, random);

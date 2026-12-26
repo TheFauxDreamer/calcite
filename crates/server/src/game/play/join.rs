@@ -178,6 +178,9 @@ pub fn place_new_player(
     let inventory = Inventory::load(saved);
     send(commands, abilities.packet());
     send(commands, play::set_held_slot(inventory.selected_slot()));
+    if let Some(packet) = crate::modded::recipe_sync::packet() {
+        send(commands, packet);
+    }
     if crate::modded::friendsandfoes::present() {
         send(commands, crate::modded::friendsandfoes::moobloom_variants::sync_packet());
     }

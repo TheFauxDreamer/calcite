@@ -33,6 +33,7 @@ pub enum Display {
     },
     Furnace {
         ingredient: Slot,
+        fuel: Slot,
         result: Slot,
         station: Slot,
         duration: i32,
@@ -142,9 +143,9 @@ pub fn display(out: &mut Vec<u8>, display: &Display) {
             slot_list(out, ingredients);
             [result, &table].into_iter().for_each(|part| slot(out, part));
         }
-        Display::Furnace { ingredient, result, station, duration, experience } => {
+        Display::Furnace { ingredient, fuel, result, station, duration, experience } => {
             kind(out, "furnace");
-            [ingredient, &Slot::AnyFuel, result, station].into_iter().for_each(|part| slot(out, part));
+            [ingredient, fuel, result, station].into_iter().for_each(|part| slot(out, part));
             write_varint(out, *duration);
             out.extend_from_slice(&experience.to_be_bytes());
         }

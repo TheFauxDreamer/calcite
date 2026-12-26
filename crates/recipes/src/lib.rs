@@ -1,3 +1,4 @@
+mod blocks;
 mod brewing;
 mod crafting;
 mod display;
@@ -5,6 +6,7 @@ mod finalize;
 mod parts;
 mod recipe;
 mod special;
+mod station_recipes;
 mod stations;
 
 use std::cell::RefCell;
@@ -15,6 +17,7 @@ use calcite_data::{install_recipes, vanilla_pack_files};
 use calcite_java::json::{JsonElement, parse_strict};
 use calcite_loot::decode::holders::dispatch;
 
+pub use blocks::synced;
 pub use display::stack as write_stack;
 pub use finalize::{Finalized, finalize, finalize_unmapping};
 pub use parts::{enumerated, stack as item_template};
@@ -46,6 +49,12 @@ fn typed<'a>(kind: &str, members: &'a Members) -> DataResult<'a, Decoded> {
         "minecraft:stonecutting" => stations::stonecutting(members),
         "minecraft:smithing_transform" | "minecraft:smithing_trim" => stations::smithing(kind, members),
         "minecraft:brewing" => brewing::brewing(members),
+        "aether:enchanting" | "aether:freezing" | "aether:repairing" => station_recipes::fuelled(kind, members),
+        "aether:incubation" => station_recipes::incubation(members),
+        "aether:ambrosium_enchanting" | "aether:swet_ball_conversion" | "aether:icestone_freezable" | "aether:accessory_freezable" | "aether:placement_conversion" => {
+            blocks::conversion(kind, members)
+        }
+        "aether:item_placement_ban" | "aether:block_placement_ban" => blocks::ban(kind, members),
         special => special::decode(special, members),
     }
 }

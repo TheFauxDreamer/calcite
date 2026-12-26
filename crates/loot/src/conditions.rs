@@ -106,6 +106,8 @@ pub fn test<R: LootRandom>(condition: &LootCondition, context: &mut LootContext<
             }
         },
         LootCondition::EnchantmentActive(expected) => context.params.enchantment.and_then(|enchantment| enchantment.active) == Some(*expected),
+        LootCondition::ConfigEnabled(path) => crate::modifiers::config_flag(path),
+        LootCondition::TableId(id) => context.tables.last().is_some_and(|table| **table == **id),
         LootCondition::EntityScores { target, scores } => entity_scores(*target, scores, context),
         LootCondition::TimeCheck { clock, period, range } => time_check(*clock, *period, range, context),
         LootCondition::EnvironmentAttribute { attribute, value } => value.same(&crate::readers::environment_attribute(*attribute, context)),

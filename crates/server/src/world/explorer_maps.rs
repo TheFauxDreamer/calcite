@@ -56,6 +56,18 @@ impl BlockSource for Exploring<'_> {
         self.level.borrow().is_loaded(pos)
     }
 
+    fn has_container(&self, pos: [i32; 3]) -> bool {
+        self.level.borrow().has_container(pos)
+    }
+
+    fn random_int(&self, bound: i32) -> i32 {
+        BlockSource::random_int(&**self.level.borrow(), bound)
+    }
+
+    fn loot_effect(&self, origin: [f64; 3], effect: &calcite_loot::LootEffect) {
+        self.level.borrow().loot_effect(origin, effect);
+    }
+
     fn loaded_biome(&self, pos: [i32; 3]) -> Option<u32> {
         self.level.borrow().loaded_biome(pos)
     }
@@ -148,6 +160,18 @@ impl BlockSource for Peeking<'_> {
 
     fn is_loaded(&self, pos: [i32; 3]) -> bool {
         self.level.is_loaded(pos)
+    }
+
+    fn has_container(&self, pos: [i32; 3]) -> bool {
+        self.level.has_container(pos)
+    }
+
+    fn random_int(&self, bound: i32) -> i32 {
+        BlockSource::random_int(&*self.level, bound)
+    }
+
+    fn loot_effect(&self, origin: [f64; 3], effect: &calcite_loot::LootEffect) {
+        self.level.loot_effect(origin, effect);
     }
 
     fn loaded_biome(&self, pos: [i32; 3]) -> Option<u32> {

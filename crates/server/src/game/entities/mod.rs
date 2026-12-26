@@ -1,3 +1,4 @@
+mod aether;
 mod aftermath;
 mod allays;
 mod tridents;
@@ -598,7 +599,7 @@ impl Game {
         }
     }
 
-    fn play_primed_sound(&self, level: usize, position: [f64; 3], seed: i64) {
+    pub(crate) fn play_primed_sound(&self, level: usize, position: [f64; 3], seed: i64) {
         let event = SoundEvent { name: TNT_PRIMED, source: SOUND_SOURCE_BLOCKS };
         let packet = sound_packet(&event, position, 1.0, 1.0, seed);
         self.send_sound(&PlacedSound { range: None, level, position, volume: 1.0, packet }, None);

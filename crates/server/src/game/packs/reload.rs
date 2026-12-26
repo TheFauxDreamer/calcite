@@ -140,6 +140,11 @@ impl Game {
                 player.reload_advancements(&self.shared);
             }
         }
+        if let Some(packet) = crate::modded::recipe_sync::packet() {
+            for (id, _) in self.in_game() {
+                send(&self.peers[&id].commands, packet.clone());
+            }
+        }
         if crate::modded::friendsandfoes::present() {
             let packet = crate::modded::friendsandfoes::moobloom_variants::sync_packet();
             for (id, _) in self.in_game() {

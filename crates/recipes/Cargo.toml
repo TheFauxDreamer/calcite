@@ -11,6 +11,7 @@ calcite-data.workspace = true
 calcite-items.workspace = true
 calcite-java.workspace = true
 calcite-loot.workspace = true
+calcite-nbt.workspace = true
 calcite-protocol.workspace = true
 
 [lints]

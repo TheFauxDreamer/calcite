@@ -93,6 +93,7 @@ impl Shell {
                 scores: super::loot_world::ScoreMirror::default(),
                 storage: super::loot_world::SharedStorage::new(Path::new(NOWHERE)),
                 clocks: calcite_world::ClockTicks::default(),
+                deeds: Default::default(),
             },
             follow_ups: super::follow_ups::FollowUps::default(),
             maps: SharedMaps::new(MapStore::new(Path::new(NOWHERE))),
