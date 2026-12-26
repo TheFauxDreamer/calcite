@@ -605,7 +605,8 @@ fn item(value: &Value) -> String {
     };
     let destroyed = match text(destroyed_class) {
         "Item" => "None",
-        "BlockItem" => "Container",
+        // Simple Backpacks' backpack spills its container as a shulker box does.
+        "BlockItem" | "BackpackItem" => "Container",
         "BundleItem" => "Bundle",
         other => panic!("{other}.onDestroyed isn't ported"),
     };

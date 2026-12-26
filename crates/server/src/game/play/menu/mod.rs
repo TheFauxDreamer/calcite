@@ -1,4 +1,5 @@
 mod acting;
+mod backpack;
 mod bundles;
 mod click_report;
 mod clicks;
@@ -80,6 +81,7 @@ struct Contents {
     placing: bool,
     station: stations::StationState,
     merchant: merchant::MerchantState,
+    backpack: backpack::OpenBackpack,
 }
 
 #[derive(Default)]
@@ -127,6 +129,7 @@ fn item<'a>(kind: Kind, contents: &'a Contents, holders: &Holders<'a>, index: us
         Place::Ender(slot) => holders.ender.get(slot)?.as_ref(),
         Place::Entity(id, slot) => holders.level.entity_chest(id)?.items.get(slot)?.as_ref(),
         Place::Gear(id, slot) => holders.level.entity_chest(id)?.items.get(layout::gear_index(slot))?.as_ref(),
+        Place::Backpack(slot) => contents.backpack.items.get(slot)?.as_ref(),
     }
 }
 

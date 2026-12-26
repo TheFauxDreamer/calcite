@@ -93,6 +93,7 @@ mod copper_golems;
 mod chunky;
 mod clumps;
 mod passive_shield;
+mod backpacks;
 mod copper_rails;
 mod friendsandfoes;
 mod fabric;
@@ -1194,6 +1195,83 @@ const GROUPS: &[Group] = &[
         mode: Mode::Online,
         whitelisted: &[],
         run: no_chat_reports::compare,
+    },
+    Group {
+        name: backpacks::GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = backpacks::compare(fabric, ours);
+            failures.extend(fabric::compare_files(pair, &[backpacks::CONFIG]));
+            failures
+        },
+    },
+    Group {
+        name: backpacks::SIZES_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = backpacks::compare_sizes(fabric, ours);
+            failures.extend(fabric::compare_files(pair, &[backpacks::CONFIG]));
+            failures
+        },
+    },
+    Group {
+        name: backpacks::ITEMS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = backpacks::compare_items(fabric, ours);
+            failures.extend(fabric::compare_files(pair, &[backpacks::CONFIG]));
+            failures
+        },
+    },
+    Group {
+        name: backpacks::RECIPES_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = backpacks::compare_recipes(fabric, ours);
+            failures.extend(fabric::compare_files(pair, &[backpacks::CONFIG]));
+            failures
+        },
+    },
+    Group {
+        name: backpacks::KEEP_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = backpacks::compare_deaths(fabric, ours, backpacks::KEEP_GROUP);
+            failures.extend(fabric::compare_files(pair, &[backpacks::CONFIG]));
+            failures
+        },
+    },
+    Group {
+        name: backpacks::SPILL_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = backpacks::compare_deaths(fabric, ours, backpacks::SPILL_GROUP);
+            failures.extend(fabric::compare_files(pair, &[backpacks::CONFIG]));
+            failures
+        },
+    },
+    Group {
+        name: backpacks::CONFIG_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = backpacks::compare_settings(fabric, ours);
+            failures.extend(fabric::compare_files(pair, &[backpacks::CONFIG]));
+            failures
+        },
     },
     Group {
         name: passive_shield::GROUP,

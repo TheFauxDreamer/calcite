@@ -97,6 +97,9 @@ impl Game {
         if old_level != destination.rebirth.level {
             self.mods_changed_level(id);
         }
+        if !keep_all {
+            self.return_kept_backpacks(id);
+        }
         if keep_all {
             self.trigger_credits_return(id);
             return;

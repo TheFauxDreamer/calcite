@@ -311,6 +311,8 @@ pub enum ItemUseRule {
     Bundle,
     SpawnEgg,
     EnderEye,
+    /// Simple Backpacks' `BackpackItem`.
+    Backpack,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -212,6 +212,31 @@ pub enum LootBreaker<'a> {
     Known(&'a EntityParams),
 }
 
+pub struct Spilled {
+    pub position: [f64; 3],
+    pub delta: [f64; 3],
+    pub stack: ItemStack,
+}
+
+/// `Containers.dropItemStack`: the parts a stack falls into, from one spot in the block, each thrown its own way.
+pub fn spilled(random: &mut impl RandomSource, [x, y, z]: [f64; 3], mut stack: ItemStack) -> Vec<Spilled> {
+    let kind = entity_type_id(ITEM_ENTITY).expect("vanilla has item entities");
+    let size = f64::from(entity_types()[kind].width);
+    let (range, half) = (1.0 - size, size / 2.0);
+    let position = [
+        x.floor() + random.next_double() * range + half,
+        y.floor() + random.next_double() * range,
+        z.floor() + random.next_double() * range + half,
+    ];
+    let mut parts = Vec::new();
+    while !stack.is_empty() {
+        let part = stack.split(random.next_int_bounded(SPILL_SPLIT) + SPILL_MIN);
+        let delta = [random.triangle(0.0, SPILL_SPREAD), random.triangle(SPILL_LIFT, SPILL_SPREAD), random.triangle(0.0, SPILL_SPREAD)];
+        parts.push(Spilled { position, delta, stack: part });
+    }
+    parts
+}
+
 impl Level {
     pub fn drop_resources(&mut self, state: BlockState, pos: Pos) {
         self.drop_resources_by(state, pos, LootBreaker::Nobody);
@@ -397,23 +422,9 @@ impl Level {
         self.spill_at([x, y, z].map(f64::from), stack);
     }
 
-    pub fn spill_at(&mut self, [x, y, z]: [f64; 3], mut stack: ItemStack) {
-        let kind = entity_type_id(ITEM_ENTITY).expect("vanilla has item entities");
-        let size = f64::from(entity_types()[kind].width);
-        let (range, half) = (1.0 - size, size / 2.0);
-        let position = [
-            x.floor() + self.random.next_double() * range + half,
-            y.floor() + self.random.next_double() * range,
-            z.floor() + self.random.next_double() * range + half,
-        ];
-        while !stack.is_empty() {
-            let part = stack.split(RandomSource::next_int_bounded(&mut self.random, SPILL_SPLIT) + SPILL_MIN);
-            let delta = [
-                self.random.triangle(0.0, SPILL_SPREAD),
-                self.random.triangle(SPILL_LIFT, SPILL_SPREAD),
-                self.random.triangle(0.0, SPILL_SPREAD),
-            ];
-            self.throw_item(position, delta, part);
+    pub fn spill_at(&mut self, position: [f64; 3], stack: ItemStack) {
+        for Spilled { position, delta, stack } in spilled(&mut self.random, position, stack) {
+            self.throw_item(position, delta, stack);
         }
     }
 

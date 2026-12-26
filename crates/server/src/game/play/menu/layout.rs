@@ -35,7 +35,7 @@ const ARMOR: [EquipmentSlot; 4] = [
 const MOUNT_GEAR: [EquipmentSlot; 2] = [EquipmentSlot::Saddle, EquipmentSlot::Body];
 const MOUNT_ROWS: usize = 3;
 const HEAD_CONTAINER_SLOT: usize = 39;
-const OFFHAND_CONTAINER_SLOT: usize = 40;
+pub const OFFHAND_CONTAINER_SLOT: usize = 40;
 
 pub const RESULT_SLOT: usize = 0;
 pub const CRAFT_START: usize = 1;
@@ -71,6 +71,8 @@ pub enum Kind {
     Crafter(Pos),
     Mount { id: i32, columns: usize, inventory: u32 },
     Merchant(i32),
+    /// Simple Backpacks: the backpack in this slot of the player's inventory.
+    Backpack { rows: usize, slot: usize },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -82,6 +84,7 @@ pub enum Place {
     Ender(usize),
     Entity(i32, usize),
     Gear(i32, EquipmentSlot),
+    Backpack(usize),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -105,6 +108,9 @@ pub enum Rule {
     Gear(EquipmentSlot),
     Payment,
     Trade,
+    Backpack,
+    /// The inventory slot holding the open backpack.
+    Locked,
 }
 
 fn standard(offset: usize) -> Place {
@@ -149,7 +155,7 @@ impl Kind {
     pub fn container_size(self) -> usize {
         match self {
             Kind::Inventory | Kind::Crafting(_) => 0,
-            Kind::Chest { rows, .. } => rows * ROW,
+            Kind::Chest { rows, .. } | Kind::Backpack { rows, .. } => rows * ROW,
             Kind::ShulkerBox(_) => CHEST_SIZE,
             Kind::Dispenser(_) => DISPENSER_SIZE,
             Kind::Hopper(_) | Kind::HopperCart(_) => HOPPER_SIZE,
@@ -200,7 +206,7 @@ impl Kind {
             Kind::Inventory => return -1,
             Kind::Crafting(_) => "minecraft:crafting",
             Kind::Chest { jukebox: Some(_), .. } => "minecraft:jukebox",
-            Kind::Chest { rows, .. } => match rows {
+            Kind::Chest { rows, .. } | Kind::Backpack { rows, .. } => match rows {
                 1 => "minecraft:generic_9x1",
                 2 => "minecraft:generic_9x2",
                 3 => "minecraft:generic_9x3",
@@ -275,6 +281,10 @@ impl Kind {
                 0..MERCHANT_PAYMENTS => (Place::Craft(index), Rule::Payment),
                 MERCHANT_PAYMENTS => (Place::Result, Rule::Trade),
                 _ => (standard(index - self.container_size()), Rule::Plain),
+            },
+            Kind::Backpack { slot, .. } => match self.container_slot(index, Place::Backpack, Rule::Backpack) {
+                (place, _) if place == Place::Inventory(slot) => (place, Rule::Locked),
+                other => other,
             },
         }
     }

@@ -40,6 +40,7 @@ impl PlayListener {
             Place::Ender(slot) => self.carried.ender_item_mut(slot),
             Place::Entity(id, slot) => acting.world_level_mut().entity_chest_mut(id)?.items.get_mut(slot)?.as_mut(),
             Place::Gear(id, slot) => acting.world_level_mut().entity_chest_mut(id)?.items.get_mut(gear_index(slot))?.as_mut(),
+            Place::Backpack(slot) => menu.contents.backpack.items.get_mut(slot)?.as_mut(),
         }
     }
 
@@ -61,6 +62,11 @@ impl PlayListener {
                 }
             }
             Place::Gear(id, slot) => self.put_gear(id, slot, stack, acting),
+            Place::Backpack(slot) => {
+                if let Some(target) = menu.contents.backpack.items.get_mut(slot) {
+                    *target = stack;
+                }
+            }
         }
     }
 
@@ -134,12 +140,13 @@ impl PlayListener {
 
     pub(super) fn may_place(&self, index: usize, stack: &ItemStack, acting: &Acting) -> bool {
         match self.rule(index) {
-            Rule::Result | Rule::FurnaceResult | Rule::Product(_) | Rule::Preview | Rule::Trade => false,
+            Rule::Result | Rule::FurnaceResult | Rule::Product(_) | Rule::Preview | Rule::Trade | Rule::Locked => false,
             Rule::CrafterGrid(slot) => self.crafter_slot_enabled(acting, slot),
             Rule::Input(station, slot) => self.station_may_place(station, slot, stack),
             Rule::Armor(slot) => equippable_in_player_slot(stack, slot),
             Rule::Gear(slot) => self.gear_may_place(slot, stack, acting),
             Rule::Shulker => stack.can_fit_inside_containers(),
+            Rule::Backpack => crate::modded::backpacks::can_store(stack),
             Rule::Fuel => is_fuel(stack) || is_bucket(stack),
             Rule::Potion => is_potion_input(stack),
             Rule::Reagent => is_reagent(stack),
@@ -155,7 +162,7 @@ impl PlayListener {
         if self.rule(index) == Rule::Trade {
             return self.merchant_may_pickup(acting);
         }
-        if self.rule(index) == Rule::Preview {
+        if matches!(self.rule(index), Rule::Preview | Rule::Locked) {
             return false;
         }
         if !matches!(self.rule(index), Rule::Armor(_) | Rule::Gear(_)) || self.game_mode == CREATIVE {

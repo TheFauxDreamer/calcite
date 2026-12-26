@@ -356,7 +356,11 @@ impl ItemStack {
     }
 
     pub fn can_fit_inside_containers(&self) -> bool {
-        let block = calcite_data::item_interaction(self.item).block;
+        let interaction = calcite_data::item_interaction(self.item);
+        if interaction.use_rule == calcite_data::ItemUseRule::Backpack {
+            return false;
+        }
+        let block = interaction.block;
         !u16::try_from(block)
             .ok()
             .and_then(calcite_data::Block::from_id)

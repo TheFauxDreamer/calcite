@@ -38,6 +38,9 @@ impl PlayListener {
         if index == RESULT_SLOT && matches!(kind, Kind::Crafting(_)) {
             self.craft_in_slot(index, &mut stack, acting);
         }
+        if matches!(kind, Kind::Backpack { .. }) && index >= kind.container_size() && !crate::modded::backpacks::can_store(&clicked) {
+            return None;
+        }
         let ranges = self.quick_move_ranges(kind, index, &clicked, acting);
         if !ranges
             .into_iter()
@@ -63,7 +66,7 @@ impl PlayListener {
         if stack.is_empty() {
             self.set_by_player_from(index, None, Some(&clicked), acting);
         }
-        if matches!(kind, Kind::Chest { .. } | Kind::ShulkerBox(_) | Kind::Hopper(_) | Kind::HopperCart(_)) {
+        if matches!(kind, Kind::Chest { .. } | Kind::ShulkerBox(_) | Kind::Hopper(_) | Kind::HopperCart(_) | Kind::Backpack { .. }) {
             return Some(clicked);
         }
         if stack.count == clicked.count {

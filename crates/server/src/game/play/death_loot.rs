@@ -13,12 +13,15 @@ use super::combat::{Arena, DamageSource};
 use super::damage::{catalyst_blow, catalyst_killer, living_killer};
 use super::join::chunk_of;
 use super::sight::Signal;
+use crate::game::block_drops::item_entity;
 use crate::game::enchanted::{MOB_EXPERIENCE, mob_experience};
 use crate::game::enchanted_conditions::entity_holds;
 use crate::game::entities::{Behavior, ENTITY_DIE, Entity, create_entity, shot_owner_id};
 use crate::game::send;
 use crate::game::tracking::entity_pairing;
 use crate::messages::Command;
+use crate::modded::backpacks;
+use crate::world::drops::{Spilled, spilled};
 use crate::world::game_events::{Context, Dying};
 
 const ITEM_ENTITY: &str = "minecraft:item";
@@ -94,9 +97,13 @@ impl PlayListener {
         let keep = arena.shared.world.rules.boolean(KEEP_INVENTORY);
         if !keep {
             self.inventory.destroy_vanishing();
-            for stack in self.inventory.take_death_drops() {
-                let drop = self.scattered_drop(stack, arena);
-                self.spawn_dropped(drop, arena.commands);
+            for mut stack in self.inventory.take_main() {
+                if !self.divert_backpack(&mut stack, arena) {
+                    self.drop_scattered(stack, arena);
+                }
+            }
+            for stack in self.inventory.take_worn() {
+                self.drop_scattered(stack, arena);
             }
         }
         let amount = if consumed { 0 } else { self.experience_reward(living_killer(source), arena) };
@@ -105,6 +112,38 @@ impl PlayListener {
             let _ = arena.commands.send(Command::Reserved(reserved));
             let position = self.movement.body.position;
             self.signal(Signal::DeathOrbs(Box::new(DeathOrbs { position, amount, packets })));
+        }
+    }
+
+    fn drop_scattered(&mut self, stack: ItemStack, arena: &Arena) {
+        let drop = self.scattered_drop(stack, arena);
+        self.spawn_dropped(drop, arena.commands);
+    }
+
+    /// Simple Backpacks' `InventoryDropMixin`: whether the player keeps this backpack rather than dropping it. The mixin
+    /// only sees the main slots, so one in the off hand always drops.
+    fn divert_backpack(&mut self, stack: &mut ItemStack, arena: &Arena) -> bool {
+        if !backpacks::is_backpack(stack) {
+            return false;
+        }
+        let death = &backpacks::config::config().death;
+        if death.keep_backpack {
+            self.carried.keep_backpack(stack.clone());
+            return true;
+        }
+        if death.spill_contents {
+            for item in stack.take_destroyed_contents() {
+                self.spill(item, arena);
+            }
+        }
+        false
+    }
+
+    fn spill(&mut self, stack: ItemStack, arena: &Arena) {
+        for Spilled { position, delta, stack } in spilled(&mut self.random, self.movement.body.position, stack) {
+            if let Some(entity) = item_entity(arena.shared, position, Some(delta), stack, 0) {
+                self.spawn_dropped(entity, arena.commands);
+            }
         }
     }
 

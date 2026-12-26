@@ -27,6 +27,8 @@ const RULES: &[(&str, &str, &str)] = &[
     ("randomTick", "OxidizableButtonBlock", "Weathering"),
     ("useWithoutItem", "CopperButtonBlock", "CopperButton"),
     ("useWithoutItem", "OxidizableButtonBlock", "CopperButton"),
+    // Simple Backpacks: using a backpack opens it.
+    ("Item.use", "BackpackItem", "Backpack"),
 ];
 
 pub fn rule(hook: &str, class: &str) -> Option<&'static str> {

@@ -13,6 +13,7 @@ use crate::game::entities::mob::trading::{Catalog, build_catalog};
 use super::config::PACKS;
 use super::resources::Resources;
 use crate::log;
+use crate::modded::backpacks;
 
 const ROOT: &str = "minecraft:root";
 const STATE_EXCEPTION: &str = "java.lang.IllegalStateException";
@@ -103,6 +104,7 @@ fn parse_registry(resources: &Resources, registry: &str, thread: &str, errors: &
             (Ok(_), Err(error)) => errors.add(registry, id, vec![failed, error.syntax_exception(), error.cause()]),
         }
     }
+    parsed.retain(|file| !backpacks::switched_off(registry, &file.id, &file.pack));
     parsed
 }
 
@@ -178,7 +180,10 @@ pub fn load_reloadable(resources: &Resources, thread: &str) -> Result<Reloadable
     for (registry, files) in parsed {
         for file in files {
             match decoder.decode(registry, &file.id, &file.json, &mut data) {
-                Ok(()) => loaded.entry(registry).or_default().push(file.id),
+                Ok(()) => {
+                    backpacks::loot::extend(registry, data.tables.last_mut(), &file.pack);
+                    loaded.entry(registry).or_default().push(file.id);
+                }
                 Err(message) => {
                     let failed = format!("{STATE_EXCEPTION}: Failed to parse {} from pack {}", file.id, file.pack);
                     errors.add(registry, file.id, vec![failed, format!("{STATE_EXCEPTION}: {message}")]);

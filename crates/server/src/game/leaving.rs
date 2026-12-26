@@ -151,6 +151,9 @@ impl Game {
         if let Some(villager) = player.open_merchant_id() {
             self.release_trading_player(player.level_index(), villager);
         }
+        if let Some(sound) = player.leaving_backpack_sound(&self.shared) {
+            self.announce(id, &[sound]);
+        }
         for stack in player.leave_menus(&mut self.shared) {
             self.drop_from_leaver(&mut player, stack);
         }

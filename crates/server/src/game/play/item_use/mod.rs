@@ -328,6 +328,7 @@ impl PlayListener {
             ItemUseRule::Bundle => self.open_bundle(stack, slot),
             ItemUseRule::SpawnEgg => self.hatch_in_fluid(stack, origin),
             ItemUseRule::EnderEye => self.throw_ender_eye(stack, slot, origin),
+            ItemUseRule::Backpack => self.open_backpack(stack, slot, origin),
             _ => self.item_use(stack, slot, &mut origin.context()),
         };
         match result {

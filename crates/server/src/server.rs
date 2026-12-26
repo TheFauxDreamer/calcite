@@ -123,6 +123,9 @@ pub async fn run(mut properties: ServerProperties, config: &Config, options: &Op
         crate::modded::friendsandfoes::stronghold::install();
         crate::modded::friendsandfoes::install_sounds();
     }
+    if crate::modded::backpacks::present() {
+        crate::modded::backpacks::config::load(std::path::Path::new("."));
+    }
     let Some(startup_packs) = crate::game::select_startup_packs((&world_dir, validator), has_world_data, &properties, (options, &config.configuration)) else {
         return ExitCode::SUCCESS;
     };
