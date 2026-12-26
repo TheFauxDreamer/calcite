@@ -139,3 +139,15 @@ PARITY_ONLY=aether-<group> CALCITE_MODPACK=$PWD/.modpacks/aether CARGO_TARGET_DI
   configured features, patches as placement modifiers), data-driven block transformers, dispense behaviours and fuels,
   world clocks instead of day time, submit-based rendering and GUI extraction. The committed generated data is in 1.21.1
   formats, so the data generators are ported too and rerun.
+- 2026-12-26, milestone 2 done (`aether-fabric` cb9e3299e, `nitrogen-fabric` 8eeffbb, `cumulus-fabric` 43e78d3):
+  - The whole mod compiles, client included, and `./gradlew build` makes the jar.
+  - A Fabric 26.4.1 server with Fabric API 0.170.1 starts with no errors, and the Aether generates: its biomes, large
+    aerclouds and the Bronze, Silver and Gold dungeons all locate and place (checked over RCON).
+  - Server data is regenerated with Fabric datagen from the ported code: worldgen and the dimension through the
+    registry set, loot tables and advancements as reloadable registry bootstraps, plus tags, recipes and loot modifiers.
+  - Fixed on the way: 26.4.1 base columns hold null for solid ground (Bronze dungeon and ruined portal placement);
+    `tempt_range` for the animals; commands on 26.4.1's permission checks, argument types and suggestions; fuel and
+    compost as item components; block item names; a dozen client mixins in all three projects found by bytecode checks.
+- Milestone 3 under way: item definitions for all 284 items (converted from the 1.21.1 overrides), spawn egg textures,
+  trim palettes and atlas, the Sun Spirit post effect and lang keys are written and resolve offline. A client game test
+  (`./gradlew runClientGameTest`) audits every mixin on a real client and screenshots the Aether.
