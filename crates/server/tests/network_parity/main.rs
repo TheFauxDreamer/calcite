@@ -1,4 +1,5 @@
 mod advancement;
+mod aether;
 mod attached;
 mod bells;
 mod books;
@@ -1454,6 +1455,24 @@ const GROUPS: &[Group] = &[
         run: |pair| {
             let (fabric, ours) = pair.addresses();
             friendsandfoes::compare_structures(fabric, ours)
+        },
+    },
+    Group {
+        name: aether::BLOCKS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aether::compare_blocks(fabric, ours)
+        },
+    },
+    Group {
+        name: aether::ITEMS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aether::compare_items(fabric, ours)
         },
     },
     Group {

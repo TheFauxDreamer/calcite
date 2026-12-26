@@ -276,3 +276,26 @@ pub fn bucket(item: u32) -> Option<Bucket> {
 pub fn empty_bucket() -> u32 {
     EMPTY_BUCKET
 }
+
+const SKYROOT: &str = "aether:skyroot_";
+const ITEMS: &str = "minecraft:item";
+
+/// What a bucket of The Aether's Skyroot is called without its material, or None for vanilla's.
+fn skyroot_bucket(item: u32) -> Option<&'static str> {
+    crate::registry(ITEMS)?.name_of(item as usize)?.strip_prefix(SKYROOT).filter(|name| name.ends_with("bucket"))
+}
+
+pub fn is_skyroot_bucket(item: u32) -> bool {
+    skyroot_bucket(item).is_some()
+}
+
+/// The empty bucket a bucket leaves behind.
+pub fn emptied_bucket(item: u32) -> u32 {
+    skyroot_bucket(item).and_then(|_| crate::entry_id(ITEMS, "aether:skyroot_bucket")).unwrap_or(EMPTY_BUCKET)
+}
+
+/// `SkyrootBucketItem.swapBucketType`: the Skyroot bucket holding what a vanilla bucket holds.
+pub fn skyroot_filled(filled: u32) -> Option<u32> {
+    let name = crate::registry(ITEMS)?.name_of(filled as usize)?.strip_prefix("minecraft:")?;
+    crate::entry_id(ITEMS, &format!("{SKYROOT}{name}"))
+}

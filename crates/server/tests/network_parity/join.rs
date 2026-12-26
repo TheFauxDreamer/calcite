@@ -87,6 +87,8 @@ pub struct Transcript {
     pub hidden_mover_kinds: Vec<i32>,
     pub drifting_kinds: Vec<i32>,
     pub scattered_kinds: Vec<i32>,
+    /// Leaves out where particles are, for those the server scatters with a random of its own.
+    pub scattered_particles: bool,
     pub mask_trails: bool,
     pub mask_team_members: bool,
     pub mask_map_rotations: bool,
@@ -632,6 +634,45 @@ const FABRIC_CLIENT_CHANNELS: [&str; 7] = [
 ];
 /// Play channels it registers through `c:register`.
 const FABRIC_CLIENT_PLAY_CHANNELS: [&str; 2] = ["fabric:attachment_sync_v1", "fabric:recipe_sync"];
+/// The recipe serializers the Aether's client asks for, once the server says it takes the channel.
+const SERIALIZERS_CHANNEL: &str = "fabric:recipe_sync/supported_serializers";
+const SYNCED_SERIALIZERS: [&str; 7] = [
+    "aether:ambrosium_enchanting",
+    "aether:swet_ball_conversion",
+    "aether:icestone_freezable",
+    "aether:accessory_freezable",
+    "aether:placement_conversion",
+    "aether:item_placement_ban",
+    "aether:block_placement_ban",
+];
+
+fn supported_serializers() -> Option<Vec<u8>> {
+    calcite_data::entry_id("minecraft:recipe_serializer", SYNCED_SERIALIZERS[0])?;
+    let mut data = vec![SYNCED_SERIALIZERS.len() as u8];
+    for serializer in SYNCED_SERIALIZERS {
+        calcite_protocol::write_utf(&mut data, serializer, 32767).expect("short");
+    }
+    Some(configuration_payload(SERIALIZERS_CHANNEL, &data))
+}
+
+/// A `fabric:recipe_sync` payload as its serializers' recipes sorted by serializer: Fabric walks a set ordered by
+/// identity hash.
+pub fn recipe_sync_note(data: &[u8]) -> String {
+    let mut starts: Vec<usize> = SYNCED_SERIALIZERS
+        .iter()
+        .filter_map(|name| {
+            let mut encoded = Vec::new();
+            calcite_protocol::write_utf(&mut encoded, name, 32767).expect("short");
+            data.windows(encoded.len()).position(|window| window == encoded)
+        })
+        .collect();
+    starts.sort_unstable();
+    let ends = starts.iter().skip(1).copied().chain([data.len()]);
+    let mut entries: Vec<String> = starts.iter().zip(ends).map(|(&start, end)| hex(&data[start..end])).collect();
+    entries.sort();
+    format!("fabric:recipe_sync of {}: {}", hex(&data[..starts.first().copied().unwrap_or(data.len())]), entries.join(" "))
+}
+
 /// Custom ingredients Fabric API knows.
 const FABRIC_INGREDIENTS: [&str; 5] = ["fabric:any", "fabric:all", "fabric:difference", "fabric:components", "fabric:custom_data"];
 const BRAND_CHANNEL: &str = "minecraft:brand";
@@ -930,6 +971,9 @@ fn join_with((address, services): Target, name: &str, mut transcript: Transcript
                         reply[0] =
                             calcite_data::packets::configuration::serverbound::SELECT_KNOWN_PACKS as u8;
                         client.send(&reply).expect("known packs sent");
+                        if let Some(packet) = supported_serializers() {
+                            client.send(&packet).expect("supported serializers sent");
+                        }
                     }
                     configuration_out::FINISH_CONFIGURATION => {
                         client

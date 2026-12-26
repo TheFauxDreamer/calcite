@@ -166,6 +166,7 @@ use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use crate::modded::aether::time::{AetherTime, CLOCK};
 use crate::performance::Performance;
 
 use calcite_data::{BlockState, DimensionType};
@@ -339,12 +340,16 @@ pub struct LoadedEntities {
     pub entities: Vec<calcite_nbt::Compound>,
 }
 
+const AETHER: &str = "aether:the_aether";
+
 pub struct World {
     pub dir: PathBuf,
     pub data: LevelData,
     pub rules: GameRules,
     pub weather: Weather,
     pub clocks: Clocks,
+    /// The state of The Aether's day, on a build with it.
+    pub aether_time: Option<AetherTime>,
     pub random_sequences: SharedSequences,
     pub stopwatches: Stopwatches,
     pub loot: loot_world::LootWorld,
@@ -525,6 +530,7 @@ impl World {
             rules,
             weather,
             clocks,
+            aether_time: None,
             random_sequences,
             stopwatches,
             loot,
@@ -548,11 +554,30 @@ impl World {
             saved_tickets,
             unsaved_settings: Some(settings),
         };
+        world.load_aether_time();
         world.attach_links();
         world.sync_game_time();
         world.update_respawn_data();
         world.update_sky_brightness();
         Ok(world)
+    }
+
+    fn load_aether_time(&mut self) {
+        self.aether_time = self.aether_time_level().map(|level| AetherTime::load(&dimension_folder(&self.dir, &self.levels[level].name).join("data")));
+    }
+
+    /// The dimension whose day The Aether rules: its own, or one a data pack put on its clock.
+    pub fn aether_time_level(&self) -> Option<usize> {
+        if !crate::modded::aether::present() {
+            return None;
+        }
+        let on_clock = || self.levels.iter().position(|level| level.dimension_type.default_clock == Some(CLOCK));
+        self.level_index(AETHER).or_else(on_clock)
+    }
+
+    /// Whether a player in a dimension can't sleep, as its day is eternal.
+    pub fn aether_day_is_eternal(&self, level: usize) -> bool {
+        self.aether_time.as_ref().is_some_and(|time| time.eternal_day) && self.aether_time_level() == Some(level)
     }
 
     pub fn update_sky_brightness(&mut self) {

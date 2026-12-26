@@ -1,3 +1,4 @@
+mod aether;
 mod catalog;
 pub mod codecs;
 mod decode;

@@ -1,5 +1,6 @@
 use crate::outbox::Outbox;
-use calcite_data::{ItemUseOnRule, empty_bucket, item_interaction};
+use calcite_data::block_recipes::ConversionKind;
+use calcite_data::{ItemUseOnRule, emptied_bucket, item_interaction};
 use calcite_items::{EquipmentSlot, ItemStack, Patch};
 use calcite_protocol::play::BlockHit;
 
@@ -88,7 +89,7 @@ impl PlayListener {
             ItemUseOnRule::SolidBucket => {
                 let used = self.use_block_item_on(stack, hit, (slot, nearby.players), commands, shared, scores);
                 if used.consumes() && !self.has_infinite_materials() {
-                    *stack = ItemStack::new(empty_bucket(), 1, Patch::default());
+                    *stack = ItemStack::new(emptied_bucket(before.item), 1, Patch::default());
                 }
                 used
             }
@@ -98,9 +99,15 @@ impl PlayListener {
             ItemUseOnRule::SpawnEgg => self.hatch_on_block(stack, hit, &mut nearby.placing, (commands, shared)),
             ItemUseOnRule::Brush => self.start_brushing(stack, slot, shared),
             ItemUseOnRule::Pass => Used::Pass,
+            ItemUseOnRule::AetherAmbrosium => self.convert_block(ConversionKind::Ambrosium, stack, hit.pos, commands, shared),
+            ItemUseOnRule::AetherSwetBall => self.convert_block(ConversionKind::SwetBall, stack, hit.pos, commands, shared),
+            ItemUseOnRule::AetherPortalFrame => self.build_portal_frame(stack, hit, slot, commands, shared),
+            ItemUseOnRule::AetherSliderSpawnEgg => self.hatch_slider(stack, hit, &mut nearby.placing, (commands, shared)),
+            ItemUseOnRule::AetherGravititeTool if self.float_block(stack, hit.pos, slot, commands, shared, scores) => Used::Success { to_self: false },
+            ItemUseOnRule::AetherGravititeTool => self.transform_with(stack, hit, (slot, nearby.players), commands, shared, scores),
         };
         if used.consumes() {
-            if item_interaction(before.item).use_on == ItemUseOnRule::SpawnEgg {
+            if item_interaction(before.item).use_on.spawns() {
                 self.signal(super::sight::Signal::UsedAfterSpawn(before.item));
             } else {
                 self.award_item_used(before.item, commands, scores);

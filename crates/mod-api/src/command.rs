@@ -39,6 +39,10 @@ pub enum ArgType {
     Dimension,
     /// `minecraft:uuid`: a UUID in its usual hyphenated form.
     Uuid,
+    /// `minecraft:game_profile`: a player by name, in the game or not, or a selector for players. The value is `Players`.
+    GameProfile,
+    /// `minecraft:time`: a number of ticks, or of days, seconds or ticks with `d`, `s` or `t`. The value is `Integer`.
+    Time { min: i32 },
 }
 
 /// What a client asks to complete at an argument with its own suggestions (`SuggestionsBuilder`).

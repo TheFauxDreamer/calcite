@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use calcite_java::json::{JsonElement, JsonError, parse_strict_all};
 
+use crate::aether;
 use crate::catalog::{RegistryData, Validator};
 use crate::decode::{Decoding, TextDecoder, decode};
 use crate::source::{File, KnownPack, Source, registry_folder};
@@ -61,7 +62,8 @@ pub fn load(source: &dyn Source, registries: &'static [RegistryData], text: Text
     let tag_exists = |registry: &str, tag: &str| source.tag_exists(registry, tag);
     let decoding = Decoding { loading: &loading, tag_exists: &tag_exists, text, references: RefCell::default(), tags: RefCell::default(), logged: RefCell::default() };
     let mut pending = Pending::default();
-    let loaded: Vec<LoadedRegistry> = registries.iter().map(|data| load_registry(source, data, &decoding, &mut pending)).collect();
+    let present = |data: &&RegistryData| data.name != aether::MOA_TYPES || aether::present();
+    let loaded: Vec<LoadedRegistry> = registries.iter().filter(present).map(|data| load_registry(source, data, &decoding, &mut pending)).collect();
     for registry in &loaded {
         freeze(registry, source, &mut pending);
     }
@@ -76,16 +78,21 @@ pub fn load(source: &dyn Source, registries: &'static [RegistryData], text: Text
 
 fn load_registry(source: &dyn Source, data: &'static RegistryData, decoding: &Decoding, pending: &mut Pending) -> LoadedRegistry {
     let mut entries = Vec::new();
-    let files: Vec<File> = source.files(registry_folder(data.name)).into_iter().filter(|file| file.id.ends_with(JSON_SUFFIX)).collect();
+    let files: Vec<File> = source.files(&registry_folder(data.name)).into_iter().filter(|file| file.id.ends_with(JSON_SUFFIX)).collect();
     let texts: Vec<&str> = files.iter().map(|file| file.text.as_deref().unwrap_or_default()).collect();
-    for (file, json) in files.iter().zip(parse_strict_all(&texts)) {
+    for (file, mut json) in files.iter().zip(parse_strict_all(&texts)) {
         let id = file.id[..file.id.len() - JSON_SUFFIX.len()].to_owned();
+        let added = aether::added_transforms(data.name, &id);
+        let modified = !added.is_empty();
+        if let Ok(JsonElement::Array(transforms)) = &mut json {
+            transforms.extend(added);
+        }
         let decoded = element(data, file, json, decoding);
         for message in decoding.logged.take() {
             source.log_error(&message);
         }
         match decoded {
-            Ok(value) => entries.push(Entry { id, known: file.known.clone(), value }),
+            Ok(value) => entries.push(Entry { id, known: file.known.clone().filter(|_| !modified), value }),
             Err(cause) => {
                 let mut exception = vec![format!("{STATE_EXCEPTION}: Failed to parse {id} from pack {}", file.pack)];
                 exception.extend(cause);

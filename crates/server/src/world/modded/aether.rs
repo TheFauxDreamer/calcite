@@ -3,6 +3,7 @@
 //! inside or on top of them is in `game/inside/blocks.rs`.
 
 mod icestone;
+mod item_uses;
 mod incubator;
 mod melting;
 mod plants;
@@ -39,7 +40,7 @@ static BUSH_PICK: LazyLock<u32> = LazyLock::new(|| sound_event("minecraft:block.
 #[derive(Clone, Debug)]
 pub enum AetherEvent {
     /// A gravitite block starts to float: `FloatingBlockEntity`.
-    Float { pos: Pos, state: BlockState, natural: bool },
+    Float { pos: Pos, state: BlockState, natural: bool, by_tool: bool },
     /// A chest mimic shows itself.
     Mimic { pos: Pos, state: BlockState },
     /// A trapped block lets its guard out in front of the player who stepped on it.
@@ -154,7 +155,7 @@ impl Level {
         let [x, y, z] = pos;
         let starts = if powered { self.has_neighbor_signal(pos) } else { y <= self.max_y() + 1 };
         if starts && super::super::falling::is_free(self.block([x, y + 1, z])) {
-            self.queue_aether_event(AetherEvent::Float { pos, state, natural: !powered });
+            self.queue_aether_event(AetherEvent::Float { pos, state, natural: !powered, by_tool: false });
             self.set_block(pos, block("minecraft:air").default_state(), UPDATE_ALL);
         } else if let Some(delay) = state.block().fall_delay() {
             self.schedule_tick(pos, state.block(), delay);
@@ -184,7 +185,7 @@ impl Level {
     }
 
     /// `EntityUtil.spawnRemovalParticles`, twice for each doorway something was tried on.
-    pub(in crate::world) fn refused_doorways(&mut self) -> Vec<Effect> {
+    pub(crate) fn refused_doorways(&mut self) -> Vec<Effect> {
         let doorways = std::mem::take(self.refused_doorways.get_mut());
         let mut smoke = Vec::new();
         for pos in doorways {

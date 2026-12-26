@@ -241,7 +241,11 @@ fn filled_use(filled: Filled, stack: &mut ItemStack) -> UseResult {
 }
 
 pub fn use_duration(stack: &ItemStack) -> i32 {
-    match item_interaction(stack.item).use_duration {
+    let interaction = item_interaction(stack.item);
+    if interaction.use_rule == ItemUseRule::AetherAmbrosium {
+        return super::aether_items::ambrosium_duration();
+    }
+    match interaction.use_duration {
         UseDuration::Fixed(ticks) => ticks,
         UseDuration::Instrument => stack.instrument().map_or(0, |instrument| instruments::instrument_ticks(instrument.use_duration)),
         UseDuration::Components => match stack.consumable() {
@@ -327,6 +331,11 @@ impl PlayListener {
             ItemUseRule::Instrument => self.play_instrument(stack, slot, origin),
             ItemUseRule::Bundle => self.open_bundle(stack, slot),
             ItemUseRule::SpawnEgg => self.hatch_in_fluid(stack, origin),
+            ItemUseRule::AetherAccessory => self.put_on_accessory(stack, origin),
+            ItemUseRule::AetherAmbrosium => self.eat_ambrosium(stack, slot),
+            ItemUseRule::AetherGummySwet => self.eat_gummy_swet(stack, slot, &mut origin.context()),
+            ItemUseRule::AetherLifeShard => self.use_life_shard(stack, slot, &mut origin.context()),
+            ItemUseRule::AetherLoreBook => self.open_lore_book(origin),
             ItemUseRule::EnderEye => self.throw_ender_eye(stack, slot, origin),
             _ => self.item_use(stack, slot, &mut origin.context()),
         };

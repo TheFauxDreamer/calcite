@@ -9,7 +9,7 @@ use calcite_random::RandomSource;
 
 use super::super::Behavior;
 use super::super::create_entity;
-use super::super::falling::start_floating;
+use super::super::falling::{hurt_when_floating, is_anvil, start_floating};
 use super::super::mob::SpawnReason;
 use super::floating::FLOATING_BLOCK;
 use crate::game::Game;
@@ -42,11 +42,14 @@ fn bottom_center([x, y, z]: Pos) -> [f64; 3] {
 impl Game {
     pub(in crate::game) fn aether_event(&mut self, level: usize, event: AetherEvent) {
         match event {
-            AetherEvent::Float { pos, state, natural } => {
+            AetherEvent::Float { pos, state, natural, by_tool } => {
                 let Some(mut entity) = entity_type_id(FLOATING_BLOCK).and_then(|kind| create_entity(kind, self.shared.next_entity_id())) else {
                     return;
                 };
                 start_floating(&mut entity, pos, state, natural);
+                if by_tool && is_anvil(state.block()) {
+                    hurt_when_floating(&mut entity);
+                }
                 self.spawn_entity(level, entity);
             }
             AetherEvent::Mimic { pos, state } => self.release_mimic(level, pos, state),

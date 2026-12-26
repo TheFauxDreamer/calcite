@@ -37,7 +37,7 @@ pub enum Kind {
     Furnace(CookingKind),
     /// The Aether's incubator.
     Incubator,
-    /// The Aether's treasure chest, which hoppers reach only from below or once it is unlocked.
+    /// The Aether's treasure chest, which hoppers reach only once it is unlocked, and empty only from below.
     Treasure,
     Brewing,
     Crafter,
@@ -321,7 +321,9 @@ impl Level {
             Kind::ShulkerBox => !is_shulker_box_item(stack),
             Kind::Furnace(kind) => furnace_can_place(kind, items(), slot, stack),
             Kind::Incubator => slot != INCUBATOR_FUEL || incubator_burn_time(Some(stack)) > 0,
-            Kind::Treasure => stack.can_fit_inside_containers() && (face != Some(Direction::Down) || self.treasure(inventory.first).is_none_or(|treasure| !treasure.locked)),
+            Kind::Treasure => {
+                stack.can_fit_inside_containers() && face != Some(Direction::Down) && self.treasure(inventory.first).is_none_or(|treasure| !treasure.locked)
+            },
             Kind::Brewing => brewing_can_place(items(), slot, stack),
             Kind::Crafter => self.crafter(inventory.first).is_some_and(|crafter| crafter.can_place(slot)),
             Kind::Composter { state, changed } => !changed && composter::accepts(state, stack),

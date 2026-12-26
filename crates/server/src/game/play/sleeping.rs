@@ -28,6 +28,7 @@ use crate::world::respawn::{leave_bed, rise_from_bed};
 const TOO_FAR_AWAY: &str = "block.minecraft.bed.too_far_away";
 const OBSTRUCTED: &str = "block.minecraft.bed.obstructed";
 const NOT_SAFE: &str = "block.minecraft.bed.not_safe";
+const NO_SLEEP: &str = "block.minecraft.bed.no_sleep";
 const OCCUPIED: &str = "block.minecraft.bed.occupied";
 const NOT_POSSIBLE: &str = "sleep.not_possible";
 const SPAWN_SET: &str = "block.minecraft.set_spawn";
@@ -152,6 +153,9 @@ impl PlayListener {
     ) -> Result<(), Option<Tag>> {
         if self.is_sleeping() || !self.is_alive() {
             return Err(None);
+        }
+        if shared.world.aether_day_is_eternal(self.level) {
+            return Err(Some(translated(NO_SLEEP)));
         }
         let pos = bed.pos;
         let level = &shared.world.levels[self.level];

@@ -454,7 +454,7 @@ impl Level {
 
     pub fn release(&mut self) -> Vec<Effect> {
         let mut drops = mem::take(&mut self.drops.queued).into_iter().peekable();
-        let mut released = Vec::new();
+        let mut released = self.refused_doorways();
         for (index, effect) in self.blocks.take_effects().into_iter().enumerate() {
             while let Some((_, drop)) = drops.next_if(|(after, _)| *after <= index) {
                 released.push(Effect::Drop(drop));
@@ -462,7 +462,6 @@ impl Level {
             released.push(effect);
         }
         released.extend(drops.map(|(_, drop)| Effect::Drop(drop)));
-        released.extend(self.refused_doorways());
         released.extend(self.take_posted().into_iter().map(Effect::Posted));
         released
     }

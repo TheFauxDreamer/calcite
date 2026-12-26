@@ -1,5 +1,7 @@
 mod advancements;
 mod adventure;
+mod aether_items;
+mod aether_player;
 mod demo;
 mod advancing;
 mod armor_wear;
@@ -228,6 +230,8 @@ use vitals::{Abilities, Vitals};
 use chatting::Chatting;
 use suggestions::SuggestionRequests;
 use attack::Attacking;
+pub(in crate::game) use aether_player::grab_packet;
+pub(in crate::game) use menu::Kind as MenuKind;
 pub use chat_session::{Body, ChainProblem};
 pub use chatting::{Followup, SignedCommandRequest, Spam};
 pub use digging::DigStart;
@@ -273,6 +277,8 @@ pub struct PlayListener {
     level: usize,
     pub game_mode: u8,
     information: ClientInformation,
+    /// The recipe serializers a Fabric client takes recipes of (see `modded::recipe_sync`).
+    pub(in crate::game) serializers: Vec<String>,
     keep_alive: KeepAlive,
     movement: Movement,
     last_action: u64,
@@ -316,6 +322,8 @@ pub struct PlayListener {
     vehicle_reset_at: i32,
     portaling: portal::Portaling,
     pub(in crate::game) fishing: Option<i32>,
+    /// What The Aether keeps with the player, on a build with it.
+    aether: Option<Box<crate::modded::aether::player::AetherPlayer>>,
     life: u32,
     located: enchanted_location::Located,
     extra_fall_particles: bool,

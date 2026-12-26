@@ -54,7 +54,7 @@ fn burn_time_map(resources: &Resources, name: &str, thread: &str) -> Vec<(u32, i
         if let Some(JsonElement::Array(removed)) = member(&json, "remove") {
             for key in removed {
                 if let JsonElement::String(key) = key {
-                    items(key).iter().for_each(|item| drop(times.remove(item)));
+                    items(key).iter().for_each(|item| { times.remove(item); });
                 }
             }
         }

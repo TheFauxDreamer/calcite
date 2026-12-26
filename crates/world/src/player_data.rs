@@ -96,7 +96,7 @@ const ENTITY_TAGS: &str = "Tags";
 pub const MAX_ENTITY_TAGS: usize = 1024;
 const KEPT_FLAGS: [&str; 4] = ["CustomNameVisible", "Silent", "Glowing", "HasVisualFire"];
 const ATTACHED_KEYS: [&str; 2] = ["ender_pearls", "RootVehicle"];
-pub const KEPT_KEYS: [&str; 21] = [
+pub const KEPT_KEYS: [&str; 22] = [
     "CustomName",
     "CustomNameVisible",
     "Silent",
@@ -118,6 +118,7 @@ pub const KEPT_KEYS: [&str; 21] = [
     "raid_omen_position",
     "ShoulderEntityLeft",
     "ShoulderEntityRight",
+    "fabric:attachments",
 ];
 const MODIFIER_OPERATIONS: [&str; 3] = ["add_value", "add_multiplied_base", "add_multiplied_total"];
 pub(crate) const RECIPE_BOOK_SETTINGS: [&str; 8] = [

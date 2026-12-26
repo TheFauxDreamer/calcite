@@ -8,10 +8,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
 
-use super::{MANIFEST_DIR, chunky, clumps, copper_rails, distant_horizons, friendsandfoes, no_chat_reports, shulker_box_tooltip, voice_chat, xaero};
+use super::{MANIFEST_DIR, aether, chunky, clumps, copper_rails, distant_horizons, friendsandfoes, no_chat_reports, shulker_box_tooltip, voice_chat, xaero};
 
 /// Groups that run against the modpack's Fabric server, each with the jar its mod comes in.
-const FABRIC_GROUPS: [(&str, &str); 38] = [
+const FABRIC_GROUPS: [(&str, &str); 40] = [
     (copper_rails::GROUP, "copper_rails-"),
     (clumps::GROUP, "Clumps-"),
     (shulker_box_tooltip::GROUP, "shulkerboxtooltip-"),
@@ -50,47 +50,18 @@ const FABRIC_GROUPS: [(&str, &str); 38] = [
     (no_chat_reports::GROUP, "NoChatReports-"),
     (no_chat_reports::DEMAND_GROUP, "NoChatReports-"),
     (no_chat_reports::OFF_GROUP, "NoChatReports-"),
+    (aether::BLOCKS_GROUP, "aether-"),
+    (aether::ITEMS_GROUP, "aether-"),
 ];
-pub const GROUPS: [&str; 38] = [
-    FABRIC_GROUPS[0].0,
-    FABRIC_GROUPS[1].0,
-    FABRIC_GROUPS[2].0,
-    FABRIC_GROUPS[3].0,
-    FABRIC_GROUPS[4].0,
-    FABRIC_GROUPS[5].0,
-    FABRIC_GROUPS[6].0,
-    FABRIC_GROUPS[7].0,
-    FABRIC_GROUPS[8].0,
-    FABRIC_GROUPS[9].0,
-    FABRIC_GROUPS[10].0,
-    FABRIC_GROUPS[11].0,
-    FABRIC_GROUPS[12].0,
-    FABRIC_GROUPS[13].0,
-    FABRIC_GROUPS[14].0,
-    FABRIC_GROUPS[15].0,
-    FABRIC_GROUPS[16].0,
-    FABRIC_GROUPS[17].0,
-    FABRIC_GROUPS[18].0,
-    FABRIC_GROUPS[19].0,
-    FABRIC_GROUPS[20].0,
-    FABRIC_GROUPS[21].0,
-    FABRIC_GROUPS[22].0,
-    FABRIC_GROUPS[23].0,
-    FABRIC_GROUPS[24].0,
-    FABRIC_GROUPS[25].0,
-    FABRIC_GROUPS[26].0,
-    FABRIC_GROUPS[27].0,
-    FABRIC_GROUPS[28].0,
-    FABRIC_GROUPS[29].0,
-    FABRIC_GROUPS[30].0,
-    FABRIC_GROUPS[31].0,
-    FABRIC_GROUPS[32].0,
-    FABRIC_GROUPS[33].0,
-    FABRIC_GROUPS[34].0,
-    FABRIC_GROUPS[35].0,
-    FABRIC_GROUPS[36].0,
-    FABRIC_GROUPS[37].0,
-];
+pub const GROUPS: [&str; FABRIC_GROUPS.len()] = {
+    let mut names = [""; FABRIC_GROUPS.len()];
+    let mut index = 0;
+    while index < names.len() {
+        names[index] = FABRIC_GROUPS[index].0;
+        index += 1;
+    }
+    names
+};
 /// Each ported mod, by the start of the jar's file name and the port's id.
 /// XaeroLib comes nested in both of Xaero's map mods.
 const PORTS: [(&str, &str); 11] = [

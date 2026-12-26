@@ -118,6 +118,7 @@ impl Game {
             player.dimension_change_triggers(old_level, commands, &mut self.shared, &self.scoreboard, &mut announcements);
         }
         // After ServerPlayer.triggerDimensionChangeTriggers, where Fabric's level-change event fires.
+        self.aether_changed_level(id);
         self.mods_changed_level(id);
         if let Some(Peer { listener: Listener::Play(player), commands, .. }) = self.peers.get_mut(&id) {
             player.before_dimension_level_info(commands);

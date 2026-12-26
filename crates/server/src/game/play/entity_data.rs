@@ -172,6 +172,10 @@ impl EntityData {
         self.flag(INVISIBLE_FLAG)
     }
 
+    pub fn set_invisible(&mut self, invisible: bool) {
+        self.set_flag(INVISIBLE_FLAG, invisible);
+    }
+
     pub fn set_shift_key_down(&mut self, down: bool) {
         self.set_flag(SHIFT_KEY_FLAG, down);
     }

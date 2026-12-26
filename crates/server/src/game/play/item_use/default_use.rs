@@ -5,7 +5,7 @@ use super::{UseContext, UseResult};
 use crate::game::sounds::PLAYERS;
 
 impl PlayListener {
-    pub(super) fn item_use(&mut self, stack: &mut ItemStack, slot: EquipmentSlot, context: &mut UseContext) -> UseResult {
+    pub(in crate::game::play) fn item_use(&mut self, stack: &mut ItemStack, slot: EquipmentSlot, context: &mut UseContext) -> UseResult {
         if stack.consumable().is_some() {
             return self.start_consuming(stack, slot, context);
         }

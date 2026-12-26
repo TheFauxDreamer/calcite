@@ -126,7 +126,7 @@ impl Game {
                 let Some(packet) = self.mods_rewrite(id, packet) else {
                     return;
                 };
-                if self.mods_refuse(id, &packet) {
+                if self.aether_payload(id, &packet) || self.mods_refuse(id, &packet) {
                     return;
                 }
                 self.sync_vehicle_movement(id);

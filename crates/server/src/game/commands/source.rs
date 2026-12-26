@@ -333,8 +333,8 @@ impl Game {
 
     pub(in crate::game) fn tell(&self, origin: Origin, message: &Tag) {
         match origin {
-            Origin::Console => log::info(&format!("System chat: {}", plain_text(message))),
-            Origin::Rcon => self.rcon_output.borrow_mut().push_str(&plain_text(message)),
+            Origin::Console => log::info(&format!("System chat: {}", plain_text(&with_words(message)))),
+            Origin::Rcon => self.rcon_output.borrow_mut().push_str(&plain_text(&with_words(message))),
             Origin::Player(id) => self.tell_player(id, message),
             Origin::CommandBlock => self.command_output.record(message),
             Origin::Tracer => self.trace(|tracer| tracer.on_message(&plain_text(message))),
@@ -426,4 +426,21 @@ impl Game {
         let message = Text::empty().append(message).color("red").into_tag();
         self.tell(source.origin, &message);
     }
+}
+
+/// A command's message with its flags as words: the server prints a `Boolean` argument as `true` or `false`, but sends a
+/// byte.
+fn with_words(message: &Tag) -> Tag {
+    let mut message = message.clone();
+    if let Tag::Compound(fields) = &mut message
+        && let Some(Tag::List(arguments)) = fields.get_mut("with")
+    {
+        for argument in arguments {
+            *argument = match &*argument {
+                Tag::Byte(flag) => Tag::String((*flag != 0).to_string()),
+                other => with_words(other),
+            };
+        }
+    }
+    message
 }

@@ -51,6 +51,8 @@ mod message_text;
 mod messaging;
 #[cfg(feature = "mods")]
 pub(in crate::game) mod mod_commands;
+#[cfg(feature = "mods")]
+mod aether;
 pub(in crate::game) mod nbt_path;
 pub(crate) use nbt_path::stored::{check_loot_path, copy_custom_data, stored_number};
 mod operators;
@@ -396,6 +398,11 @@ impl Commands {
     fn grow(&mut self, len: usize) {
         self.handlers.resize(len, Handlers::default());
         self.suggesters.resize(len, None);
+    }
+
+    #[cfg(feature = "mods")]
+    fn set_suggester(&mut self, node: usize, suggester: Suggester) {
+        self.suggesters[node] = Some(suggester);
     }
 
     fn set_executor(&mut self, node: usize, executor: Executor) {

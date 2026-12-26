@@ -3,6 +3,7 @@ use std::collections::VecDeque;
 use crate::clock::Moment;
 
 use calcite_protocol::Component;
+use calcite_protocol::custom_payload::Payload;
 use calcite_java::uuid::uuid_to_string;
 use calcite_protocol::configuration::{self, ClientInformation, ResourcePackPush, Serverbound};
 
@@ -67,6 +68,8 @@ pub struct Joining {
     pub information: ClientInformation,
     pub latency: i32,
     pub debug: ClientDebugInfo,
+    /// The recipe serializers a Fabric client takes recipes of (see `modded::recipe_sync`).
+    pub serializers: Vec<String>,
 }
 
 pub enum Reply {
@@ -83,6 +86,7 @@ pub struct ConfigurationListener {
     queue: VecDeque<Task>,
     prepare: Option<PrepareSpawn>,
     debug: ClientDebugInfo,
+    serializers: Vec<String>,
 }
 
 impl ConfigurationListener {
@@ -107,6 +111,7 @@ impl ConfigurationListener {
             queue,
             prepare: None,
             debug: ClientDebugInfo::default(),
+            serializers: Vec::new(),
         }
     }
 
@@ -152,6 +157,11 @@ impl ConfigurationListener {
                 }
             }
             Serverbound::ClientInformation(information) => self.information = information,
+            Serverbound::CustomPayload(Payload::Kept { channel, data }) => {
+                if channel == crate::modded::recipe_sync::SUPPORTED {
+                    self.serializers = crate::modded::recipe_sync::supported(&data);
+                }
+            }
             Serverbound::CustomPayload(payload) => {
                 if let Err(failure) = self.debug.receive(&payload) {
                     suppress_error(&failure.packet, &failure.exception);
@@ -212,6 +222,7 @@ impl ConfigurationListener {
             information: self.information.clone(),
             latency: self.keep_alive.latency,
             debug: std::mem::take(&mut self.debug),
+            serializers: std::mem::take(&mut self.serializers),
         }))
     }
 

@@ -147,6 +147,14 @@ pub fn start_floating(entity: &mut Entity, pos: [i32; 3], floating: BlockState, 
     state.natural = natural;
 }
 
+/// `FloatingBlockEntity.setHurtsEntities(2, 40)`, for an anvil.
+pub fn hurt_when_floating(entity: &mut Entity) {
+    let state = state(entity);
+    state.hurt_entities = true;
+    state.fall_damage_per_distance = 2.0;
+    state.fall_damage_max = 40;
+}
+
 fn sand() -> BlockState {
     Block::from_name(SAND).expect("vanilla has sand").default_state()
 }

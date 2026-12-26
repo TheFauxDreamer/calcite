@@ -41,6 +41,7 @@ impl PlayListener {
             Place::Ender(slot) => self.carried.ender_item_mut(slot),
             Place::Entity(id, slot) => acting.world_level_mut().entity_chest_mut(id)?.items.get_mut(slot)?.as_mut(),
             Place::Gear(id, slot) => acting.world_level_mut().entity_chest_mut(id)?.items.get_mut(gear_index(slot))?.as_mut(),
+            Place::Accessory(slot) => self.aether.as_mut()?.accessories.items[slot].as_mut(),
         }
     }
 
@@ -49,6 +50,9 @@ impl PlayListener {
             return;
         }
         let stack = present(stack);
+        if self.rule(index) == Rule::Lore {
+            self.lore_placed(stack.as_ref(), acting);
+        }
         if self.rule(index) == Rule::IncubatorEgg {
             self.note_egg_placed(index, stack.as_ref(), acting);
         }
@@ -65,6 +69,11 @@ impl PlayListener {
                 }
             }
             Place::Gear(id, slot) => self.put_gear(id, slot, stack, acting),
+            Place::Accessory(slot) => {
+                if let Some(aether) = &mut self.aether {
+                    aether.accessories.items[slot] = stack;
+                }
+            }
         }
     }
 
@@ -131,7 +140,14 @@ impl PlayListener {
             Rule::Gear(slot) => self.on_equip_gear(slot, previous, stack.as_ref(), acting),
             _ => {}
         }
+        let accessory = match self.rule(index) {
+            Rule::Accessory(_) => stack.clone().filter(|stack| !previous.is_some_and(|previous| previous.same_item_same_components(stack))),
+            _ => None,
+        };
         self.set_slot_contents(index, stack, acting);
+        if let Some(accessory) = accessory {
+            self.accessory_put_on(&accessory, acting);
+        }
     }
 
     pub(super) fn on_equip_item(
@@ -162,7 +178,8 @@ impl PlayListener {
             Rule::Potion => is_potion_input(stack),
             Rule::Reagent => is_reagent(stack),
             Rule::BrewingFuel => is_brewing_fuel(stack),
-            Rule::Plain | Rule::Craft | Rule::Offhand | Rule::Payment | Rule::Lectern => true,
+            Rule::Accessory(slot) => self.may_wear(slot, stack),
+            Rule::Plain | Rule::Lore | Rule::Craft | Rule::Offhand | Rule::Payment | Rule::Lectern => true,
         }
     }
 
@@ -186,7 +203,7 @@ impl PlayListener {
 
     pub(super) fn slot_max_stack_size(&self, index: usize, stack: &ItemStack) -> i32 {
         let container = match self.rule(index) {
-            Rule::Armor(_) | Rule::Gear(_) => ARMOR_MAX_STACK_SIZE,
+            Rule::Armor(_) | Rule::Gear(_) | Rule::Accessory(_) => ARMOR_MAX_STACK_SIZE,
             Rule::Fuel if is_bucket(stack) => BUCKET_MAX_STACK_SIZE,
             Rule::Potion => POTION_MAX_STACK_SIZE,
             Rule::Input(station, slot) if station.single_item_slot(slot) => SINGLE_ITEM_MAX_STACK_SIZE,
@@ -205,6 +222,7 @@ impl PlayListener {
                     Rule::Result
                         | Rule::Armor(_)
                         | Rule::Gear(_)
+                        | Rule::Accessory(_)
                         | Rule::Fuel
                         | Rule::MachineFuel(_)
                         | Rule::IncubatorFuel

@@ -17,22 +17,31 @@ const ENTITY_PLACE: &str = "minecraft:entity_place";
 const WATERLOGGED: &str = "waterlogged";
 const SHELL: u32 = 1 | 2;
 const VOLUME: u32 = SHELL | 16;
-/// The whole part of the radius, the square root of 8.
-const REACH: i32 = 2;
-const RADIUS_SQUARED: i32 = 8;
+
+/// How far something freezes: the whole part of the radius, and its square rounded down.
+struct Cold {
+    kind: ConversionKind,
+    reach: i32,
+    radius_squared: i32,
+}
+
+/// An icestone's radius is the square root of 8.
+const ICESTONE: Cold = Cold { kind: ConversionKind::Icestone, reach: 2, radius_squared: 8 };
+/// An ice accessory's is 1.9.
+const ACCESSORY: Cold = Cold { kind: ConversionKind::Accessory, reach: 1, radius_squared: 3 };
 const REFREEZE_TICKS_PER_HARDNESS: f32 = 200.0;
 const THAW_DELAY: (i32, i32) = (60, 120);
 
 /// The conversion an icestone would make of a state. The Java caches them without their biomes, and the last one wins.
-fn frozen(state: BlockState) -> Option<(BlockState, Option<Box<str>>)> {
+fn frozen(state: BlockState, kind: ConversionKind) -> Option<(BlockState, Option<Box<str>>)> {
     let data = recipes();
-    let matching = |recipe: &&BlockConversion| recipe.kind == ConversionKind::Icestone && recipe.ingredient.iter().any(|pair| pair.matches(state));
+    let matching = |recipe: &&BlockConversion| recipe.kind == kind && recipe.ingredient.iter().any(|pair| pair.matches(state));
     let recipe = data.mods.conversions.iter().rev().find(matching)?;
     Some((recipe.result.result(state), recipe.function.clone()))
 }
 
 pub(super) fn is_freezable(state: BlockState) -> bool {
-    frozen(state).is_some()
+    frozen(state, ConversionKind::Icestone).is_some()
 }
 
 fn is_freezing_result(state: BlockState) -> bool {
@@ -83,52 +92,64 @@ impl Level {
         }
     }
 
-    /// `FreezingBehavior.freezeBlocks`, over a sphere of radius √8.
     fn freeze_around(&mut self, origin: Pos) {
-        for x in (0..=REACH).rev() {
+        self.freeze_sphere(origin, &ICESTONE);
+    }
+
+    /// `FreezingAccessory.freezeTick`'s blocks: how many froze.
+    pub fn freeze_around_wearer(&mut self, origin: Pos) -> i32 {
+        self.freeze_sphere(origin, &ACCESSORY)
+    }
+
+    /// `FreezingBehavior.freezeBlocks`.
+    fn freeze_sphere(&mut self, origin: Pos, cold: &Cold) -> i32 {
+        let mut count = 0;
+        for x in (0..=cold.reach).rev() {
             let mut flags = SHELL;
-            for z in (0..=REACH).rev() {
-                if x * x + z * z > RADIUS_SQUARED {
+            for z in (0..=cold.reach).rev() {
+                if x * x + z * z > cold.radius_squared {
                     continue;
                 }
-                self.freeze_quarters(origin, [x, 0, z], flags);
+                count += self.freeze_quarters(origin, [x, 0, z], flags, cold);
                 flags = VOLUME;
                 let mut flags = SHELL;
-                for y in (0..=REACH).rev() {
-                    if x * x + z * z + y * y > RADIUS_SQUARED {
+                for y in (0..=cold.reach).rev() {
+                    if x * x + z * z + y * y > cold.radius_squared {
                         continue;
                     }
-                    self.freeze_quarters(origin, [x, y, z], flags);
-                    self.freeze_quarters(origin, [x, -y, z], flags);
+                    count += self.freeze_quarters(origin, [x, y, z], flags, cold);
+                    count += self.freeze_quarters(origin, [x, -y, z], flags, cold);
                     flags = VOLUME;
                 }
             }
         }
-        self.freeze_from(origin, origin, SHELL);
+        count + self.freeze_from(origin, origin, SHELL, cold)
     }
 
-    fn freeze_quarters(&mut self, origin: Pos, [x, y, z]: Pos, flags: u32) {
-        for [dx, dy, dz] in [[x, y, z], [-z, y, x], [-x, y, -z], [z, y, -x]] {
-            self.freeze_from([origin[0] + dx, origin[1] + dy, origin[2] + dz], origin, flags);
-        }
+    fn freeze_quarters(&mut self, origin: Pos, [x, y, z]: Pos, flags: u32, cold: &Cold) -> i32 {
+        [[x, y, z], [-z, y, x], [-x, y, -z], [z, y, -x]]
+            .into_iter()
+            .map(|[dx, dy, dz]| self.freeze_from([origin[0] + dx, origin[1] + dy, origin[2] + dz], origin, flags, cold))
+            .sum()
     }
 
     /// `FreezingBlock.freezeFromRecipe`: a plant that holds water breaks first, and a waterlogged block is left alone.
-    fn freeze_from(&mut self, pos: Pos, origin: Pos, flags: u32) {
+    fn freeze_from(&mut self, pos: Pos, origin: Pos, flags: u32, cold: &Cold) -> i32 {
         let state = self.block(pos);
         let fluid = state.fluid_block();
         let breaks = !fluid.is_air() && fluid.block() != state.block();
         if breaks && state.block().property(WATERLOGGED).is_some() {
-            return;
+            return 0;
         }
-        let Some((result, function)) = frozen(if breaks { fluid } else { state }) else {
-            return;
+        let Some((result, function)) = frozen(if breaks { fluid } else { state }, cold.kind) else {
+            return 0;
         };
         if breaks {
             self.destroy_block(pos, true, UPDATE_LIMIT);
         }
-        if self.icestone_broken(origin).is_some_and(|broken| broken.iter().any(|&(at, ticks)| at == pos && ticks > 0)) {
-            return;
+        let icestone = cold.kind == ConversionKind::Icestone;
+        if icestone && self.icestone_broken(origin).is_some_and(|broken| broken.iter().any(|&(at, ticks)| at == pos && ticks > 0)) {
+            return 0;
         }
         self.set_block(pos, result, flags);
         if result.is_randomly_ticking() {
@@ -136,6 +157,7 @@ impl Level {
             self.schedule_tick(pos, result.block(), delay);
         }
         self.run_recipe_function(pos, function);
+        1
     }
 
     /// `BlockStateRecipeUtil.executeFunction`.

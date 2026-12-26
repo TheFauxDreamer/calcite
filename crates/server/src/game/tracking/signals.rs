@@ -201,6 +201,7 @@ impl Game {
                     self.crack_turtle_egg(level, pos, state);
                 }
                 Signal::Aether(event) => self.aether_event(level, *event),
+                Signal::AetherFreezing { slot, block } => self.accessory_freezes(level, id, slot, block),
                 Signal::BushHarvested(pos, state) => {
                     self.shared.world.levels[level].berry_bush_harvested(state, pos);
                     self.send_level_events(level);

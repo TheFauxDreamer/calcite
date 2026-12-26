@@ -170,6 +170,8 @@ pub(in crate::game) fn argument_type(argument: &ArgType) -> &'static str {
         ArgType::Message => "minecraft:message",
         ArgType::Dimension => "minecraft:dimension",
         ArgType::Uuid => "minecraft:uuid",
+        ArgType::GameProfile => "minecraft:game_profile",
+        ArgType::Time { .. } => "minecraft:time",
     }
 }
 
@@ -191,6 +193,10 @@ fn write_argument(out: &mut Vec<u8>, argument: &ArgType) -> Option<()> {
             for bound in [min, max].into_iter().flatten() {
                 out.extend_from_slice(&bound.to_be_bytes());
             }
+        }
+        ArgType::Time { min } => {
+            out.push(MIN);
+            out.extend_from_slice(&min.to_be_bytes());
         }
         ArgType::Player => out.push(SINGLE_RESULT | PLAYERS_ONLY),
         ArgType::Players => out.push(PLAYERS_ONLY),

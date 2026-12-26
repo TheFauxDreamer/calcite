@@ -32,7 +32,7 @@ struct Board {
 
 fn board(kind: Kind) -> Option<Board> {
     match kind {
-        Kind::Inventory | Kind::Crafting(_) => {
+        Kind::Inventory | Kind::Crafting(_) | Kind::Accessories => {
             let size = kind.grid_size();
             let grid: Vec<usize> = (CRAFT_START..CRAFT_START + size * size).collect();
             Some(Board {

@@ -37,6 +37,7 @@ const ARMOR: [EquipmentSlot; 4] = [
 ];
 const MOUNT_GEAR: [EquipmentSlot; 2] = [EquipmentSlot::Saddle, EquipmentSlot::Body];
 const MOUNT_ROWS: usize = 3;
+const ACCESSORIES_SLOTS: usize = 54;
 const HEAD_CONTAINER_SLOT: usize = 39;
 const OFFHAND_CONTAINER_SLOT: usize = 40;
 
@@ -49,6 +50,13 @@ pub const MAIN_END: usize = 36;
 pub const HOTBAR_START: usize = 36;
 pub const HOTBAR_END: usize = 45;
 pub const OFFHAND_SLOT: usize = 45;
+
+/// Where the parts of The Aether's accessories menu start.
+pub const ACCESSORY_START: usize = 5;
+pub const ACCESSORY_ARMOR_START: usize = 13;
+pub const ACCESSORY_MAIN_START: usize = 17;
+pub const ACCESSORY_HOTBAR_START: usize = 44;
+pub const ACCESSORY_OFFHAND: usize = 53;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Storage {
@@ -76,6 +84,10 @@ pub enum Kind {
     Crafter(Pos),
     Mount { id: i32, columns: usize, inventory: u32 },
     Merchant(i32),
+    /// The Aether's inventory screen with the accessory slots, `AetherAccessoriesMenu`.
+    Accessories,
+    /// The Aether's Book of Lore.
+    LoreBook,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -87,6 +99,7 @@ pub enum Place {
     Ender(usize),
     Entity(i32, usize),
     Gear(i32, EquipmentSlot),
+    Accessory(usize),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -114,6 +127,10 @@ pub enum Rule {
     Gear(EquipmentSlot),
     Payment,
     Trade,
+    /// A slot for one of The Aether's accessories.
+    Accessory(usize),
+    /// The slot of the Book of Lore.
+    Lore,
 }
 
 fn standard(offset: usize) -> Place {
@@ -149,6 +166,7 @@ impl Kind {
         match self {
             Kind::Inventory => INVENTORY_SLOTS,
             Kind::Crafting(_) => CRAFTING_SLOTS,
+            Kind::Accessories => ACCESSORIES_SLOTS,
             Kind::Lectern(_) => LECTERN_SLOTS,
             Kind::Crafter(_) => CRAFTER_SIZE + STANDARD_SLOTS + 1,
             _ => self.container_size() + STANDARD_SLOTS,
@@ -157,7 +175,7 @@ impl Kind {
 
     pub fn container_size(self) -> usize {
         match self {
-            Kind::Inventory | Kind::Crafting(_) => 0,
+            Kind::Inventory | Kind::Crafting(_) | Kind::Accessories => 0,
             Kind::Chest { rows, .. } => rows * ROW,
             Kind::ShulkerBox(_) => CHEST_SIZE,
             Kind::Dispenser(_) => DISPENSER_SIZE,
@@ -170,12 +188,14 @@ impl Kind {
             Kind::Crafter(_) => CRAFTER_SIZE,
             Kind::Mount { columns, .. } => MOUNT_GEAR.len() + columns * MOUNT_ROWS,
             Kind::Merchant(_) => MERCHANT_PAYMENTS + 1,
+            Kind::LoreBook => 1,
         }
     }
 
     pub fn input_count(self) -> usize {
         match self {
-            Kind::Inventory | Kind::Crafting(_) => self.grid_size() * self.grid_size(),
+            Kind::Inventory | Kind::Crafting(_) | Kind::Accessories => self.grid_size() * self.grid_size(),
+            Kind::LoreBook => 1,
             Kind::Station { station, .. } => station.inputs(),
             Kind::Merchant(_) => MERCHANT_PAYMENTS,
             _ => 0,
@@ -203,7 +223,7 @@ impl Kind {
     }
 
     pub fn crafts(self) -> bool {
-        matches!(self, Kind::Inventory | Kind::Crafting(_))
+        matches!(self, Kind::Inventory | Kind::Crafting(_) | Kind::Accessories)
     }
 
     pub fn menu_type(self) -> i32 {
@@ -236,6 +256,8 @@ impl Kind {
             Kind::Crafter(_) => "minecraft:crafter_3x3",
             Kind::Mount { .. } => return -1,
             Kind::Merchant(_) => "minecraft:merchant",
+            Kind::Accessories => "aether:accessories",
+            Kind::LoreBook => "aether:book_of_lore",
         };
         registry(MENU_TYPES)
             .and_then(|types| types.id_of(name))
@@ -292,6 +314,8 @@ impl Kind {
                 MERCHANT_PAYMENTS => (Place::Result, Rule::Trade),
                 _ => (standard(index - self.container_size()), Rule::Plain),
             },
+            Kind::Accessories => accessories_slot(index),
+            Kind::LoreBook => self.container_slot(index, Place::Craft, Rule::Lore),
         }
     }
 
@@ -319,6 +343,20 @@ fn inventory_slot(index: usize) -> (Place, Rule) {
         ),
         MAIN_START..MAIN_END => (Place::Inventory(index), Rule::Plain),
         HOTBAR_START..HOTBAR_END => (Place::Inventory(index - HOTBAR_START), Rule::Plain),
+        _ => (Place::Inventory(OFFHAND_CONTAINER_SLOT), Rule::Offhand),
+    }
+}
+
+fn accessories_slot(index: usize) -> (Place, Rule) {
+    match index {
+        RESULT_SLOT => (Place::Result, Rule::Result),
+        CRAFT_START..ACCESSORY_START => (Place::Craft(index - CRAFT_START), Rule::Craft),
+        ACCESSORY_START..ACCESSORY_ARMOR_START => (Place::Accessory(index - ACCESSORY_START), Rule::Accessory(index - ACCESSORY_START)),
+        ACCESSORY_ARMOR_START..ACCESSORY_MAIN_START => {
+            let armor = index - ACCESSORY_ARMOR_START;
+            (Place::Inventory(HEAD_CONTAINER_SLOT - armor), Rule::Armor(ARMOR[armor]))
+        }
+        ACCESSORY_MAIN_START..ACCESSORY_OFFHAND => (standard(index - ACCESSORY_MAIN_START), Rule::Plain),
         _ => (Place::Inventory(OFFHAND_CONTAINER_SLOT), Rule::Offhand),
     }
 }

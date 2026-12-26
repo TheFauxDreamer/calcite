@@ -242,7 +242,7 @@ fn install_mods(all: Vec<Box<dyn Loaded>>) {
         .flat_map(|(index, loaded)| loaded.iter().flat_map(move |loaded| loaded.commands().iter().cloned().map(move |spec| (index, spec))))
         .collect();
     let _ = COMMANDS.set(commands);
-    let mut global: Vec<String> = Vec::new();
+    let mut global = crate::modded::channels();
     let mut connection: Vec<String> = Vec::new();
     for loaded in slots.iter().flatten() {
         let own = loaded.connection_channels();

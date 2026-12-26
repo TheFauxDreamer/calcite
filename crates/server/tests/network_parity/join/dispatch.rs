@@ -184,6 +184,16 @@ pub fn play_packet(
         play_out::COMMANDS => sorted_commands(reader),
         play_out::AWARD_STATS => crate::statistics::masked_stats(reader),
         play_out::GAME_RULE_VALUES => crate::statistics::sorted_rule_values(reader),
+        play_out::LEVEL_PARTICLES if transcript.scattered_particles => {
+            const POSITION: usize = 24;
+            // The packet's id, a particle without options and two flags come first.
+            let at = 4;
+            format!("scattered particles {} {}", hex(&packet[..at]), hex(&packet[at + POSITION..]))
+        }
+        play_out::CUSTOM_PAYLOAD if channel_of(packet).is_some_and(|channel| channel == "fabric:recipe_sync") => {
+            let _ = reader.utf(32767);
+            super::recipe_sync_note(reader.rest())
+        }
         play_out::CUSTOM_PAYLOAD if transcript.payload_view.is_some() => {
             let view = transcript.payload_view.expect("a payload view");
             let channel = reader.utf(32767).expect("channel");
@@ -416,4 +426,10 @@ fn batch_order(transcript: &mut Transcript) -> String {
     batch.sort_by_key(|position| (distance(position), *position));
     let positions: Vec<String> = batch.iter().map(|(x, z)| format!("{x},{z}")).collect();
     format!("chunk batch nearest first {sorted}: {}", positions.join(" "))
+}
+
+fn channel_of(packet: &[u8]) -> Option<String> {
+    let mut reader = Reader::new(packet);
+    reader.varint().ok()?;
+    reader.utf(32767).ok().map(|channel| channel.to_string())
 }

@@ -34,6 +34,9 @@ impl Connection<'_> {
             return Flow::Continue;
         }
         match packet {
+            Serverbound::CustomPayload(Payload::Kept { ref channel, .. }) if channel == crate::modded::recipe_sync::SUPPORTED => {
+                self.notify(Event::Configuration { id: self.id, packet })
+            }
             Serverbound::CookieResponse => self.disconnect(&unexpected_query()),
             Serverbound::CustomPayload(Payload::Discarded | Payload::Kept { .. })
             | Serverbound::Pong

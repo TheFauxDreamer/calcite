@@ -162,6 +162,9 @@ impl PlayListener {
         }
         let used = if self.demo_refuses(commands) { Used::Pass } else { self.use_item_on(request, nearby, commands, shared, scores, followups) };
         if !nearby.sign && nearby.portal.is_none() && !nearby.threw && nearby.bed_rest.is_none() {
+            // A boss doorway something was placed against smokes before the client hears its blocks again.
+            let smoke = shared.world.levels[self.level].refused_doorways();
+            self.apply_effects(commands, smoke);
             self.any_block_used(request, stack, used, commands, (shared, scores.board));
             self.after_use_on(request, stack, used, nearby, commands, shared);
         }

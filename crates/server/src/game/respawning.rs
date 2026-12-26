@@ -95,15 +95,16 @@ impl Game {
         }
         // The end of PlayerList.respawn, where Fabric's level-change event fires.
         if old_level != destination.rebirth.level {
+            self.aether_changed_level(id);
             self.mods_changed_level(id);
         }
         if keep_all {
             self.trigger_credits_return(id);
-            return;
-        }
-        if self.shared.world.data.hardcore {
+        } else if self.shared.world.data.hardcore {
             self.set_game_mode(id, SPECTATOR);
         }
+        // Fabric's AFTER_RESPAWN, at the very end.
+        self.send_own_accessories(id);
     }
 }
 

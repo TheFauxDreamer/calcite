@@ -1,6 +1,6 @@
 use crate::outbox::Outbox;
 use calcite_data::attribute_ids::BLOCK_INTERACTION_RANGE;
-use calcite_data::{Bucket, BucketKind, LiquidContainer, empty_bucket};
+use calcite_data::{Bucket, BucketKind, LiquidContainer, emptied_bucket, is_skyroot_bucket, skyroot_filled};
 use calcite_items::{ItemStack, Patch};
 use calcite_physics::{BlockHitResult, ClipBlock, ClipContext};
 use calcite_protocol::play::{self, Sound};
@@ -23,6 +23,10 @@ use crate::world::clip::ClipFluid;
 use crate::world::fluids::{Emptying, FLUID_PICKUP, Poured, water};
 use crate::world::game_events::Context;
 use crate::world::interaction::FillRule;
+
+/// The blocks and the fluids a bucket of The Aether's Skyroot picks up.
+const SKYROOT_PICKUP: &str = "aether:allowed_bucket_pickup";
+const FLUIDS: &str = "minecraft:fluid";
 
 pub enum Filled {
     Pass,
@@ -84,7 +88,7 @@ impl PlayListener {
             let empty = if self.has_infinite_materials() {
                 stack.clone()
             } else {
-                ItemStack::new(empty_bucket(), 1, Patch::default())
+                ItemStack::new(emptied_bucket(stack.item), 1, Patch::default())
             };
             return self.filled_result(stack, empty, commands, followups);
         }
@@ -95,11 +99,18 @@ impl PlayListener {
         let Some(pickup) = state.block().bucket_pickup() else {
             return Filled::Fail;
         };
+        let skyroot = is_skyroot_bucket(stack.item);
+        if skyroot && !state.is_in_tag(SKYROOT_PICKUP) && !calcite_data::tagged(FLUIDS, SKYROOT_PICKUP, u32::from(state.fluid_state().kind().id())) {
+            return Filled::Fail;
+        }
         let Some(taken) = level.pickup_block(pos, state, self.has_infinite_materials()) else {
             return Filled::Fail;
         };
         level.drain_events(&mut effects);
         self.apply_effects(commands, effects);
+        let Some(taken) = (if skyroot { skyroot_filled(taken) } else { Some(taken) }) else {
+            return Filled::Fail;
+        };
         self.award_item_used(stack.item, commands, scores);
         if let Some(sound) = pickup.sound {
             self.announce_pickup_sound(shared, sound);

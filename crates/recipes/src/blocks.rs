@@ -169,11 +169,11 @@ const SYNCED: [(&str, Option<ConversionKind>); 7] = [
 ];
 
 /// The body of `fabric:recipe_sync`: the recipes of each serializer a mod marked with
-/// `RecipeSynchronization.synchronizeRecipeSerializer`, or `None` when there are none.
-pub fn synced(data: &RecipeData) -> Option<Vec<u8>> {
+/// `RecipeSynchronization.synchronizeRecipeSerializer` and the client knows, or `None` when there are none.
+pub fn synced(data: &RecipeData, supported: &[String]) -> Option<Vec<u8>> {
     let name = |out: &mut Vec<u8>, name: &str| write_utf(out, name, MAX_STRING).expect("recipe names fit a string");
     let mut entries = Vec::new();
-    for (serializer, conversion) in SYNCED {
+    for (serializer, conversion) in SYNCED.into_iter().filter(|(serializer, _)| supported.iter().any(|known| known == serializer)) {
         let mut recipes: Vec<Vec<u8>> = Vec::new();
         match conversion {
             Some(kind) => {

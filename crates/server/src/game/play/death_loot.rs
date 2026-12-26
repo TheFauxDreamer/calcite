@@ -25,6 +25,7 @@ const ITEM_ENTITY: &str = "minecraft:item";
 const PLAYER: &str = "minecraft:player";
 const PLAYER_LOOT: &str = "minecraft:entities/player";
 const HAND_DROP: f32 = 0.3;
+const PREVENT_EQUIPMENT_DROP: &str = "minecraft:prevent_equipment_drop";
 const PICKUP_DELAY: i32 = 40;
 const SCATTER: f32 = 0.5;
 const LIFT: f32 = 0.2;
@@ -93,6 +94,12 @@ impl PlayListener {
         }
         let keep = arena.shared.world.rules.boolean(KEEP_INVENTORY);
         if !keep {
+            for stack in self.take_accessories() {
+                if !stack.has_enchantment_effect(PREVENT_EQUIPMENT_DROP) {
+                    let drop = self.scattered_drop(stack, arena);
+                    self.spawn_dropped(drop, arena.commands);
+                }
+            }
             self.inventory.destroy_vanishing();
             for stack in self.inventory.take_death_drops() {
                 let drop = self.scattered_drop(stack, arena);

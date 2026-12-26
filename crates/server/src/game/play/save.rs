@@ -388,7 +388,7 @@ impl PlayListener {
             dimension: &world.levels[self.level].name,
             spawn_extra_particles_on_fall: carried.spawn_extra_particles_on_fall,
             tags: carried.entity_tags(),
-            kept: &carried.kept,
+            kept: self.kept_with_aether(),
             combat: self.combat_nbt(),
             root_vehicle: attached.root_vehicle.as_ref(),
             ender_pearls: &attached.ender_pearls,

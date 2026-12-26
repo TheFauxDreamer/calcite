@@ -348,6 +348,7 @@ impl PlayListener {
         }
         self.refresh_dirty_attributes();
         self.timers.tick_impulse_grace();
+        self.tick_accessories(&mut Arena { commands, shared, scores });
         self.clamp_to_world_edge();
         self.tick_attacking();
         self.tick_turtle_helmet(&mut Arena { commands, shared, scores });

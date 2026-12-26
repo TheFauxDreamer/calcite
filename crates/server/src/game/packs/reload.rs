@@ -140,9 +140,9 @@ impl Game {
                 player.reload_advancements(&self.shared);
             }
         }
-        if let Some(packet) = crate::modded::recipe_sync::packet() {
-            for (id, _) in self.in_game() {
-                send(&self.peers[&id].commands, packet.clone());
+        for (id, player) in self.in_game() {
+            if let Some(packet) = crate::modded::recipe_sync::packet(&player.serializers) {
+                send(&self.peers[&id].commands, packet);
             }
         }
         if crate::modded::friendsandfoes::present() {

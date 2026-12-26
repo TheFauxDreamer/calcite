@@ -132,7 +132,7 @@ impl PlayListener {
     fn bundle_slots_changed(&mut self, acting: &mut Acting) {
         match self.menus.active().kind {
             Kind::Inventory => self.crafting_changed(acting.commands, acting.shared),
-            Kind::Crafting(_) => self.grid_changed(acting),
+            Kind::Crafting(_) | Kind::Accessories => self.grid_changed(acting),
             Kind::Station { station: Station::Stonecutter | Station::Loom | Station::Cartography, .. } => self.station_changed(acting),
             Kind::Station { station: Station::Enchanting, .. } => {}
             Kind::Station { station: Station::Smithing, .. } => {

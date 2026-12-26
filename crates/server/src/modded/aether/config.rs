@@ -4,7 +4,7 @@
 
 use std::fmt::Write as _;
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::{PoisonError, RwLock};
 
 use toml::{Table, Value};
 
@@ -104,8 +104,8 @@ pub struct Config {
     pub disable_eternal_day: bool,
     pub normal_length_aether_time: bool,
     pub sync_aether_time: bool,
-    pub portal_destination_dimension_ID: String,
-    pub portal_return_dimension_ID: String,
+    pub portal_destination_dimension: String,
+    pub portal_return_dimension: String,
 }
 
 struct Files {
@@ -114,17 +114,44 @@ struct Files {
     server: Table,
 }
 
-static FILES: OnceLock<Files> = OnceLock::new();
+/// The settings in use. A change leaves the old ones behind, as code may still be reading them.
+static FILES: RwLock<Option<&'static Files>> = RwLock::new(None);
+
+fn install(common: Table, server: Table) -> &'static Files {
+    let files: &'static Files = Box::leak(Box::new(Files { config: Config::of(&common, &server), common, server }));
+    *FILES.write().unwrap_or_else(PoisonError::into_inner) = Some(files);
+    files
+}
 
 fn files() -> &'static Files {
-    FILES.get_or_init(|| {
-        let (common, server) = (complete(COMMON, &Table::new()).0, complete(SERVER, &Table::new()).0);
-        Files { config: Config::of(&common, &server), common, server }
-    })
+    let known = *FILES.read().unwrap_or_else(PoisonError::into_inner);
+    known.unwrap_or_else(|| install(complete(COMMON, &Table::new()).0, complete(SERVER, &Table::new()).0))
 }
 
 pub fn config() -> &'static Config {
     &files().config
+}
+
+/// `AetherConfig.SERVER.sun_altar_whitelist.set` and `save`.
+pub fn set_sun_altar_whitelist(on: bool) {
+    let files = files();
+    let mut server = files.server.clone();
+    put(&mut server, "Multiplayer", "Only whitelisted users access Sun Altars", on);
+    install(files.common.clone(), server.clone());
+    write(Path::new(SERVER_FILE), SERVER, &server);
+}
+
+fn put(table: &mut Table, section: &str, key: &str, on: bool) {
+    if let Some(Value::Table(section)) = table.get_mut(section) {
+        section.insert(key.to_owned(), Value::Boolean(on));
+    }
+}
+
+fn write(file: &Path, entries: &[Entry], table: &Table) {
+    let result = file.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(file, written(entries, table)));
+    if let Err(error) = result {
+        crate::log::warn(&format!("Couldn't write {}: {error}", file.display()));
+    }
 }
 
 /// A setting by its path, `[Loot, Golden Feather in loot]`: `ConfigSerializationUtil.deserialize`, which looks in the
@@ -199,10 +226,7 @@ fn read(file: &Path, entries: &[Entry]) -> Table {
     });
     let (table, whole) = complete(entries, found.as_ref().unwrap_or(&Table::new()));
     if !whole {
-        let result = file.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(file, written(entries, &table)));
-        if let Err(error) = result {
-            crate::log::warn(&format!("Couldn't write {}: {error}", file.display()));
-        }
+        write(file, entries, &table);
     }
     table
 }
@@ -210,7 +234,7 @@ fn read(file: &Path, entries: &[Entry]) -> Table {
 pub fn load(directory: &Path) {
     let common = read(&directory.join(COMMON_FILE), COMMON);
     let server = read(&directory.join(SERVER_FILE), SERVER);
-    let _ = FILES.set(Files { config: Config::of(&common, &server), common, server });
+    install(common, server);
 }
 
 impl Config {
@@ -258,8 +282,8 @@ impl Config {
             disable_eternal_day: flag(server, "Modpack", "Disables eternal day"),
             normal_length_aether_time: flag(server, "Modpack", "Overworld-length Aether time cycle"),
             sync_aether_time: flag(server, "Modpack", "Syncs time cycles"),
-            portal_destination_dimension_ID: text(server, "Modpack", "Sets portal destination dimension"),
-            portal_return_dimension_ID: text(server, "Modpack", "Sets portal return dimension"),
+            portal_destination_dimension: text(server, "Modpack", "Sets portal destination dimension"),
+            portal_return_dimension: text(server, "Modpack", "Sets portal return dimension"),
         }
     }
 }

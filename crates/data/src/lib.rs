@@ -76,7 +76,7 @@ pub use environment::{AttributeEntry, AttributeTrack, Easing, EnvValue, Operatio
 pub use environment_attributes::{EnvironmentAttributeData, environment_attribute, environment_attributes, ids as env_ids};
 pub use entity_types::{EntityTypeDefinition, RestRule, burns_in_daylight, entity_type_id, entity_types, freeze_immune, illager_friend, walks_on_powder_snow};
 pub use fluid_properties::{FluidStateTest, ValueMatch};
-pub use fluids::{Bucket, BucketKind, BucketPickup, FluidState, FluidType, LiquidContainer, PickupRule, bucket, empty_bucket};
+pub use fluids::{Bucket, BucketKind, BucketPickup, FluidState, FluidType, LiquidContainer, PickupRule, bucket, empty_bucket, emptied_bucket, is_skyroot_bucket, skyroot_filled};
 pub use insides::{InsideRule, InsideShape, Plate, PlateKind, StepRule};
 pub use interactions::{
     AfterBreakRule, AttackRule, CauldronCleaning, CauldronKind, CloneRule, DestroyRule, DestroyedRule, DropsRule, ExperienceRange, ExplosionRule, ExplosionTrigger, Fluid, ProjectileHitRule, ItemInteraction, ItemNameRule, ItemPlaceRule, ItemUseOnRule, ItemUseRule, OpenSounds, PlaceRule, PlacedByRule, ReplaceRule, UseDuration,

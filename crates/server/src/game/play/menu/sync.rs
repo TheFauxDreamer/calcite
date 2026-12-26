@@ -181,6 +181,7 @@ impl PlayListener {
         let holders = Holders {
             inventory: &self.inventory,
             ender: self.carried.ender_items(),
+            worn: super::worn(&self.aether),
             level: &shared.world.levels[self.level],
         };
         self.menus.inventory.content_packets(&holders)
@@ -203,6 +204,7 @@ impl PlayListener {
             let holders = Holders {
                 inventory: &self.inventory,
                 ender: self.carried.ender_items(),
+                worn: super::worn(&self.aether),
                 level: &acting.shared.world.levels[self.level],
             };
             let menu = self.menus.open.as_mut().unwrap_or(&mut self.menus.inventory);
@@ -239,6 +241,7 @@ impl PlayListener {
         let holders = Holders {
             inventory: &self.inventory,
             ender: self.carried.ender_items(),
+            worn: super::worn(&self.aether),
             level: &shared.world.levels[self.level],
         };
         let menu = match which {
@@ -262,6 +265,7 @@ impl PlayListener {
         let holders = Holders {
             inventory: &self.inventory,
             ender: self.carried.ender_items(),
+            worn: super::worn(&self.aether),
             level: &shared.world.levels[self.level],
         };
         self.menus.inventory.content_packet(&holders)
@@ -271,6 +275,7 @@ impl PlayListener {
         let holders = Holders {
             inventory: &self.inventory,
             ender: self.carried.ender_items(),
+            worn: super::worn(&self.aether),
             level: acting.world_level(),
         };
         let menu = self.menus.open.as_mut().unwrap_or(&mut self.menus.inventory);

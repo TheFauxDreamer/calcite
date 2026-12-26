@@ -89,6 +89,7 @@ impl PlayListener {
         if !keep {
             self.inventory = Inventory::load(None);
         }
+        self.aether_respawned(!rebirth.keep_all);
         self.menus = Menus::new(&self.inventory, &shared.world.levels[rebirth.level]);
         self.equipment = Equipment::new();
         self.combat = Combat::reborn(self.combat.last_death.take());

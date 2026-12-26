@@ -75,35 +75,38 @@ const RULES: &[(&str, &str, &str)] = &[
     // Items that only render differently, and the Skyroot powder snow bucket, place their block as vanilla's do.
     ("the item placement", "EntityBlockItem", "Block"),
     ("the item placement", "SkyrootSolidBucketItem", "Block"),
+    // The Aether's items with code of their own, in the server's game/play/aether_items.rs. Its Skyroot buckets are
+    // vanilla's but for what they fill with and empty into.
+    ("Item.use", "AccessoryItem", "AetherAccessory"),
+    ("Item.use", "AmbrosiumShardItem", "AetherAmbrosium"),
+    ("Item.use", "GummySwetItem", "AetherGummySwet"),
+    ("Item.use", "LifeShardItem", "AetherLifeShard"),
+    ("Item.use", "LoreBookItem", "AetherLoreBook"),
+    ("Item.use", "SkyrootBucketItem", "Bucket"),
+    ("Item.use", "SkyrootMobBucketItem", "Bucket"),
+    ("Item.useOn", "AetherPortalItem", "AetherPortalFrame"),
+    ("Item.useOn", "AmbrosiumShardItem", "AetherAmbrosium"),
+    ("Item.useOn", "GravititeAxeItem", "AetherGravititeTool"),
+    ("Item.useOn", "GravititeHoeItem", "AetherGravititeTool"),
+    ("Item.useOn", "GravititePickaxeItem", "AetherGravititeTool"),
+    ("Item.useOn", "GravititeShovelItem", "AetherGravititeTool"),
+    ("Item.useOn", "SkyrootSolidBucketItem", "SolidBucket"),
+    ("Item.useOn", "SliderSpawnEggItem", "AetherSliderSpawnEgg"),
+    ("Item.useOn", "SwetBallItem", "AetherSwetBall"),
+    ("the bucket", "SkyrootBucketItem", "Plain"),
+    ("the bucket", "SkyrootMobBucketItem", "Mob"),
 ];
 
 /// Hooks of a mod still being ported, as `(hook, class, stand-in)`: until its row in `RULES` or a table of its own
 /// lands, the class does what the vanilla stand-in does. The build warns while any row is used; a finished port has none.
 const PENDING: &[(&str, &str, &str)] = &[
-    ("Item.use", "AmbrosiumShardItem", "Item"),
     ("Item.use", "CloudStaffItem", "Item"),
     ("Item.use", "DartShooterItem", "Item"),
-    ("Item.use", "GummySwetItem", "Item"),
     ("Item.use", "HammerOfKingbdogzItem", "Item"),
-    ("Item.use", "LifeShardItem", "Item"),
     ("Item.use", "LightningKnifeItem", "Item"),
-    ("Item.use", "LoreBookItem", "Item"),
     ("Item.use", "MoaEggItem", "Item"),
     ("Item.use", "ParachuteItem", "Item"),
-    ("Item.use", "SkyrootBucketItem", "Item"),
-    ("Item.use", "SkyrootMobBucketItem", "Item"),
-    ("Item.useOn", "AetherPortalItem", "Item"),
-    ("Item.useOn", "AmbrosiumShardItem", "Item"),
-    ("Item.useOn", "GravititeAxeItem", "Item"),
-    ("Item.useOn", "GravititeHoeItem", "Item"),
-    ("Item.useOn", "GravititePickaxeItem", "Item"),
-    ("Item.useOn", "GravititeShovelItem", "Item"),
     ("Item.useOn", "MoaEggItem", "Item"),
-    ("Item.useOn", "SkyrootSolidBucketItem", "Item"),
-    ("Item.useOn", "SliderSpawnEggItem", "Item"),
-    ("Item.useOn", "SwetBallItem", "Item"),
-    ("the bucket", "SkyrootBucketItem", "BucketItem"),
-    ("the bucket", "SkyrootMobBucketItem", "MobBucketItem"),
     ("useWithoutItem", "SunAltarBlock", "BlockBehaviour"),
 ];
 
