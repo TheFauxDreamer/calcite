@@ -151,3 +151,15 @@ PARITY_ONLY=aether-<group> CALCITE_MODPACK=$PWD/.modpacks/aether CARGO_TARGET_DI
 - Milestone 3 under way: item definitions for all 284 items (converted from the 1.21.1 overrides), spawn egg textures,
   trim palettes and atlas, the Sun Spirit post effect and lang keys are written and resolve offline. A client game test
   (`./gradlew runClientGameTest`) audits every mixin on a real client and screenshots the Aether.
+- 2026-12-26, milestone 3 done and most of milestone 4 (`aether-fabric` 565c6cb7c, `nitrogen-fabric` head):
+  - 17 command-block tests run with vanilla's `/test`, headless in 15 seconds (`./gradlew runGameTest`): Altar, Freezer,
+    Incubator, portal lighting, icestone, aerclouds, gravitite, saplings, berry bushes, Skyroot doubling, Sheepuff shearing
+    and the Slider waking. Calcite runs `/test` too, so Part B can use them once their SNBT structures are exported to NBT.
+  - The client game test covers what needs a player: life shard, accessories, parachute, Moa riding, the portal, the
+    Aether's clock, all three boss bars, and dying. Paul also went through the portal by hand.
+  - Bugs these found, now fixed: data maps (machine fuel) depended on mod start order; Aether chunk generation waited on
+    the server thread; any player death without a player attacker crashed; boss names, dialogue and other GUI text were
+    drawn fully transparent.
+  - A server with Paul's 20 mods plus The Aether starts, and Chunky with C2ME generates 2,601 Aether chunks without errors.
+  - Left in milestone 4: a full dungeon run by a player for each dungeon, and a comparison against 1.5.11 on 1.21.1.
+    The JEI, REI and Jade plugins stay out of the first version, as planned.
