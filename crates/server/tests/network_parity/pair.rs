@@ -148,7 +148,7 @@ pub fn free_port() -> u16 {
     port
 }
 
-const VIEW_DISTANCES: [(&str, u8); 27] = [
+const VIEW_DISTANCES: [(&str, u8); 29] = [
     (wild_mobs::PROTECTOR_GROUP, wild_mobs::FAR_SPAWNING_DISTANCE),
     (wild_mobs::TRADER_GROUP, wild_mobs::FAR_SPAWNING_DISTANCE),
     (wild_mobs::NOISE_SPAWNING_GROUP, wild_mobs::FAR_SPAWNING_DISTANCE),
@@ -160,6 +160,8 @@ const VIEW_DISTANCES: [(&str, u8); 27] = [
     (explorer_maps::GROUP, explorer_maps::VIEW_DISTANCE),
     (locate::GROUP, explorer_maps::VIEW_DISTANCE),
     (super::friendsandfoes::WORLD_GROUP, explorer_maps::VIEW_DISTANCE),
+    (super::aether::WORLD_GROUP, portals::VIEW_DISTANCE),
+    (super::aether::START_GROUP, portals::VIEW_DISTANCE),
     (ender_eyes::GROUP, explorer_maps::VIEW_DISTANCE),
     (maps::NETHER_GROUP, portals::VIEW_DISTANCE),
     (nether_anchor::GROUP, portals::VIEW_DISTANCE),
@@ -194,7 +196,7 @@ pub fn settings(group: &str) -> String {
     format!("{}|{:?}|{:?}|{managed}|{filtered}", view_distance(group), group_setting(group).map(|(_, properties, files)| (properties, files)), fabric::mod_files(group, own))
 }
 type GroupSetting = (&'static str, &'static str, &'static [(&'static str, &'static str)]);
-const GROUP_SETTINGS: [GroupSetting; 32] = [
+const GROUP_SETTINGS: [GroupSetting; 33] = [
     (chunky::GROUP, chunky::PROPERTIES, chunky::FILES),
     (xaero::GROUP, "", xaero::FILES),
     (xaero::TRACKING_GROUP, "", xaero::TRACKING_FILES),
@@ -220,6 +222,7 @@ const GROUP_SETTINGS: [GroupSetting; 32] = [
     (trial_spawners::GROUP, trial_spawners::PROPERTIES, &[]),
     (no_chat_reports::DEMAND_GROUP, "", no_chat_reports::DEMAND_FILES),
     (no_chat_reports::OFF_GROUP, "", no_chat_reports::OFF_FILES),
+    (super::aether::START_GROUP, "gamemode=creative\n", super::aether::START_FILES),
     (voice_chat::GROUP, "", voice_chat::FILES),
     (voice_chat::CONFIG_GROUP, "", voice_chat::CONFIG_FILES),
     (distant_horizons::GROUP, "", distant_horizons::FILES),
@@ -486,6 +489,8 @@ pub struct Pair {
     pub compares_saved: bool,
     pub decorated: bool,
     pub unlit_chunks: Option<fn(&str, i32, i32) -> bool>,
+    /// A dimension with generated terrain in a world without: what decorates its chunks depends on their order.
+    pub generated_dimension: Option<&'static str>,
     tape: Option<Arc<Tape>>,
 }
 
@@ -532,6 +537,7 @@ impl Pair {
             compares_saved: false,
             decorated: false,
             unlit_chunks: None,
+            generated_dimension: None,
             tape,
         }
     }
@@ -613,7 +619,7 @@ impl Pair {
         let (vanilla, ours) = (&self.vanilla.dir, &self.ours.dir);
         if self.noise {
             let view = if self.decorated { regions::View::Decorated } else { regions::View::Generated };
-            let mut failures = regions::compare(vanilla, ours, view, self.unlit_chunks);
+            let mut failures = regions::compare(vanilla, ours, view, self.unlit_chunks, None);
             if self.compares_saved {
                 failures.extend(saved::compare(vanilla, ours));
             }
@@ -621,7 +627,7 @@ impl Pair {
         }
         let mut failures = saved::compare(vanilla, ours);
         failures.extend(entity_files::compare(vanilla, ours));
-        failures.extend(regions::compare(vanilla, ours, regions::View::Saved, self.unlit_chunks));
+        failures.extend(regions::compare(vanilla, ours, regions::View::Saved, self.unlit_chunks, self.generated_dimension));
         failures.extend(players::compare_final_files(vanilla, ours));
         failures.extend(console::compare(vanilla, ours));
         failures.extend(super::debug_trace::compare_traces(vanilla, ours));

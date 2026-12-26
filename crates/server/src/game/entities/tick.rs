@@ -102,6 +102,10 @@ impl Game {
                 }
                 self.entities[level].stop_riding(id);
             }
+            if self.entity_falls_from_aether(level, id) {
+                sighted.valid = false;
+                continue;
+            }
             self.profiler.push("tick");
             self.profile_entity(level, id, "tickNonPassenger");
             self.tick_one(level, id, &mut sighted, false);
@@ -284,6 +288,7 @@ impl Game {
         }
         self.restore_leash(level, id);
         self.begin_boat_tick(level, id);
+        self.begin_parachute_tick(level, id);
         let colliders = if self.entities[level].collidables() { self.entity_colliders(level, id) } else { Vec::new() };
         let own_texts = match self.entities[level].get(id) {
             Some(entity) if mob::sheds_soon(entity) => self.own_texts(crate::game::commands::Target::Entity(level, id)),
@@ -568,6 +573,10 @@ fn tick_entity(
             let place = crate::game::play::body::Place { world, level, size };
             mob::friendsandfoes::ice_chunk::tick(entity, &place, target, &mut effects);
         }
+        Behavior::Aether(_) => {
+            let size = entity.size();
+            super::aether::tick(entity, &crate::game::play::body::Place { world, level, size }, &mut effects);
+        }
         Behavior::ItemSpawner(_) => effects = super::ominous_spawner::tick(entity, world, level),
         Behavior::Eye(_) => effects = super::eye::tick(entity, world, level),
         Behavior::Frame(_) | Behavior::Painting(_) => effects = super::hanging::tick(entity, world, level, store, entity_drops),
@@ -713,7 +722,7 @@ fn lodged_last_tick(behavior: &Behavior) -> bool {
 fn portals_at_base_tick(behavior: &Behavior) -> bool {
     matches!(
         behavior,
-        Behavior::Item(_) | Behavior::Orb(_) | Behavior::Projectile(_) | Behavior::Arrow(_) | Behavior::Cloud(_) | Behavior::Hook(_) | Behavior::Lightning(_) | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Eye(_) | Behavior::Fnf(_)
+        Behavior::Item(_) | Behavior::Orb(_) | Behavior::Projectile(_) | Behavior::Arrow(_) | Behavior::Cloud(_) | Behavior::Hook(_) | Behavior::Lightning(_) | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Eye(_) | Behavior::Fnf(_) | Behavior::Aether(_)
     )
 }
 

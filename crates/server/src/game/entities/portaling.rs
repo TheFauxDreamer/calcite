@@ -3,6 +3,8 @@ use calcite_data::BlockState;
 use super::entity::{Behavior, Entity};
 use super::flying::alive;
 use super::tick::Effect;
+use crate::game::aether_travel::through_portal;
+use crate::game::play::Relatives;
 use crate::game::entity_portals::{Departure, Portaled, destination};
 use crate::game::portal_process::{PortalUse, advance, set_inside};
 use crate::world::blocks::Pos;
@@ -42,7 +44,7 @@ impl Entity {
             return;
         }
         match portal_kind(state) {
-            Some(kind @ (PortalKind::Nether | PortalKind::End)) => self.set_as_inside_portal(kind, pos),
+            Some(kind @ (PortalKind::Nether | PortalKind::Aether | PortalKind::End)) => self.set_as_inside_portal(kind, pos),
             Some(kind @ PortalKind::Gateway) if level.gateway_open(pos) => {
                 self.set_as_inside_portal(kind, pos);
                 effects.push(Effect::GatewayCooldown(pos, cursor));
@@ -85,7 +87,12 @@ impl Entity {
     fn use_portal(&mut self, world: &mut World, level: usize, used: PortalUse, effects: &mut Vec<Effect>) -> Option<usize> {
         let centers_forward = matches!(self.behavior, Behavior::Mob(_) | Behavior::Boat(_) | Behavior::Minecart(_));
         let traveler = Traveler { position: self.body.position, entry: used.entry, size: self.size(), spectator: false, centers_forward };
-        let destination = destination(world, level, &traveler, used, super::pearls::is_pearl(self))?;
+        let mut destination = destination(world, level, &traveler, used, super::pearls::is_pearl(self))?;
+        if used.kind == PortalKind::Aether {
+            let crossing = &mut destination.crossing;
+            let (rotation, delta) = through_portal(self.body.rotation, self.body.delta, crossing.rotation[0]);
+            (crossing.rotation, crossing.relatives, crossing.delta) = (rotation, Relatives::NONE, Some(delta));
+        }
         let crossing = destination.crossing;
         if crossing.level != level && !self.riders.can_teleport(&world.levels[level].name, &world.levels[crossing.level].name) {
             return None;

@@ -51,6 +51,12 @@ impl PlayListener {
         self.vehicle_watch.last_vehicle
     }
 
+    /// Neither the player nor the vehicle has been in the air for any time.
+    pub(in crate::game) fn forgive_floating(&mut self) {
+        self.movement.reset_flying_ticks();
+        self.vehicle_watch.above_ground_ticks = 0;
+    }
+
     pub fn vehicle_goods(&self) -> ([f64; 3], [f64; 3]) {
         (self.vehicle_watch.first_good, self.vehicle_watch.last_good)
     }

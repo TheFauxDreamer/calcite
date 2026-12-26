@@ -3,6 +3,7 @@ mod fnf_totems;
 mod problems;
 pub(crate) mod value_input;
 mod aether_players;
+mod aether_travel;
 mod attacking;
 mod limbs;
 mod part_attacks;
@@ -597,6 +598,7 @@ impl Game {
         entities::report_problems(SPAWN_LOGGER, &tree);
         // The end of placeNewPlayer, where mods inject to greet the player.
         self.send_own_accessories(id);
+        self.start_in_aether(id);
         self.mods_placed(id);
     }
 

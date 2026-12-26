@@ -30,11 +30,12 @@ pub enum View {
     Decorated,
 }
 
-pub fn compare(vanilla: &Path, ours: &Path, view: View, unlit: Option<fn(&str, i32, i32) -> bool>) -> Vec<String> {
-    let noise = view != View::Saved;
+pub fn compare(vanilla: &Path, ours: &Path, view: View, unlit: Option<fn(&str, i32, i32) -> bool>, generated: Option<&str>) -> Vec<String> {
     let mut failures = Vec::new();
     for dimension in dimension_folders(&[vanilla, ours]) {
         let dimension = dimension.as_str();
+        let view = if generated == Some(dimension) { View::Generated } else { view };
+        let noise = view != View::Saved;
         let folder = |root: &Path| root.join("world").join(dimension).join("region");
         let (vanilla_dir, our_dir) = (folder(vanilla), folder(ours));
         let regions: BTreeSet<(i32, i32)> = regions(&vanilla_dir).into_iter().chain(regions(&our_dir)).collect();
@@ -47,13 +48,14 @@ pub fn compare(vanilla: &Path, ours: &Path, view: View, unlit: Option<fn(&str, i
                 let x = region_x * REGION_CHUNKS + local % REGION_CHUNKS;
                 let z = region_z * REGION_CHUNKS + local / REGION_CHUNKS;
                 let lightless = unlit.is_some_and(|unlit| unlit(dimension, x, z));
-                let view = |read| {
+                let seen = |read| {
                     let chunk = normalized(read);
                     let chunk = if noise { chunk.map(|chunk| chunk.map(|chunk| generated_view(chunk, view))) } else { chunk };
+                    let chunk = if generated == Some(dimension) { chunk.map(|chunk| chunk.map(without_early_heightmaps)) } else { chunk };
                     if lightless { chunk.map(|chunk| chunk.map(without_light)) } else { chunk }
                 };
-                let left = view(vanilla_storage.read(x, z));
-                let right = view(our_storage.read(x, z));
+                let left = seen(vanilla_storage.read(x, z));
+                let right = seen(our_storage.read(x, z));
                 if let Ok(Some(chunk)) = &left {
                     count_structures(chunk, &mut structures);
                 }
@@ -183,6 +185,14 @@ fn count_structures(chunk: &Compound, [starts, referencing]: &mut [usize; 2]) {
     };
     *starts += structures.compound("starts").map_or(0, Compound::len);
     *referencing += usize::from(structures.compound("References").is_some_and(|references| !references.is_empty()));
+}
+
+/// A chunk nobody waits for any more is saved midway: it has the noise step's heightmaps or not, by chance.
+fn without_early_heightmaps(mut chunk: Compound) -> Compound {
+    if chunk.string("status").is_some_and(|status| EXACT_STATUSES.contains(&status)) {
+        chunk.remove("Heightmaps");
+    }
+    chunk
 }
 
 fn generated_view(mut chunk: Compound, view: View) -> Compound {

@@ -89,6 +89,7 @@ pub enum Signal {
     },
     Removed,
     LeftVehicle(i32),
+    Parachute(Box<crate::game::entities::Opening>),
     GameEvent(calcite_data::GameEvent, [f64; 3], crate::world::game_events::Context),
     SpinAttack(super::item_use::SpinStrike),
     HurtByPlayer(u128, Box<super::advancements::Hurt>),

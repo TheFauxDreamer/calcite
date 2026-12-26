@@ -48,27 +48,39 @@ impl Movement {
     }
 
     pub fn relocate(&mut self, commands: &Outbox, change: [f64; 3], rotation: [f32; 2], relatives: Relatives) {
-        self.teleport(commands, change, rotation, relatives);
+        self.relocate_moving(commands, change, rotation, relatives, None);
+    }
+
+    /// [`relocate`](Self::relocate), with a motion of the teleport's own.
+    pub fn relocate_moving(&mut self, commands: &Outbox, change: [f64; 3], rotation: [f32; 2], relatives: Relatives, delta: Option<[f64; 3]>) {
+        self.teleport_moving(commands, change, rotation, relatives, delta);
         self.reset_position();
     }
 
     pub(in crate::game::play) fn teleport(
         &mut self,
         commands: &Outbox,
-        [x, y, z]: [f64; 3],
-        [yaw, pitch]: [f32; 2],
+        change: [f64; 3],
+        rotation: [f32; 2],
         relatives: Relatives,
     ) {
+        self.teleport_moving(commands, change, rotation, relatives, None);
+    }
+
+    fn teleport_moving(&mut self, commands: &Outbox, [x, y, z]: [f64; 3], [yaw, pitch]: [f32; 2], relatives: Relatives, delta: Option<[f64; 3]>) {
         self.awaiting_teleport_time = self.tick_count;
         self.awaiting_teleport = self.awaiting_teleport.wrapping_add(1);
         if self.awaiting_teleport == i32::MAX {
             self.awaiting_teleport = 0;
         }
         self.body.teleport_from(self.known_movement(), [x, y, z], [yaw, pitch], relatives);
+        if let Some(delta) = delta {
+            self.body.delta = delta;
+        }
         self.awaiting_position = Some(self.body.position);
         send(
             commands,
-            play::player_position(
+            play::player_position_moving(
                 self.awaiting_teleport,
                 &Position {
                     x,
@@ -78,6 +90,7 @@ impl Movement {
                     pitch,
                     relatives: relatives.bits(),
                 },
+                delta.unwrap_or_default(),
             ),
         );
     }

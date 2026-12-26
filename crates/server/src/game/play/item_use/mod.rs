@@ -335,6 +335,7 @@ impl PlayListener {
             ItemUseRule::AetherAmbrosium => self.eat_ambrosium(stack, slot),
             ItemUseRule::AetherGummySwet => self.eat_gummy_swet(stack, slot, &mut origin.context()),
             ItemUseRule::AetherLifeShard => self.use_life_shard(stack, slot, &mut origin.context()),
+            ItemUseRule::AetherParachute => self.use_parachute(stack, slot, origin),
             ItemUseRule::AetherLoreBook => self.open_lore_book(origin),
             ItemUseRule::EnderEye => self.throw_ender_eye(stack, slot, origin),
             _ => self.item_use(stack, slot, &mut origin.context()),

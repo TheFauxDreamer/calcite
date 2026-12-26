@@ -21,6 +21,7 @@ const ENTERED_NETHER: &str = "entered_nether_pos";
 pub enum Arrival {
     Quiet,
     PortalSound,
+    AetherPortalSound,
 }
 
 #[derive(Clone, Copy)]
@@ -30,6 +31,8 @@ pub struct Transition {
     pub rotation: [f32; 2],
     pub relatives: Relatives,
     pub missing_respawn_block: bool,
+    /// The motion the player arrives with, where the teleport gives one of its own.
+    pub delta: Option<[f64; 3]>,
     pub arrival: Arrival,
 }
 
@@ -67,7 +70,7 @@ impl PlayListener {
         }
         self.stir();
         self.level = transition.level;
-        self.movement.relocate(commands, transition.position, transition.rotation, transition.relatives);
+        self.movement.relocate_moving(commands, transition.position, transition.rotation, transition.relatives, transition.delta);
     }
 
     /// `ServerPlayer.triggerDimensionChangeTriggers`: the advancements for changing dimension.
@@ -133,7 +136,9 @@ impl PlayListener {
 }
 
 fn play_arrival(transition: &Transition, commands: &Outbox) {
-    if transition.arrival == Arrival::PortalSound {
-        send(commands, play::level_event(PORTAL_TRAVEL_EVENT, 0, 0, false));
+    match transition.arrival {
+        Arrival::Quiet => {}
+        Arrival::PortalSound => send(commands, play::level_event(PORTAL_TRAVEL_EVENT, 0, 0, false)),
+        Arrival::AetherPortalSound => send(commands, crate::modded::aether::player::payload("aether:play_portal_travel_sound", &[])),
     }
 }

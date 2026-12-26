@@ -11,7 +11,7 @@ use crate::world::blocks::Pos;
 #[derive(Clone, Copy)]
 pub enum Arriving {
     Command,
-    Portal { ticket: Option<Pos> },
+    Portal { ticket: Option<Pos>, aether: bool },
 }
 
 #[derive(Clone, Copy)]
@@ -21,6 +21,8 @@ pub struct Crossing {
     pub rotation: [f32; 2],
     pub relatives: Relatives,
     pub arriving: Arriving,
+    /// The motion it all arrives with, where the crossing gives one of its own.
+    pub delta: Option<[f64; 3]>,
 }
 
 enum Carried {
@@ -43,7 +45,7 @@ impl Crossing {
     fn player_transition(&self) -> (Transition, Option<PortalTicket>) {
         let (arrival, ticket) = match self.arriving {
             Arriving::Command => (Arrival::Quiet, None),
-            Arriving::Portal { ticket } => (Arrival::PortalSound, Some(PortalTicket { level: self.level, at: ticket })),
+            Arriving::Portal { ticket, aether } => (if aether { Arrival::AetherPortalSound } else { Arrival::PortalSound }, Some(PortalTicket { level: self.level, at: ticket })),
         };
         let transition = Transition {
             level: self.level,
@@ -51,6 +53,7 @@ impl Crossing {
             rotation: self.rotation,
             relatives: self.relatives,
             missing_respawn_block: false,
+            delta: self.delta,
             arrival,
         };
         (transition, ticket)
@@ -90,6 +93,9 @@ impl Game {
         moved.portal = portal;
         self.remove_changed_dimension(from, id);
         moved.body.teleport_to(crossing.position, crossing.rotation, crossing.relatives);
+        if let Some(delta) = crossing.delta {
+            moved.body.delta = delta;
+        }
         let new_id = moved.id;
         self.spawn_entity(crossing.level, moved);
         for passenger in moved_passengers {

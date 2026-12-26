@@ -5,7 +5,9 @@ use super::World;
 use super::blocks::Pos;
 use super::interaction::clamp_to_bounds;
 use super::portal::{X, Z, portal_axis};
-use super::portal_kind::{NETHER, OVERWORLD};
+use super::portal_forcer::Forcer;
+use super::portal_kind::{NETHER, OVERWORLD, PortalKind};
+use crate::modded::aether::config::config;
 use super::rectangle::{FoundRectangle, largest_rectangle_around};
 use crate::physics::{Dimensions, free_position};
 
@@ -31,15 +33,24 @@ pub struct Exit {
 }
 
 impl World {
-    pub fn nether_exit(&mut self, from: usize, traveler: &Traveler) -> Option<Exit> {
-        let destination = if self.levels[from].name == NETHER { OVERWORLD } else { NETHER };
+    /// Where a framed portal leads: `NetherPortalBlock.getPortalDestination`, and `AetherPortalBlock`'s, which is the
+    /// same but for its dimensions and the portals it looks for and builds.
+    pub fn framed_exit(&mut self, kind: PortalKind, from: usize, traveler: &Traveler) -> Option<Exit> {
+        let destination = if kind == PortalKind::Aether {
+            let config = config();
+            if self.levels[from].name == config.portal_destination_dimension { &config.portal_return_dimension } else { &config.portal_destination_dimension }
+        } else if self.levels[from].name == NETHER {
+            OVERWORLD
+        } else {
+            NETHER
+        };
         let to = self.level_index(destination)?;
-        let to_nether = destination == NETHER;
+        let forcer = Forcer::new(kind, destination == NETHER)?;
         let scale = self.levels[from].dimension_type.teleportation_scale(self.levels[to].dimension_type);
         let [x, y, z] = traveler.position;
         let approximate = clamp_to_bounds(&self.levels[to].border, [x * scale, y, z * scale]).map(|value| value.floor() as i32);
-        self.load_portal_search(to, approximate, to_nether);
-        let (exit, ticket) = match self.find_closest_portal_position(to, approximate, to_nether) {
+        self.load_portal_search(to, approximate, forcer.search_radius);
+        let (exit, ticket) = match self.find_closest_portal_position(to, approximate, &forcer) {
             Some(found) => {
                 let state = self.levels[to].block(found);
                 let axis = portal_axis(state).unwrap_or(X);
@@ -49,10 +60,10 @@ impl World {
                 });
                 (rectangle, Some(found))
             }
-            None if traveler.spectator => return None,
+            None if traveler.spectator && kind == PortalKind::Nether => return None,
             None => {
                 let source_axis = portal_axis(self.levels[from].block(traveler.entry)).unwrap_or(X);
-                let created = self.create_portal(to, approximate, source_axis)?;
+                let created = self.create_portal(to, approximate, source_axis, &forcer)?;
                 self.levels[to].update_light();
                 (created, None)
             }

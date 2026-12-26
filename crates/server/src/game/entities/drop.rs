@@ -115,6 +115,7 @@ fn dropped_item(player: &mut PlayListener, shared: &Shared, stack: ItemStack, dr
     };
     item.set_stack(&mut entity.data, stack);
     item.pickup_delay = DROP_PICKUP_DELAY;
+    item.dropped_by = crate::modded::aether::present().then_some(player.entity_id());
     match dropped {
         Dropped::Fake => {
             item.pickup_delay = NEVER_PICK_UP;

@@ -81,6 +81,7 @@ const RULES: &[(&str, &str, &str)] = &[
     ("Item.use", "AmbrosiumShardItem", "AetherAmbrosium"),
     ("Item.use", "GummySwetItem", "AetherGummySwet"),
     ("Item.use", "LifeShardItem", "AetherLifeShard"),
+    ("Item.use", "ParachuteItem", "AetherParachute"),
     ("Item.use", "LoreBookItem", "AetherLoreBook"),
     ("Item.use", "SkyrootBucketItem", "Bucket"),
     ("Item.use", "SkyrootMobBucketItem", "Bucket"),
@@ -105,7 +106,6 @@ const PENDING: &[(&str, &str, &str)] = &[
     ("Item.use", "HammerOfKingbdogzItem", "Item"),
     ("Item.use", "LightningKnifeItem", "Item"),
     ("Item.use", "MoaEggItem", "Item"),
-    ("Item.use", "ParachuteItem", "Item"),
     ("Item.useOn", "MoaEggItem", "Item"),
     ("useWithoutItem", "SunAltarBlock", "BlockBehaviour"),
 ];

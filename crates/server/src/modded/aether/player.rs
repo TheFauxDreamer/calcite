@@ -217,6 +217,8 @@ pub const DART_KEYS: [&str; 3] = ["setGoldenDartCount", "setPoisonDartCount", "s
 pub struct AetherPlayer {
     pub can_get_portal: bool,
     pub can_spawn_in_aether: bool,
+    /// Whether what the player rides, if anything, is a parachute.
+    pub on_parachute: bool,
     pub saved_health: f32,
     pub life_shards: i32,
     pub seen_sun_spirit: bool,
@@ -258,6 +260,7 @@ impl Default for AetherPlayer {
         AetherPlayer {
             can_get_portal: true,
             can_spawn_in_aether: true,
+            on_parachute: false,
             saved_health: 0.0,
             life_shards: 0,
             seen_sun_spirit: false,

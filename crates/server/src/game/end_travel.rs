@@ -47,6 +47,7 @@ impl Game {
             rotation: [rebirth.arrival.yaw, rebirth.arrival.pitch],
             relatives: Relatives::NONE,
             missing_respawn_block: rebirth.missing_block,
+            delta: None,
             arrival: Arrival::Quiet,
         };
         Some(PortalTravel { transition, ticket: None })

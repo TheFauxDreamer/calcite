@@ -102,8 +102,8 @@ impl Level {
     }
 
     pub(in crate::world) fn update_neighbors_except(&mut self, source: Pos, block: Block, skip: Option<Direction>, orientation: Option<Orientation>) {
-        if skip.is_some() {
-            self.aether_neighbors_notified(source);
+        if skip.is_some() && self.aether_neighbors_notified(source) {
+            return;
         }
         let index = usize::from(skip == Some(UPDATE_ORDER[0]));
         self.add_and_run(source, Update::Multi { source, block, orientation, skip, index });

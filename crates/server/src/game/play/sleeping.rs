@@ -154,9 +154,6 @@ impl PlayListener {
         if self.is_sleeping() || !self.is_alive() {
             return Err(None);
         }
-        if shared.world.aether_day_is_eternal(self.level) {
-            return Err(Some(translated(NO_SLEEP)));
-        }
         let pos = bed.pos;
         let level = &shared.world.levels[self.level];
         let dark = level.is_dark_outside();
@@ -184,6 +181,10 @@ impl PlayListener {
         let area = rest_area(pos);
         if self.game_mode != CREATIVE && nearby.monsters.iter().any(|monster| monster.intersects(&area)) {
             return Err(Some(translated(NOT_SAFE)));
+        }
+        // Fabric asks once all else allows it, with the respawn point already set.
+        if shared.world.aether_day_is_eternal(self.level) {
+            return Err(Some(translated(NO_SLEEP)));
         }
         let rest = BedRest { pos, kind: bed.kind, sets_spawn: can_set_spawn };
         let level = &shared.world.levels[self.level];

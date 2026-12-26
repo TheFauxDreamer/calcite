@@ -59,6 +59,7 @@ pub enum Behavior {
     Display(super::display::DisplayState),
     /// Friends & Foes' entities that are no mobs.
     Fnf(Box<super::mob::friendsandfoes::FnfEntity>),
+    Aether(Box<super::aether::AetherEntity>),
 }
 
 #[repr(C)]
@@ -127,7 +128,7 @@ impl Entity {
 
     pub fn blocks_building(&self) -> bool {
         !self.removed
-            && matches!(self.behavior, Behavior::Mob(_) | Behavior::Tnt(_) | Behavior::Falling(_) | Behavior::Crystal | Behavior::Minecart(_) | Behavior::Boat(_))
+            && matches!(self.behavior, Behavior::Mob(_) | Behavior::Tnt(_) | Behavior::Falling(_) | Behavior::Crystal | Behavior::Minecart(_) | Behavior::Boat(_) | Behavior::Aether(_))
             && !super::mob::armor_stand(self).is_some_and(|stand| stand.marker())
     }
 

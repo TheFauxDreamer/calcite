@@ -338,6 +338,7 @@ pub enum ItemUseRule {
     AetherAmbrosium,
     AetherGummySwet,
     AetherLifeShard,
+    AetherParachute,
     AetherLoreBook,
 }
 

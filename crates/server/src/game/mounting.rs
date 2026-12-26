@@ -75,6 +75,7 @@ impl Game {
             Some(Behavior::Mob(mob)) => mob.living.effects.iter().map(|instance| effect_rules::update_packet(vehicle, instance, false)).collect(),
             _ => Vec::new(),
         };
+        let on_parachute = store.get(vehicle).is_some_and(super::entities::is_parachute);
         let passengers = store.member_or_limb(vehicle).map(|carrier| carrier.passengers.clone()).unwrap_or_default();
         let boarding = Boarding { vehicle, seat, effects: &effects, passengers: play::set_passengers(vehicle, &passengers) };
         if mount != Mount::Restore
@@ -87,6 +88,7 @@ impl Game {
             && let Listener::Play(player) = &mut peer.listener
         {
             player.board(&boarding, &peer.commands);
+            player.boarded_parachute(on_parachute);
             if let Some(y_rot) = turn {
                 player.turn_in_vehicle(y_rot);
             }

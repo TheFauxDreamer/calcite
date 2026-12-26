@@ -224,6 +224,10 @@ impl PlayListener {
         followups: &mut Vec<Followup>,
     ) -> Used {
         let hit = request.hit;
+        // Fabric's UseBlockCallback comes before anything else.
+        if self.light_aether_portal(hit, hand_slot(request.hand), commands, shared, scores) {
+            return Used::Success { to_self: false };
+        }
         let state = shared.world.levels[self.level].block(hit.pos);
         if !state.block().is_enabled() {
             return Used::Fail;

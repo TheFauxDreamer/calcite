@@ -12,6 +12,7 @@ pub fn controlling_player(entity: &Entity, hands_of: impl Fn(i32) -> Option<[u32
     let is_player = |id: i32| hands_of(id).is_some();
     boat::controller(entity)
         .filter(|id| is_player(*id))
+        .or_else(|| super::aether::parachute::rider(entity).filter(|id| is_player(*id)))
         .or_else(|| mob::steering_passenger(entity, &hands_of))
         .or_else(|| mob::saddle_controller(entity, is_player))
         .or_else(|| mob::happy_ghast_controller(entity, is_player))

@@ -173,6 +173,7 @@ use kind_set::KindSet;
 use sections::{Sections, block_of, section_key};
 
 pub use dismount::{Alighting, Dismounted, dismount_location};
+pub use aether::parachute::{COLD_PARACHUTE, GOLDEN_PARACHUTE, Opening, is_parachute};
 pub use drop::{Dropped, throw_movement};
 pub use riding::{can_add_passenger, can_ride, could_accept_passenger, turned};
 pub use tnt::prime;
@@ -533,6 +534,9 @@ pub fn create_entity(kind: usize, id: i32) -> Option<Entity> {
             let mut marker = Entity::new(id, kind, Behavior::Marker, SynchedData::of_type(kind)?);
             marker.no_physics = true;
             Some(marker)
+        }
+        aether::parachute::COLD_PARACHUTE | aether::parachute::GOLDEN_PARACHUTE => {
+            Some(Entity::new(id, kind, Behavior::Aether(Box::new(aether::AetherEntity::Parachute(Default::default()))), SynchedData::of_type(kind)?))
         }
         name if mob::friendsandfoes::FnfEntity::of_type(name) => mob::friendsandfoes::ice_chunk::create(kind, id),
         fangs::EVOKER_FANGS => {

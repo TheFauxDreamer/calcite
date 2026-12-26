@@ -81,3 +81,19 @@ impl AetherTime {
 pub fn day_length_multiplier() -> i64 {
     if config().normal_length_aether_time || config().sync_aether_time { 1 } else { 3 }
 }
+
+/// `DimensionHooks.teleportationTimer`: how much longer a player who fell out of the Aether may be in the air. All
+/// players share it, as in the mod.
+static FALL_TICKS: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+
+pub fn set_fall_ticks(ticks: i32) {
+    FALL_TICKS.store(ticks, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Counts down, or ends the time early for a player who landed. Whether there was time left.
+pub fn fall_ticks_left(landed: bool) -> bool {
+    let left = FALL_TICKS.load(std::sync::atomic::Ordering::Relaxed);
+    let next = if left > 0 { left - 1 } else { left };
+    set_fall_ticks(if next < 0 || landed { 0 } else { next });
+    left > 0
+}

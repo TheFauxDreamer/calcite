@@ -2,8 +2,9 @@
 
 use calcite_data::attribute_ids::MAX_HEALTH;
 use calcite_data::block_recipes::ConversionKind;
-use calcite_data::{ItemUseRule, item_interaction};
-use calcite_items::{EquipmentSlot, ItemStack};
+use calcite_data::{ItemUseRule, item_interaction, tagged};
+use crate::game::entities::{COLD_PARACHUTE, GOLDEN_PARACHUTE, Opening};
+use calcite_items::{EquipmentSlot, ItemStack, Patch};
 use calcite_nbt::Tag;
 use calcite_protocol::play::{self, BlockHit, Sound};
 use calcite_random::RandomSource;
@@ -23,13 +24,18 @@ use crate::game::sounds::{PLAYERS, PlacedSound};
 use crate::game::text::Text;
 use crate::game::{Shared, send};
 use crate::modded::aether::config::config;
-use crate::modded::aether::player::{SLOTS, Synced, equip_sound};
+use crate::modded::aether::present;
+use crate::modded::aether::player::{payload, SLOTS, Synced, equip_sound};
 use crate::outbox::Outbox;
 use crate::world::blocks::Pos;
 use crate::world::interaction::PlaceContext;
 
 const AMBROSIUM_EAT_TICKS: i32 = 16;
 const AMBROSIUM_HEALTH: f32 = 1.0;
+const ACTIVATION_ITEMS: &str = "aether:aether_portal_activation_items";
+const DEPLOYABLE_PARACHUTES: &str = "aether:deployable_parachutes";
+const DEPLOY_BELOW: f64 = -1.5;
+const INVENTORY_SLOTS: usize = 36;
 const SHARD_LIMIT: &str = "aether.life_shard_limit";
 const GRAVITITE_SPEED: f32 = 8.0;
 const FLOATING_WEAR: i32 = 4;
@@ -191,4 +197,90 @@ impl PlayListener {
         stack.consume(1, self.has_infinite_materials());
         Used::Consume
     }
+
+    /// `DimensionHooks.createPortal`: an item that opens portals to the Aether, used inside a frame.
+    pub(super) fn light_aether_portal(&mut self, hit: BlockHit, slot: EquipmentSlot, commands: &Outbox, shared: &mut Shared, scores: &mut Scores) -> bool {
+        if !present() {
+            return false;
+        }
+        let Some(mut stack) = self.inventory.item_by_slot(slot).filter(|stack| !stack.is_empty() && tagged("minecraft:item", ACTIVATION_ITEMS, stack.item)).cloned() else {
+            return false;
+        };
+        let level = &mut shared.world.levels[self.level];
+        if !level.light_aether_portal(hit.direction.relative(hit.pos)) {
+            return false;
+        }
+        let mut effects = Vec::new();
+        level.drain_events(&mut effects);
+        let mut body = self.entity_id.to_be_bytes().to_vec();
+        body.push(u8::from(slot == EquipmentSlot::MainHand));
+        let packet = payload("aether:interact_with_portal", &body);
+        send(commands, packet.clone());
+        self.signal(Signal::ToOthers(vec![packet]));
+        self.apply_effects(commands, effects);
+        if self.game_mode == CREATIVE {
+            return true;
+        }
+        let remainder = calcite_data::crafting_remainder(stack.item).map(|(item, count)| ItemStack::new(item, count, Patch::default()));
+        if stack.count > 1 {
+            stack.count -= 1;
+            self.inventory.set_item_by_slot(slot, Some(stack));
+            if let Some(mut remainder) = remainder {
+                self.add_item(&mut remainder);
+            }
+        } else if stack.is_damageable() {
+            self.hurt_and_break(&mut stack, 1, slot, &mut Wear { shared, commands, scores });
+            self.inventory.set_item_by_slot(slot, Some(stack));
+        } else {
+            self.inventory.set_item_by_slot(slot, remainder);
+        }
+        true
+    }
+
+    /// `ParachuteItem.use`: opened in the air, over another parachute if the player hangs from one.
+    pub(super) fn use_parachute(&mut self, stack: &mut ItemStack, slot: EquipmentSlot, origin: &mut UseOrigin) -> UseResult {
+        let falls = !self.movement.body.on_ground && !self.movement.wetness.contact.is_in_any() && !self.entity_data.shift_key_down();
+        let other_vehicle = self.vehicle.is_some() && !self.aether().is_some_and(|aether| aether.on_parachute);
+        let Some(kind) = parachute(stack).filter(|_| falls && !other_vehicle) else {
+            return UseResult::Pass;
+        };
+        let item = stack.item;
+        self.signal(Signal::Parachute(Box::new(Opening { kind, delta: self.movement.body.delta })));
+        self.hurt_and_break(stack, 1, slot, &mut Wear { shared: origin.shared, commands: origin.commands, scores: origin.scores });
+        self.award_item_used(item, origin.commands, origin.scores);
+        UseResult::Success { swing: Swing::Predicted, held: Held::Same }
+    }
+
+    /// `AetherPlayerAttachment.activateParachute`: a parachute in the inventory opens by itself in a fast fall.
+    pub(super) fn deploy_parachute(&mut self, arena: &mut Arena) {
+        let still = self.game_mode == CREATIVE || self.entity_data.shift_key_down() || self.entity_data.fall_flying() || self.vehicle.is_some();
+        if still || self.movement.body.delta[1] >= DEPLOY_BELOW {
+            return;
+        }
+        let deployable = (0..INVENTORY_SLOTS).any(|slot| self.inventory.get(slot).is_some_and(|stack| tagged("minecraft:item", DEPLOYABLE_PARACHUTES, stack.item)));
+        let found = (0..INVENTORY_SLOTS).filter(|_| deployable).find_map(|slot| {
+            let stack = self.inventory.get(slot)?;
+            Some((slot, parachute(stack)?, stack.clone()))
+        });
+        let Some((slot, kind, mut stack)) = found else {
+            return;
+        };
+        self.signal(Signal::Parachute(Box::new(Opening { kind, delta: self.movement.body.delta })));
+        self.hurt_and_break(&mut stack, 1, EquipmentSlot::MainHand, &mut Wear { shared: arena.shared, commands: arena.commands, scores: arena.scores });
+        self.inventory.set(slot, Some(stack).filter(|stack| !stack.is_empty()));
+    }
+
+    pub(in crate::game) fn boarded_parachute(&mut self, on_parachute: bool) {
+        if let Some(aether) = self.aether_mut() {
+            aether.on_parachute = on_parachute;
+        }
+    }
+}
+
+fn parachute(stack: &ItemStack) -> Option<&'static str> {
+    if stack.is_empty() || item_interaction(stack.item).use_rule != ItemUseRule::AetherParachute {
+        return None;
+    }
+    let name = calcite_data::registry("minecraft:item").and_then(|items| items.name_of(stack.item as usize))?;
+    [COLD_PARACHUTE, GOLDEN_PARACHUTE].into_iter().find(|kind| *kind == name)
 }

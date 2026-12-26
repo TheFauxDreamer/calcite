@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use super::{MANIFEST_DIR, aether, chunky, clumps, copper_rails, distant_horizons, friendsandfoes, no_chat_reports, shulker_box_tooltip, voice_chat, xaero};
 
 /// Groups that run against the modpack's Fabric server, each with the jar its mod comes in.
-const FABRIC_GROUPS: [(&str, &str); 40] = [
+const FABRIC_GROUPS: [(&str, &str); 43] = [
     (copper_rails::GROUP, "copper_rails-"),
     (clumps::GROUP, "Clumps-"),
     (shulker_box_tooltip::GROUP, "shulkerboxtooltip-"),
@@ -52,6 +52,9 @@ const FABRIC_GROUPS: [(&str, &str); 40] = [
     (no_chat_reports::OFF_GROUP, "NoChatReports-"),
     (aether::BLOCKS_GROUP, "aether-"),
     (aether::ITEMS_GROUP, "aether-"),
+    (aether::WORLD_GROUP, "aether-"),
+    (aether::START_GROUP, "aether-"),
+    (aether::STRUCTURES_GROUP, "aether-"),
 ];
 pub const GROUPS: [&str; FABRIC_GROUPS.len()] = {
     let mut names = [""; FABRIC_GROUPS.len()];

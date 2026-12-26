@@ -86,6 +86,7 @@ impl PlayListener {
 
     /// `AetherPlayerAttachment.onUpdate`, after the player ticked as an entity.
     pub(in crate::game) fn tick_aether(&mut self, others: usize, arena: &mut Arena) {
+        self.forgive_aether_fall();
         let Some(aether) = &mut self.aether else {
             return;
         };
@@ -100,6 +101,7 @@ impl PlayListener {
                 aether.sync_between_clients = false;
             }
         }
+        self.deploy_parachute(arena);
         self.drop_darts(arena);
         self.end_remedy();
         self.cool_invisibility(arena);
@@ -371,4 +373,23 @@ pub(in crate::game) fn grab_packet(stack: &ItemStack) -> Vec<u8> {
     let mut data = Vec::new();
     ItemStack::write_optional(Some(stack), &mut data);
     payload("aether:grab_from_accessories_inventory", &data)
+}
+
+impl PlayListener {
+    /// `getAttribute(GRAVITY)`, which makes the attribute one of the player's own.
+    pub(in crate::game) fn gravity(&mut self) -> f64 {
+        self.attributes.ensure(GRAVITY);
+        self.attributes.value(GRAVITY)
+    }
+
+    pub(in crate::game) fn own_motion(&self) -> [f64; 3] {
+        self.movement.body.delta
+    }
+
+    /// `DimensionHooks.travelling`: nobody is kicked for flying while someone falls out of the Aether.
+    fn forgive_aether_fall(&mut self) {
+        if crate::modded::aether::present() && crate::modded::aether::time::fall_ticks_left(self.movement.body.vertical_collision_below) {
+            self.forgive_floating();
+        }
+    }
 }

@@ -8,21 +8,36 @@
 //! `aether-items`: the items with code of their own. Accessories put on by using them and swapped; ambrosium and gummy
 //! swets eaten; life shards; the Book of Lore; blocks converted with ambrosium and swet balls; blocks floated with
 //! gravitite tools; the portal frame item; and Skyroot buckets.
+//!
+//! `aether-world`: a portal lit with a bucket and by water in its frame; travel to the Aether and back; and a player,
+//! a dropped item and a saddled pig that fall out of the Aether; and parachutes.
+//!
+//! `aether-structures`: each structure and piece placed whole in the flat Overworld, with its treasure and its mobs.
+//!
+//! `aether-start`: a server that starts its players in the Aether, where nothing falls out and no portal opens.
 
 use std::net::SocketAddr;
+use std::time::Duration;
 
 use calcite_data::Direction;
-use calcite_protocol::play::{self, ClickInput};
+use calcite_protocol::play::{self, ClickInput, ItemAction};
 
 use super::clicks::{click, container_clicks};
-use super::commands::{run, step_ticks_at_once};
-use super::interaction::{MAIN_HAND, Sequence};
+use super::commands::{run, step_ticks_at_once, step_ticks_in_phase, synced_command};
+use super::interaction::{MAIN_HAND, Sequence, single};
 use super::join::Session;
 use super::players::OPERATOR;
 use super::scenario::compare_scenarios;
 
 pub const BLOCKS_GROUP: &str = "aether-blocks";
 pub const ITEMS_GROUP: &str = "aether-items";
+pub const WORLD_GROUP: &str = "aether-world";
+pub const STRUCTURES_GROUP: &str = "aether-structures";
+pub const START_GROUP: &str = "aether-start";
+pub const START_FILES: &[(&str, &str)] = &[(
+    "config/aether-server.toml",
+    "[Modpack]\n\"Spawns the player in the Aether\" = true\n\"Disables Aether Portal creation\" = true\n\"Disables falling into the Overworld\" = true\n",
+)];
 
 const FIELD: &[&str] = &[
     "gamerule random_tick_speed 0",
@@ -407,4 +422,178 @@ fn buckets(session: &mut Session, hand: &Sequence) {
     session.answered("takes powder snow", &[hand.use_item(MAIN_HAND, DOWN)]);
     session.answered("puts it back", &[hand.click(MAIN_HAND, GROUND, Direction::Up, FACE)]);
     run(session, &["data get entity @s SelectedItem"]);
+}
+
+const FRAME: &[&str] = &[
+    "gamerule random_tick_speed 0",
+    "gamerule spawn_mobs false",
+    "gamerule natural_health_regeneration false",
+    "gamerule fall_damage false",
+    "forceload add 0 0",
+    "tick freeze",
+    "gamemode survival",
+    "clear",
+    "tp @s 0.5 -60 0.5 0 0",
+    "fill -1 -61 4 2 -57 4 glowstone",
+    "fill 0 -60 4 1 -58 4 air",
+];
+const LIT: &[&str] = &["execute if block 0 -60 4 aether:aether_portal[axis=x]", "execute if block 1 -58 4 aether:aether_portal[axis=x]", "data get entity @s SelectedItem"];
+const UNLIT: &[&str] = &["fill 0 -60 4 1 -58 4 air", "setblock 0 -59 4 water"];
+const ARRIVED: &[&str] = &["data get entity @s Dimension", "data get entity @s Pos"];
+const SETTLE: Duration = Duration::from_secs(3);
+/// Far from any island's ground, just above the bottom of the Aether.
+const LEDGE: &[&str] = &[
+    "gamemode creative",
+];
+const TO_LEDGE: &str = "execute in aether:the_aether run tp @s 8.5 3 8.5 0 0";
+const CLEARED: &[&str] = &["execute in aether:the_aether run fill 4 0 4 12 6 12 air"];
+const DROPPED: &[&str] = &["execute in minecraft:overworld if entity @e[type=item,x=0,dx=16,y=-64,dy=400,z=0,dz=16]", "execute in minecraft:overworld run kill @e[type=item]"];
+const PIGS: &[&str] = &[
+    r#"execute in aether:the_aether run summon pig 6.5 1 6.5 {NoAI:1b,Silent:1b,NoGravity:1b,Tags:["plain"]}"#,
+    r#"execute in aether:the_aether run summon pig 10.5 1 10.5 {NoAI:1b,Silent:1b,NoGravity:1b,Tags:["saddled"],Motion:[0.0d,0.0d,0.0d],equipment:{saddle:{id:"minecraft:saddle"}}}"#,
+    "execute as @e[type=pig] at @s run tp @s ~ 0 ~",
+];
+const FALLEN_PIGS: &[&str] = &["data get entity @e[tag=saddled,limit=1] Pos", "data get entity @e[tag=plain,limit=1] Pos", "kill @e[type=pig]"];
+const PARACHUTED: &str = r#"summon aether:cold_parachute 3.5 -52 3.5 {Motion:[0.2d,0.0d,0.1d],Passengers:[{id:"minecraft:pig",NoAI:1b,Silent:1b}]}"#;
+const PARACHUTE: &[&str] = &["data get entity @e[type=aether:cold_parachute,limit=1] Pos", "data get entity @e[type=pig,limit=1] Pos"];
+const FALL: &str = "execute in aether:the_aether run tp @s 8.5 -1 8.5 0 0";
+
+pub fn compare_world(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_scenarios((fabric, None), (ours, None), WORLD_GROUP, &[(OPERATOR, world)])
+}
+
+fn world(session: &mut Session) {
+    session.transcript.confirm_teleports = true;
+    session.transcript.scattered_drops = true;
+    let hand = Sequence::default();
+    run(session, FRAME);
+    hold(session, "water_bucket");
+    session.answered("lights a portal with water", &[hand.click(MAIN_HAND, [0, -61, 4], Direction::Up, FACE)]);
+    run(session, LIT);
+    run(session, UNLIT);
+    run(session, LIT);
+    run(session, &["gamemode creative"]);
+    settle(session, "goes to the Aether", "tp @s 1.0 -60 4.5");
+    run(session, ARRIVED);
+    run(session, &["execute at @s run tp @s ~3 ~ ~3"]);
+    session.step_for("waits beside the portal", &[], SETTLE);
+    settle(session, "comes back", "execute at @s run tp @s ~-3 ~ ~-3");
+    run(session, ARRIVED);
+    run(session, &["tp @s 0.5 -60 0.5 0 0"]);
+    falling(session);
+}
+
+/// Runs a command that takes the player elsewhere, until the chunks there have come.
+fn settle(session: &mut Session, label: &str, command: &str) {
+    // Only the chunks around where the player ends up are compared, none of them generated terrain.
+    session.transcript.chunks.clear();
+    session.until_chunks_settle(label, &[play::chat_command(command)], SETTLE);
+}
+
+fn falling(session: &mut Session) {
+    run(session, LEDGE);
+    settle(session, "stands at the bottom of the Aether", TO_LEDGE);
+    run(session, CLEARED);
+    hold(session, "stick 2");
+    session.step_for("drops a stick out of the Aether", &[single(ItemAction::DropItem)], SETTLE);
+    step_ticks_at_once(session, 40);
+    run(session, DROPPED);
+    run(session, PIGS);
+    step_ticks_at_once(session, 5);
+    run(session, FALLEN_PIGS);
+    run(session, &["clear", "gamemode survival"]);
+    settle(session, "falls out of the Aether", FALL);
+    run(session, ARRIVED);
+    session.step_for("isn't kicked for flying", &[], Duration::from_secs(6));
+    run(session, &["tp @s 0.5 -59 0.5 0 0"]);
+    hold(session, "aether:golden_parachute");
+    session.answered("opens a parachute just above the ground", &[Sequence::default().use_item(MAIN_HAND, AHEAD)]);
+    run(session, &["data get entity @s SelectedItem", "data get entity @s Pos", "tp @s 0.5 -60 0.5 0 0"]);
+    let summoned = synced_command(session, PARACHUTED, SETTLE);
+    for _ in 0..12 {
+        step_ticks_in_phase(session, summoned, 4);
+        run(session, PARACHUTE);
+    }
+    run(session, &["kill @e[type=pig]"]);
+}
+
+const STARTED: &[&str] = &[
+    "data get entity @s Dimension",
+    "data get entity @s Pos",
+    "data get entity @s respawn",
+    "data get entity @s fabric:attachments.aether:aether_player.can_spawn_in_aether",
+];
+const FLOATING: &[&str] = &["gamemode creative", "execute in aether:the_aether run tp @s 200.5 -3 200.5 0 0"];
+
+pub fn compare_start(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_scenarios((fabric, None), (ours, None), START_GROUP, &[(OPERATOR, started)])
+}
+
+fn started(session: &mut Session) {
+    session.transcript.confirm_teleports = true;
+    session.until_chunks_settle("starts in the Aether", &[], SETTLE);
+    session.transcript.chunks.clear();
+    run(session, &["tick freeze"]);
+    // What random ticks changed until then.
+    session.transcript.packets.retain(|packet| !packet.starts_with("block_change"));
+    run(session, STARTED);
+    run(session, FLOATING);
+    session.step_for("stays below the Aether", &[], SETTLE);
+    run(session, ARRIVED);
+    settle(session, "goes to the Overworld", "execute in minecraft:overworld run tp @s 0.5 -60 0.5 0 0");
+    run(session, FRAME);
+    hold(session, "water_bucket");
+    session.answered("doesn't stop a portal lit by hand", &[Sequence::default().click(MAIN_HAND, [0, -61, 4], Direction::Up, FACE)]);
+    run(session, LIT);
+    run(session, UNLIT);
+    run(session, LIT);
+}
+
+/// Each structure in a square of its own, far from the player.
+const PLACED: [(&str, &str); 10] = [
+    ("aether:bronze_dungeon", "512 512"),
+    ("aether:silver_dungeon", "1024 512"),
+    ("aether:gold_dungeon", "1536 512"),
+    ("aether:large_aercloud", "2048 512"),
+    ("aether:ruined_portal", "512 1024"),
+    ("aether:ruined_portal_aether", "768 1024"),
+    ("aether:ruined_portal_desert", "1024 1024"),
+    ("aether:ruined_portal_jungle", "1280 1024"),
+    ("aether:ruined_portal_mountain", "1536 1024"),
+    ("aether:ruined_portal_swamp", "1792 1024"),
+];
+const SQUARE_SETTLES: Duration = Duration::from_secs(6);
+/// Half a square's side: 16 chunks by 16 are the most one command may keep loaded.
+const HALF: i32 = 128;
+const DUNGEON_MOBS: [&str; 9] = [
+    "aether:slider",
+    "aether:valkyrie_queen",
+    "aether:sun_spirit",
+    "aether:valkyrie",
+    "aether:sentry",
+    "aether:mimic",
+    "aether:fire_minion",
+    "minecraft:item",
+    "minecraft:marker",
+];
+
+pub fn compare_structures(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_scenarios((fabric, None), (ours, None), STRUCTURES_GROUP, &[(OPERATOR, structures)])
+}
+
+fn structures(session: &mut Session) {
+    run(session, &["gamerule random_tick_speed 0", "gamerule spawn_mobs false", "tick freeze"]);
+    for (structure, square) in PLACED {
+        let (x, z) = square.split_once(' ').expect("a square has two sides");
+        let [x, z]: [i32; 2] = [x, z].map(|side| side.parse().expect("a square is at whole blocks"));
+        run(session, &[&format!("forceload add {} {} {} {}", x - HALF, z - HALF, x + HALF - 1, z + HALF - 1)]);
+        session.step("lets the square's chunks settle", &[], SQUARE_SETTLES);
+        run(session, &[&format!("place structure {structure} {x} -60 {z}")]);
+        for kind in DUNGEON_MOBS {
+            let placed = format!("@e[type={kind},x={},dx={},z={},dz={},y=-64,dy=400", x - HALF, 2 * HALF, z - HALF, 2 * HALF);
+            run(session, &[&format!("execute if entity {placed}]"), &format!("data get entity {placed},sort=nearest,limit=1] Pos")]);
+        }
+    }
+    run(session, &["locate structure #aether:dungeons", "execute in aether:the_aether run locate structure #aether:dungeons"]);
+    session.step("lets the light settle", &[], SQUARE_SETTLES);
 }

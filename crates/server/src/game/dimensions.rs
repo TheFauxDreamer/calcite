@@ -3,6 +3,7 @@
 use crate::outbox::Outbox;
 use calcite_data::game_rule_ids::ALLOW_ENTERING_NETHER_USING_PORTALS;
 
+use super::aether_travel::through_portal;
 use super::play::{Arrival, Broadcast, PlayListener, PortalUse, Relatives, Scores, Transition};
 use super::{Game, Listener, Peer, Shared};
 use crate::messages::ConnectionId;
@@ -52,7 +53,7 @@ impl Game {
 
     pub(super) fn portal_destination(&mut self, id: ConnectionId, used: PortalUse) -> Option<PortalTravel> {
         let travel = match used.kind {
-            PortalKind::Nether => self.nether_portal_destination(id, used),
+            PortalKind::Nether | PortalKind::Aether => self.framed_portal_destination(id, used),
             PortalKind::End => self.end_portal_destination(id),
             PortalKind::Gateway => self.gateway_destination(id, used),
         };
@@ -68,7 +69,7 @@ impl Game {
         self.change_player_dimension(id, &travel.transition, travel.ticket);
     }
 
-    fn nether_portal_destination(&mut self, id: ConnectionId, used: PortalUse) -> Option<PortalTravel> {
+    fn framed_portal_destination(&mut self, id: ConnectionId, used: PortalUse) -> Option<PortalTravel> {
         let player = self.player(id)?;
         let from = player.level_index();
         let traveler = Traveler {
@@ -78,9 +79,15 @@ impl Game {
             spectator: player.is_spectator(),
             centers_forward: true,
         };
-        let exit = self.shared.world.nether_exit(from, &traveler)?;
+        let (rotation, delta) = (player.rotation(), player.own_motion());
+        let exit = self.shared.world.framed_exit(used.kind, from, &traveler)?;
+        let mut transition = portal_transition(exit.level, exit.position, exit.y_turn);
+        if used.kind == PortalKind::Aether {
+            let (rotation, delta) = through_portal(rotation, delta, exit.y_turn);
+            transition = Transition { rotation, relatives: Relatives::NONE, delta: Some(delta), arrival: Arrival::AetherPortalSound, ..transition };
+        }
         Some(PortalTravel {
-            transition: portal_transition(exit.level, exit.position, exit.y_turn),
+            transition,
             ticket: Some(PortalTicket { level: exit.level, at: exit.ticket }),
         })
     }
@@ -94,6 +101,7 @@ impl Game {
     }
 
     pub(super) fn change_player_dimension(&mut self, id: ConnectionId, transition: &Transition, ticket: Option<PortalTicket>) {
+        self.aether_before_travel(id, transition.level);
         if self.player(id).is_none_or(PlayListener::is_removed) {
             return;
         }
@@ -117,6 +125,8 @@ impl Game {
         if let Some(Peer { listener: Listener::Play(player), commands, .. }) = self.peers.get_mut(&id) {
             player.dimension_change_triggers(old_level, commands, &mut self.shared, &self.scoreboard, &mut announcements);
         }
+        self.grant_pending_rewards(id);
+        self.announce(id, &announcements);
         // After ServerPlayer.triggerDimensionChangeTriggers, where Fabric's level-change event fires.
         self.aether_changed_level(id);
         self.mods_changed_level(id);
@@ -127,7 +137,6 @@ impl Game {
         if let Some(Peer { listener: Listener::Play(player), commands, .. }) = self.peers.get_mut(&id) {
             player.finish_dimension_change(transition, commands, &mut self.shared);
         }
-        self.announce(id, &announcements);
         self.place_portal_ticket(id, ticket);
         self.teleport_spectators_of(super::commands::Target::Player(id), old_level, transition, ticket);
     }
@@ -192,6 +201,7 @@ pub fn portal_transition(level: usize, position: [f64; 3], y_turn: f32) -> Trans
         rotation: [y_turn, 0.0],
         relatives: Relatives::DELTA.union(Relatives::ROTATION),
         missing_respawn_block: false,
+        delta: None,
         arrival: Arrival::PortalSound,
     }
 }

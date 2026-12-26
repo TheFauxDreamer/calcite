@@ -38,7 +38,7 @@ fn bottom_center([x, y, z]: Pos) -> [f64; 3] {
 
 pub fn destination(world: &mut World, level: usize, traveler: &Traveler, used: PortalUse, pearl: bool) -> Option<Destination> {
     let destination = match used.kind {
-        PortalKind::Nether => nether_exit(world, level, traveler),
+        PortalKind::Nether | PortalKind::Aether => framed_exit(world, used.kind, level, traveler),
         PortalKind::End => end_exit(world, level),
         PortalKind::Gateway => gateway_exit(world, level, used.entry, pearl),
     }?;
@@ -46,11 +46,11 @@ pub fn destination(world: &mut World, level: usize, traveler: &Traveler, used: P
     (!barred).then_some(destination)
 }
 
-fn nether_exit(world: &mut World, level: usize, traveler: &Traveler) -> Option<Destination> {
-    let exit = world.nether_exit(level, traveler)?;
+fn framed_exit(world: &mut World, kind: PortalKind, level: usize, traveler: &Traveler) -> Option<Destination> {
+    let exit = world.framed_exit(kind, level, traveler)?;
     let relatives = Relatives::DELTA.union(Relatives::ROTATION);
-    let arriving = Arriving::Portal { ticket: exit.ticket };
-    let crossing = Crossing { level: exit.level, position: exit.position, rotation: [exit.y_turn, 0.0], relatives, arriving };
+    let arriving = Arriving::Portal { ticket: exit.ticket, aether: kind == PortalKind::Aether };
+    let crossing = Crossing { level: exit.level, position: exit.position, rotation: [exit.y_turn, 0.0], relatives, arriving, delta: None };
     Some(Destination { crossing, ticket: exit.ticket, built_platform: false })
 }
 
@@ -60,8 +60,8 @@ fn end_exit(world: &mut World, level: usize) -> Option<Destination> {
         let [x, y, z] = END_SPAWN_POINT;
         world.create_end_platform(to, [x, y - 1, z]);
         let relatives = Relatives::DELTA.union(Relatives::rotation(false, true));
-        let arriving = Arriving::Portal { ticket: None };
-        let crossing = Crossing { level: to, position: bottom_center(END_SPAWN_POINT), rotation: [WEST, 0.0], relatives, arriving };
+        let arriving = Arriving::Portal { ticket: None, aether: false };
+        let crossing = Crossing { level: to, position: bottom_center(END_SPAWN_POINT), rotation: [WEST, 0.0], relatives, arriving, delta: None };
         return Some(Destination { crossing, ticket: None, built_platform: true });
     }
     let spawn = &world.respawn_data;
@@ -70,8 +70,8 @@ fn end_exit(world: &mut World, level: usize) -> Option<Destination> {
     world.load_full_now(to, &[(x >> 4, z >> 4)]);
     let height = world.levels[to].height(HeightmapKind::MotionBlockingNoLeaves, x, z);
     let relatives = Relatives::DELTA.union(Relatives::ROTATION);
-    let arriving = Arriving::Portal { ticket: None };
-    let crossing = Crossing { level: to, position: bottom_center([x, height, z]), rotation, relatives, arriving };
+    let arriving = Arriving::Portal { ticket: None, aether: false };
+    let crossing = Crossing { level: to, position: bottom_center([x, height, z]), rotation, relatives, arriving, delta: None };
     Some(Destination { crossing, ticket: None, built_platform: false })
 }
 
@@ -79,8 +79,8 @@ fn gateway_exit(world: &mut World, level: usize, entry: Pos, pearl: bool) -> Opt
     world.search_gateway_exit(level, entry);
     let position = world.levels[level].gateway_destination(entry)?;
     let relatives = if pearl { Relatives::NONE } else { Relatives::DELTA.union(Relatives::ROTATION) };
-    let arriving = Arriving::Portal { ticket: None };
-    let crossing = Crossing { level, position, rotation: [0.0, 0.0], relatives, arriving };
+    let arriving = Arriving::Portal { ticket: None, aether: false };
+    let crossing = Crossing { level, position, rotation: [0.0, 0.0], relatives, arriving, delta: None };
     Some(Destination { crossing, ticket: None, built_platform: false })
 }
 

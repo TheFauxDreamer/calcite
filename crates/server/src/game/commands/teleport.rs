@@ -225,7 +225,7 @@ fn perform(
             let y_rot = wrap_degrees(if relatives.has_y_rot() { y_rot - current_y_rot } else { y_rot });
             let x_rot = wrap_degrees(if relatives.has_x_rot() { x_rot - current_x_rot } else { x_rot });
             if from != level {
-                game.teleport_entity_across(from, id, &Crossing { level, position: change, rotation: [y_rot, x_rot], relatives, arriving: Arriving::Command });
+                game.teleport_entity_across(from, id, &Crossing { level, position: change, rotation: [y_rot, x_rot], relatives, arriving: Arriving::Command, delta: None });
                 return Ok(());
             }
             game.teleport_entity(level, id, change, [y_rot, x_rot], relatives);

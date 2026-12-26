@@ -192,7 +192,7 @@ pub fn reseed_mod_randoms() {
 pub use interact::{EggBaby, EggOffspring, Held, egg_wasted, Interacted, Interactor, Swing, egg_offspring, held_is, interact, interactive, name_tag, sheared_by_dispenser, stack_of};
 pub use gear_shearing::shear_equipment;
 pub use wear::{equipment_broken, hurt_and_break};
-pub use wearing::{can_equip_with_dispenser, equip_with_dispenser, pick_up_banner, set_item_slot, slot_for_item, worn_value_enchantments};
+pub use wearing::{can_equip_with_dispenser, is_saddled, equip_with_dispenser, pick_up_banner, set_item_slot, slot_for_item, worn_value_enchantments};
 pub use living::{Living, health, left_handed, no_ai, set_aggressive, set_health, set_no_ai};
 use navigation::Navigation;
 pub use offspring::pass_on;

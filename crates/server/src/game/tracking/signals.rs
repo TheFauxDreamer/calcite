@@ -132,6 +132,7 @@ impl Game {
                 Signal::Drop(drop) => self.spawn_block_drop(level, drop),
                 Signal::WakeUp { forceful, risen } => self.end_sleep(id, forceful, risen),
                 Signal::RidingJump(amount) => self.start_riding_jump(level, id, amount),
+                Signal::Parachute(opening) => self.open_parachute(level, id, &opening),
                 Signal::LeftVehicle(vehicle) => self.left_vehicle(level, id, vehicle),
                 Signal::OpenVehicleInventory => self.open_vehicle_inventory(level, id),
                 Signal::Experience(experience) => self.pop_recipe_experience(level, experience.position, experience.count, experience.experience),

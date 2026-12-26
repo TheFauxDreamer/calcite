@@ -71,6 +71,9 @@ fn location_for_passenger<P: Copy>(world: &World, level: usize, vehicle: &Entity
         let [x, _, z] = vehicle.body.position;
         return Dismounted { position: [x, vehicle.bounding_box().max[1], z], pose: None };
     }
+    if super::aether::parachute::is_parachute(vehicle) {
+        return super::aether::parachute::dismount_location(world, level, vehicle, rider);
+    }
     let animal = matches!(&vehicle.behavior, Behavior::Mob(mob) if mob.kind.animal().is_some());
     if animal && let Some(landing) = animal_location(world, level, vehicle, rider) {
         return landing;

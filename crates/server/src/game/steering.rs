@@ -151,6 +151,7 @@ impl Steer<'_> {
         let rests = vehicle.body.vertical_collision_below;
         let physique = match boat::state(vehicle) {
             Some(_) => boat::physique(vehicle).remote(),
+            None if mob::state(vehicle).is_none() => vehicle.physique(0.0, 0.0).remote(),
             None => mob::physique(vehicle).remote(),
         };
         if mob::state(vehicle).is_some() && vehicle.body.on_climbable(&place, &physique) {
