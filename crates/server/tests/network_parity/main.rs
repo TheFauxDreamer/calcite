@@ -92,6 +92,7 @@ mod frostbites;
 mod copper_golems;
 mod chunky;
 mod clumps;
+mod passive_shield;
 mod copper_rails;
 mod friendsandfoes;
 mod fabric;
@@ -1193,6 +1194,48 @@ const GROUPS: &[Group] = &[
         mode: Mode::Online,
         whitelisted: &[],
         run: no_chat_reports::compare,
+    },
+    Group {
+        name: passive_shield::GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = passive_shield::compare(fabric, ours);
+            failures.extend(fabric::compare_files(pair, &[passive_shield::CONFIG]));
+            failures
+        },
+    },
+    Group {
+        name: passive_shield::RAISED_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            passive_shield::compare_raised(fabric, ours)
+        },
+    },
+    Group {
+        name: passive_shield::CONFIG_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = passive_shield::compare_settings(fabric, ours, passive_shield::CONFIG_GROUP);
+            failures.extend(fabric::compare_files(pair, &[passive_shield::CONFIG]));
+            failures
+        },
+    },
+    Group {
+        name: passive_shield::OFF_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = passive_shield::compare_settings(fabric, ours, passive_shield::OFF_GROUP);
+            failures.extend(fabric::compare_files(pair, &[passive_shield::CONFIG]));
+            failures
+        },
     },
     Group {
         name: voice_chat::GROUP,

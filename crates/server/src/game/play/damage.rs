@@ -279,6 +279,7 @@ impl PlayListener {
             damage = damage_after_armor(damage, (armor, toughness), (weapon, |enchantments: &[(u32, i32)], fraction| self.struck_value((source, &*arena), (enchantments, ARMOR_EFFECTIVENESS), fraction)));
         }
         damage = self.after_magic_absorb(source, damage, arena);
+        damage = crate::game::mods::player_damage(self, source, damage, arena);
         let original = damage;
         let absorption = self.entity_data.absorption();
         damage = (damage - absorption).max(0.0);

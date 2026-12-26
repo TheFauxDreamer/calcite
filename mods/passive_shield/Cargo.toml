@@ -1,0 +1,14 @@
+[package]
+name = "calcite-mod-passive-shield"
+description = "Port of Passive Shield: a shield in hand takes part of every hit"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+calcite-mod-api.workspace = true
+calcite-java.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

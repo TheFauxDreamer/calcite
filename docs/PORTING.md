@@ -127,6 +127,7 @@ none.
 | Server list "safe" flags, ping data | `registrar.status_field(name, value)` |
 | Turning off `enforce-secure-profile` | `registrar.allow_unsigned_chat()` |
 | Mixin making `state.is(Blocks.POWERED_RAIL)` true for a modded block | `registrar.block_behaves_like("mod:block", "minecraft:powered_rail")` |
+| Mixin into `Player.actuallyHurt` after `getDamageAfterMagicAbsorb` (Collective's `ON_ENTITY_LIVING_DAMAGE_CALC`) | `registrar.player_damage(\|hit\| ...)`, which answers the new damage and any wear on a held item |
 | Mixin into `AbstractMinecart.getMaxSpeed` / `MinecartBehavior.getMaxSpeed` | `registrar.minecart_max_speed(\|cart\| ...)` |
 | `@ModifyConstant` on the `0.06` powered-rail push in `OldMinecartBehavior.moveAlongTrack` | `registrar.powered_rail_push(\|rail, push\| ...)` |
 
@@ -161,7 +162,7 @@ the class it extends. The port adds what the mod's Mixins and code change:
 
 - `block_behaves_like` for vanilla code that asks for a vanilla block by name. Only the checks a mod's Mixin widened
   need it; the block's own behaviour already follows its vanilla class.
-- Hooks that run inside the game's tick, such as `minecart_max_speed`, get no `Ctx` and do not borrow the mod: they are
+- Hooks that run inside the game's tick, such as `minecart_max_speed` and `player_damage`, get no `Ctx` and do not borrow the mod: they are
   `Fn + Send + Sync`. State they share with the mod's commands goes in an `Arc`, with atomics or a `Mutex`. A hook that
   panics is logged once and ignored from then on.
 - The mod's data needs nothing from the port: a modpack build carries the data packs Fabric API makes from the mods'
@@ -189,6 +190,7 @@ cargo test --release -p calcite-server --features mods --test mods
 | [No Chat Reports](https://github.com/Aizistral-Studios/No-Chat-Reports) 2.22.0 (server side) | `mods/no_chat_reports` | everything its server half does: chat sessions ignored, with `demandOnClient` disconnecting players who start one; signatures taken off chat and signed commands; chat sent as system messages (`convertToGameMessage`); `enforce-secure-profile` read as off; `preventsChatReports` in the status ping; its debug log; the original `config/NoChatReports/NCR-Common.json`, written back at startup with the readme. Three `no-chat-reports` parity groups match the Fabric server. A settings file it cannot read leaves the defaults in place and the file alone, where NCR stops the game |
 | [Copper Rails](https://modrinth.com/mod/copper-rails) 1.1.0 | `mods/copper_rails` | needs a modpack build; reads the original `config/copper_rails.properties`; the `copper-rails` parity group matches the Fabric server packet for packet |
 | [ShulkerBoxTooltip](https://modrinth.com/mod/shulkerboxtooltip) 5.4.4 (server side) | `mods/shulker_box_tooltip` | reads and rewrites the original `config/shulkerboxtooltip.json5`; the `shulker-box-tooltip` parity groups match the Fabric server packet for packet, with each `enderChestSyncType` and with `clientIntegration` off |
+| Passive Shield 4.1 (Serilum) | `mods/passive_shield` | a shield held but not raised takes a third of every hit; reads and rewrites the original `config/serilum/passiveshield.json`; the `passive-shield` parity groups match the Fabric server packet for packet, with the settings changed and turned off. Of its library, Collective, only the config file is here: no `/collective` command, config sync or update check. Private: its licence does not allow sharing the port |
 | [Clumps](https://modrinth.com/mod/clumps) 26.4.1 | `mods/clumps` | the `clumps` parity group matches the Fabric server, orb movement aside (see below) |
 | [Xaero's Minimap](https://modrinth.com/mod/xaeros-minimap) 26.6.4 and [World Map](https://modrinth.com/mod/xaeros-world-map) 1.47.5 (server side), with XaeroLib 1.8.12 | `mods/xaero`: three mods, `xaerolib`, `xaerominimap`, `xaeroworldmap` | needs a modpack build for the status effects; reads and writes the original `config/xaero/` configs, server profiles and `xaeromap.txt`; the `xaero` and `xaero-tracking` parity groups match the Fabric server. Differs where the crate's docs say: profile creation needs operator level 2 and a plain file name |
 | [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) 2.6.28+26.4.1 (server side) | `mods/voice_chat` | the voice server on UDP (AES-GCM per player, authentication, connection checks, keep-alives, time-outs and reconnects, outside pings), proximity, whispers, spectators, normal, open and isolated groups, `/voicechat` with `help`, `test`, `invite`, `join` and `leave`, the `voicechat.*` permission nodes, `force_voice_chat` and the packet rate limit; reads and rewrites the original `config/voicechat/` files. The `voicechat` and `voicechat-config` parity groups play the mod's client on UDP and match the Fabric server, console and config files included. Not ported: the plugin API, vanish mods, ViaVersion mappings |

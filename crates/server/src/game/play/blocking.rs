@@ -81,6 +81,22 @@ pub fn angle_to(source: Option<[f64; 3]>, position: [f64; 3], head: f32) -> f64 
 }
 
 impl PlayListener {
+    /// `isBlocking()`.
+    #[cfg(feature = "mods")]
+    pub(in crate::game) fn is_blocking(&self) -> bool {
+        self.item_blocking_with().is_some()
+    }
+
+    #[cfg(feature = "mods")]
+    pub(in crate::game) fn hurt_held(&mut self, hand: EquipmentSlot, amount: i32, arena: &mut Arena) {
+        self.hurt_equipped(hand, amount, &mut Wear { shared: arena.shared, commands: arena.commands, scores: &mut *arena.scores });
+    }
+
+    #[cfg(feature = "mods")]
+    pub(in crate::game) fn held_stack(&self, hand: EquipmentSlot) -> Option<&ItemStack> {
+        self.inventory.item_by_slot(hand).filter(|stack| !stack.is_empty())
+    }
+
     pub(super) fn disables_blocking(&self) -> f32 {
         let wields_active = !self.is_using_item() || self.used_item_hand() == EquipmentSlot::MainHand;
         match self.inventory.item_by_slot(EquipmentSlot::MainHand) {

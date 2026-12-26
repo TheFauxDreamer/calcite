@@ -16,6 +16,7 @@ use crate::explosions::masked_explode;
 use crate::functions::masked_schedule;
 use crate::login::sorted_tags;
 use crate::enchantment_order::sorted_equipment;
+use crate::passive_shield;
 use crate::normalize::{chunk, hex, masked_advancements, masked_chat, masked_login, read_varlong, spawn_dimension, follower_attributes, sorted_attributes, sorted_recipe_book, sorted_recipes};
 use crate::summon::masked_summon;
 use crate::tick::masked_timings;
@@ -41,6 +42,14 @@ pub fn play_packet(
     transcript.record_play(packet);
     if id == play_out::CUSTOM_PAYLOAD && transcript.repeats_payload(packet) {
         return false;
+    }
+    if id == play_out::CUSTOM_PAYLOAD
+        && let Some(channels) = passive_shield::own_channels(Reader::new(packet))
+    {
+        if !channels.is_empty() {
+            transcript.note(format!("register {}", channels.join(" ")));
+        }
+        return !channels.is_empty();
     }
     if id == play_out::LOGIN || id == play_out::RESPAWN {
         transcript.dimension = spawn_dimension(id, Reader::new(packet));

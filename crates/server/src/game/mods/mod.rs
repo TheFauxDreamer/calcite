@@ -35,6 +35,8 @@ use crate::messages::ConnectionId;
 use crate::mods::{self as host, Deferred};
 
 mod orb_rules;
+mod player_damage;
+pub(in crate::game) use player_damage::player_damage;
 pub(in crate::game) use orb_rules::{orb_can_join, orb_can_merge, orb_join, orb_loaded, orb_merge, orb_saved, orb_take};
 
 const MAX_CHANNEL: usize = 32767;

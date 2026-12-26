@@ -9,7 +9,7 @@
 use std::fmt;
 use std::sync::Arc;
 
-use crate::types::{BlockPos, LevelId};
+use crate::types::{BlockPos, Hand, LevelId};
 
 /// What a minecart speed hook sees, from inside the minecart's tick.
 pub struct MinecartSpeed<'a> {
@@ -102,6 +102,63 @@ pub trait ExperienceOrbRules: Send + Sync {
     fn take(&self, orb: &mut Orb) -> Option<Vec<i32>>;
 }
 
+/// An item in a player's hand, as a [`PlayerDamage`] hook sees it. An empty hand is `minecraft:air`.
+pub struct HeldItem<'a> {
+    pub id: &'a str,
+    /// Whether the stack has the `minecraft:blocks_attacks` component, as a shield does.
+    pub blocks_attacks: bool,
+    tagged: &'a dyn Fn(&str) -> bool,
+}
+
+impl<'a> HeldItem<'a> {
+    /// For the server and for tests: `tagged` answers whether the item is in an item tag.
+    pub fn new(id: &'a str, blocks_attacks: bool, tagged: &'a dyn Fn(&str) -> bool) -> HeldItem<'a> {
+        HeldItem { id, blocks_attacks, tagged }
+    }
+
+    /// Whether the item is in the item tag, such as `c:tools/shield`.
+    pub fn is_in(&self, tag: &str) -> bool {
+        (self.tagged)(tag)
+    }
+}
+
+/// What a player damage hook sees, from inside `Player.actuallyHurt`.
+pub struct PlayerDamage<'a> {
+    /// The player's UUID.
+    pub player: u128,
+    /// The damage left after armour, Resistance and Protection, before absorption hearts.
+    pub amount: f32,
+    /// `isBlocking()`: whether the player holds a shield up, past its delay.
+    pub blocking: bool,
+    pub main_hand: HeldItem<'a>,
+    pub off_hand: HeldItem<'a>,
+    source_tagged: &'a dyn Fn(&str) -> bool,
+}
+
+impl<'a> PlayerDamage<'a> {
+    /// For the server and for tests: `source_tagged` answers whether the damage's type is in a damage type tag.
+    pub fn new(player: u128, amount: f32, blocking: bool, (main_hand, off_hand): (HeldItem<'a>, HeldItem<'a>), source_tagged: &'a dyn Fn(&str) -> bool) -> PlayerDamage<'a> {
+        PlayerDamage { player, amount, blocking, main_hand, off_hand, source_tagged }
+    }
+
+    /// `source.is(tag)`, such as `minecraft:bypasses_shield`.
+    pub fn source_is(&self, tag: &str) -> bool {
+        (self.source_tagged)(tag)
+    }
+}
+
+/// What a player damage hook answers.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DamageAnswer {
+    /// The damage the player takes, before absorption hearts.
+    pub amount: f32,
+    /// Durability to take from the item in a hand, as `hurtAndBreak` does: Unbreaking applies, and the item can break.
+    pub wear: Option<(Hand, i32)>,
+}
+
+/// Answers the damage a player takes, given what the game would deal.
+pub type PlayerDamageHook = Arc<dyn Fn(&PlayerDamage<'_>) -> DamageAnswer + Send + Sync>;
+
 /// What a mod registered about modded content.
 #[derive(Default, Clone)]
 pub struct Content {
@@ -111,6 +168,7 @@ pub struct Content {
     pub minecart_speed: Vec<MinecartSpeedHook>,
     pub rail_push: Vec<RailPushHook>,
     pub orb_rules: Option<Arc<dyn ExperienceOrbRules>>,
+    pub player_damage: Vec<PlayerDamageHook>,
 }
 
 impl fmt::Debug for Content {
@@ -121,6 +179,7 @@ impl fmt::Debug for Content {
             .field("minecart_speed", &self.minecart_speed.len())
             .field("rail_push", &self.rail_push.len())
             .field("orb_rules", &self.orb_rules.is_some())
+            .field("player_damage", &self.player_damage.len())
             .finish()
     }
 }

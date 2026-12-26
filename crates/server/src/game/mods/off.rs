@@ -151,3 +151,8 @@ pub(in crate::game) fn orb_join(_: &mut crate::game::entities::orb::OrbState, _:
 pub(in crate::game) fn orb_take(_: &mut crate::game::entities::orb::OrbState) -> Option<Vec<i32>> {
     None
 }
+
+#[inline(always)]
+pub(in crate::game) fn player_damage(_: &mut PlayListener, _: &super::play::DamageSource, amount: f32, _: &mut super::play::Arena) -> f32 {
+    amount
+}
