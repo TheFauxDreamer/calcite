@@ -1,3 +1,5 @@
+use std::sync::LazyLock;
+
 mod basics;
 mod contents;
 pub(crate) mod dispensing;
@@ -200,12 +202,29 @@ static CAT_VARIANT: Schema = crate::schema::reference("minecraft:cat_variant");
 static CAT_SOUND_VARIANT: Schema = crate::schema::reference("minecraft:cat_sound_variant");
 static POTTERY_PATTERN: Schema = crate::schema::reference("minecraft:decorated_pot_pattern");
 
+/// Components mods register, which a build has when its registry names them.
+static MOD_TYPES: [ComponentType; 2] = [
+    // The Aether: whether a treasure chest is locked, and the dungeon a key or chest belongs to.
+    synced("aether:locked", &BOOL),
+    synced("aether:dungeon_kind", &IDENTIFIER),
+];
+
+/// The mods' components in this build, in registry order: ids after vanilla's.
+fn modded() -> &'static [&'static ComponentType] {
+    static MODDED: LazyLock<Vec<&'static ComponentType>> = LazyLock::new(|| {
+        let names = registry(REGISTRY).map_or(&[][..], |registry| registry.entries);
+        names.iter().skip(TYPES.len()).filter_map(|name| MOD_TYPES.iter().find(|component| component.name == *name)).collect()
+    });
+    &MODDED
+}
+
 pub fn component(id: u16) -> &'static ComponentType {
-    &TYPES[usize::from(id)]
+    let id = usize::from(id);
+    TYPES.get(id).unwrap_or_else(|| modded()[id - TYPES.len()])
 }
 
 pub fn all() -> impl Iterator<Item = &'static ComponentType> {
-    TYPES.iter()
+    TYPES.iter().chain(modded().iter().copied())
 }
 
 pub fn id_of(name: &str) -> Option<u16> {
@@ -214,20 +233,21 @@ pub fn id_of(name: &str) -> Option<u16> {
 
 pub fn check() -> Result<(), String> {
     let registry = registry(REGISTRY).ok_or_else(|| format!("{REGISTRY} is missing"))?;
-    if registry.entries.len() != TYPES.len() {
+    let known = TYPES.len() + modded().len();
+    if registry.entries.len() != known {
         return Err(format!(
             "{REGISTRY} has {} entries but {} component types are known",
             registry.entries.len(),
-            TYPES.len()
+            known
         ));
     }
-    for (component, name) in TYPES.iter().zip(registry.entries) {
+    for (component, name) in all().zip(registry.entries) {
         if component.name != *name {
             return Err(format!("component {} is listed where {name} belongs", component.name));
         }
     }
     let mut visited = Vec::new();
-    for component in &TYPES {
+    for component in all() {
         crate::check::schema(component.schema, &mut visited)
             .map_err(|problem| format!("component {}: {problem}", component.name))?;
     }

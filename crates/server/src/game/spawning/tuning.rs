@@ -170,6 +170,13 @@ pub enum RuleKind {
     Glare,
     Barnacle,
     Rascal,
+    /// The Aether's own predicates (`spawning/aether.rs`).
+    Aerwhale,
+    Zephyr,
+    Cockatrice,
+    Swet,
+    Whirlwind,
+    AechorPlant,
 }
 
 #[derive(Deserialize)]

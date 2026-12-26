@@ -240,3 +240,18 @@ patrol-max-block-light = 8
 "friendsandfoes:moobloom" = { rule = "moobloom" }
 "friendsandfoes:penguin" = { rule = "bright-on", tag = "friendsandfoes:penguins_spawnable_on" }
 "friendsandfoes:rascal" = { rule = "rascal" }
+
+# The Aether (AetherEntityTypes.registerSpawnPlacements).
+"aether:aerbunny" = { rule = "bright-on", tag = "aether:aether_animals_spawnable_on" }
+"aether:flying_cow" = { rule = "bright-on", tag = "aether:aether_animals_spawnable_on" }
+"aether:moa" = { rule = "bright-on", tag = "aether:aether_animals_spawnable_on" }
+"aether:phyg" = { rule = "bright-on", tag = "aether:aether_animals_spawnable_on" }
+"aether:sheepuff" = { rule = "bright-on", tag = "aether:aether_animals_spawnable_on" }
+"aether:aerwhale" = { rule = "aerwhale" }
+"aether:aechor_plant" = { rule = "aechor-plant" }
+"aether:blue_swet" = { rule = "swet" }
+"aether:golden_swet" = { rule = "swet" }
+"aether:cockatrice" = { rule = "cockatrice" }
+"aether:whirlwind" = { rule = "whirlwind" }
+"aether:evil_whirlwind" = { rule = "whirlwind" }
+"aether:zephyr" = { rule = "zephyr" }

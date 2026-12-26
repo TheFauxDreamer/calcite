@@ -47,7 +47,7 @@ pub fn decode<'a>(context: &dyn Context, schema: &Schema, tag: &'a Tag) -> DataR
         Schema::Reference { registry, .. } => references::reference(registry, tag),
         Schema::Holder { registry, inline } => references::holder(context, registry, inline, tag),
         Schema::HolderSet { registry } => references::holder_set(registry, tag),
-        Schema::Enum(names, _) => enumerated(names, tag),
+        Schema::Enum(names, _) => enumerated(crate::schema::present(names), tag),
         Schema::List(shape) => structure::list(context, shape, tag),
         Schema::CompactList(shape) => structure::compact_list(context, shape, tag),
         Schema::Map { key, value } => structure::map(context, key, value, tag),

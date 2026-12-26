@@ -116,7 +116,7 @@ pub fn datapack_entries(dir: &Path, registry: &str) -> Vec<String> {
 /// A modpack build's registry, its mods' data packs' entries put in with vanilla's: the game reads every pack's files
 /// into one map sorted by file id, path first, then namespace (`Identifier.compareTo`), and registers them in that
 /// order. Without the mods' entries, the ids decoded before the data packs load would be vanilla's alone.
-fn with_mod_packs(vanilla: Vec<String>, folder: &str) -> Vec<String> {
+pub fn with_mod_packs(vanilla: Vec<String>, folder: &str) -> Vec<String> {
     let Some(modpack) = calcite_vanilla::modpack_dir() else {
         return vanilla;
     };
@@ -140,6 +140,21 @@ fn with_mod_packs(vanilla: Vec<String>, folder: &str) -> Vec<String> {
     });
     files.dedup();
     files.into_iter().map(|(namespace, path)| format!("{namespace}:{path}")).collect()
+}
+
+/// Where a data pack file of a modpack build is: in the mod pack that has it, else in vanilla's data.
+pub fn data_file(resources: &Path, id: &str, folder: &str) -> PathBuf {
+    let (namespace, path) = id.split_once(':').unwrap_or(("minecraft", id));
+    let file = Path::new("data").join(namespace).join(folder).join(format!("{path}.json"));
+    let packs = calcite_vanilla::modpack_dir().map(|modpack| modpack.join("packs"));
+    packs
+        .and_then(|packs| fs::read_dir(packs).ok())
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|pack| pack.path().join(&file))
+        .find(|path| path.is_file())
+        .unwrap_or_else(|| resources.join(&file))
 }
 
 enum TagEntry {

@@ -130,6 +130,14 @@ impl SpawnView for GenerationSpace<'_> {
     fn has_structure_piece_of(&self, pos: [i32; 3], entries: &[&str]) -> bool {
         self.spawn.level.has_structure_piece_of(pos, entries)
     }
+
+    fn block_entities_near(&self, pos: [i32; 3], radius: i32) -> Vec<[i32; 3]> {
+        SpawnView::block_entities_near(self.spawn.level, pos, radius)
+    }
+
+    fn picked_item(&self, pos: [i32; 3]) -> calcite_items::ItemStack {
+        SpawnView::picked_item(self.spawn.level, pos)
+    }
 }
 
 impl Obstacles for GenerationSpace<'_> {
