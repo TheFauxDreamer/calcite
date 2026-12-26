@@ -191,7 +191,7 @@ impl Game {
                 Member::Entity(id) => self.entities[level].get(id).is_none_or(|entity| match entity.behavior {
                     Behavior::Item(_) => !blocklike,
                     Behavior::Frame(_) | Behavior::Painting(_) | Behavior::Knot(_) | Behavior::Cushion(_) =>!blocklike || source.is_some_and(|source| source.in_water),
-                    Behavior::Boat(_) | Behavior::Minecart(_) => blast.mob_caused && !griefing,
+                    Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Aircraft(_) => blast.mob_caused && !griefing,
                     _ => mob::warden_hidden(entity) || mob::armor_stand(entity).is_some_and(|stand| !blocklike || stand.invisible()),
                 }),
                 Member::Player(_) => false,

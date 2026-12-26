@@ -11,6 +11,7 @@ const UNBREAKABLE_TIME: f32 = -1.0;
 const CORRECT_TOOL_DIVISOR: f32 = 30.0;
 const WRONG_TOOL_DIVISOR: f32 = 100.0;
 const AIRBORNE_DIVISOR: f32 = 5.0;
+const AIRCRAFT_DIG_SPEED: f32 = 5.0;
 const DIG_SPEED_STEP: f32 = 0.2;
 const FATIGUE_BASE: f64 = 0.3;
 
@@ -91,6 +92,9 @@ impl PlayListener {
         }
         if !self.movement.body.on_ground {
             speed /= AIRBORNE_DIVISOR;
+        }
+        if self.aircraft.is_some() {
+            speed *= AIRCRAFT_DIG_SPEED;
         }
         speed
     }

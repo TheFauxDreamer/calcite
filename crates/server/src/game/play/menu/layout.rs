@@ -73,6 +73,8 @@ pub enum Kind {
     Merchant(i32),
     /// Simple Backpacks: the backpack in this slot of the player's inventory.
     Backpack { rows: usize, slot: usize },
+    /// Immersive Aircraft: the inventory of the aircraft with this id, by its entity type and how many slots it has.
+    Aircraft { id: i32, vehicle: usize, size: usize },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -109,6 +111,8 @@ pub enum Rule {
     Payment,
     Trade,
     Backpack,
+    /// The slot of an aircraft of this entity type.
+    Aircraft(usize, usize),
     /// The inventory slot holding the open backpack.
     Locked,
 }
@@ -166,6 +170,7 @@ impl Kind {
             Kind::Crafter(_) => CRAFTER_SIZE,
             Kind::Mount { columns, .. } => MOUNT_GEAR.len() + columns * MOUNT_ROWS,
             Kind::Merchant(_) => MERCHANT_PAYMENTS + 1,
+            Kind::Aircraft { size, .. } => size,
         }
     }
 
@@ -226,7 +231,7 @@ impl Kind {
             Kind::Station { station, .. } => station.menu_type(),
             Kind::Lectern(_) => "minecraft:lectern",
             Kind::Crafter(_) => "minecraft:crafter_3x3",
-            Kind::Mount { .. } => return -1,
+            Kind::Mount { .. } | Kind::Aircraft { .. } => return -1,
             Kind::Merchant(_) => "minecraft:merchant",
         };
         registry(MENU_TYPES)
@@ -282,6 +287,7 @@ impl Kind {
                 MERCHANT_PAYMENTS => (Place::Result, Rule::Trade),
                 _ => (standard(index - self.container_size()), Rule::Plain),
             },
+            Kind::Aircraft { id, vehicle, .. } => self.container_slot(index, |slot| Place::Entity(id, slot), Rule::Aircraft(vehicle, index)),
             Kind::Backpack { slot, .. } => match self.container_slot(index, Place::Backpack, Rule::Backpack) {
                 (place, _) if place == Place::Inventory(slot) => (place, Rule::Locked),
                 other => other,

@@ -181,6 +181,11 @@ pub fn place_new_player(
     if crate::modded::friendsandfoes::present() {
         send(commands, crate::modded::friendsandfoes::moobloom_variants::sync_packet());
     }
+    if crate::modded::aircraft::present() {
+        for packet in crate::modded::aircraft::messages::sync_packets() {
+            send(commands, packet);
+        }
+    }
     send(commands, play::update_recipes(&recipes().update_recipes));
     send_permission_level(commands, entity_id, shared.players.op_level(profile.id), (profile.id, &profile.name));
     stats.mark_all_dirty();
@@ -298,6 +303,7 @@ pub fn place_new_player(
         life: 0,
         camera: None,
         vehicle: None,
+        aircraft: None,
         vehicle_watch: Default::default(),
         vehicle_reset_at: 0,
         portaling: Default::default(),

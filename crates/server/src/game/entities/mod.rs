@@ -1,4 +1,5 @@
 mod aftermath;
+pub mod aircraft;
 mod allays;
 mod tridents;
 pub mod arrow;
@@ -173,7 +174,7 @@ use sections::{Sections, block_of, section_key};
 
 pub use dismount::{Alighting, Dismounted, dismount_location};
 pub use drop::{Dropped, throw_movement};
-pub use riding::{can_add_passenger, can_ride, could_accept_passenger, turned};
+pub use riding::{accepts, can_add_passenger, can_ride, could_accept_passenger, turned};
 pub use tnt::prime;
 pub use slot_writes::SlotWritten;
 pub use crossing::{Arriving, Crossing};
@@ -558,6 +559,7 @@ pub fn create_entity(kind: usize, id: i32) -> Option<Entity> {
             Some(Entity::new(id, kind, Behavior::Hook(Box::new(hook)), data))
         }
         _ if boat::is_boat(kind) => boat::create(id, kind),
+        _ if aircraft::is_aircraft(kind) => aircraft::create(id, kind),
         _ if minecart::is_minecart(kind) => minecart::create(id, kind),
         name => match Throwable::of(name) {
             Some(throwable) => {
@@ -732,5 +734,5 @@ impl Game {
 }
 
 fn collidable_kind(kind: usize) -> bool {
-    boat::is_boat(kind) || minecart::is_minecart(kind) || [mob::SHULKER, mob::HAPPY_GHAST].contains(&calcite_data::entity_types()[kind].name)
+    boat::is_boat(kind) || minecart::is_minecart(kind) || aircraft::is_aircraft(kind) || [mob::SHULKER, mob::HAPPY_GHAST].contains(&calcite_data::entity_types()[kind].name)
 }

@@ -201,7 +201,7 @@ impl Game {
         let mut effects = Vec::new();
         let hurt = damages && match entity.behavior {
             Behavior::Mob(_) => mob::hurt(&mut entity, source, damage, &Place { world: &self.shared.world, level, store: Some(&self.entities[level]) }, &mut effects),
-            Behavior::Boat(_) | Behavior::Minecart(_) => vehicle::hurt(&mut entity, source, damage, &self.vehicle_hurt(), &mut effects),
+            Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Aircraft(_) => vehicle::hurt(&mut entity, source, damage, &self.vehicle_hurt(), &mut effects),
             _ => entity.hurt_object(source, damage),
         };
         let shoves = shoves.resolve(&StruckVictim::of_entity(&entity, &self.shared.world.levels[level], source, shoves.reads_loot()), &mut entity.random);
@@ -217,7 +217,7 @@ impl Game {
             area: entity.bounding_box(),
             pushes: pushing(&shoves),
         };
-        let removed = entity.removed && !matches!(entity.behavior, Behavior::Mob(_) | Behavior::Boat(_) | Behavior::Minecart(_));
+        let removed = entity.removed && !matches!(entity.behavior, Behavior::Mob(_) | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Aircraft(_));
         self.entities[level].restore(entity);
         self.apply_entity_effects(level, target, blow.position, effects);
         if removed {

@@ -1,5 +1,6 @@
 use super::vibration_source;
 use calcite_data::effect_ids::{POISON, WEAVING};
+use calcite_data::damage_type_ids::LAVA;
 use calcite_data::game_rule_ids::MOB_GRIEFING;
 use calcite_data::{FluidType, ShapeRule, tags};
 use calcite_items::EquipmentSlot;
@@ -230,11 +231,11 @@ impl Insider for EntityInsider<'_> {
     }
 
     fn simulates_movement(&self) -> bool {
-        super::boat::state(self.entity).is_none_or(|boat| !boat.controlled)
+        super::boat::state(self.entity).is_none_or(|boat| !boat.controlled) && (super::aircraft::state(self.entity).is_none() || super::aircraft::flown_by_server(self.entity))
     }
 
     fn above_bubble_column(&mut self, drag_down: bool) -> Option<bool> {
-        super::boat::above_bubble_column(self.entity, drag_down)
+        super::boat::above_bubble_column(self.entity, drag_down).or_else(|| super::aircraft::above_bubble_column(self.entity))
     }
 
     fn reports_entered(&self, state: calcite_data::BlockState) -> bool {
@@ -299,7 +300,7 @@ impl Insider for EntityInsider<'_> {
     }
 
     fn set_fire_ticks(&mut self, ticks: i32) {
-        self.entity.fire_ticks = ticks;
+        self.entity.fire_ticks = if super::aircraft::state(self.entity).is_some() { 0 } else { ticks };
     }
 
     fn burning_time(&self) -> f64 {
@@ -336,9 +337,12 @@ impl Insider for EntityInsider<'_> {
     }
 
     fn hurt(&mut self, source: &DamageSource, amount: f32) -> bool {
+        if super::aircraft::state(self.entity).is_some() && source.kind == LAVA.get() && self.entity.tick_count % super::aircraft::LAVA_PERIOD != 0 {
+            return false;
+        }
         match self.entity.behavior {
             Behavior::Mob(_) => mob::hurt(self.entity, source, amount, &self.place, self.effects),
-            Behavior::Boat(_) | Behavior::Minecart(_) => super::vehicle::hurt(self.entity, source, amount, &super::vehicle::VehicleHurt::of(&self.place.world.rules), self.effects),
+            Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Aircraft(_) => super::vehicle::hurt(self.entity, source, amount, &super::vehicle::VehicleHurt::of(&self.place.world.rules), self.effects),
             _ => {
                 let hurt = self.entity.hurt_object_noting(source, amount, self.effects);
                 if hurt && self.entity.removed {
@@ -376,6 +380,7 @@ impl Insider for EntityInsider<'_> {
     fn lava_hurt_sound(&self) -> bool {
         match &self.entity.behavior {
             Behavior::Item(item) => item.health <= 0 || self.entity.tick_count % LAVA_SOUND_PERIOD == 0,
+            Behavior::Aircraft(_) => false,
             _ => true,
         }
     }
@@ -439,7 +444,7 @@ impl Insider for EntityInsider<'_> {
     }
 
     fn outcome(&mut self, outcome: Outcome) {
-        let effects_slide = matches!(self.entity.behavior, Behavior::Mob(_) | Behavior::Tnt(_) | Behavior::Boat(_) | Behavior::Minecart(_));
+        let effects_slide = matches!(self.entity.behavior, Behavior::Mob(_) | Behavior::Tnt(_) | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Aircraft(_));
         match outcome {
             Outcome::Sound(sound, source) => self.effects.push(Effect::Sound(sound, source)),
             Outcome::HoneySlide(..) if !effects_slide => {}

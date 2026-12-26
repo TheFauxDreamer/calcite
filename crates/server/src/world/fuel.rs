@@ -32,7 +32,24 @@ fn amount<'a>(stack: &'a ItemStack, resolvable: &Resolvable<'_>) -> Amount<'a> {
     }
 }
 
+const COOKING_FUEL: &str = "minecraft:cooking_fuel";
+
+/// How long a stack says it burns, or 1 for one whose time depends on where it burns.
+pub fn set_burn_time(stack: &ItemStack) -> i32 {
+    match amount(stack, &Resolvable { component: COOKING_FUEL, index: 0 }) {
+        Amount::Int(time) => time,
+        Amount::Provider(_) => 1,
+        Amount::Float(_) | Amount::Absent => 0,
+    }
+}
+
 impl Level {
+    /// How long a stack burns with no block or place to ask about, as mods ask it of the overworld.
+    pub fn burn_time(&mut self, stack: &ItemStack) -> i32 {
+        let nowhere = LootSite { origin: [0.0; 3], entity: None, block: None };
+        self.resolved_int(stack, Resolvable { component: COOKING_FUEL, index: 0 }, |_| nowhere, 0).unwrap_or(0)
+    }
+
     pub(in crate::world) fn container_site(&self, pos: Pos) -> LootSite {
         let block = self.block_entity(pos).map(|entity| (entity.state, Some(entity.loot())));
         LootSite { origin: center(pos), entity: None, block }

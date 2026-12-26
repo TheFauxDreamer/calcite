@@ -39,7 +39,18 @@ pub struct Boarding<'a> {
     pub passengers: Vec<u8>,
 }
 
+/// Someone riding an aircraft, or something that rides one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Aboard {
+    /// Whether they sit in the aircraft itself, and in a seat they crouch in.
+    pub crouched: Option<bool>,
+}
+
 impl PlayListener {
+    pub fn set_aboard(&mut self, aboard: Option<Aboard>) {
+        self.aircraft = aboard;
+    }
+
     pub fn vehicle(&self) -> Option<i32> {
         self.vehicle
     }
@@ -62,6 +73,7 @@ impl PlayListener {
 
     pub fn alight(&mut self, effects: &[i32], passengers: Vec<u8>, commands: &Outbox) -> Option<i32> {
         let vehicle = self.vehicle.take()?;
+        self.aircraft = None;
         self.stir();
         self.movement.set_vehicle_movement(None);
         for effect in effects {
@@ -153,6 +165,10 @@ impl PlayListener {
 
     pub fn turn_in_vehicle(&mut self, y_rot: f32) {
         self.movement.body.rotation[0] = y_rot;
+    }
+
+    pub fn turn_in_aircraft(&mut self, rotation: [f32; 2]) {
+        self.movement.body.rotation = rotation;
     }
 
     pub fn face_mount(&mut self, rotation: [f32; 2]) {

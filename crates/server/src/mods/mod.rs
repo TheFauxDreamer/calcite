@@ -243,6 +243,9 @@ fn install_mods(all: Vec<Box<dyn Loaded>>) {
         .collect();
     let _ = COMMANDS.set(commands);
     let mut global: Vec<String> = Vec::new();
+    if crate::modded::aircraft::present() {
+        global.extend(crate::modded::aircraft::messages::SERVERBOUND.map(str::to_owned));
+    }
     let mut connection: Vec<String> = Vec::new();
     for loaded in slots.iter().flatten() {
         let own = loaded.connection_channels();

@@ -315,6 +315,8 @@ fn default_value(serializer: u8, default: DataDefault) -> Option<EntityValue> {
         DataDefault::Text(text) if serializer == data_serializers::COMPONENT => EntityValue::Component(wire, calcite_nbt::Tag::String(text.to_owned())),
         DataDefault::Component(snbt) if serializer == OPTIONAL_COMPONENT => EntityValue::Name(Some(parse_snbt(snbt)?)),
         DataDefault::Opaque(_) if serializer == data_serializers::RESOLVABLE_PROFILE => profile_value(&empty_profile()),
+        // Immersive Aircraft's seats, by a serializer of its own.
+        DataDefault::Opaque("{}") => super::aircraft::compound_value(serializer, &calcite_nbt::Compound::new()),
         DataDefault::Long(value) => super::wire_values::long_value(value),
         DataDefault::Text(_)
         | DataDefault::Component(_)

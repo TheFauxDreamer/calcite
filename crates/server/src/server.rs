@@ -126,6 +126,9 @@ pub async fn run(mut properties: ServerProperties, config: &Config, options: &Op
     if crate::modded::backpacks::present() {
         crate::modded::backpacks::config::load(std::path::Path::new("."));
     }
+    if crate::modded::aircraft::present() {
+        crate::modded::aircraft::config::load(std::path::Path::new("."));
+    }
     let Some(startup_packs) = crate::game::select_startup_packs((&world_dir, validator), has_world_data, &properties, (options, &config.configuration)) else {
         return ExitCode::SUCCESS;
     };
@@ -144,6 +147,11 @@ pub async fn run(mut properties: ServerProperties, config: &Config, options: &Op
     };
     #[cfg(feature = "mods")]
     crate::mods::install(&mut properties);
+    // With mods, `install` keeps these channels together with the mods' own.
+    #[cfg(not(feature = "mods"))]
+    if crate::modded::aircraft::present() {
+        calcite_protocol::custom_payload::keep_channels(crate::modded::aircraft::messages::SERVERBOUND.map(str::to_owned).to_vec());
+    }
     let spawned = server_thread::spawn(startup_packs, (properties.function_permission_level, LOAD_FAILED), config.crash_report.clone(), |_| {});
     let ServerThread { handle: server_thread, resources: resources_loaded, start, ready: loaded, announce, finished: game_finished } = match spawned {
         Ok(server_thread) => server_thread,

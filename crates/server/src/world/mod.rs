@@ -45,7 +45,7 @@ pub mod fire;
 pub mod containers;
 pub mod crafter;
 pub mod cooking;
-mod fuel;
+pub mod fuel;
 pub mod loot_thrown;
 mod difficulty;
 mod dripleaf;

@@ -16,6 +16,7 @@ use crate::world::dispensing::{Outcome, Source};
 const PICK_RANGE: f64 = 5.0;
 const PLACE_RANGE: f64 = 8.0;
 const PLACE_MARGIN: f64 = 2.0;
+const AIRCRAFT_MARGIN: f64 = 8.0;
 const DISPENSER_LIP: f64 = 0.5625;
 const DISPENSED_RISE: f32 = 1.125;
 const QUARTER_TURN: f32 = 90.0;
@@ -25,14 +26,16 @@ impl Game {
         let Some(player) = self.player(origin) else {
             return EntityRoom::default();
         };
-        if item_interaction(player.held_in(request.hand).item).use_rule != ItemUseRule::Boat {
-            return EntityRoom::default();
-        }
+        let margin = match item_interaction(player.held_in(request.hand).item).use_rule {
+            ItemUseRule::Boat => PLACE_MARGIN,
+            ItemUseRule::Aircraft => AIRCRAFT_MARGIN,
+            _ => return EntityRoom::default(),
+        };
         let level = player.level_index();
         let view = view_vector(wrap_degrees(request.pitch), wrap_degrees(request.yaw));
         let own = player.bounding_box(&self.shared);
         let picking = own.expand_towards(view.map(|axis| axis * PICK_RANGE)).inflate([1.0; 3]);
-        let placing = own.expand_towards(view.map(|axis| axis * PLACE_RANGE)).inflate([PLACE_MARGIN; 3]);
+        let placing = own.expand_towards(view.map(|axis| axis * PLACE_RANGE)).inflate([margin; 3]);
         let store = &self.entities[level];
         let mut room = EntityRoom::default();
         for (connection, other) in self.in_game().filter(|(_, other)| other.level_index() == level && other.is_alive() && !other.is_spectator()) {

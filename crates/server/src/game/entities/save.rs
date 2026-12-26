@@ -275,6 +275,7 @@ impl Entity {
             Behavior::Interaction(_) => super::interaction::save(self, &mut put),
             Behavior::Display(_) => super::display::save(self, fields, &mut put),
             Behavior::Boat(_) => super::boat::save(self, &mut put),
+            Behavior::Aircraft(_) => super::aircraft::save(self, &mut put),
             Behavior::Minecart(_) => super::minecart::save(self, &mut put),
         }
         if let Some(leash) = &self.leash {

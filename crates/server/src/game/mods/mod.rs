@@ -416,7 +416,11 @@ impl Game {
     /// back in step and the packet must go no further.
     pub(in crate::game) fn mods_refuse(&mut self, id: ConnectionId, packet: &Serverbound) -> bool {
         if let Serverbound::CustomPayload(Payload::Kept { channel, data }) = packet {
-            self.mods_payload(id, channel, data);
+            if crate::modded::aircraft::messages::listens(channel) && crate::modded::aircraft::present() {
+                self.aircraft_message(id, channel, data);
+            } else {
+                self.mods_payload(id, channel, data);
+            }
             return true;
         }
         let wanted = match packet {
