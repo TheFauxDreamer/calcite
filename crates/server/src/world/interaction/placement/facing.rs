@@ -23,6 +23,7 @@ pub(super) fn state(level: &Level, rule: PlaceRule, default: BlockState, context
         PlaceRule::FacingClockwise => facing_to(context.horizontal_direction().clockwise()),
         PlaceRule::FacingLook => facing_to(context.nearest_looking_direction().opposite()),
         PlaceRule::FacingLooked => facing_to(context.nearest_looking_direction()),
+        PlaceRule::FacingClicked => facing_to(context.face()),
         PlaceRule::FacingClickedWaterlogged => waterlogged(level, facing_to(context.face()), pos),
         PlaceRule::Waterlogged => waterlogged(level, default, pos),
         PlaceRule::WaterloggedFull => with_bool(default, WATERLOGGED, full_water(level, pos)),

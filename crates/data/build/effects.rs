@@ -16,6 +16,11 @@ fn kind(name: &str, entry: &Value) -> &'static str {
         .filter_map(Value::as_str)
         .filter(|method| !crate::modded::EFFECT_METHODS_AS_VANILLA.contains(&(name, method)))
         .collect();
+    match name {
+        "aether:inebriation" => return "EffectKind::Inebriation",
+        "aether:remedy" => return "EffectKind::Remedy",
+        _ => {}
+    }
     if !overrides.is_empty() {
         panic!("mob effect {name} overrides {overrides:?} of its vanilla class, which a port must cover");
     }
@@ -68,10 +73,7 @@ pub fn generate(out_dir: &Path, out: &mut String) {
             .iter()
             .map(|modifier| {
                 let attribute = modifier["attribute"].as_str().expect("modifier attributes are text");
-                let constant = attribute
-                    .strip_prefix("minecraft:")
-                    .expect("vanilla attributes are in the minecraft namespace")
-                    .to_uppercase();
+                let constant = crate::attributes::constant(attribute);
                 let amount: i64 = modifier["amount"]
                     .as_str()
                     .and_then(|bits| bits.parse().ok())

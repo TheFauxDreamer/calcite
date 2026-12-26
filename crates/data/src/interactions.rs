@@ -35,6 +35,7 @@ pub enum PlaceRule {
     FacingLook,
     FacingLooked,
     FacingClickedWaterlogged,
+    FacingClicked,
     Waterlogged,
     WaterloggedFull,
     PillarWaterlogged,

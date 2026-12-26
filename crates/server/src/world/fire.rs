@@ -10,7 +10,7 @@ use calcite_worldgen::feature::traits::{burn_odds, ignite_odds, ignited_by_lava}
 use super::Level;
 use super::blocks::{Pos, UPDATE_ALL};
 use super::interaction::{is_true, value, with};
-use super::portal::{X, Z, create_portal_blocks, find_empty_portal_shape, is_frame};
+use super::portal::{NETHER_PORTAL, X, Z, create_portal_blocks, find_empty_portal_shape};
 use super::tags::block_tag;
 use super::tnt::is_tnt;
 
@@ -116,7 +116,7 @@ impl Level {
     }
 
     fn is_portal(&mut self, pos: Pos, forward: Direction) -> bool {
-        if !self.in_portal_dimension() || !Direction::ALL.iter().any(|direction| is_frame(self.block(direction.relative(pos)))) {
+        if !self.in_portal_dimension() || !Direction::ALL.iter().any(|direction| NETHER_PORTAL.is_frame(self.block(direction.relative(pos)))) {
             return false;
         }
         let axis = if forward.is_horizontal() {
@@ -126,17 +126,17 @@ impl Level {
         } else {
             Z
         };
-        find_empty_portal_shape(self, pos, axis).is_some()
+        find_empty_portal_shape(&NETHER_PORTAL, self, pos, axis).is_some()
     }
 
     fn light_portal(&mut self, pos: Pos) -> bool {
         if !self.in_portal_dimension() {
             return false;
         }
-        let Some(shape) = find_empty_portal_shape(self, pos, X) else {
+        let Some(shape) = find_empty_portal_shape(&NETHER_PORTAL, self, pos, X) else {
             return false;
         };
-        create_portal_blocks(&shape, self);
+        create_portal_blocks(&NETHER_PORTAL, &shape, self);
         true
     }
 

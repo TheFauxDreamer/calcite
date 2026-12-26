@@ -103,6 +103,18 @@ public class BlockBehaviors {
         return -1;
     }
 
+    static Method methodNamed(Class<?> type, String name) {
+        for (Class<?> owner = type; owner != null && !owner.getName().startsWith("net.minecraft."); owner = owner.getSuperclass()) {
+            for (Method method : owner.getDeclaredMethods()) {
+                if (method.getName().equals(name) && method.getParameterCount() == 0 && method.getReturnType() == int.class) {
+                    method.setAccessible(true);
+                    return method;
+                }
+            }
+        }
+        return null;
+    }
+
     static boolean isCovered(VoxelShape aboveShape, VoxelShape testShape) {
         return !Shapes.joinIsNotEmpty(testShape, aboveShape, BooleanOp.ONLY_FIRST);
     }
@@ -242,7 +254,9 @@ public class BlockBehaviors {
                 blocks.append(',').append(fallDelay.invoke(block));
                 blocks.append(",\"").append(declaringClass(block.getClass(), "falling", new Class<?>[] {FallingBlockEntity.class})).append('"');
             } else {
-                blocks.append(",-1,\"\"");
+                // A mod's copy of the falling block has a delay of its own.
+                Method delay = methodNamed(block.getClass(), "getDelayAfterPlace");
+                blocks.append(',').append(delay == null ? -1 : (int) delay.invoke(block)).append(",\"\"");
             }
             blocks.append(',').append(turnsInto(block));
             blocks.append(',').append(Float.floatToRawIntBits(block.getBounceRestitution()));

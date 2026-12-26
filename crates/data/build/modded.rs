@@ -27,7 +27,88 @@ const RULES: &[(&str, &str, &str)] = &[
     ("randomTick", "OxidizableButtonBlock", "Weathering"),
     ("useWithoutItem", "CopperButtonBlock", "CopperButton"),
     ("useWithoutItem", "OxidizableButtonBlock", "CopperButton"),
+    // The Aether's chests are copies of vanilla's without the double chest, and its doorways and pillars only turn.
+    ("getStateForPlacement", "ChestMimicBlock", "FacingAwayWaterlogged"),
+    ("getStateForPlacement", "TreasureChestBlock", "FacingAwayWaterlogged"),
+    ("getStateForPlacement", "TreasureDoorwayBlock", "FacingAway"),
+    ("getStateForPlacement", "FacingPillarBlock", "FacingClicked"),
+    ("the shape", "ChestMimicBlock", "Waterlogged"),
+    ("the shape", "TreasureChestBlock", "Waterlogged"),
+    ("affectNeighborsAfterRemoval", "TreasureChestBlock", "Container"),
+    ("affectNeighborsAfterRemoval", "IncubatorBlock", "Container"),
+    // Its gravitite floats: the falling block's schedule, with a tick of its own.
+    ("onPlace", "FloatingBlock", "Falling"),
+    ("the shape", "FloatingBlock", "Floating"),
+    // Its portal breaks as the Nether's does, inside a frame of its own.
+    ("the shape", "AetherPortalBlock", "NetherPortal"),
+    // The item the extractor asked these for, which is none.
+    ("getCloneItemStack", "AetherPortalBlock", "Item"),
+    ("getCloneItemStack", "UnstableObsidianBlock", "Item"),
+    // Landing on an aercloud does nothing.
+    ("fallOn", "AercloudBlock", "Nothing"),
+    // Items that only render differently, and the Skyroot powder snow bucket, place their block as vanilla's do.
+    ("the item placement", "EntityBlockItem", "Block"),
+    ("the item placement", "SkyrootSolidBucketItem", "Block"),
 ];
+
+/// Hooks of a mod still being ported, as `(hook, class, stand-in)`: until its row in `RULES` or a table of its own
+/// lands, the class does what the vanilla stand-in does. The build warns while any row is used; a finished port has none.
+const PENDING: &[(&str, &str, &str)] = &[
+    ("Item.use", "AmbrosiumShardItem", "Item"),
+    ("Item.use", "CloudStaffItem", "Item"),
+    ("Item.use", "DartShooterItem", "Item"),
+    ("Item.use", "GummySwetItem", "Item"),
+    ("Item.use", "HammerOfKingbdogzItem", "Item"),
+    ("Item.use", "LifeShardItem", "Item"),
+    ("Item.use", "LightningKnifeItem", "Item"),
+    ("Item.use", "LoreBookItem", "Item"),
+    ("Item.use", "MoaEggItem", "Item"),
+    ("Item.use", "ParachuteItem", "Item"),
+    ("Item.use", "SkyrootBucketItem", "Item"),
+    ("Item.use", "SkyrootMobBucketItem", "Item"),
+    ("Item.useOn", "AetherPortalItem", "Item"),
+    ("Item.useOn", "AmbrosiumShardItem", "Item"),
+    ("Item.useOn", "GravititeAxeItem", "Item"),
+    ("Item.useOn", "GravititeHoeItem", "Item"),
+    ("Item.useOn", "GravititePickaxeItem", "Item"),
+    ("Item.useOn", "GravititeShovelItem", "Item"),
+    ("Item.useOn", "MoaEggItem", "Item"),
+    ("Item.useOn", "SkyrootSolidBucketItem", "Item"),
+    ("Item.useOn", "SliderSpawnEggItem", "Item"),
+    ("Item.useOn", "SwetBallItem", "Item"),
+    ("canBeReplaced", "DoorwayBlock", "BlockBehaviour"),
+    ("entityInside", "AercloudBlock", "BlockBehaviour"),
+    ("entityInside", "AetherPortalBlock", "BlockBehaviour"),
+    ("entityInside", "BerryBushBlock", "BlockBehaviour"),
+    ("entityInside", "BerryBushStemBlock", "BlockBehaviour"),
+    ("entityInside", "BlueAercloudBlock", "BlockBehaviour"),
+    ("getCloneItemStack", "TreasureChestBlock", "BlockBehaviour"),
+    ("neighborChanged", "UnstableObsidianBlock", "Block"),
+    ("performBonemeal", "AetherGrassBlock", "GrassBlock"),
+    ("performBonemeal", "BerryBushStemBlock", ""),
+    ("performBonemeal", "EnchantedAetherGrassBlock", "GrassBlock"),
+    ("playerDestroy", "BerryBushBlock", "Block"),
+    ("randomTick", "AetherGrassBlock", "BlockBehaviour"),
+    ("randomTick", "BerryBushStemBlock", "BlockBehaviour"),
+    ("randomTick", "EnchantedAetherGrassBlock", "BlockBehaviour"),
+    ("randomTick", "UnstableObsidianBlock", "BlockBehaviour"),
+    ("spawnAfterBreak", "ChestMimicBlock", "BlockBehaviour"),
+    ("stepOn", "TrappedBlock", "Block"),
+    ("the bucket", "SkyrootBucketItem", "BucketItem"),
+    ("the bucket", "SkyrootMobBucketItem", "MobBucketItem"),
+    ("useItemOn", "TreasureChestBlock", "BlockBehaviour"),
+    ("useWithoutItem", "BerryBushBlock", "BlockBehaviour"),
+    ("useWithoutItem", "ChestMimicBlock", "BlockBehaviour"),
+    ("useWithoutItem", "CrystalFruitLeavesBlock", "BlockBehaviour"),
+    ("useWithoutItem", "DoorwayBlock", "BlockBehaviour"),
+    ("useWithoutItem", "IncubatorBlock", "BlockBehaviour"),
+    ("useWithoutItem", "SunAltarBlock", "BlockBehaviour"),
+    ("useWithoutItem", "TreasureChestBlock", "BlockBehaviour"),
+];
+
+pub fn pending(hook: &str, class: &str) -> Option<&'static str> {
+    PENDING.iter().find(|(known, name, _)| *known == hook && *name == class).map(|(_, _, stand_in)| *stand_in)
+}
 
 pub fn rule(hook: &str, class: &str) -> Option<&'static str> {
     RULES.iter().find(|(known, name, _)| *known == hook && *name == class).map(|(_, _, rule)| *rule)

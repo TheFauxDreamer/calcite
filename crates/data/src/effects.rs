@@ -18,6 +18,10 @@ pub enum EffectKind {
     Oozing,
     Infested,
     Freezing,
+    /// The Aether's `InebriationEffect`.
+    Inebriation,
+    /// The Aether's `RemedyEffect`.
+    Remedy,
 }
 
 pub struct EffectModifier {
