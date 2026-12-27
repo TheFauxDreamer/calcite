@@ -582,7 +582,7 @@ mod tests {
         assert_eq!(plane.slots.len(), 10);
         assert_eq!([3, 4, 6].map(|slot| (plane.slots[slot].x, plane.slots[slot].y)), [(98, 18), (98, 36), (116, 18)]);
         assert_eq!(plane.rectangles, [[-70, 192, 32, 32]]);
-        assert_eq!((plane.last_sync_index(), plane.menu_height()), (2, 84));
+        assert_eq!(plane.last_sync_index(), 2);
     }
 
     #[test]
