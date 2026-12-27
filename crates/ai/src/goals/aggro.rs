@@ -33,13 +33,14 @@ pub struct MostDamageTargetGoal {
     tracking: Tracking,
     calm_down: f64,
     calls: i32,
-    last_hurt: Option<i32>,
+    /// When its last attacker struck it, from 0 as the mod has it: a blow in the tick it appears in goes unnoticed.
+    last_hurt: i32,
     primary: Option<i32>,
 }
 
 impl MostDamageTargetGoal {
     pub fn new(calm_down: f64) -> MostDamageTargetGoal {
-        MostDamageTargetGoal { tracking: Tracking::new(true), calm_down, calls: 0, last_hurt: None, primary: None }
+        MostDamageTargetGoal { tracking: Tracking::new(true), calm_down, calls: 0, last_hurt: 0, primary: None }
     }
 
     fn can_attack<C: AggroView>(&self, mob: &mut C, id: i32) -> bool {
@@ -85,7 +86,7 @@ impl<C: AggroView> Goal<C> for MostDamageTargetGoal {
         self.calm_down(mob);
         let aggro = mob.take_aggro();
         let hurt = mob.last_hurt_by_mob().map(|(_, timestamp)| timestamp);
-        if !aggro.attackers.is_empty() && hurt.is_some() && hurt != self.last_hurt {
+        if !aggro.attackers.is_empty() && hurt.is_some_and(|timestamp| timestamp != self.last_hurt) {
             self.primary = self.strongest(mob, &aggro);
         }
         let used = !aggro.attackers.is_empty() && self.primary.is_some();
@@ -96,12 +97,12 @@ impl<C: AggroView> Goal<C> for MostDamageTargetGoal {
     fn can_continue_to_use(&mut self, mob: &mut C) -> bool {
         self.calm_down(mob);
         let hurt = mob.last_hurt_by_mob().map(|(_, timestamp)| timestamp);
-        hurt.is_some() && hurt == self.last_hurt && mob.target().is_some() && self.tracking.can_continue_to_use(mob)
+        hurt.is_some_and(|timestamp| timestamp == self.last_hurt) && mob.target().is_some() && self.tracking.can_continue_to_use(mob)
     }
 
     fn start(&mut self, mob: &mut C) {
         mob.set_target(self.primary);
-        self.last_hurt = mob.last_hurt_by_mob().map(|(_, timestamp)| timestamp);
+        self.last_hurt = mob.last_hurt_by_mob().map_or(0, |(_, timestamp)| timestamp);
         self.tracking.start();
     }
 

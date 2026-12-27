@@ -282,15 +282,16 @@ fn teleport_around(mob: &mut MobCtx<'_>, target: [f64; 3]) -> bool {
     let (x, z) = (mob.random.next_float() - 0.5, mob.random.next_float() - 0.5);
     let length = (x * x + z * z).sqrt();
     let [x, z] = if length < NORMAL_MIN { [0.0; 2] } else { [x / length, z / length] };
-    let to = match mob.aether.as_deref() {
-        Some(Aether::Queen(queen)) => super::queen::around(&queen.boss, target, [x, z]),
-        _ => [target[0] + f64::from(x) * TELEPORT_DISTANCE, target[1], target[2] + f64::from(z) * TELEPORT_DISTANCE],
-    };
-    teleport(mob, to)
+    if let Some(Aether::Queen(queen)) = mob.aether.as_deref() {
+        let to = super::queen::around(&queen.boss, target, [x, z]);
+        return teleport(mob, to);
+    }
+    let to = [target[0] + f64::from(x) * TELEPORT_DISTANCE, target[1], target[2] + f64::from(z) * TELEPORT_DISTANCE];
+    on_temple_floor(mob, to) && teleport(mob, to)
 }
 
-/// `teleport`: only onto the floors of a silver dungeon.
-pub fn teleport(mob: &mut MobCtx<'_>, to: [f64; 3]) -> bool {
+/// Whether what lies under `to` is the floor of a silver dungeon, which all but the queen keep to.
+fn on_temple_floor(mob: &MobCtx<'_>, to: [f64; 3]) -> bool {
     let level = &mob.me.world.levels[mob.me.level];
     let mut floor = to.map(|axis| axis.floor() as i32);
     let mut dropped = 0;
@@ -298,9 +299,11 @@ pub fn teleport(mob: &mut MobCtx<'_>, to: [f64; 3]) -> bool {
         floor[1] -= 1;
         dropped += 1;
     }
-    if !has_tag(level.block(floor), TELEPORTABLE_ON) {
-        return false;
-    }
+    has_tag(level.block(floor), TELEPORTABLE_ON)
+}
+
+/// `teleport`.
+pub fn teleport(mob: &mut MobCtx<'_>, to: [f64; 3]) -> bool {
     let mut effects = Vec::new();
     let moved = mob.blink().random_teleport(to, &mut effects);
     mob.effects.extend(effects);
