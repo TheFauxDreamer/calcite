@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::sync::OnceLock;
 
 use calcite_brigadier::arguments::StringKind;
-use calcite_brigadier::{Flags, Kind, SyntaxError};
+use calcite_brigadier::{BuiltIn, Flags, Kind, SyntaxError};
 use calcite_mod_api::{ArgType, ArgValue, CommandContext, CommandSpec, PlayerId, Requirement, SuggestionProvider, SuggestionRequest};
 use calcite_nbt::Tag;
 
@@ -140,6 +140,22 @@ fn parser(argument: &ArgType) -> Parser {
         ArgType::GameProfile => Parser::GameProfile,
         ArgType::Time { min } => Parser::Time { min: *min, max: i32::MAX },
     }
+}
+
+/// The error for a command whose source lacks a permission it needs: Brigadier doesn't see such a node, so it stops
+/// reading in front of it.
+pub(super) fn refused(game: &Game, parse: &super::Parse) -> Option<CommandError> {
+    let mut context = Some(&parse.context);
+    while let Some(read) = context {
+        if let Some(node) = read.nodes.iter().find(|parsed| !permitted(game, &read.source, parsed.node)) {
+            let mut reader = parse.reader;
+            reader.set_cursor(node.range.start);
+            let error = if node.range.start == parse.context.range.start { BuiltIn::UnknownCommand } else { BuiltIn::UnknownArgument };
+            return Some(SyntaxError::at(error, &reader));
+        }
+        context = read.child.as_deref();
+    }
+    None
 }
 
 /// A mod argument's own suggestions, when the node has them.
