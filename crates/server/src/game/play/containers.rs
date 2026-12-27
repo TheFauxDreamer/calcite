@@ -16,7 +16,7 @@ use crate::game::scoreboard::Scoreboard;
 use crate::game::{Shared, send};
 use crate::physics::{Fluids, no_collision};
 use crate::world::Level;
-use crate::world::block_entities::{BlockEntity, type_name};
+use crate::world::block_entities::{BlockEntity, Treasure, type_name};
 use crate::world::blocks::{ChestHalves, Pos, blocked_by_block, chest_blocked, chest_halves};
 use crate::world::containers::Opening;
 use crate::world::cooking::cooking_kind;
@@ -29,7 +29,7 @@ const DOUBLE_CHEST_TITLE: &str = "container.chestDouble";
 const ENDER_CHEST_TITLE: &str = "container.enderchest";
 const CRAFTING_TITLE: &str = "container.crafting";
 const SPECTATOR_CANT_OPEN: &str = "container.spectatorCantOpen";
-const DEFAULT_TITLES: [(&str, &str); 12] = [
+const DEFAULT_TITLES: [(&str, &str); 15] = [
     ("minecraft:chest", "container.chest"),
     ("minecraft:trapped_chest", "container.chest"),
     ("minecraft:barrel", "container.barrel"),
@@ -42,9 +42,13 @@ const DEFAULT_TITLES: [(&str, &str); 12] = [
     ("minecraft:hopper", "container.hopper"),
     ("minecraft:brewing_stand", "container.brewing"),
     ("minecraft:crafter", "container.crafter"),
+    ("aether:altar", "menu.aether.altar"),
+    ("aether:freezer", "menu.aether.freezer"),
+    ("aether:incubator", "menu.aether.incubator"),
 ];
-const OPEN_STATS: [(&str, &str); 11] = [
+const OPEN_STATS: [(&str, &str); 12] = [
     ("minecraft:chest", "minecraft:open_chest"),
+    ("aether:treasure_chest", "minecraft:open_chest"),
     ("minecraft:trapped_chest", "minecraft:trigger_trapped_chest"),
     ("minecraft:barrel", "minecraft:open_barrel"),
     ("minecraft:shulker_box", "minecraft:open_shulker_box"),
@@ -87,6 +91,7 @@ fn container_title(level: &Level, pos: Pos) -> Option<Tag> {
     let entity = level.block_entity(pos)?;
     Some(match entity.custom_name()? {
         Some(name) => component::encode(name),
+        None if entity.treasure().is_some() => translatable(&entity.treasure().map(Treasure::title).unwrap_or_default()),
         None => translatable(lookup(&DEFAULT_TITLES, type_name(entity.kind))),
     })
 }
@@ -124,7 +129,7 @@ fn provider(level: &Level, state: BlockState, pos: Pos) -> Option<Provider> {
         Some(Provider {
             kind,
             title: container_title(level, pos)?,
-            stat: Some(lookup(&OPEN_STATS, name)),
+            stat: OPEN_STATS.iter().find(|(known, _)| *known == name).map(|(_, stat)| *stat),
             looted: looted(level, &[pos]),
             locks: vec![pos],
             center: block_center(pos),
@@ -160,7 +165,8 @@ fn provider(level: &Level, state: BlockState, pos: Pos) -> Option<Provider> {
                 single(Kind::Chest { rows: CHEST_ROWS, storage, jukebox })
             }
         },
-        UseRule::Barrel => single(Kind::Chest {
+        UseRule::Incubator => single(Kind::Incubator(pos)),
+        UseRule::Barrel | UseRule::TreasureChest => single(Kind::Chest {
             rows: CHEST_ROWS,
             storage: Storage::Block(pos),
             jukebox: None,
@@ -249,11 +255,16 @@ impl PlayListener {
         if rule == UseRule::Lectern && !is_true(state, HAS_BOOK) {
             return Some(Used::Consume);
         }
+        if rule == UseRule::TreasureChest && level.treasure(pos).is_none_or(|treasure| treasure.locked) {
+            return None;
+        }
         if !matches!(
             rule,
             UseRule::CraftingTable
                 | UseRule::Chest
                 | UseRule::Barrel
+                | UseRule::TreasureChest
+                | UseRule::Incubator
                 | UseRule::ShulkerBox
                 | UseRule::Dispenser
                 | UseRule::Hopper
@@ -276,7 +287,7 @@ impl PlayListener {
             Ok(true) => self.refuse_locked(&provider, commands, shared, scores, followups),
             Ok(false) => self.open_provided(&provider, commands, shared, scores, followups),
         }
-        if matches!(rule, UseRule::Chest | UseRule::Barrel | UseRule::ShulkerBox) {
+        if matches!(rule, UseRule::Chest | UseRule::Barrel | UseRule::ShulkerBox | UseRule::TreasureChest) {
             self.signal(Signal::AngerPiglins(true));
         }
         Some(Used::Success { to_self: false })

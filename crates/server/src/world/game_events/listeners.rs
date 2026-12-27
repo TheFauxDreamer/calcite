@@ -11,6 +11,8 @@ const SHRIEKER: &str = "minecraft:sculk_shrieker";
 const SHRIEKER_RADIUS: i32 = 8;
 const CATALYST: &str = "minecraft:sculk_catalyst";
 const CATALYST_RADIUS: i32 = 8;
+const ICESTONE: &str = "aether:icestone";
+const ICESTONE_RADIUS: i32 = 4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ListenerKind {
@@ -18,6 +20,7 @@ pub(super) enum ListenerKind {
     CalibratedSensor,
     Shrieker,
     Catalyst,
+    Icestone,
 }
 
 impl ListenerKind {
@@ -27,6 +30,7 @@ impl ListenerKind {
             CALIBRATED_SENSOR => Some(ListenerKind::CalibratedSensor),
             SHRIEKER => Some(ListenerKind::Shrieker),
             CATALYST => Some(ListenerKind::Catalyst),
+            ICESTONE => Some(ListenerKind::Icestone),
             _ => None,
         }
     }
@@ -41,6 +45,7 @@ impl ListenerKind {
             ListenerKind::CalibratedSensor => CALIBRATED_RADIUS,
             ListenerKind::Shrieker => SHRIEKER_RADIUS,
             ListenerKind::Catalyst => CATALYST_RADIUS,
+            ListenerKind::Icestone => ICESTONE_RADIUS,
         }
     }
 }

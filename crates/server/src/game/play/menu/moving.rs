@@ -13,7 +13,7 @@ const CRAFTING_GRID_END: usize = 10;
 const CRAFTING_HOTBAR_START: usize = 37;
 const CRAFTING_END: usize = 46;
 
-fn armor_index(slot: EquipmentSlot) -> Option<usize> {
+pub(super) fn armor_index(slot: EquipmentSlot) -> Option<usize> {
     match slot {
         EquipmentSlot::Feet => Some(0),
         EquipmentSlot::Legs => Some(1),
@@ -42,8 +42,16 @@ impl PlayListener {
         if matches!(kind, Kind::Backpack { .. }) && index >= kind.container_size() && !crate::modded::backpacks::can_store(&clicked) {
             return None;
         }
+        let slots = if kind == Kind::Accessories { self.empty_accessory_slots(index, &clicked, acting) } else { Vec::new() };
         let ranges = self.quick_move_ranges(kind, index, &clicked, acting);
-        if !ranges
+        if !slots.is_empty() {
+            for slot in slots {
+                if !self.move_item_stack_to(&mut stack, slot, slot + 1, false, acting) {
+                    self.shrink_in_place(index, &stack, acting);
+                    return None;
+                }
+            }
+        } else if !ranges
             .into_iter()
             .any(|(start, end, backwards)| self.move_item_stack_to(&mut stack, start, end, backwards, acting))
         {
@@ -88,6 +96,7 @@ impl PlayListener {
         let all = kind.slot_count();
         match kind {
             Kind::Inventory => vec![self.inventory_move(index, clicked, acting)],
+            Kind::Accessories => vec![self.accessories_move(index, clicked, acting)],
             Kind::Crafting(_) => match index {
                 RESULT_SLOT => vec![(CRAFTING_GRID_END, CRAFTING_END, true)],
                 CRAFTING_GRID_END..CRAFTING_HOTBAR_START => {
@@ -98,6 +107,7 @@ impl PlayListener {
                 }
                 _ => vec![(CRAFTING_GRID_END, CRAFTING_END, false)],
             },
+            Kind::Incubator(_) => vec![super::furnace::incubator_moves(index, clicked)],
             Kind::Furnace { cooking, .. } => vec![furnace_moves(cooking, index, clicked)],
             Kind::Station { station, .. } => self.station_moves(station, index, clicked).into_iter().collect(),
             Kind::Lectern(_) => Vec::new(),

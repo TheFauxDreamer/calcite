@@ -9,7 +9,7 @@ use super::positions::DIRECTION;
 use super::rule_tests::{POS_RULE_TEST, RULE_TEST};
 use crate::decode::{Decoding, decode};
 use crate::encode::encode;
-use crate::schema::{Custom, Dispatch, FLOAT, INT, Kinds, Preset, Schema, case, defaulted, holder, lenient, list, optional, required};
+use crate::schema::{Custom, Dispatch, FLOAT, INT, Kinds, Preset, Schema, by_name, case, defaulted, holder, lenient, list, optional, required};
 use crate::text::dynamic;
 use crate::value::Value;
 
@@ -85,6 +85,14 @@ pub static PROCESSOR: Schema = Schema::Dispatch(Dispatch {
         case("friendsandfoes:iceologer_cabin_armor_stand_processor", &Schema::Unit),
         case("friendsandfoes:illusioner_shack_brewing_stand_processor", &Schema::Unit),
         case("friendsandfoes:illusioner_shack_item_frame_processor", &Schema::Unit),
+        // The Aether's (`template::processor::aether`).
+        case("aether:boss_room", &Schema::Unit),
+        case("aether:double_drops", &Schema::Unit),
+        case("aether:no_replace", &Schema::Record(&[required("baseblock", &by_name("minecraft:block"))])),
+        case("aether:surface_rule", &Schema::Unit),
+        case("aether:vertical_gradient", &Schema::Unit),
+        case("aether:holystone_replace", &Schema::Unit),
+        case("aether:glowstone_portal_age", &Schema::Record(&[required("mossiness", &FLOAT)])),
     ],
 });
 

@@ -30,6 +30,7 @@ const STEP: f32 = 0.3;
 const RESISTANCE_OFFSET: f32 = 0.3;
 const STEP_DECAY: f32 = 0.225_000_01;
 const LARGE_RADIUS: f32 = 2.0;
+const LOCKED_TREASURE_RESISTANCE: f32 = 3.0;
 const IMMUNE_RESISTANCE: f32 = 3_600_000.0;
 const WIND_IMMUNE: &str = "minecraft:blocks_wind_charge_explosions";
 
@@ -116,7 +117,7 @@ impl Blast {
         if mob_griefing { not_wind_charge } else { self.interaction.affects_blocklike_entities() && not_wind_charge }
     }
 
-    fn resistance(&self, state: BlockState, pos: Pos) -> Option<f32> {
+    fn resistance(&self, state: BlockState, pos: Pos, level: &Level) -> Option<f32> {
         if self.calculator == Calculator::UsedPortal && state.block() == *NETHER_PORTAL {
             return None;
         }
@@ -133,7 +134,9 @@ impl Blast {
         if state.is_air() && fluid.is_empty() {
             return None;
         }
-        let resistance = state.block().explosion_resistance().max(fluid.kind().explosion_resistance());
+        let locked = state.block().use_rule() == calcite_data::UseRule::TreasureChest && level.treasure(pos).is_some_and(|treasure| treasure.locked);
+        let own = if locked { LOCKED_TREASURE_RESISTANCE } else { state.block().explosion_resistance() };
+        let resistance = own.max(fluid.kind().explosion_resistance());
         if self.calculator == Calculator::DangerousSkull && super::wither_breaking::wither_can_destroy(state) {
             return Some(resistance.min(DANGEROUS_SKULL_RESISTANCE));
         }
@@ -182,7 +185,7 @@ impl Level {
                     break;
                 }
                 let spared = blast.calculator == Calculator::PrimedCart && (in_rails_tag(state) || in_rails_tag(self.block([pos[0], pos[1] + 1, pos[2]])));
-                if let Some(resistance) = blast.resistance(state, pos) {
+                if let Some(resistance) = blast.resistance(state, pos, self) {
                     power -= (if spared { 0.0 } else { resistance } + RESISTANCE_OFFSET) * STEP;
                 }
                 if power > 0.0 && !spared && blast.should_block_explode(state) {

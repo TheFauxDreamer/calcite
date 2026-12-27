@@ -135,6 +135,7 @@ impl Game {
     pub(super) fn send_level_events(&mut self, level: usize) {
         let effects = self.shared.world.levels[level].release();
         self.apply_level_effects(level, effects);
+        self.do_loot_effects(level);
     }
 
     pub(super) fn apply_level_effects(&mut self, level: usize, effects: Vec<Effect>) {
@@ -146,6 +147,10 @@ impl Game {
                 }
                 Effect::Protector(removal) => {
                     self.remove_protector(level, removal, None);
+                    continue;
+                }
+                Effect::Aether(event) => {
+                    self.aether_event(level, *event);
                     continue;
                 }
                 Effect::Beacon(event) => {

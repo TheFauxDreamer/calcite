@@ -96,6 +96,8 @@ fn typed<'a>(kind: &str, members: &'a Members, references: &References) -> DataR
         "minecraft:environment_attribute_check" => json::field(members, "attribute", calcite_registries::decode_attribute).flat_map(|attribute| {
             json::field(members, "value", move |value| calcite_registries::decode_attribute_value(attribute, value)).map(move |value| LootCondition::EnvironmentAttribute { attribute, value })
         }),
+        "aether:config_enabled" => json::field(members, "config", json::string).map(|path| LootCondition::ConfigEnabled(owned_str(path))),
+        "neoforge:loot_table_id" => json::field(members, "loot_table_id", identifier).map(|id| LootCondition::TableId(owned_str(&id))),
         other => unported("loot condition", other),
     }
 }

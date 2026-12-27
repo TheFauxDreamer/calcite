@@ -2,7 +2,7 @@ use calcite_codec::json::{self, Members};
 use calcite_codec::{DataResult, Fields};
 use calcite_loot::decode::{LootDecoder, int_bounds, tool_test};
 
-pub const NAMES: [&str; 61] = [
+pub const NAMES: [&str; 63] = [
     "impossible", "player_killed_entity", "entity_killed_player", "enter_block", "inventory_changed", "recipe_unlocked",
     "player_hurt_entity", "entity_hurt_player", "enchanted_item", "filled_bucket", "brewed_potion", "construct_beacon",
     "used_ender_eye", "summoned_entity", "bred_animals", "location", "slept_in_bed", "cured_zombie_villager",
@@ -16,6 +16,8 @@ pub const NAMES: [&str; 61] = [
     "avoid_vibration", "recipe_crafted", "crafter_recipe_crafted", "fall_after_explosion",
     // Friends & Foes', for a modpack build that has it.
     "friendsandfoes:tame_glare", "friendsandfoes:activate_zombie_horse_trap", "friendsandfoes:complete_hide_and_seek_game",
+    // The Aether's.
+    "aether:incubation_trigger", "aether:lore_entry",
 ];
 
 const UNFIRED: [&str; 0] = [];

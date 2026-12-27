@@ -5,7 +5,7 @@ use serde_json::{Map, Value};
 use calcite_vanilla::Vanilla;
 
 use crate::extractor::Extraction;
-use crate::network::datapack_entries;
+use crate::network::{data_file, datapack_entries, with_mod_packs};
 use crate::read_json;
 use crate::wire::{id, registry_ids};
 
@@ -47,10 +47,10 @@ fn spawners(context: &Context, list: &Value, what: &str) -> String {
     format!("&[{}]", entries.join(","))
 }
 
-fn monster_light(dir: &Path) -> String {
+fn monster_light(resources: &Path, dir: &Path) -> String {
     let mut table = String::new();
-    for name in datapack_entries(dir, DIMENSION_TYPES) {
-        let file = read_json(&dir.join(format!("{}.json", name.trim_start_matches("minecraft:"))));
+    for name in with_mod_packs(datapack_entries(dir, DIMENSION_TYPES), "dimension_type") {
+        let file = read_json(&data_file(resources, &name, "dimension_type"));
         let limit = file["monster_spawn_block_light_limit"].as_i64().unwrap_or_else(|| panic!("dimension type {name} lacks a block light limit"));
         let level = count(&file["monster_spawn_light_level"], &format!("dimension type {name}"));
         write!(table, "MonsterSpawnLight {{ dimension_type: {name:?}, block_light_limit: {limit}, light_level: {level} }},").expect("writing to a string");
@@ -130,6 +130,6 @@ pub fn generate(vanilla: &Vanilla, registries: &Map<String, Value>, out_dir: &Pa
     writeln!(out, "pub static SPAWN_TYPES: &[SpawnType] = &[{placements}];").expect("writing to a string");
     writeln!(out, "pub static VALID_SPAWN: &[ValidSpawn] = &[{valid}];").expect("writing to a string");
     writeln!(out, "pub static FORTRESS_ENEMIES: &[Spawner] = {fortress};").expect("writing to a string");
-    writeln!(out, "pub static MONSTER_SPAWN_LIGHT: &[MonsterSpawnLight] = &[{}];", monster_light(&dimension_dir)).expect("writing to a string");
+    writeln!(out, "pub static MONSTER_SPAWN_LIGHT: &[MonsterSpawnLight] = &[{}];", monster_light(&vanilla.resources(), &dimension_dir)).expect("writing to a string");
     vec![dimension_dir]
 }

@@ -119,7 +119,7 @@ fn run(case: &Case) {
     let mut failures = startup::compare(&vanilla_dir, &our_dir, &upgrader::THREADS);
     failures.extend(storage::compare_layout(&vanilla_dir, &our_dir));
     failures.extend(saved::compare(&vanilla_dir, &our_dir));
-    failures.extend(regions::compare(&vanilla_dir, &our_dir, regions::View::Saved, None));
+    failures.extend(regions::compare(&vanilla_dir, &our_dir, regions::View::Saved, None, None));
     failures.extend(storage::compare_chunks(&vanilla_dir, &our_dir, "poi"));
     if case.forced == Forced::Nothing {
         failures.extend(storage::compare_chunks(&vanilla_dir, &our_dir, "entities"));

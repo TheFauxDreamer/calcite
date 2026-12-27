@@ -26,9 +26,9 @@ pub struct Portaling {
 
 fn transition_time(kind: PortalKind, rules: &GameRules, invulnerable: bool) -> i32 {
     match kind {
-        PortalKind::Nether => {
+        PortalKind::Nether | PortalKind::Aether => {
             let rule = if invulnerable { PLAYERS_NETHER_PORTAL_CREATIVE_DELAY } else { PLAYERS_NETHER_PORTAL_DEFAULT_DELAY };
-            rules.int(rule).max(0)
+            rules.int(rule).max(i32::from(kind == PortalKind::Aether))
         }
         PortalKind::End | PortalKind::Gateway => 0,
     }
@@ -77,7 +77,7 @@ impl PlayListener {
         }
         let level = &shared.world.levels[self.level];
         match portal_kind(state) {
-            Some(kind @ PortalKind::Nether) => self.set_as_inside_portal(kind, pos),
+            Some(kind @ (PortalKind::Nether | PortalKind::Aether)) => self.set_as_inside_portal(kind, pos),
             Some(PortalKind::End) if level.name == END && !self.carried.seen_credits() => self.show_end_credits(),
             Some(kind @ PortalKind::End) => self.set_as_inside_portal(kind, pos),
             Some(kind @ PortalKind::Gateway) if level.gateway_open(pos) => {

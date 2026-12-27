@@ -72,7 +72,7 @@ struct Plan {
 static PLAN: LazyLock<Option<Plan>> = LazyLock::new(|| {
     let plan = plan()?;
     let answers = plan.early.iter().chain(&plan.late).map(|task| task.answer.to_owned());
-    custom_payload::keep_configuration_channels(std::iter::once(REGISTER.to_owned()).chain(answers).collect());
+    custom_payload::keep_configuration_channels(std::iter::once(REGISTER.to_owned()).chain(answers).chain([crate::modded::recipe_sync::SUPPORTED.to_owned()]).collect());
     Some(plan)
 });
 

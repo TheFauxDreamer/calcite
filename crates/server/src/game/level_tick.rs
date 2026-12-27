@@ -142,6 +142,7 @@ impl Game {
         let mut packets = Vec::new();
         let store_facts = self.store_facts(id, None, false);
         let trader = self.refresh_viewed_trader(id);
+        let other_players = self.in_game().count().saturating_sub(1);
         let vehicle_in_lava = self.player(id).and_then(|player| self.entities[player.level_index()].get(player.vehicle()?)).is_some_and(|vehicle| vehicle.in_lava());
         if let Some(peer) = self.peers.get_mut(&id)
             && let Listener::Play(player) = &mut peer.listener
@@ -164,6 +165,7 @@ impl Game {
             };
             player.tick_entity(&peer.commands, &mut self.shared, &mut scores, &mut packets, vehicle_in_lava);
             player.set_store_facts(StoreFacts::default());
+            player.tick_aether(other_players, &mut super::play::Arena { commands: &peer.commands, shared: &self.shared, scores: &mut scores });
         }
         self.flush_signals(id);
         self.broadcast_from(id, &others);

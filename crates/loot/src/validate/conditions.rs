@@ -28,7 +28,9 @@ pub fn condition(checker: &mut Checker<'_>, scope: &Scope, condition: &LootCondi
             }
         }
         LootCondition::TimeCheck { range, .. } => bounds(checker, &scope.field("value"), range, int),
-        LootCondition::SurvivesExplosion
+        LootCondition::ConfigEnabled(_)
+        | LootCondition::TableId(_)
+        | LootCondition::SurvivesExplosion
         | LootCondition::MatchBlock(_)
         | LootCondition::TableBonus { .. }
         | LootCondition::RandomChance(_)

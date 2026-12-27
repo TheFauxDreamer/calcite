@@ -98,7 +98,7 @@ const KEPT_FLAGS: [&str; 4] = ["CustomNameVisible", "Silent", "Glowing", "HasVis
 const ATTACHED_KEYS: [&str; 2] = ["ender_pearls", "RootVehicle"];
 /// Backpacks kept through a death with Simple Backpacks' `keepBackpackOnDeath`, until the player respawns.
 pub const KEPT_BACKPACKS: &str = "simplebackpacks:kept";
-pub const KEPT_KEYS: [&str; 22] = [
+pub const KEPT_KEYS: [&str; 23] = [
     "CustomName",
     "CustomNameVisible",
     "Silent",
@@ -121,6 +121,7 @@ pub const KEPT_KEYS: [&str; 22] = [
     "ShoulderEntityLeft",
     "ShoulderEntityRight",
     KEPT_BACKPACKS,
+    "fabric:attachments",
 ];
 const MODIFIER_OPERATIONS: [&str; 3] = ["add_value", "add_multiplied_base", "add_multiplied_total"];
 pub(crate) const RECIPE_BOOK_SETTINGS: [&str; 8] = [

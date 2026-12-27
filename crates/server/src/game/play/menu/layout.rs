@@ -3,6 +3,7 @@ use calcite_items::EquipmentSlot;
 
 use super::stations::Station;
 use crate::world::blocks::Pos;
+use crate::world::cooking::is_aether_machine;
 
 const MENU_TYPES: &str = "minecraft:menu";
 const ROW: usize = 9;
@@ -18,6 +19,8 @@ const BOTTLE_SLOTS: usize = 3;
 const REAGENT_SLOT: usize = 3;
 const FURNACE_SIZE: usize = 3;
 const FURNACE_DATA: usize = 4;
+const INCUBATOR_SIZE: usize = 2;
+const INCUBATOR_DATA: usize = 7;
 const LECTERN_SLOTS: usize = 1;
 const LECTERN_DATA: usize = 1;
 const JUKEBOX_DATA: usize = 1;
@@ -34,6 +37,7 @@ const ARMOR: [EquipmentSlot; 4] = [
 ];
 const MOUNT_GEAR: [EquipmentSlot; 2] = [EquipmentSlot::Saddle, EquipmentSlot::Body];
 const MOUNT_ROWS: usize = 3;
+const ACCESSORIES_SLOTS: usize = 54;
 const HEAD_CONTAINER_SLOT: usize = 39;
 pub const OFFHAND_CONTAINER_SLOT: usize = 40;
 
@@ -46,6 +50,13 @@ pub const MAIN_END: usize = 36;
 pub const HOTBAR_START: usize = 36;
 pub const HOTBAR_END: usize = 45;
 pub const OFFHAND_SLOT: usize = 45;
+
+/// Where the parts of The Aether's accessories menu start.
+pub const ACCESSORY_START: usize = 5;
+pub const ACCESSORY_ARMOR_START: usize = 13;
+pub const ACCESSORY_MAIN_START: usize = 17;
+pub const ACCESSORY_HOTBAR_START: usize = 44;
+pub const ACCESSORY_OFFHAND: usize = 53;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Storage {
@@ -66,6 +77,8 @@ pub enum Kind {
     HopperCart(i32),
     Brewing(Pos),
     Furnace { pos: Pos, cooking: CookingKind },
+    /// The Aether's incubator.
+    Incubator(Pos),
     Station { pos: Pos, station: Station },
     Lectern(Pos),
     Crafter(Pos),
@@ -75,6 +88,10 @@ pub enum Kind {
     Backpack { rows: usize, slot: usize },
     /// Immersive Aircraft: the inventory of the aircraft with this id, by its entity type and how many slots it has.
     Aircraft { id: i32, vehicle: usize, size: usize },
+    /// The Aether's inventory screen with the accessory slots, `AetherAccessoriesMenu`.
+    Accessories,
+    /// The Aether's Book of Lore.
+    LoreBook,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -87,6 +104,7 @@ pub enum Place {
     Entity(i32, usize),
     Gear(i32, EquipmentSlot),
     Backpack(usize),
+    Accessory(usize),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -98,6 +116,10 @@ pub enum Rule {
     Offhand,
     Shulker,
     Fuel,
+    /// The fuel slot of The Aether's altar or freezer.
+    MachineFuel(CookingKind),
+    IncubatorEgg,
+    IncubatorFuel,
     FurnaceResult,
     Potion,
     Reagent,
@@ -115,6 +137,10 @@ pub enum Rule {
     Aircraft(usize, usize),
     /// The inventory slot holding the open backpack.
     Locked,
+    /// A slot for one of The Aether's accessories.
+    Accessory(usize),
+    /// The slot of the Book of Lore.
+    Lore,
 }
 
 fn standard(offset: usize) -> Place {
@@ -150,6 +176,7 @@ impl Kind {
         match self {
             Kind::Inventory => INVENTORY_SLOTS,
             Kind::Crafting(_) => CRAFTING_SLOTS,
+            Kind::Accessories => ACCESSORIES_SLOTS,
             Kind::Lectern(_) => LECTERN_SLOTS,
             Kind::Crafter(_) => CRAFTER_SIZE + STANDARD_SLOTS + 1,
             _ => self.container_size() + STANDARD_SLOTS,
@@ -158,25 +185,28 @@ impl Kind {
 
     pub fn container_size(self) -> usize {
         match self {
-            Kind::Inventory | Kind::Crafting(_) => 0,
+            Kind::Inventory | Kind::Crafting(_) | Kind::Accessories => 0,
             Kind::Chest { rows, .. } | Kind::Backpack { rows, .. } => rows * ROW,
             Kind::ShulkerBox(_) => CHEST_SIZE,
             Kind::Dispenser(_) => DISPENSER_SIZE,
             Kind::Hopper(_) | Kind::HopperCart(_) => HOPPER_SIZE,
             Kind::Brewing(_) => BREWING_SIZE,
             Kind::Furnace { .. } => FURNACE_SIZE,
+            Kind::Incubator(_) => INCUBATOR_SIZE,
             Kind::Station { station, .. } => station.inputs() + usize::from(station.has_result()),
             Kind::Lectern(_) => LECTERN_SLOTS,
             Kind::Crafter(_) => CRAFTER_SIZE,
             Kind::Mount { columns, .. } => MOUNT_GEAR.len() + columns * MOUNT_ROWS,
             Kind::Merchant(_) => MERCHANT_PAYMENTS + 1,
             Kind::Aircraft { size, .. } => size,
+            Kind::LoreBook => 1,
         }
     }
 
     pub fn input_count(self) -> usize {
         match self {
-            Kind::Inventory | Kind::Crafting(_) => self.grid_size() * self.grid_size(),
+            Kind::Inventory | Kind::Crafting(_) | Kind::Accessories => self.grid_size() * self.grid_size(),
+            Kind::LoreBook => 1,
             Kind::Station { station, .. } => station.inputs(),
             Kind::Merchant(_) => MERCHANT_PAYMENTS,
             _ => 0,
@@ -186,6 +216,7 @@ impl Kind {
     pub fn data_count(self) -> usize {
         match self {
             Kind::Furnace { .. } => FURNACE_DATA,
+            Kind::Incubator(_) => INCUBATOR_DATA,
             Kind::Brewing(_) => BREWING_DATA,
             Kind::Station { station, .. } => station.data_count(),
             Kind::Lectern(_) => LECTERN_DATA,
@@ -203,7 +234,7 @@ impl Kind {
     }
 
     pub fn crafts(self) -> bool {
-        matches!(self, Kind::Inventory | Kind::Crafting(_))
+        matches!(self, Kind::Inventory | Kind::Crafting(_) | Kind::Accessories)
     }
 
     pub fn menu_type(self) -> i32 {
@@ -227,12 +258,17 @@ impl Kind {
                 CookingKind::Blasting => "minecraft:blast_furnace",
                 CookingKind::Smoking => "minecraft:smoker",
                 CookingKind::Smelting | CookingKind::Campfire => "minecraft:furnace",
+                CookingKind::Altar => "aether:altar",
+                CookingKind::Freezer => "aether:freezer",
             },
+            Kind::Incubator(_) => "aether:incubator",
             Kind::Station { station, .. } => station.menu_type(),
             Kind::Lectern(_) => "minecraft:lectern",
             Kind::Crafter(_) => "minecraft:crafter_3x3",
             Kind::Mount { .. } | Kind::Aircraft { .. } => return -1,
             Kind::Merchant(_) => "minecraft:merchant",
+            Kind::Accessories => "aether:accessories",
+            Kind::LoreBook => "aether:book_of_lore",
         };
         registry(MENU_TYPES)
             .and_then(|types| types.id_of(name))
@@ -259,8 +295,10 @@ impl Kind {
                 };
                 self.container_slot(index, |slot| Place::Block(pos, slot), rule)
             }
-            Kind::Furnace { pos, .. } => {
+            Kind::Incubator(pos) => self.container_slot(index, |slot| Place::Block(pos, slot), if index == 0 { Rule::IncubatorEgg } else { Rule::IncubatorFuel }),
+            Kind::Furnace { pos, cooking } => {
                 let rule = match index {
+                    1 if is_aether_machine(cooking) => Rule::MachineFuel(cooking),
                     1 => Rule::Fuel,
                     2 => Rule::FurnaceResult,
                     _ => Rule::Plain,
@@ -292,6 +330,8 @@ impl Kind {
                 (place, _) if place == Place::Inventory(slot) => (place, Rule::Locked),
                 other => other,
             },
+            Kind::Accessories => accessories_slot(index),
+            Kind::LoreBook => self.container_slot(index, Place::Craft, Rule::Lore),
         }
     }
 
@@ -319,6 +359,20 @@ fn inventory_slot(index: usize) -> (Place, Rule) {
         ),
         MAIN_START..MAIN_END => (Place::Inventory(index), Rule::Plain),
         HOTBAR_START..HOTBAR_END => (Place::Inventory(index - HOTBAR_START), Rule::Plain),
+        _ => (Place::Inventory(OFFHAND_CONTAINER_SLOT), Rule::Offhand),
+    }
+}
+
+fn accessories_slot(index: usize) -> (Place, Rule) {
+    match index {
+        RESULT_SLOT => (Place::Result, Rule::Result),
+        CRAFT_START..ACCESSORY_START => (Place::Craft(index - CRAFT_START), Rule::Craft),
+        ACCESSORY_START..ACCESSORY_ARMOR_START => (Place::Accessory(index - ACCESSORY_START), Rule::Accessory(index - ACCESSORY_START)),
+        ACCESSORY_ARMOR_START..ACCESSORY_MAIN_START => {
+            let armor = index - ACCESSORY_ARMOR_START;
+            (Place::Inventory(HEAD_CONTAINER_SLOT - armor), Rule::Armor(ARMOR[armor]))
+        }
+        ACCESSORY_MAIN_START..ACCESSORY_OFFHAND => (standard(index - ACCESSORY_MAIN_START), Rule::Plain),
         _ => (Place::Inventory(OFFHAND_CONTAINER_SLOT), Rule::Offhand),
     }
 }

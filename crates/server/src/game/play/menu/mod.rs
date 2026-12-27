@@ -1,3 +1,4 @@
+mod accessories;
 mod acting;
 mod aircraft;
 mod backpack;
@@ -35,6 +36,7 @@ use super::inventory::{Inventory, clear_or_count_stack};
 use super::throttler::Throttler;
 use crate::game::Shared;
 use crate::messages::internal_exception;
+use crate::modded::aether::player::AetherPlayer;
 use crate::world::Level;
 use crate::world::blocks::Pos;
 
@@ -84,6 +86,8 @@ struct Contents {
     station: stations::StationState,
     merchant: merchant::MerchantState,
     backpack: backpack::OpenBackpack,
+    /// Whether the client says the item it puts in the Book of Lore has an entry.
+    lore_entry_exists: bool,
 }
 
 #[derive(Default)]
@@ -102,6 +106,8 @@ pub struct Holders<'a> {
     pub inventory: &'a Inventory,
     pub ender: &'a [Option<ItemStack>],
     pub level: &'a Level,
+    /// What the player wears in The Aether's accessory slots.
+    pub worn: &'a [Option<ItemStack>],
 }
 
 pub fn matches(first: Option<&ItemStack>, second: Option<&ItemStack>) -> bool {
@@ -118,6 +124,10 @@ pub fn encoded(stack: Option<&ItemStack>) -> Vec<u8> {
     bytes
 }
 
+fn worn(aether: &Option<Box<AetherPlayer>>) -> &[Option<ItemStack>] {
+    aether.as_ref().map_or(&[], |aether| &aether.accessories.items)
+}
+
 fn present(stack: Option<ItemStack>) -> Option<ItemStack> {
     stack.filter(|stack| !stack.is_empty())
 }
@@ -132,12 +142,14 @@ fn item<'a>(kind: Kind, contents: &'a Contents, holders: &Holders<'a>, index: us
         Place::Entity(id, slot) => holders.level.entity_chest(id)?.items.get(slot)?.as_ref(),
         Place::Gear(id, slot) => holders.level.entity_chest(id)?.items.get(layout::gear_index(slot))?.as_ref(),
         Place::Backpack(slot) => contents.backpack.items.get(slot)?.as_ref(),
+        Place::Accessory(slot) => holders.worn.get(slot)?.as_ref(),
     }
 }
 
 fn data(kind: Kind, contents: &Contents, holders: &Holders) -> Vec<i32> {
     match kind {
         Kind::Furnace { pos, .. } => furnace::furnace_data(holders, pos).to_vec(),
+        Kind::Incubator(pos) => furnace::incubator_data(holders, pos).to_vec(),
         Kind::Brewing(pos) => brewing::brewing_data(holders, pos).to_vec(),
         Kind::Station { pos, station: Station::Beacon } => stations::beacon_data(holders, pos),
         Kind::Lectern(pos) => lectern::lectern_data(holders, pos),
@@ -262,6 +274,7 @@ impl Menus {
             inventory,
             ender: &[],
             level,
+            worn: &[],
         };
         let slots: Vec<Option<ItemStack>> = (0..menu.slot_count())
             .map(|index| item(menu.kind, &menu.contents, &holders, index).cloned())
@@ -357,6 +370,7 @@ impl PlayListener {
             inventory: &self.inventory,
             ender: self.carried.ender_items(),
             level,
+            worn: worn(&self.aether),
         }
     }
 

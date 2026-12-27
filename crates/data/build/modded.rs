@@ -31,7 +31,92 @@ const RULES: &[(&str, &str, &str)] = &[
     ("Item.use", "BackpackItem", "Backpack"),
     // Immersive Aircraft: using an aircraft places it.
     ("Item.use", "VehicleItem", "Aircraft"),
+    // The Aether's chests are copies of vanilla's without the double chest, and its doorways and pillars only turn.
+    ("getStateForPlacement", "ChestMimicBlock", "FacingAwayWaterlogged"),
+    ("getStateForPlacement", "TreasureChestBlock", "FacingAwayWaterlogged"),
+    ("getStateForPlacement", "TreasureDoorwayBlock", "FacingAway"),
+    ("getStateForPlacement", "FacingPillarBlock", "FacingClicked"),
+    ("the shape", "ChestMimicBlock", "Waterlogged"),
+    ("the shape", "TreasureChestBlock", "Waterlogged"),
+    ("affectNeighborsAfterRemoval", "TreasureChestBlock", "Container"),
+    ("affectNeighborsAfterRemoval", "IncubatorBlock", "Container"),
+    // Its gravitite floats: the falling block's schedule, with a tick of its own.
+    ("onPlace", "FloatingBlock", "Falling"),
+    ("the shape", "FloatingBlock", "Floating"),
+    // Its portal breaks as the Nether's does, inside a frame of its own.
+    ("the shape", "AetherPortalBlock", "NetherPortal"),
+    // The item the extractor asked these for, which is none.
+    ("getCloneItemStack", "AetherPortalBlock", "Item"),
+    ("getCloneItemStack", "UnstableObsidianBlock", "Item"),
+    // Landing on an aercloud does nothing.
+    ("fallOn", "AercloudBlock", "Nothing"),
+    // The Aether's blocks with code of their own, in the server's world/modded/aether.rs and game/inside/blocks.rs.
+    ("canBeReplaced", "DoorwayBlock", "Doorway"),
+    ("entityInside", "AercloudBlock", "Aercloud"),
+    ("entityInside", "AetherPortalBlock", "AetherPortal"),
+    ("entityInside", "BerryBushBlock", "AetherBerryBush"),
+    ("entityInside", "BerryBushStemBlock", "AetherBerryBush"),
+    ("entityInside", "BlueAercloudBlock", "BlueAercloud"),
+    ("getCloneItemStack", "TreasureChestBlock", "TreasureChest"),
+    ("neighborChanged", "UnstableObsidianBlock", ""),
+    ("performBonemeal", "AetherGrassBlock", "AetherGrass"),
+    ("performBonemeal", "BerryBushStemBlock", "BerryBushStem"),
+    ("performBonemeal", "EnchantedAetherGrassBlock", "AetherGrass"),
+    ("playerDestroy", "BerryBushBlock", "AetherBerryBush"),
+    ("randomTick", "AetherGrassBlock", "AetherGrass"),
+    ("randomTick", "BerryBushStemBlock", "BerryBushStem"),
+    ("randomTick", "EnchantedAetherGrassBlock", "EnchantedAetherGrass"),
+    ("randomTick", "UnstableObsidianBlock", "UnstableObsidian"),
+    ("spawnAfterBreak", "ChestMimicBlock", "ChestMimic"),
+    ("stepOn", "TrappedBlock", "Trapped"),
+    ("useItemOn", "TreasureChestBlock", "TreasureChest"),
+    ("useWithoutItem", "BerryBushBlock", "AetherBerryBush"),
+    ("useWithoutItem", "ChestMimicBlock", "ChestMimic"),
+    ("useWithoutItem", "CrystalFruitLeavesBlock", "CrystalFruitLeaves"),
+    ("useWithoutItem", "DoorwayBlock", "AetherDoorway"),
+    ("useWithoutItem", "IncubatorBlock", "Incubator"),
+    ("useWithoutItem", "TreasureChestBlock", "TreasureChest"),
+    // Items that only render differently, and the Skyroot powder snow bucket, place their block as vanilla's do.
+    ("the item placement", "EntityBlockItem", "Block"),
+    ("the item placement", "SkyrootSolidBucketItem", "Block"),
+    // The Aether's items with code of their own, in the server's game/play/aether_items.rs. Its Skyroot buckets are
+    // vanilla's but for what they fill with and empty into.
+    ("Item.use", "AccessoryItem", "AetherAccessory"),
+    ("Item.use", "AmbrosiumShardItem", "AetherAmbrosium"),
+    ("Item.use", "GummySwetItem", "AetherGummySwet"),
+    ("Item.use", "LifeShardItem", "AetherLifeShard"),
+    ("Item.use", "ParachuteItem", "AetherParachute"),
+    ("Item.use", "LoreBookItem", "AetherLoreBook"),
+    ("Item.use", "SkyrootBucketItem", "Bucket"),
+    ("Item.use", "SkyrootMobBucketItem", "Bucket"),
+    ("Item.useOn", "AetherPortalItem", "AetherPortalFrame"),
+    ("Item.useOn", "AmbrosiumShardItem", "AetherAmbrosium"),
+    ("Item.useOn", "GravititeAxeItem", "AetherGravititeTool"),
+    ("Item.useOn", "GravititeHoeItem", "AetherGravititeTool"),
+    ("Item.useOn", "GravititePickaxeItem", "AetherGravititeTool"),
+    ("Item.useOn", "GravititeShovelItem", "AetherGravititeTool"),
+    ("Item.useOn", "SkyrootSolidBucketItem", "SolidBucket"),
+    ("Item.useOn", "SliderSpawnEggItem", "AetherSliderSpawnEgg"),
+    ("Item.useOn", "SwetBallItem", "AetherSwetBall"),
+    ("the bucket", "SkyrootBucketItem", "Plain"),
+    ("the bucket", "SkyrootMobBucketItem", "Mob"),
 ];
+
+/// Hooks of a mod still being ported, as `(hook, class, stand-in)`: until its row in `RULES` or a table of its own
+/// lands, the class does what the vanilla stand-in does. The build warns while any row is used; a finished port has none.
+const PENDING: &[(&str, &str, &str)] = &[
+    ("Item.use", "CloudStaffItem", "Item"),
+    ("Item.use", "DartShooterItem", "Item"),
+    ("Item.use", "HammerOfKingbdogzItem", "Item"),
+    ("Item.use", "LightningKnifeItem", "Item"),
+    ("Item.use", "MoaEggItem", "Item"),
+    ("Item.useOn", "MoaEggItem", "Item"),
+    ("useWithoutItem", "SunAltarBlock", "BlockBehaviour"),
+];
+
+pub fn pending(hook: &str, class: &str) -> Option<&'static str> {
+    PENDING.iter().find(|(known, name, _)| *known == hook && *name == class).map(|(_, _, stand_in)| *stand_in)
+}
 
 pub fn rule(hook: &str, class: &str) -> Option<&'static str> {
     RULES.iter().find(|(known, name, _)| *known == hook && *name == class).map(|(_, _, rule)| *rule)

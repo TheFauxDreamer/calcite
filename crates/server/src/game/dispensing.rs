@@ -95,6 +95,11 @@ impl Game {
             DispenseBehavior::SpawnTnt => world.spawn_tnt_from_dispenser(source, stack),
             DispenseBehavior::SpawnWitherFromWitherSkeletonSkull => world.dispense_wither_skull(source, stack, peaceful),
             DispenseBehavior::TransformBlock(transformer) => self.transform_from_dispenser(level, source, stack, transformer),
+            DispenseBehavior::AetherConvertBlock(_)
+            | DispenseBehavior::AetherEmptySkyrootBucket
+            | DispenseBehavior::AetherEquipAccessory
+            | DispenseBehavior::AetherFillSkyrootBucket
+            | DispenseBehavior::AetherShootDurable(_) => Outcome::Failure,
         }
     }
 

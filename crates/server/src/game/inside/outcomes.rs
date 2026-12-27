@@ -52,6 +52,10 @@ impl Game {
                 self.send_level_events(level);
             }
             Outcome::StampEgg(pos) => self.stamp_turtle_egg(level, pos),
+            Outcome::SpringTrap(pos, state, (position, y_rot)) => {
+                self.aether_event(level, crate::world::modded::aether::AetherEvent::Trap { pos, state, position, y_rot });
+                self.send_level_events(level);
+            }
             Outcome::CrackIce(pos) => {
                 self.shared.world.levels[level].step_on_brittle_ice(pos);
                 self.send_level_events(level);

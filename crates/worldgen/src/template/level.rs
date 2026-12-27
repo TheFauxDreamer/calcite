@@ -24,6 +24,9 @@ pub trait TemplateLevel: FeatureLevel {
 
     fn set_changed(&mut self, position: [i32; 3]);
 
+    /// Sets one saved value of the block entity at the position, if there is one.
+    fn set_block_entity_value(&mut self, position: [i32; 3], key: &str, value: Tag);
+
     fn add_template_entity(&mut self, entity: SpawnedEntity);
 
     fn skip_entity(&mut self, id: &str);
@@ -79,6 +82,12 @@ impl TemplateLevel for Region<'_> {
     fn update_neighbors_at(&mut self, _random: &mut WorldgenRandom, _position: [i32; 3], _block: Block) {}
 
     fn set_changed(&mut self, _position: [i32; 3]) {}
+
+    fn set_block_entity_value(&mut self, position: [i32; 3], key: &str, value: Tag) {
+        if let Some(BlockEntity::Loaded { data, .. }) = self.block_entity(position) {
+            data.insert(key.to_owned(), value);
+        }
+    }
 
     fn add_template_entity(&mut self, _entity: SpawnedEntity) {
         unreachable!("a template placed without spawning is a feature's, and no template a feature places holds entities")

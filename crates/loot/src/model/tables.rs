@@ -123,6 +123,10 @@ pub enum LootCondition {
     EntityScores { target: EntityTarget, scores: Box<[(Box<str>, RangeTest<IntProvider>)]> },
     TimeCheck { clock: u32, period: Option<i64>, range: RangeTest<IntProvider> },
     EnvironmentAttribute { attribute: usize, value: calcite_data::EnvValue },
+    /// The Aether's `ConfigEnabled`.
+    ConfigEnabled(Box<str>),
+    /// NeoForge's `LootTableIdCondition`.
+    TableId(Box<str>),
 }
 
 impl LootCondition {
@@ -206,6 +210,10 @@ pub enum FunctionKind {
     SetCustomData(Box<calcite_nbt::Compound>),
     CopyCustomData { source: super::items::NbtSource, operations: Box<[super::items::CopyOperation]> },
     Edit(Box<super::items::ItemEdit>),
+    /// The Aether's `DoubleDrops`.
+    DoubleDrops,
+    /// The Aether's functions that act on the world.
+    World(crate::modifiers::LootEffect),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -309,6 +317,7 @@ pub struct LootData {
     pub tables: Vec<LootTable>,
     pub predicates: Vec<(Box<str>, LootCondition)>,
     pub modifiers: Vec<(Box<str>, LootFunction)>,
+    pub global_modifiers: Vec<crate::modifiers::GlobalModifier>,
     pub slot_sources: Vec<(Box<str>, super::slots::SlotSource)>,
     pub queries: super::players::PlayerQueries,
     pub ints: Vec<(Box<str>, IntProvider)>,

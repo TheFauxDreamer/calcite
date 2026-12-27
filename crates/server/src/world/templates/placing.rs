@@ -90,6 +90,15 @@ impl TemplateLevel for Growing<'_> {
         }
     }
 
+    fn set_block_entity_value(&mut self, pos: Pos, key: &str, value: Tag) {
+        let level = self.level();
+        if let Some(entity) = level.block_entity_mut(pos) {
+            let mut tag = entity.save_without_metadata();
+            tag.insert(key.to_owned(), value);
+            entity.load(&tag, Loading::InLevel);
+        }
+    }
+
     fn skip_entity(&mut self, id: &str) {
         crate::log::warn(&format!("Skipping Entity with id {id}"));
     }

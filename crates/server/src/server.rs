@@ -129,6 +129,9 @@ pub async fn run(mut properties: ServerProperties, config: &Config, options: &Op
     if crate::modded::aircraft::present() {
         crate::modded::aircraft::config::load(std::path::Path::new("."));
     }
+    if crate::modded::aether::present() {
+        crate::modded::aether::install();
+    }
     let Some(startup_packs) = crate::game::select_startup_packs((&world_dir, validator), has_world_data, &properties, (options, &config.configuration)) else {
         return ExitCode::SUCCESS;
     };

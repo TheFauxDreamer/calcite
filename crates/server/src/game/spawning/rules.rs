@@ -101,6 +101,11 @@ pub fn is_thundering(level: &Level) -> bool {
 }
 
 fn dark_enough(level: &mut impl SpawnSpace, pos: [i32; 3]) -> bool {
+    let thundering = level.thundering();
+    dark_enough_in(level, pos, thundering)
+}
+
+pub(super) fn dark_enough_in(level: &mut impl SpawnSpace, pos: [i32; 3], thundering: bool) -> bool {
     let light = &tuning().light;
     if level.brightness(LightLayer::Sky, pos) > level.random().next_int_bounded(light.sky_roll) {
         return false;
@@ -109,7 +114,7 @@ fn dark_enough(level: &mut impl SpawnSpace, pos: [i32; 3]) -> bool {
     if monster.block_light_limit < NO_BLOCK_LIGHT_LIMIT && level.brightness(LightLayer::Block, pos) > monster.block_light_limit {
         return false;
     }
-    let brightness = if level.thundering() {
+    let brightness = if thundering {
         level.max_local_raw_brightness_with(pos, light.thunder_darkening)
     } else {
         level.max_local_raw_brightness(pos)
@@ -117,7 +122,7 @@ fn dark_enough(level: &mut impl SpawnSpace, pos: [i32; 3]) -> bool {
     brightness <= sample(monster.light_level, level.random())
 }
 
-fn mob_rule(level: &impl SpawnView, spawner: bool, kind: usize, pos: [i32; 3]) -> bool {
+pub(super) fn mob_rule(level: &impl SpawnView, spawner: bool, kind: usize, pos: [i32; 3]) -> bool {
     spawner || is_valid_spawn(level, below(pos), kind)
 }
 
@@ -280,6 +285,12 @@ fn apply<S: SpawnSpace>(rule: &Rule, context: &mut RuleContext<S>, kind: usize, 
         RuleKind::Moobloom => super::modded::moobloom(level, pos),
         RuleKind::Glare => super::modded::glare(level, pos),
         RuleKind::Barnacle => super::modded::barnacle(context, pos),
+        RuleKind::Aerwhale => super::aether::aerwhale(context, kind, pos),
+        RuleKind::Zephyr => super::aether::zephyr(context, kind, pos),
+        RuleKind::Cockatrice => super::aether::cockatrice(context, kind, pos),
+        RuleKind::Swet => super::aether::swet(context, pos),
+        RuleKind::Whirlwind => super::aether::whirlwind(context, kind, pos),
+        RuleKind::AechorPlant => super::aether::aechor_plant(context, pos),
         RuleKind::Rascal => super::modded::rascal(level, context.reason, pos),
     })
 }

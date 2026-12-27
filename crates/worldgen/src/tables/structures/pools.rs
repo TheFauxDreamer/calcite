@@ -1,14 +1,16 @@
 use calcite_nbt::Tag;
-use calcite_registries::codecs::features::PLACED_FEATURE_DIRECT;
+use calcite_registries::codecs::features::{PLACED_FEATURE, PLACED_FEATURE_DIRECT};
+use calcite_registries::codecs::state_providers::BLOCK_STATE_PROVIDER;
 use calcite_registries::codecs::pools::{CORNER_CONSTRAINT, POOL_ELEMENT};
-use calcite_registries::codecs::processors::PROCESSOR_LIST_DIRECT;
-use calcite_registries::{decode_installed_partial, encode};
+use calcite_registries::codecs::processors::{PROCESSOR_LIST, PROCESSOR_LIST_DIRECT};
+use calcite_registries::{decode_installed_partial, decode_installed_tag, encode};
 use calcite_registries::schema::Schema;
 use calcite_registries::value::Value;
 
 use super::Structures;
+use crate::feature::defs::PlacedId;
 use crate::names::{NameId, intern};
-use crate::structure_defs::{AliasDef, CornerConstraint, Corners, DensityPredicate, ElementDef, PoolDef, PoolId, Projection};
+use crate::structure_defs::{AliasDef, CornerConstraint, Corners, DensityPredicate, ElementDef, PoolDef, PoolId, Projection, SavedProcessors, SavedProvider};
 use crate::tables::density::Density;
 use crate::tables::features::{Features, inline_converted};
 use crate::tables::leak;
@@ -149,3 +151,30 @@ fn alias(value: &Value) -> AliasDef {
         },
     }
 }
+
+pub(super) fn saved_processors(features: &mut Features, value: &Value) -> SavedProcessors {
+    SavedProcessors { list: features.processor_list(value), tag: holder_tag(value, &PROCESSOR_LIST_DIRECT) }
+}
+
+pub(super) fn provider(features: &Features, value: &Value) -> SavedProvider {
+    SavedProvider { provider: leak::value(features.providers.provider(value)), tag: leak::value(encode(&BLOCK_STATE_PROVIDER, value)) }
+}
+
+/// The processor list a saved piece names, or what keeps it from loading.
+pub fn load_processors(tag: &Tag) -> Result<SavedProcessors, String> {
+    let value = decode_installed_tag(&PROCESSOR_LIST, tag)?;
+    inline_converted(|features| saved_processors(features, &value)).ok_or_else(|| TOO_MANY.to_owned())
+}
+
+pub fn load_provider(tag: &Tag) -> Result<SavedProvider, String> {
+    let value = decode_installed_tag(&BLOCK_STATE_PROVIDER, tag)?;
+    inline_converted(|features| provider(features, &value)).ok_or_else(|| TOO_MANY.to_owned())
+}
+
+/// A placed feature a mod builds in code.
+pub fn load_placed(tag: &Tag) -> Result<PlacedId, String> {
+    let value = decode_installed_tag(&PLACED_FEATURE, tag)?;
+    inline_converted(|features| features.placed(&value)).ok_or_else(|| TOO_MANY.to_owned())
+}
+
+const TOO_MANY: &str = "there is no room for more inline worldgen values";

@@ -16,6 +16,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 import javax.tools.JavaCompiler;
@@ -26,6 +27,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.CachedOutput;
 import net.minecraft.data.DataProvider;
@@ -112,16 +114,19 @@ public final class ModpackExtract implements ModInitializer {
 
     /**
      * The data packs Fabric API makes from the mods' {@code data/} folders, written to {@code packs/} for the build to
-     * put into Calcite: {@code packs/index.tsv} lists each pack as id, mod name, mod version and description, and
+     * put into Calcite: {@code packs/index.tsv} lists each pack as id, mod name, mod version and description (with a fifth field, {@code key}, when that is a translation key), and
      * {@code packs/<id>/data/} holds its files. Fabric names each pack after its mod, titles it {@code Fabric Mod
      * "<name>"}, describes it with the mod id, hides it from {@code /datapack} and enables it right after vanilla. Calcite
-     * rebuilds those parts itself, so this stops on any pack that differs from them.
+     * rebuilds those parts itself, so this stops on any pack that differs from them. Packs a mod offers beside its own,
+     * which players can turn on and off, go to {@code packs/builtin.tsv} as id, title key, description key and whether
+     * new worlds enable them.
      */
     private static void modPacks(MinecraftServer server, Path pack) throws IOException {
         Path root = pack.resolve("packs");
         deleteTree(root);
         Files.createDirectories(root);
         Map<String, String> lines = new HashMap<>();
+        TreeSet<String> builtIn = new TreeSet<>();
         for (Pack available : server.getPackRepository().getAvailablePacks()) {
             PackSource source = available.getPackSource();
             if (source == PackSource.BUILT_IN || source == PackSource.FEATURE || source == PackSource.WORLD) {
@@ -129,6 +134,19 @@ public final class ModpackExtract implements ModInitializer {
             }
             String id = available.getId();
             Component decorated = source.decorate(Component.literal(id));
+            Component optional = Component.translatable("pack.nameAndSource", Component.literal(id), Component.translatable("pack.source.builtin")).withStyle(ChatFormatting.GRAY);
+            if (decorated.equals(optional)) {
+                builtIn.add(String.join("\t", id, key(id, available.getTitle()), key(id, available.getDescription()), String.valueOf(source.shouldAddAutomatically())) + "\n");
+                check(id, "optional", !available.isRequired());
+                check(id, "listed", !hidden(available));
+                check(id, "not fixed in place", !available.isFixedPosition());
+                check(id, "placed at the top", available.getDefaultPosition() == Pack.Position.TOP);
+                check(id, "compatible", available.getCompatibility() == PackCompatibility.COMPATIBLE);
+                check(id, "without features", available.getRequestedFeatures().isEmpty());
+                check(id, "not a known pack", available.location().knownPackInfo().isEmpty());
+                packData(available, root);
+                continue;
+            }
             Component expected = Component.translatable("pack.nameAndSource", Component.literal(id), Component.translatable("pack.source.fabricmod"));
             if (!decorated.equals(expected)) {
                 throw new IllegalStateException("pack " + id + " is not a Fabric mod pack: " + decorated);
@@ -137,8 +155,15 @@ public final class ModpackExtract implements ModInitializer {
                 || !title.getKey().equals("pack.name.fabricMod") || title.getArgs().length != 1 || !(title.getArgs()[0] instanceof String name)) {
                 throw new IllegalStateException("pack " + id + " has an unexpected title: " + available.getTitle());
             }
+            // The mod id, unless the mod's own pack.mcmeta gives a translation key.
             String description = available.getDescription().getString();
-            if (!available.getDescription().equals(Component.literal(description))) {
+            String descriptionKind = "text";
+            if (available.getDescription().getContents() instanceof TranslatableContents translated) {
+                description = translated.getKey();
+                descriptionKind = "key";
+            }
+            Component rebuilt = descriptionKind.equals("key") ? Component.translatable(description) : Component.literal(description);
+            if (!available.getDescription().equals(rebuilt)) {
                 throw new IllegalStateException("pack " + id + " has an unexpected description: " + available.getDescription());
             }
             KnownPack known = available.location().knownPackInfo().orElseThrow(() -> new IllegalStateException("pack " + id + " is not a known pack"));
@@ -158,32 +183,8 @@ public final class ModpackExtract implements ModInitializer {
                     throw new IllegalStateException("pack " + id + " has a tab or line break in " + field);
                 }
             }
-            List<PackResources> opened;
-            try (Stream<PackResources> resources = available.open()) {
-                opened = resources.toList();
-            }
-            if (opened.size() != 1) {
-                throw new IllegalStateException("pack " + id + " has overlays");
-            }
-            PackResources resources = opened.get(0);
-            Path data = root.resolve(id).resolve("data");
-            for (String namespace : resources.getNamespaces(PackType.SERVER_DATA).stream().sorted().toList()) {
-                List<IOException> failures = new ArrayList<>();
-                resources.listResources(PackType.SERVER_DATA, namespace, "", (location, contents) -> {
-                    Path file = data.resolve(location.getNamespace()).resolve(location.getPath());
-                    try (InputStream in = contents.get()) {
-                        Files.createDirectories(file.getParent());
-                        Files.copy(in, file, StandardCopyOption.REPLACE_EXISTING);
-                    } catch (IOException failure) {
-                        failures.add(failure);
-                    }
-                });
-                if (!failures.isEmpty()) {
-                    throw failures.get(0);
-                }
-            }
-            resources.close();
-            lines.put(id, String.join("\t", id, name, known.version(), description) + "\n");
+            packData(available, root);
+            lines.put(id, String.join("\t", id, name, known.version(), description) + (descriptionKind.equals("key") ? "\tkey" : "") + "\n");
         }
         // In the order Fabric lists them in the default for initial-enabled-packs, which Calcite's default follows.
         StringBuilder index = new StringBuilder();
@@ -197,6 +198,45 @@ public final class ModpackExtract implements ModInitializer {
             throw new IllegalStateException("mod packs missing from initial-enabled-packs: " + lines.keySet());
         }
         Files.writeString(root.resolve("index.tsv"), index.toString());
+        Files.writeString(root.resolve("builtin.tsv"), String.join("", builtIn));
+    }
+
+    /** The translation key a pack's title or description is made of. */
+    private static String key(String id, Component text) {
+        if (text.getContents() instanceof TranslatableContents translated && text.equals(Component.translatable(translated.getKey()))) {
+            return translated.getKey();
+        }
+        throw new IllegalStateException("pack " + id + " has text that is not a plain translation: " + text);
+    }
+
+    /** Writes a pack's data files to {@code packs/<id>/data/}. */
+    private static void packData(Pack available, Path root) throws IOException {
+        String id = available.getId();
+        List<PackResources> opened;
+        try (Stream<PackResources> resources = available.open()) {
+            opened = resources.toList();
+        }
+        if (opened.size() != 1) {
+            throw new IllegalStateException("pack " + id + " has overlays");
+        }
+        PackResources resources = opened.get(0);
+        Path data = root.resolve(id).resolve("data");
+        for (String namespace : resources.getNamespaces(PackType.SERVER_DATA).stream().sorted().toList()) {
+            List<IOException> failures = new ArrayList<>();
+            resources.listResources(PackType.SERVER_DATA, namespace, "", (location, contents) -> {
+                Path file = data.resolve(location.getNamespace()).resolve(location.getPath());
+                try (InputStream in = contents.get()) {
+                    Files.createDirectories(file.getParent());
+                    Files.copy(in, file, StandardCopyOption.REPLACE_EXISTING);
+                } catch (IOException failure) {
+                    failures.add(failure);
+                }
+            });
+            if (!failures.isEmpty()) {
+                throw failures.get(0);
+            }
+        }
+        resources.close();
     }
 
     /**
@@ -371,6 +411,7 @@ public final class ModpackExtract implements ModInitializer {
         URL[] urls = {classes.toUri().toURL()};
         try (URLClassLoader loader = new URLClassLoader(urls, ModpackExtract.class.getClassLoader())) {
             List<String> plain = List.of(System.getProperty("calcite.extract.plain", "").split(","));
+            IllegalStateException failures = null;
             for (Job job : jobs) {
                 // Extractors that must describe the plain game run outside Fabric, from the script.
                 if (plain.contains(job.source().getFileName().toString())) {
@@ -389,9 +430,19 @@ public final class ModpackExtract implements ModInitializer {
                 try {
                     loader.loadClass(job.className()).getMethod("main", String[].class).invoke(null, (Object) arguments.toArray(String[]::new));
                 } catch (InvocationTargetException failure) {
-                    throw new IllegalStateException(job.source() + " failed", failure.getCause());
+                    // Run the rest too, so one run shows everything the mods need.
+                    IllegalStateException failed = new IllegalStateException(job.source() + " failed", failure.getCause());
+                    if (failures == null) {
+                        failures = failed;
+                    } else {
+                        failures.addSuppressed(failed);
+                    }
+                    continue;
                 }
                 Files.copy(job.source(), extracted.resolve("sources").resolve(job.source().getFileName()), StandardCopyOption.REPLACE_EXISTING);
+            }
+            if (failures != null) {
+                throw failures;
             }
         }
     }

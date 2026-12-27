@@ -6,6 +6,7 @@ use calcite_random::RandomSource;
 
 use crate::biome::{Biome, biome_names};
 use crate::chunk::HeightmapKind;
+use crate::feature::aether;
 use crate::feature::defs::{ModifierDef, PlacedId, biome_features};
 use crate::feature::level::{FeatureLevel, LevelReader};
 use crate::temperature::biome_info_noise;
@@ -172,6 +173,24 @@ fn modify<L: LevelReader + ?Sized>(
             let chosen = &list[random.next_int_bounded(list.len() as i32) as usize];
             modify(chosen, region, random, top, [x, y, z], out);
         }
+        ModifierDef::AetherConfig(entry) => {
+            if aether::placement::config_enabled(entry) {
+                out.push([x, y, z]);
+            }
+        }
+        ModifierDef::AetherDungeonBlacklist => {
+            if region.in_blacklisted_structure([x, y, z]) == Some(false) {
+                out.push([x, y, z]);
+            }
+        }
+        ModifierDef::AetherHoliday => {
+            if aether::placement::is_holiday() {
+                out.push([x, y, z]);
+            }
+        }
+        ModifierDef::AetherImprovedLayer { heightmap, count, vertical_bounds } => {
+            aether::placement::improved_layers((*heightmap, count, *vertical_bounds), region, random, [x, y, z], out);
+        }
         ModifierDef::Fixed(positions) => {
             for &position in positions.iter() {
                 if position[0] >> 4 == x >> 4 && position[2] >> 4 == z >> 4 {
@@ -229,12 +248,12 @@ fn on_ground<L: LevelReader + ?Sized>(region: &L, x: i32, start: i32, z: i32, wa
     None
 }
 
-fn bedrock() -> Block {
+pub(super) fn bedrock() -> Block {
     static BEDROCK: OnceLock<Block> = OnceLock::new();
     *BEDROCK.get_or_init(|| Block::from_name("minecraft:bedrock").expect("bedrock is a block"))
 }
 
-fn is_empty(state: BlockState) -> bool {
+pub(super) fn is_empty(state: BlockState) -> bool {
     static FLUIDS: OnceLock<[Block; 2]> = OnceLock::new();
     let [water, lava] = FLUIDS.get_or_init(|| {
         let block = |name: &str| Block::from_name(name).unwrap_or_else(|| panic!("{name} is a block"));

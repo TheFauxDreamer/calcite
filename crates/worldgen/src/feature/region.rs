@@ -42,6 +42,7 @@ fn known() -> &'static Known {
 pub trait RegionLight {
     fn block_light(&self, position: [i32; 3]) -> i32;
     fn raw_brightness(&self, position: [i32; 3]) -> i32;
+    fn sky_light(&self, position: [i32; 3]) -> i32;
 }
 
 pub struct Region<'a> {
@@ -57,6 +58,8 @@ pub struct Region<'a> {
     generation: Generation,
     legacy: bool,
     level_random: Option<AnyRandom>,
+    blacklisted: Vec<[[i32; 3]; 2]>,
+    aether_terrain: bool,
     gen_depth: i32,
     errors: Vec<String>,
     warnings: Vec<String>,
@@ -86,6 +89,8 @@ impl<'a> Region<'a> {
             generation,
             legacy: shape.legacy_random_source,
             level_random: None,
+            blacklisted: Vec::new(),
+            aether_terrain: false,
             gen_depth: shape.height,
             errors: Vec::new(),
             warnings: Vec::new(),
@@ -184,6 +189,26 @@ impl<'a> Region<'a> {
 
     pub fn raw_brightness(&self, position: [i32; 3]) -> i32 {
         self.light.map_or(UNLIT_SKY, |light| light.raw_brightness(position))
+    }
+
+    pub fn sky_light(&self, position: [i32; 3]) -> i32 {
+        self.light.map_or(UNLIT_SKY, |light| light.sky_light(position))
+    }
+
+    /// The boxes of the center chunk's structures that The Aether's features keep out of.
+    pub fn with_blacklisted(mut self, boxes: Vec<[[i32; 3]; 2]>) -> Region<'a> {
+        self.blacklisted = boxes;
+        self
+    }
+
+    /// Whether the terrain is made with The Aether's own noise settings.
+    pub fn with_aether_terrain(mut self, aether_terrain: bool) -> Region<'a> {
+        self.aether_terrain = aether_terrain;
+        self
+    }
+
+    pub fn aether_terrain(&self) -> bool {
+        self.aether_terrain
     }
 
     pub fn block_light(&self, position: [i32; 3]) -> i32 {
@@ -483,6 +508,10 @@ impl<'a> Region<'a> {
 
     pub fn take_warnings(&mut self) -> Vec<String> {
         std::mem::take(&mut self.warnings)
+    }
+
+    pub(super) fn in_blacklisted(&self, position: [i32; 3]) -> bool {
+        self.blacklisted.iter().any(|[min, max]| (0..3).all(|axis| (min[axis]..=max[axis]).contains(&position[axis])))
     }
 
     pub fn mark_for_post_processing(&mut self, position: [i32; 3]) {

@@ -109,6 +109,10 @@ pub enum CookingKind {
     Blasting,
     Smoking,
     Campfire,
+    /// The Aether's Altar, `aether:enchanting` and `aether:repairing`.
+    Altar,
+    /// The Aether's Freezer, `aether:freezing`.
+    Freezer,
 }
 
 pub struct CookingRecipe {
@@ -156,6 +160,7 @@ pub struct RecipeData {
     pub smithing: Vec<SmithingRecipe>,
     pub stonecutter: Vec<StonecutterRecipe>,
     pub brewing: Vec<BrewingRecipe>,
+    pub mods: crate::block_recipes::ModRecipes,
     pub property_sets: Vec<(&'static str, Box<[u32]>)>,
     pub display_bytes: Vec<u8>,
     pub display_offsets: Vec<u32>,

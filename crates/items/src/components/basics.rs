@@ -16,7 +16,8 @@ pub static USE_EFFECTS: Schema = Schema::Record(&[
 
 pub static DAMAGE_TYPE: Schema = reference("minecraft:damage_type");
 
-pub static RARITY: Schema = Schema::Enum(&[("common", 0), ("uncommon", 1), ("rare", 2), ("epic", 3)], EnumWire::Zero);
+/// The last is The Aether's, which `schema::present` leaves out of a build without it.
+pub static RARITY: Schema = Schema::Enum(&[("common", 0), ("uncommon", 1), ("rare", 2), ("epic", 3), ("aether:loot", 4)], EnumWire::Zero);
 
 pub static ENCHANTMENTS: Schema = Schema::Map {
     key: &reference("minecraft:enchantment"),

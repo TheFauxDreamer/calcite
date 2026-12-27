@@ -1,10 +1,14 @@
+use std::sync::Mutex;
+
 use calcite_nbt::{Compound, Tag};
+use calcite_worldgen::tables::structures::load_processors;
 use calcite_worldgen::template::{template, template_id};
 
 use super::{Problem, Writer};
 use super::element::{decode, encode};
 use super::names::{LIQUID_SETTINGS, MIRRORS, OCEAN_RUIN_TYPES, PROJECTIONS, ROTATIONS, VERTICAL_PLACEMENTS, name_of, value_of};
-use crate::definition::TemplateId;
+use crate::aether::{GlowstonePortal, GlowstoneProperties, sets_pivot};
+use crate::definition::{SavedProcessors, TemplateId};
 use crate::geometry::{Mirror, Rotation};
 use crate::jigsaw::{JigsawPiece, Junction};
 use crate::kind::PieceKind;
@@ -15,12 +19,12 @@ use crate::piece::TemplatePiece;
 use crate::tuning::legacy;
 
 fn rotation_key(kind: PieceKind) -> &'static str {
-    if kind == PieceKind::RuinedPortal { "Rotation" } else { "Rot" }
+    if kind == PieceKind::RuinedPortal || kind.id().starts_with("aether:") { "Rotation" } else { "Rot" }
 }
 
 fn mirror_key(kind: PieceKind) -> Option<&'static str> {
     match kind {
-        PieceKind::RuinedPortal => Some("Mirror"),
+        PieceKind::RuinedPortal | PieceKind::GlowstoneRuinedPortal => Some("Mirror"),
         PieceKind::WoodlandMansionPiece => Some("Mi"),
         _ => None,
     }
@@ -65,6 +69,22 @@ pub fn save_template(kind: PieceKind, piece: &TemplatePiece, tag: &mut Writer) {
             saved.boolean("replace_with_blackstone", properties.replace_with_blackstone);
             tag.put("Properties", Tag::Compound(saved.0));
         }
+        LegacyData::AetherTemplate(processors) => {
+            if sets_pivot(kind) {
+                tag.put("RotationPivot", Tag::Long(block_pos_long(piece.pivot)));
+            }
+            tag.put("Processors", processors.tag.clone());
+        }
+        LegacyData::GlowstonePortal(GlowstonePortal { placement, properties }) => {
+            tag.string("VerticalPlacement", name_of(&VERTICAL_PLACEMENTS, *placement));
+            let mut saved = Writer::default();
+            saved.put("mossiness", Tag::Float(properties.mossiness));
+            saved.boolean("air_pocket", properties.air_pocket);
+            saved.boolean("overgrown", properties.overgrown);
+            saved.boolean("vines", properties.vines);
+            saved.boolean("replace_with_holystone", properties.replace_with_holystone);
+            tag.put("Properties", Tag::Compound(saved.0));
+        }
         LegacyData::EndCity { overwrite } => tag.boolean("OW", *overwrite),
         _ => {}
     }
@@ -88,7 +108,7 @@ fn pivot(kind: PieceKind, id: TemplateId) -> [i32; 3] {
                 .map_or([0; 3], |part| part.pivot)
         }
         PieceKind::ShipwreckPiece => legacy().shipwreck.pivot,
-        PieceKind::RuinedPortal => {
+        PieceKind::RuinedPortal | PieceKind::GlowstoneRuinedPortal => {
             let [x, _, z] = template(id).size;
             [x / 2, 0, z / 2]
         }
@@ -96,7 +116,27 @@ fn pivot(kind: PieceKind, id: TemplateId) -> [i32; 3] {
     }
 }
 
-fn extra(kind: PieceKind, tag: &Compound) -> Option<LegacyData> {
+fn block_pos_long([x, y, z]: [i32; 3]) -> i64 {
+    (i64::from(x) & 0x3FF_FFFF) << 38 | (i64::from(z) & 0x3FF_FFFF) << 12 | i64::from(y) & 0xFFF
+}
+
+fn block_pos_of(value: i64) -> [i32; 3] {
+    [(value >> 38) as i32, (value << 52 >> 52) as i32, (value << 26 >> 38) as i32]
+}
+
+/// The list a piece saved. The pieces share a few, so each is read once.
+fn processors(tag: &Tag) -> Result<SavedProcessors, String> {
+    static READ: Mutex<Vec<(Tag, SavedProcessors)>> = Mutex::new(Vec::new());
+    let mut read = READ.lock().expect("no thread panics while it holds the read processors");
+    if let Some((_, processors)) = read.iter().find(|(known, _)| known == tag) {
+        return Ok(*processors);
+    }
+    let processors = load_processors(tag)?;
+    read.push((tag.clone(), processors));
+    Ok(processors)
+}
+
+fn extra(kind: PieceKind, tag: &Compound, problems: &mut Vec<Problem>) -> Option<LegacyData> {
     let flag = |key: &str| tag.boolean(key).unwrap_or(false);
     Some(match kind {
         PieceKind::ShipwreckPiece => LegacyData::Shipwreck { beached: flag("isBeached"), height_adjusted: flag("height_adjusted") },
@@ -118,12 +158,31 @@ fn extra(kind: PieceKind, tag: &Compound) -> Option<LegacyData> {
             let placement = value_of(&VERTICAL_PLACEMENTS, tag.string("VerticalPlacement")?)?;
             LegacyData::RuinedPortal { placement, properties }
         }
+        PieceKind::GlowstoneRuinedPortal => {
+            let saved = tag.compound("Properties")?;
+            let properties = GlowstoneProperties {
+                mossiness: saved.float("mossiness")?,
+                air_pocket: saved.boolean("air_pocket")?,
+                overgrown: saved.boolean("overgrown")?,
+                vines: saved.boolean("vines")?,
+                replace_with_holystone: saved.boolean("replace_with_holystone")?,
+            };
+            let placement = value_of(&VERTICAL_PLACEMENTS, tag.string("VerticalPlacement")?)?;
+            LegacyData::GlowstonePortal(GlowstonePortal { placement, properties })
+        }
+        _ if kind.id().starts_with("aether:") => match processors(tag.get("Processors")?) {
+            Ok(processors) => LegacyData::AetherTemplate(processors),
+            Err(message) => {
+                problems.push(Problem::Error(message));
+                return None;
+            }
+        },
         PieceKind::EndCityPiece => LegacyData::EndCity { overwrite: flag("OW") },
         _ => LegacyData::None,
     })
 }
 
-pub fn load_template(kind: PieceKind, tag: &Compound) -> Option<TemplatePiece> {
+pub fn load_template(kind: PieceKind, tag: &Compound, problems: &mut Vec<Problem>) -> Option<TemplatePiece> {
     let prefix = short_name_prefix(kind);
     let stored = tag.string("Template").unwrap_or_default();
     let full = if prefix.is_empty() { qualified(stored) } else { format!("{prefix}{stored}") };
@@ -134,7 +193,8 @@ pub fn load_template(kind: PieceKind, tag: &Compound) -> Option<TemplatePiece> {
         Some(key) => value_of(&MIRRORS, tag.string(key)?)?,
         None => Mirror::None,
     };
-    let mut piece = TemplatePiece::new(template, position, rotation, mirror, pivot(kind, template)).with(extra(kind, tag)?);
+    let pivot = tag.long("RotationPivot").filter(|_| sets_pivot(kind)).map_or_else(|| pivot(kind, template), block_pos_of);
+    let mut piece = TemplatePiece::new(template, position, rotation, mirror, pivot).with(extra(kind, tag, problems)?);
     piece.name = &piece.name[prefix.len()..];
     Some(piece)
 }

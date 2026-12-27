@@ -28,6 +28,7 @@ use crate::world::respawn::{leave_bed, rise_from_bed};
 const TOO_FAR_AWAY: &str = "block.minecraft.bed.too_far_away";
 const OBSTRUCTED: &str = "block.minecraft.bed.obstructed";
 const NOT_SAFE: &str = "block.minecraft.bed.not_safe";
+const NO_SLEEP: &str = "block.minecraft.bed.no_sleep";
 const OCCUPIED: &str = "block.minecraft.bed.occupied";
 const NOT_POSSIBLE: &str = "sleep.not_possible";
 const SPAWN_SET: &str = "block.minecraft.set_spawn";
@@ -180,6 +181,10 @@ impl PlayListener {
         let area = rest_area(pos);
         if self.game_mode != CREATIVE && nearby.monsters.iter().any(|monster| monster.intersects(&area)) {
             return Err(Some(translated(NOT_SAFE)));
+        }
+        // Fabric asks once all else allows it, with the respawn point already set.
+        if shared.world.aether_day_is_eternal(self.level) {
+            return Err(Some(translated(NO_SLEEP)));
         }
         let rest = BedRest { pos, kind: bed.kind, sets_spawn: can_set_spawn };
         let level = &shared.world.levels[self.level];

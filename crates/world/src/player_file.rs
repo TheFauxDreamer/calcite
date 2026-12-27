@@ -74,7 +74,7 @@ pub struct PlayerSnapshot<'a> {
     pub dimension: &'a str,
     pub spawn_extra_particles_on_fall: bool,
     pub tags: Vec<&'a str>,
-    pub kept: &'a Compound,
+    pub kept: std::borrow::Cow<'a, Compound>,
     pub combat: Compound,
     pub root_vehicle: Option<&'a Compound>,
     pub ender_pearls: &'a [Compound],
@@ -172,7 +172,7 @@ impl PlayerSnapshot<'_> {
     pub fn to_nbt_with(&self, wants: &dyn Fn(&str) -> bool) -> Compound {
         let mut out = Builder {
             compound: Compound::new(),
-            kept: self.kept,
+            kept: &self.kept,
             combat: &self.combat,
             wants,
         };
@@ -197,7 +197,7 @@ impl PlayerSnapshot<'_> {
         if self.ticks_frozen > 0 {
             out.put("TicksFrozen", || Tag::Int(self.ticks_frozen));
         }
-        out.keep(&["HasVisualFire"]);
+        out.keep(&["HasVisualFire", "fabric:attachments"]);
         if !self.tags.is_empty() {
             out.put("Tags", || strings(&self.tags));
         }

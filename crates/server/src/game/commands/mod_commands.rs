@@ -14,7 +14,8 @@ use super::coordinates::CoordinateType;
 use super::message::{CommandError, Message, failure};
 use super::source::{Names, Source};
 use super::target::Target;
-use super::{Commands, Ctx};
+use super::suggestions::Suggester;
+use super::{Commands, Ctx, Executor};
 use crate::game::Game;
 use crate::game::mods::{tag_text, text_tag};
 use crate::log;
@@ -45,6 +46,10 @@ pub(super) fn add(commands: &mut Commands) {
     let mut routes = HashMap::new();
     let mut suggestions = HashMap::new();
     let mut added = Vec::new();
+    if let Some(spec) = super::aether::tree() {
+        add_built_in(commands, ROOT, "", spec, (super::aether::EXECUTORS, super::aether::SUGGESTERS));
+        added.push(spec);
+    }
     for (slot, spec) in host::commands() {
         if commands.tree.child(ROOT, &spec.name).is_some() || added.iter().any(|known: &&CommandSpec| known.name == spec.name) {
             let owner = host::mod_id(*slot).unwrap_or("?");
@@ -59,20 +64,50 @@ pub(super) fn add(commands: &mut Commands) {
     let _ = ADDED.set(added);
 }
 
+type Handlers = (&'static [(&'static str, Executor)], &'static [(&'static str, Suggester)]);
+
+/// Adds the command of a mod the server has built in, whose handlers are known by their nodes' paths.
+fn add_built_in(commands: &mut Commands, parent: usize, above: &str, spec: &CommandSpec, handlers: Handlers) {
+    let path = if above.is_empty() { spec.name.clone() } else { format!("{above} {}", spec.name) };
+    let level = match &spec.requirement {
+        Some(Requirement::Level(level) | Requirement::Permission { default_level: level, .. }) => *level,
+        None => 0,
+    };
+    let flags = Flags { level, executable: spec.handler.is_some(), fork: false, modifier: false };
+    let id = commands.tree.add(parent, kind(spec), flags);
+    commands.grow(id + 1);
+    let executor = handlers.0.iter().find(|(known, _)| *known == path);
+    assert_eq!(executor.is_some(), spec.handler.is_some(), "/{path} runs when it has an executor");
+    if let Some((_, executor)) = executor {
+        commands.set_executor(id, *executor);
+    }
+    let suggester = handlers.1.iter().find(|(known, _)| *known == path);
+    assert_eq!(suggester.is_some(), spec.suggests.is_some(), "/{path} suggests when it has a suggester");
+    if let Some((_, suggester)) = suggester {
+        commands.set_suggester(id, *suggester);
+    }
+    for child in &spec.children {
+        add_built_in(commands, id, &path, child, handlers);
+    }
+}
+
+fn kind(spec: &CommandSpec) -> Kind<Parser> {
+    match &spec.argument {
+        None => Kind::Literal(spec.name.clone()),
+        Some(argument) => Kind::Argument { name: spec.name.as_str().into(), parser: parser(argument) },
+    }
+}
+
 type Maps<'a> = (&'a mut HashMap<usize, Route>, &'a mut HashMap<usize, SuggestionProvider>);
 
 fn add_node(commands: &mut Commands, parent: usize, slot: usize, spec: &CommandSpec, (routes, suggestions): Maps<'_>) {
-    let kind = match &spec.argument {
-        None => Kind::Literal(spec.name.clone()),
-        Some(argument) => Kind::Argument { name: spec.name.as_str().into(), parser: parser(argument) },
-    };
     let (level, permission) = match &spec.requirement {
         None => (0, None),
         Some(Requirement::Level(level)) => (*level, None),
         Some(Requirement::Permission { node, default_level }) => (0, Some((node.clone(), *default_level))),
     };
     let flags = Flags { level, executable: spec.handler.is_some(), fork: false, modifier: false };
-    let id = commands.tree.add(parent, kind, flags);
+    let id = commands.tree.add(parent, kind(spec), flags);
     commands.grow(id + 1);
     if spec.handler.is_some() {
         commands.set_executor(id, execute);
@@ -102,6 +137,8 @@ fn parser(argument: &ArgType) -> Parser {
         ArgType::Message => Parser::Message,
         ArgType::Dimension => Parser::Dimension,
         ArgType::Uuid => Parser::Uuid,
+        ArgType::GameProfile => Parser::GameProfile,
+        ArgType::Time { min } => Parser::Time { min: *min, max: i32::MAX },
     }
 }
 
@@ -182,9 +219,13 @@ fn argument(game: &mut Game, context: &Ctx, name: &str, parser: &Parser) -> Resu
     let source: &Source = &context.source;
     Ok(match parser {
         Parser::Bool => ArgValue::Bool(boolean(context, name)),
-        Parser::Integer { .. } => ArgValue::Integer(integer(context, name)),
+        Parser::Integer { .. } | Parser::Time { .. } => ArgValue::Integer(integer(context, name)),
         Parser::Double { .. } => ArgValue::Double(double(context, name)),
         Parser::String(_) => ArgValue::String(string(context, name).to_owned()),
+        Parser::GameProfile => {
+            let found = game.resolve_profiles(super::arguments::profiles(context, name), source)?;
+            ArgValue::Players(found.into_iter().map(|profile| PlayerId(profile.id)).collect())
+        }
         Parser::Entity { .. } => {
             let found = game.get_players(entity(context, name), source)?;
             ArgValue::Players(found.into_iter().filter_map(|id| game.player(id)).map(|player| PlayerId(player.uuid())).collect())

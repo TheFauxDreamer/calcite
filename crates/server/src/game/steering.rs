@@ -152,6 +152,7 @@ impl Steer<'_> {
         let physique = match &vehicle.behavior {
             Behavior::Boat(_) => boat::physique(vehicle).remote(),
             Behavior::Aircraft(_) => aircraft::physique(vehicle).remote(),
+            _ if mob::state(vehicle).is_none() => vehicle.physique(0.0, 0.0).remote(),
             _ => mob::physique(vehicle).remote(),
         };
         if mob::state(vehicle).is_some() && vehicle.body.on_climbable(&place, &physique) {

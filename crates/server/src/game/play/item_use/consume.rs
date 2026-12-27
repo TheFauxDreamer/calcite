@@ -89,7 +89,7 @@ impl PlayListener {
             .is_none_or(|food| self.abilities.invulnerable() || food.can_always_eat || self.food.needs_food())
     }
 
-    pub(super) fn on_consume(&mut self, stack: &mut ItemStack, context: &mut UseContext) {
+    pub(in crate::game::play) fn on_consume(&mut self, stack: &mut ItemStack, context: &mut UseContext) {
         let used = stack.clone();
         let Some(consumable) = used.consumable() else {
             return;

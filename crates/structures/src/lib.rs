@@ -1,3 +1,4 @@
+pub mod aether;
 pub mod beardifier;
 pub mod commands;
 pub mod context;

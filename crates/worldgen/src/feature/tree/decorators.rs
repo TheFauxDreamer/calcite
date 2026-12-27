@@ -4,6 +4,7 @@ use calcite_data::{BlockState, Direction};
 use calcite_random::RandomSource;
 
 use crate::chunk::HeightmapKind;
+use crate::feature::aether::trees::holiday_decorations;
 use crate::feature::blocks::{HORIZONTAL, above, below, block, known, offset, relative, shuffle, with, with_flag};
 use crate::feature::defs::{DecoratorDef, ProviderDef};
 use crate::feature::java_set::PosSet;
@@ -76,7 +77,7 @@ impl<'c, L: FeatureLevel> Context<'c, L> {
         self.set_block(position, with_flag(known().vine.default_state(), side, true));
     }
 
-    fn provided(&mut self, provider: &ProviderDef, position: [i32; 3]) -> BlockState {
+    pub(in crate::feature) fn provided(&mut self, provider: &ProviderDef, position: [i32; 3]) -> BlockState {
         provider.state(&mut *self.level, self.random, position)
     }
 
@@ -92,6 +93,7 @@ impl<'c, L: FeatureLevel> Context<'c, L> {
 
     pub fn decorate(&mut self, decorator: &DecoratorDef) {
         match decorator {
+            DecoratorDef::AetherHoliday(provider) => holiday_decorations(self, provider),
             DecoratorDef::Beehive(chance) => self.beehive(*chance),
             DecoratorDef::Cocoa(chance) => self.cocoa(*chance),
             DecoratorDef::LeaveVine(chance) => {

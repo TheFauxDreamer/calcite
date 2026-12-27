@@ -1,7 +1,7 @@
 use super::common::SOUND_EVENT;
 use super::enchantment_effects::VEC3;
 use super::float_providers::FLOAT_PROVIDER;
-use crate::schema::{DOUBLE, Dispatch, Kinds, Schema, case, float_range, list, optional, reference, required};
+use crate::schema::{DOUBLE, Dispatch, Kinds, Schema, by_name, case, float_range, list, optional, reference, required};
 
 const SPREAD: Schema = float_range(0.0, 128.0);
 const TRANSFORMER: Schema = reference("minecraft:block_transformer");
@@ -44,6 +44,14 @@ static BEHAVIOR: Schema = Schema::Dispatch(Dispatch {
         case("minecraft:spawn_tnt", &Schema::Unit),
         case("minecraft:spawn_wither_from_wither_skeleton_skull", &Schema::Unit),
         case("minecraft:transform_block", &Schema::Record(&[required("transformer", &TRANSFORMER)])),
+        case("aether:convert_block", &Schema::Record(&[required("recipe_type", &by_name("minecraft:recipe_type"))])),
+        case("aether:empty_skyroot_bucket", &Schema::Unit),
+        case("aether:equip_accessory", &Schema::Unit),
+        case("aether:fill_skyroot_bucket", &Schema::Unit),
+        case(
+            "aether:shoot_durable_projectile",
+            &Schema::Record(&[required("offset", &VEC3), required("scale", &DOUBLE), required("uncertainty", &SPREAD), required("power", &SPREAD)]),
+        ),
     ],
 });
 

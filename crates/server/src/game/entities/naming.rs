@@ -47,6 +47,7 @@ impl Title {
     }
 }
 
+const FLOATING_BLOCK_NAME: &str = "entity.aether.floating_block_type";
 const FALLING_BLOCK_NAME: &str = "entity.minecraft.falling_block_type";
 const ITEM_CUSTOM_NAME: &str = "minecraft:custom_name";
 const ITEM_ENTITY_DATA: &str = "minecraft:entity_data";
@@ -133,13 +134,13 @@ impl Entity {
                 Some(key) => translatable(&key, Vec::new()),
                 None => self.type_description(),
             },
-            (Behavior::Orb(_) | Behavior::Tnt(_) | Behavior::Projectile(_) | Behavior::Arrow(_) | Behavior::Cloud(_) | Behavior::Hook(_) | Behavior::Lightning(_) | Behavior::Knot(_) | Behavior::Crystal | Behavior::Frame(_) | Behavior::Painting(_) | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Aircraft(_) | Behavior::Eye(_) | Behavior::Cushion(_) | Behavior::Marker | Behavior::Limb(_) | Behavior::Interaction(_) | Behavior::Display(_) | Behavior::Fangs(_) | Behavior::ItemSpawner(_) | Behavior::Fnf(_), None) => {
+            (Behavior::Orb(_) | Behavior::Tnt(_) | Behavior::Projectile(_) | Behavior::Arrow(_) | Behavior::Cloud(_) | Behavior::Hook(_) | Behavior::Lightning(_) | Behavior::Knot(_) | Behavior::Crystal | Behavior::Frame(_) | Behavior::Painting(_) | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Aircraft(_) | Behavior::Eye(_) | Behavior::Cushion(_) | Behavior::Marker | Behavior::Limb(_) | Behavior::Interaction(_) | Behavior::Display(_) | Behavior::Fangs(_) | Behavior::ItemSpawner(_) | Behavior::Fnf(_) | Behavior::Aether(_), None) => {
                 self.type_description()
             }
             (Behavior::Falling(falling), None) => {
                 let block = falling.state.block().name().replacen(':', ".", 1);
                 let name = translatable(&format!("block.{block}"), Vec::new());
-                translatable(FALLING_BLOCK_NAME, vec![Argument::Component(Box::new(name))])
+                translatable(if falling.floats { FLOATING_BLOCK_NAME } else { FALLING_BLOCK_NAME }, vec![Argument::Component(Box::new(name))])
             }
             (Behavior::Item(_), Some(name)) => name.clone(),
             (_, Some(name)) => name.without_click(),

@@ -163,7 +163,7 @@ fn run_against(case: &Case, extra: fn(&Path), threads: &[&[&str]], check: fn(&Pa
     failures.extend(compare_level_backup(&vanilla_dir, &our_dir));
     failures.extend(folders::compare(&vanilla_dir, &our_dir));
     if case.chunks {
-        failures.extend(regions::compare(&vanilla_dir, &our_dir, regions::View::Generated, None));
+        failures.extend(regions::compare(&vanilla_dir, &our_dir, regions::View::Generated, None, None));
     }
     if bonus::has_bonus_chest(case.args) {
         failures.extend(bonus::compare(&vanilla_dir, &our_dir));

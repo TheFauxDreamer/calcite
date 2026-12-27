@@ -59,7 +59,7 @@ const FELL_FROM_RULES: [(&str, &str); 9] = [
 ];
 const BOUNCE_RULES: [(&str, &str); 2] = [("Block", "Silent"), ("ShelfMushroomBlock", "ShelfMushroom")];
 const HURTING_FALLS: [&str; 1] = ["AnvilBlock"];
-const QUIET_FALLS: [&str; 2] = ["FallingBlock", ""];
+const QUIET_FALLS: [&str; 3] = ["FallingBlock", "FloatingBlock", ""];
 const FALL_RULES: [(&str, &str); 9] = [
     ("Block", "Default"),
     ("HayBlock", "Hay"),
@@ -290,7 +290,11 @@ fn block_rules(block: &Value) -> String {
     for (hook, index, ported) in PORTED_HOOKS {
         let owner = class(index);
         if !DEFAULT_HOOK_CLASSES.contains(&owner) && !ported.contains(&owner) && crate::modded::rule(hook, owner).is_none() {
-            crate::unmapped::note(hook, owner);
+            if crate::modded::pending(hook, owner).is_some() {
+                crate::unmapped::stood_in(hook, owner);
+            } else {
+                crate::unmapped::note(hook, owner);
+            }
         }
     }
     let destroy_event = match (class(PARTICLES), class(ENTITY_PARTICLES)) {

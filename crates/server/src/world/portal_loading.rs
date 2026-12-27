@@ -5,12 +5,8 @@ use super::World;
 use super::blocks::Pos;
 use super::chunk_map::{KINDS, RULES, Readiness};
 
-const NETHER_SEARCH_RADIUS: i32 = 16;
-const OVERWORLD_SEARCH_RADIUS: i32 = 128;
-
 impl World {
-    pub(super) fn load_portal_search(&mut self, level: usize, center: Pos, to_nether: bool) {
-        let radius = if to_nether { NETHER_SEARCH_RADIUS } else { OVERWORLD_SEARCH_RADIUS };
+    pub(super) fn load_portal_search(&mut self, level: usize, center: Pos, radius: i32) {
         let chunk_radius = radius.div_euclid(16);
         let (x, z) = (center[0] >> 4, center[2] >> 4);
         let unknown: Vec<(i32, i32)> = (x - chunk_radius..=x + chunk_radius)

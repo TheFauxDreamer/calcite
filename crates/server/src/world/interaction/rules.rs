@@ -43,6 +43,10 @@ pub fn can_be_replaced(level: &Level, state: BlockState, context: &PlaceContext)
         }
         ReplaceRule::PlantBody => plain && !context.holds(block.plant_parts().0),
         ReplaceRule::Never => false,
+        ReplaceRule::Doorway => {
+            level.refuse_at_doorway(context.pos());
+            false
+        }
         ReplaceRule::Held => context.holds(block),
     })
 }

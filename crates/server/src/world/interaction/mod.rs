@@ -95,6 +95,7 @@ pub enum Effect {
     AngerBees(Pos),
     Posted(crate::world::game_events::Posted),
     Protector(crate::world::creaking_heart::ProtectorRemoval),
+    Aether(Box<crate::world::modded::aether::AetherEvent>),
 }
 
 impl Effect {

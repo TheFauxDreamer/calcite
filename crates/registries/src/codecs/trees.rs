@@ -86,5 +86,7 @@ pub static TRUNK_PLACER: Schema = Schema::Dispatch(Dispatch {
                 required("branch_amount", &int_provider!(1, 4)),
             ]),
         ),
+        case("aether:crystal_tree_trunk_placer", &Schema::Record(&TRUNK)),
+        case("aether:golden_oak_trunk_placer", &Schema::Record(&TRUNK)),
     ],
 });

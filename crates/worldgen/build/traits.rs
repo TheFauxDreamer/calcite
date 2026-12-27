@@ -72,7 +72,7 @@ const SURVIVE_CLASSES: [&str; 64] = [
     "RedstoneWireBlock",
     "ScaffoldingBlock",
 ];
-const SHAPE_CLASSES: [(&str, &str); 110] = [
+const SHAPE_CLASSES: [(&str, &str); 114] = [
     ("SlabBlock", "Waterlogged"),
     ("TrapDoorBlock", "Waterlogged"),
     ("EnderChestBlock", "Waterlogged"),
@@ -183,6 +183,11 @@ const SHAPE_CLASSES: [(&str, &str); 110] = [
     ("NetherPortalBlock", "NetherPortal"),
     ("RepeaterBlock", "Repeater"),
     ("RedstoneWireBlock", "RedstoneWire"),
+    // The Aether's.
+    ("AetherPortalBlock", "NetherPortal"),
+    ("ChestMimicBlock", "Waterlogged"),
+    ("FloatingBlock", "Falling"),
+    ("TreasureChestBlock", "Waterlogged"),
 ];
 
 pub fn generate(manifest_dir: &Path, vanilla: &Vanilla, out_dir: &Path) {

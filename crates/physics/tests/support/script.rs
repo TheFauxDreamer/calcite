@@ -42,6 +42,7 @@ impl Body {
             stands_on_lava: self.lava,
             liquid_shape: if self.lava { strider_liquid_shape() } else { VoxelShape::empty() },
             player: self.kind == Kind::Player,
+            ..CollidingEntity::new()
         };
         CollisionContext::Entity(EntityContext {
             descending: self.descending,

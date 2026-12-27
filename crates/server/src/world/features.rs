@@ -90,6 +90,10 @@ impl LevelReader for Level {
     fn block_light(&self, pos: Pos) -> i32 {
         self.brightness(LightLayer::Block, pos)
     }
+
+    fn sky_light(&self, pos: Pos) -> i32 {
+        self.brightness(LightLayer::Sky, pos)
+    }
 }
 
 impl Level {
@@ -275,6 +279,12 @@ impl LevelReader for Growing<'_> {
         level.set_block_in_chunk(pos, state);
     }
 
+    fn set_processor_block(&mut self, pos: Pos, state: BlockState) {
+        let level = self.level.get_mut();
+        level.load_chunk_at(pos);
+        level.set_block(pos, state, 2);
+    }
+
     fn biome(&self, pos: Pos) -> Biome {
         LevelReader::biome(&*self.at(), pos)
     }
@@ -293,6 +303,10 @@ impl LevelReader for Growing<'_> {
 
     fn block_light(&self, pos: Pos) -> i32 {
         LevelReader::block_light(&*self.at(), pos)
+    }
+
+    fn sky_light(&self, pos: Pos) -> i32 {
+        LevelReader::sky_light(&*self.at(), pos)
     }
 }
 

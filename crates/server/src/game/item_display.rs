@@ -4,7 +4,7 @@ use calcite_nbt::Tag;
 
 use super::text::Text;
 
-const RARITY_COLORS: [&str; 4] = ["white", "yellow", "aqua", "light_purple"];
+const RARITY_COLORS: [&str; 5] = ["white", "yellow", "aqua", "light_purple", "green"];
 const SQUARE_BRACKETS: &str = "chat.square_brackets";
 const SHOW_ITEM: &str = "show_item";
 const LODESTONE_COMPASS_NAME: &str = "item.minecraft.lodestone_compass";

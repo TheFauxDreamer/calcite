@@ -23,7 +23,7 @@ pub fn known_pack(pack: &Pack, names: &KnownPackNames) -> Option<KnownPack> {
     let id = match pack.source {
         PackSource::BuiltIn => names.core.clone(),
         PackSource::Feature => pack.id.clone(),
-        PackSource::World => return None,
+        PackSource::World | PackSource::ModBuiltIn { .. } => return None,
         PackSource::Mod => {
             let Contents::Mod(contents) = pack.contents else {
                 return None;

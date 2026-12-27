@@ -378,6 +378,7 @@ fn may_place_on<L: LevelReader + ?Sized>(state: BlockState, level: &L, position:
     let ground = level.block(position);
     match rule.place_on {
         "VegetationBlock" => has(ground, "minecraft:supports_vegetation"),
+        "AetherBushBlock" => has(ground, "aether:aether_dirt") || has(ground, "minecraft:supports_vegetation"),
         "AzaleaBlock" => has(ground, "minecraft:supports_azalea"),
         "CropBlock" | "PitcherCropBlock" => has(ground, "minecraft:supports_crops"),
         "NetherWartBlock" => has(ground, "minecraft:supports_nether_wart"),

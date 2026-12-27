@@ -282,7 +282,7 @@ fn place(game: &mut Game, level: usize, targets: &[Target], spots: &[Spot], (max
                 game.teleport_player_across(id, level, (destination, rotation, Relatives::NONE));
             }
             Target::Entity(_, id) if from != level => {
-                let crossing = Crossing { level, position: destination, rotation, relatives: Relatives::NONE, arriving: Arriving::Command };
+                let crossing = Crossing { level, position: destination, rotation, relatives: Relatives::NONE, arriving: Arriving::Command, delta: None };
                 game.move_entity_across(from, id, &crossing);
             }
             Target::Player(id) => {

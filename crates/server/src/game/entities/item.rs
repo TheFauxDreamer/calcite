@@ -1,3 +1,4 @@
+use calcite_nbt::Tag;
 use calcite_data::FluidType;
 use calcite_items::{ItemStack, Patch};
 use calcite_protocol::play::EntityValue;
@@ -38,6 +39,9 @@ pub const UNLIMITED_LIFETIME: i32 = -32768;
 const DEFAULT_HEALTH: i32 = 5;
 const MERGE_STACK_LIMIT: i32 = 64;
 
+pub const ATTACHMENTS: &str = "fabric:attachments";
+pub const DROPPED_ITEM: &str = "aether:dropped_item";
+
 #[repr(C)]
 pub struct ItemState {
     pub age: i32,
@@ -47,6 +51,8 @@ pub struct ItemState {
     pub spilled: Vec<ItemStack>,
     pub thrower: Option<u128>,
     pub target: Option<u128>,
+    /// The Aether's `DroppedItemAttachment`: the entity id of the player who dropped it.
+    pub dropped_by: Option<i32>,
 }
 
 impl ItemState {
@@ -60,6 +66,7 @@ impl ItemState {
             health: DEFAULT_HEALTH,
             thrower: None,
             target: None,
+            dropped_by: None,
             spilled: Vec::new(),
         };
         (state, data)
@@ -80,6 +87,11 @@ impl ItemState {
         self.pickup_delay = i32::from(input.short_or("PickupDelay", 0));
         self.target = input.read("Owner", uuid);
         self.thrower = input.read("Thrower", uuid);
+        if let Some(Tag::Compound(attachments)) = input.tag.get(ATTACHMENTS)
+            && let Some(Tag::Compound(dropped)) = attachments.get(DROPPED_ITEM)
+        {
+            self.dropped_by = dropped.int("owner_id");
+        }
         let stack = input.read("Item", ItemStack::decode_reported).unwrap_or_else(empty);
         let present = !stack.is_empty();
         self.set_stack(data, stack);

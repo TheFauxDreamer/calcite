@@ -25,7 +25,7 @@ impl Level {
         }
     }
 
-    pub(super) fn melt_ice(&mut self, state: BlockState, pos: Pos) {
+    pub(in crate::world) fn melt_ice(&mut self, state: BlockState, pos: Pos) {
         self.block_game_event(BLOCK_DESTROY, pos, Context::of(None, Some(state)));
         if self.block_flag(calcite_data::env_ids::WATER_EVAPORATES, pos) {
             self.remove_block(pos);

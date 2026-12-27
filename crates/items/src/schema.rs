@@ -58,6 +58,15 @@ pub struct FloatRange {
     pub check: Check,
 }
 
+/// The constants of an enum this build has: a mod's come last, named in its namespace, and only count when its content
+/// is registered.
+pub fn present<'a>(names: &'a [(&'static str, i32)]) -> &'a [(&'static str, i32)] {
+    match names.iter().position(|(name, _)| name.starts_with("aether:")) {
+        Some(first) if crate::components::id_of("aether:locked").is_none() => &names[..first],
+        _ => names,
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum EnumWire {
     Zero,

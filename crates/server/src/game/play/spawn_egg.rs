@@ -54,6 +54,30 @@ impl PlayListener {
         Used::Success { to_self: false }
     }
 
+    /// `SliderSpawnEggItem.useOn`: a slider appears with its corner, not its center, by where the player clicked.
+    pub(super) fn hatch_slider(&mut self, stack: &mut ItemStack, hit: BlockHit, plan: &mut EntityPlan, (commands, shared): (&Outbox, &mut Shared)) -> Used {
+        let Some(kind) = egg_type(stack).filter(|kind| can_spawn(*kind, shared.difficulty())) else {
+            return Used::Fail;
+        };
+        let level = &shared.world.levels[self.level];
+        let state = level.block(hit.pos);
+        match state.block_entity_type().map(type_name) {
+            Some(MOB_SPAWNER) => return self.set_spawner(stack, kind, hit.pos, Level::set_spawner_entity, (commands, shared)),
+            Some(TRIAL_SPAWNER) => return self.set_spawner(stack, kind, hit.pos, Level::set_trial_spawner_entity, (commands, shared)),
+            _ => {}
+        }
+        let beside = if block_collision_shape(state, level, hit.pos).is_empty() { hit.pos } else { hit.direction.relative(hit.pos) };
+        let [x, _, z] = hit.location().map(|axis| (axis + 0.5).floor() as i32);
+        let id = shared.next_entity_id();
+        let Some(entity) = snapped(kind, ([x, beside[1], z], false, false), (&mut shared.world, self.level, id)) else {
+            return Used::Fail;
+        };
+        plan.placed = Some(entity);
+        plan.hatched_at = Some((hit.pos, stack.clone()));
+        stack.consume(1, self.has_infinite_materials());
+        Used::Success { to_self: false }
+    }
+
     fn set_spawner(&mut self, stack: &mut ItemStack, kind: usize, pos: [i32; 3], set: SetSpawner, (commands, shared): (&Outbox, &mut Shared)) -> Used {
         if !shared.world.rules.boolean(SPAWNER_BLOCKS_WORK) {
             send(commands, play::system_chat(&Text::translatable(NOT_ENABLED, Vec::new()).into_tag(), false));

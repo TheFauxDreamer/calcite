@@ -157,6 +157,11 @@ impl Game {
                 }
             }
         }
+        for (id, player) in self.in_game() {
+            if let Some(packet) = crate::modded::recipe_sync::packet(&player.serializers) {
+                send(&self.peers[&id].commands, packet);
+            }
+        }
         match play::update_tags(&tags()) {
             Ok(packet) => {
                 for (id, _) in self.in_game() {

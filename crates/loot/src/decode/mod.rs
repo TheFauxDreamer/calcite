@@ -7,6 +7,7 @@ pub mod holders;
 mod inline;
 mod item_edits;
 mod locations;
+mod modifiers;
 mod numbers;
 mod players;
 mod predicates;
@@ -50,6 +51,10 @@ impl LootDecoder {
 
     pub fn with_tags(self, tags: crate::LootTags) -> LootDecoder {
         LootDecoder { references: self.references.with_tags(tags) }
+    }
+
+    pub fn global_modifier(&self, input: &JsonElement) -> Result<crate::GlobalModifier, String> {
+        modifiers::global_modifier(input, &self.references).into_result()
     }
 
     pub fn missing_tags(&self, registry: &str) -> Vec<String> {

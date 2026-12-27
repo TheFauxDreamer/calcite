@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.SharedConstants;
@@ -132,13 +133,39 @@ public class RandomTicks {
                 return candidate.getName().toLowerCase(Locale.ROOT);
             }
         }
-        throw new IllegalStateException(grower + " is not a TreeGrower constant");
+        // A mod's grower, named after the first sapling that uses it.
+        return moddedGrowers().entrySet().stream().filter(entry -> entry.getValue() == grower).findFirst()
+            .orElseThrow(() -> new IllegalStateException(grower + " is neither a TreeGrower constant nor a sapling's")).getKey();
+    }
+
+    static Map<String, Object> moddedGrowers() throws ReflectiveOperationException {
+        List<Object> known = new ArrayList<>();
+        for (Field candidate : growerFields()) {
+            known.add(candidate.get(null));
+        }
+        Map<String, Object> modded = new LinkedHashMap<>();
+        for (Block block : BuiltInRegistries.BLOCK) {
+            if (block instanceof SaplingBlock) {
+                Object grower = field(block, SaplingBlock.class, "treeGrower");
+                if (known.stream().noneMatch(other -> other == grower)) {
+                    known.add(grower);
+                    modded.put(BuiltInRegistries.BLOCK.getKey(block).toString(), grower);
+                }
+            }
+        }
+        return modded;
     }
 
     static String growers() throws ReflectiveOperationException {
         StringBuilder growers = new StringBuilder();
+        List<TreeGrower> all = new ArrayList<>();
         for (Field growerField : growerFields()) {
-            TreeGrower grower = (TreeGrower) growerField.get(null);
+            all.add((TreeGrower) growerField.get(null));
+        }
+        for (Object modded : moddedGrowers().values()) {
+            all.add((TreeGrower) modded);
+        }
+        for (TreeGrower grower : all) {
             if (growers.length() > 0) {
                 growers.append(',');
             }

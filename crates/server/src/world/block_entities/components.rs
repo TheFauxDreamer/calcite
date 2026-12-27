@@ -104,6 +104,7 @@ impl BlockEntity {
             }
             Data::Furnace(furnace) => furnace.collect_implicit(&mut out),
             Data::Brewing(stand) => stand.collect_implicit(&mut out),
+            Data::Incubator(incubator) => incubator.collect_implicit(&mut out),
             Data::Beacon(beacon) => beacon.collect_implicit(&mut out),
             Data::Sign(sign) => sign.collect_implicit(&mut out),
             Data::Pot(pot) => pot.collect_implicit(&mut out),
@@ -129,6 +130,7 @@ impl BlockEntity {
             }
             Data::Furnace(furnace) => furnace.apply_implicit(&mut view),
             Data::Brewing(stand) => stand.apply_implicit(&mut view),
+            Data::Incubator(incubator) => incubator.apply_implicit(&mut view),
             Data::Beacon(beacon) => beacon.apply_implicit(&mut view),
             Data::Sign(sign) => sign.apply_implicit(&mut view),
             Data::Pot(pot) => pot.apply_implicit(&mut view),

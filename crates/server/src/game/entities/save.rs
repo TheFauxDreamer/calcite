@@ -246,6 +246,10 @@ impl Entity {
                 if !item.stack.is_empty() {
                     put("Item", item.stack.encode());
                 }
+                if let Some(owner) = item.dropped_by {
+                    let dropped = Compound::from_iter([("owner_id".to_owned(), Tag::Int(owner))]);
+                    put(super::item::ATTACHMENTS, Tag::Compound(Compound::from_iter([(super::item::DROPPED_ITEM.to_owned(), Tag::Compound(dropped))])));
+                }
             }
             Behavior::Orb(orb) => {
                 put("Health", Tag::Short(orb.health as i16));
@@ -265,6 +269,7 @@ impl Entity {
             Behavior::Crystal => super::crystal::save(&self.data, &mut put),
             Behavior::Fangs(fangs) => fangs.save(&mut put),
             Behavior::Fnf(fnf) => fnf.save(&self.data, &mut put),
+            Behavior::Aether(_) => {}
             Behavior::ItemSpawner(spawner) => spawner.save(&mut put),
             Behavior::Eye(eye) => eye.save(&mut put),
             Behavior::Mob(mob) => mob.save(&self.data, self.tick_count, (self.eye_in_water(), self.freezing_in_powder_snow()), &mut put),

@@ -1,6 +1,7 @@
 use calcite_data::{BlockState, Direction};
 use calcite_random::RandomSource;
 
+use crate::feature::aether::trees as aether;
 use crate::feature::blocks::{HORIZONTAL, above, known, offset, relative, shuffle, try_axis, valid_tree_pos};
 use crate::feature::defs::{TrunkDef, TrunkKind};
 use crate::feature::level::FeatureLevel;
@@ -54,7 +55,7 @@ impl<L: FeatureLevel> Grower<'_, L> {
         }
     }
 
-    pub(super) fn place_below_trunk(&mut self, position: [i32; 3]) {
+    pub(in crate::feature) fn place_below_trunk(&mut self, position: [i32; 3]) {
         if let Some(state) = self.def.below_trunk.optional_state(&mut *self.level, self.random, position) {
             self.set_trunk(position, state);
         }
@@ -66,20 +67,7 @@ pub fn place<L: FeatureLevel>(tree: &mut Grower<L>, height: i32, origin: [i32; 3
     match &tree.def.trunk.kind {
         TrunkKind::Straight { width } => {
             let width = width.sample(tree.random);
-            let north_west = offset(origin, -(width - 1) / 2, 0, -(width - 1) / 2);
-            let south_east = offset(origin, width / 2, 0, width / 2);
-            let columns: Vec<[i32; 3]> = (north_west[2]..=south_east[2])
-                .flat_map(|z| (north_west[0]..=south_east[0]).map(move |x| [x, origin[1], z]))
-                .collect();
-            for &column in &columns {
-                tree.place_below_trunk(offset(column, 0, -1, 0));
-            }
-            for y in 0..height {
-                for &column in &columns {
-                    tree.place_log(offset(column, 0, y, 0), None);
-                }
-            }
-            vec![Attachment::new(offset(north_west, 0, height, 0), 0, width == 2)]
+            straight(tree, width, height, origin)
         }
         TrunkKind::Forking => forking(tree, height, origin),
         TrunkKind::Giant => giant(tree, height, origin),
@@ -116,6 +104,8 @@ pub fn place<L: FeatureLevel>(tree: &mut Grower<L>, height: i32, origin: [i32; 3
         }
         TrunkKind::UpwardsBranching { .. } => upwards_branching(tree, height, origin),
         TrunkKind::Cherry { .. } => cherry::place(tree, height, origin),
+        TrunkKind::AetherCrystal => aether::crystal_trunk(tree, height, origin),
+        TrunkKind::AetherGoldenOak => aether::golden_oak_trunk(tree, height, origin),
         TrunkKind::Poplar { above_branches, branch_amount } => {
             tree.place_below_trunk(below);
             let up_to_branches = height - above_branches.sample(tree.random);
@@ -134,6 +124,23 @@ pub fn place<L: FeatureLevel>(tree: &mut Grower<L>, height: i32, origin: [i32; 3
             vec![Attachment::new(offset(origin, 0, up_to_branches, 0), 0, false)]
         }
     }
+}
+
+pub(in crate::feature) fn straight<L: FeatureLevel>(tree: &mut Grower<L>, width: i32, height: i32, origin: [i32; 3]) -> Vec<Attachment> {
+    let north_west = offset(origin, -(width - 1) / 2, 0, -(width - 1) / 2);
+    let south_east = offset(origin, width / 2, 0, width / 2);
+    let columns: Vec<[i32; 3]> = (north_west[2]..=south_east[2])
+        .flat_map(|z| (north_west[0]..=south_east[0]).map(move |x| [x, origin[1], z]))
+        .collect();
+    for &column in &columns {
+        tree.place_below_trunk(offset(column, 0, -1, 0));
+    }
+    for y in 0..height {
+        for &column in &columns {
+            tree.place_log(offset(column, 0, y, 0), None);
+        }
+    }
+    vec![Attachment::new(offset(north_west, 0, height, 0), 0, width == 2)]
 }
 
 fn forking<L: FeatureLevel>(tree: &mut Grower<L>, height: i32, origin: [i32; 3]) -> Vec<Attachment> {

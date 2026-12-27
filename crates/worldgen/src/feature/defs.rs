@@ -11,6 +11,7 @@ use crate::tables::tables;
 use crate::chunk::HeightmapKind;
 use crate::definition::{Anchor, NoiseDef};
 use crate::noise::{NoiseStack, NormalNoise};
+pub use crate::feature::aether::kinds::{AercloudDef, AetherLakeDef, ShelfDef};
 use crate::feature::traits::FluidKind;
 pub use crate::feature::cave_defs::{
     ClusterDef, ClusterMode, ClusterPlacement, CrevasseDef, LargeSpeleothemDef, PatchDef, RootSystemDef, SculkPatchDef, SpeleothemDef,
@@ -119,6 +120,10 @@ pub enum ModifierDef {
     Offset([IntDef; 3]),
     RandomlySelected(&'static [ModifierDef]),
     Fixed(&'static [[i32; 3]]),
+    AetherConfig(&'static str),
+    AetherDungeonBlacklist,
+    AetherHoliday,
+    AetherImprovedLayer { heightmap: HeightmapKind, count: IntDef, vertical_bounds: i32 },
 }
 
 pub struct BiomeFeatures {
@@ -292,6 +297,10 @@ pub enum FeatureDef {
     Fossil(&'static FossilDef),
     Tree(&'static TreeDef),
     FallenTree(&'static FallenTreeDef),
+    AetherAercloud(&'static AercloudDef),
+    AetherLake(&'static AetherLakeDef),
+    AetherShelf(&'static ShelfDef),
+    AetherCrystalIsland { tree: FeatureId },
     NoOp,
 }
 
