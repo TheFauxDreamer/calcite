@@ -16,6 +16,7 @@ use calcite_protocol::play;
 
 use super::boats::run;
 use super::join::Session;
+use super::passive_shield;
 use super::players::OPERATOR;
 use super::scenario::compare_scattered_scenarios;
 
@@ -34,11 +35,13 @@ const QUIET: Duration = Duration::from_millis(600);
 const GENERATION: Duration = Duration::from_secs(8);
 /// How long a generation map may take to draw, from the command and between its messages.
 const MAPPING: Duration = Duration::from_secs(3);
+/// Someone without operator permissions.
+const PLAIN: &str = "Plain";
 /// The images `/chunky debug map` writes.
 pub const MAPS: [&str; 2] = ["config/chunky/debug/minecraft/overworld.png", "config/chunky/debug/minecraft/the_nether.png"];
 
 pub fn compare(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
-    compare_scattered_scenarios((fabric, None), (ours, None), GROUP, &[(OPERATOR, commands), (OPERATOR, generates)])
+    compare_scattered_scenarios((fabric, None), (ours, None), GROUP, &[(OPERATOR, commands), (OPERATOR, generates), (PLAIN, refused)])
 }
 
 fn commands(session: &mut Session) {
@@ -121,6 +124,16 @@ fn generates(session: &mut Session) {
     run(session, "chunky cancel minecraft:overworld");
     // The trim the first scenario left pending runs, but its sender was the player's earlier session: no answer.
     run(session, "chunky confirm");
+}
+
+/// What a player may not run is refused as if it weren't there, and `/help` leaves it out.
+fn refused(session: &mut Session) {
+    for command in ["chunky", "chunky progress", "chunky nonsense", "chunky radius", "execute run chunky", "help", "help chunky", "help chunky start"] {
+        run(session, command);
+    }
+    // The command of Passive Shield's library, which isn't ported.
+    let line: String = format!("/{} ", passive_shield::LIBRARY_COMMAND).bytes().map(|byte| format!("{byte:02x}")).collect();
+    session.transcript.packets.retain(|packet| !packet.contains(&line));
 }
 
 /// `/chunky debug map`: its answer comes once the image is written.

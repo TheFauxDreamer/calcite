@@ -479,6 +479,11 @@ impl Game {
 
     pub(in crate::game) fn perform_parsed(&mut self, parse: Parse, command: &str) {
         let source = Rc::clone(&parse.context.source);
+        #[cfg(feature = "mods")]
+        if let Some(error) = mod_commands::refused(self, &parse) {
+            self.report_parse_error(&source, error, command);
+            return;
+        }
         match finish_parsing(&parse, command) {
             Ok(chain) => {
                 self.place_players();
