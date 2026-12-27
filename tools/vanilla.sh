@@ -4,6 +4,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 config="$root/vanilla.toml"
 cache="$root/.vanilla"
+source "$root/tools/jdk.sh"
 
 config_value() {
   local key
@@ -17,45 +18,12 @@ config_value() {
   printf '%s\n' "$value"
 }
 
-download() {
-  local url
-  url="$1"
-  local dest
-  dest="$2"
-  local algorithm
-  algorithm="$3"
-  local expected
-  expected="$4"
-  if [[ -f "$dest" ]]; then
-    return
-  fi
-  echo "Downloading $url"
-  curl -fsSL "$url" -o "$dest.part"
-  if [[ $(uname -s) == Darwin* ]]; then
-    echo "$expected  $dest.part" | shasum -a "${algorithm#sha}" --check --quiet
-  else
-    echo "$expected  $dest.part" | "${algorithm}sum" --check --quiet
-  fi
-  mv "$dest.part" "$dest"
-}
-
 version=$(config_value version)
 vineflower_version=$(config_value vineflower_version)
 vineflower_sha256=$(config_value vineflower_sha256)
 
 out="$cache/$version"
 mkdir -p "$out"
-
-case "$(uname -s)" in
-  MINGW* | MSYS* | CYGWIN*) jdk_os=windows; jdk_archive=zip; exe=.exe; separator=";" ;;
-  Darwin*) jdk_os=mac; jdk_archive=tar.gz; exe=""; separator=":" ;;
-  *) jdk_os=linux; jdk_archive=tar.gz; exe=""; separator=":" ;;
-esac
-
-case "$(uname -m)" in
-  arm64 | aarch64) jdk_architecture=aarch64 ;;
-  *) jdk_architecture=x64 ;;
-esac
 
 cores() {
   if command -v nproc >/dev/null; then nproc; else sysctl -n hw.ncpu; fi
@@ -81,26 +49,10 @@ fi
 download "$server_url" "$out/server.jar" sha1 "$server_sha1"
 
 jdk="$cache/jdk-$java_major"
-if [[ ! -x "$jdk/bin/java$exe" ]]; then
-  jdk_assets=$(curl -fsSL "https://api.adoptium.net/v3/assets/latest/$java_major/hotspot?architecture=$jdk_architecture&image_type=jdk&os=$jdk_os&vendor=eclipse")
-  jdk_url=$(jq -er '.[0].binary.package.link' <<<"$jdk_assets")
-  jdk_sha256=$(jq -er '.[0].binary.package.checksum' <<<"$jdk_assets")
-  download "$jdk_url" "$jdk.$jdk_archive" sha256 "$jdk_sha256"
-  rm -rf "$jdk.part"
-  mkdir -p "$jdk.part"
-  if [[ $jdk_archive == zip ]]; then
-    unzip -q "$jdk.$jdk_archive" -d "$jdk.part"
-    mv "$jdk.part"/*/ "$jdk"
-    rm -rf "$jdk.part"
-  elif [[ $jdk_os == mac ]]; then
-    tar -xzf "$jdk.$jdk_archive" -C "$jdk.part" --strip-components=1
-    mv "$jdk.part/Contents/Home" "$jdk"
-    rm -rf "$jdk.part"
-  else
-    tar -xzf "$jdk.$jdk_archive" -C "$jdk.part" --strip-components=1
-    mv "$jdk.part" "$jdk"
-  fi
-  rm "$jdk.$jdk_archive"
+install_jdk "$jdk" "$java_major" "$jdk_architecture"
+if [[ $jdk_os == mac && $jdk_architecture == aarch64 ]]; then
+  # Java's sine, cosine, logarithm and power round differently on ARM: `Vanilla::reference_java`.
+  install_jdk "$cache/x64-jdk-$java_major" "$java_major" x64
 fi
 java="$jdk/bin/java$exe"
 

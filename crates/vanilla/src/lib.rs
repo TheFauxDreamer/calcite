@@ -15,6 +15,8 @@ pub struct Vanilla {
 }
 
 const PREVIOUS: &str = "previous_";
+const JDK: &str = "jdk-";
+const X64_JDK: &str = "x64-jdk-";
 
 impl Vanilla {
     pub fn locate(start: &Path) -> Vanilla {
@@ -99,14 +101,25 @@ impl Vanilla {
         paths
     }
 
+    /// The Java that vanilla's own code is compared with. Java leaves the last digit of `Math.sin`, `cos`, `log` and `pow`
+    /// open, and on ARM it misses the exact result in up to a tenth of the cases. Calcite matches Java on x86-64, so a
+    /// Mac with an ARM processor runs that one through Rosetta.
+    pub fn reference_java(&self) -> PathBuf {
+        if cfg!(all(target_os = "macos", target_arch = "aarch64")) { self.jdk(X64_JDK) } else { self.java() }
+    }
+
     pub fn java(&self) -> PathBuf {
+        self.jdk(JDK)
+    }
+
+    fn jdk(&self, prefix: &str) -> PathBuf {
         fs::read_dir(&self.cache)
             .unwrap_or_else(|error| panic!("cannot list {}: {error}", self.cache.display()))
             .filter_map(Result::ok)
-            .filter(|entry| entry.file_name().to_string_lossy().starts_with("jdk-"))
+            .filter(|entry| entry.file_name().to_string_lossy().starts_with(prefix))
             .map(|entry| entry.path().join("bin").join(format!("java{}", std::env::consts::EXE_SUFFIX)))
             .find(|java| java.is_file())
-            .unwrap_or_else(|| panic!("no JDK in {}: run tools/vanilla.sh", self.cache.display()))
+            .unwrap_or_else(|| panic!("no {prefix} folder with a JDK in {}: run tools/vanilla.sh", self.cache.display()))
     }
 }
 

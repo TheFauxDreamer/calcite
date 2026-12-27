@@ -24,7 +24,7 @@ impl FolderRun<'_> {
             return live();
         }
         let vanilla = Vanilla::locate(Path::new(self.manifest_dir));
-        let start = part_hash(toolchain(&vanilla), self.label.as_bytes());
+        let start = part_hash(toolchain(&vanilla, &vanilla.java()), self.label.as_bytes());
         let key = contents(self.dir, self.recipe.iter().fold(start, |hash, part| part_hash(hash, part)));
         let tape = shelf::shelf(&vanilla, FOLDER_SHELF).join(self.label).join(format!("{key:016x}"));
         if mode == Mode::Replay && shelf::complete(&tape) {

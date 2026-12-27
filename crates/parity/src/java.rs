@@ -78,7 +78,7 @@ impl Helper<'_> {
     }
 
     fn key(&self, vanilla: &Vanilla) -> u64 {
-        let mut hash = toolchain(vanilla);
+        let mut hash = toolchain(vanilla, &vanilla.reference_java());
         for source in self.sources() {
             hash = part_hash(hash, file_name(&source).as_bytes());
             hash = part_hash(hash, &read(&source));
@@ -163,7 +163,7 @@ impl Helper<'_> {
         let source = self.source;
         let classes = classes(vanilla, &self.folder(), &self.package());
         let classpath = env::join_paths([classes].into_iter().chain(vanilla.classpath())).expect("classpath entries contain a separator");
-        let mut child = Command::new(vanilla.java())
+        let mut child = Command::new(vanilla.reference_java())
             .arg("-cp")
             .arg(classpath)
             .arg(self.class_name())
@@ -200,7 +200,7 @@ last output:
 fn classes(vanilla: &Vanilla, folder: &Path, package: &str) -> PathBuf {
     static COMPILING: Mutex<()> = Mutex::new(());
     let sources = folder_sources(folder);
-    let key = sources.iter().fold(toolchain(vanilla), |key, source| part_hash(part_hash(key, file_name(source).as_bytes()), &read(source)));
+    let key = sources.iter().fold(toolchain(vanilla, &vanilla.reference_java()), |key, source| part_hash(part_hash(key, file_name(source).as_bytes()), &read(source)));
     let built = shelf::shelf(vanilla, JAVA_SHELF).join(CLASSES).join(format!("{package}-{}-{key:016x}", file_name(folder)));
     let _compiling = COMPILING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     if shelf::complete(&built) {
@@ -212,7 +212,7 @@ fn classes(vanilla: &Vanilla, folder: &Path, package: &str) -> PathBuf {
         remove(&building);
     }
     fs::create_dir_all(&building).unwrap_or_else(|error| panic!("the class folder {} can't be created: {error}", building.display()));
-    let javac = vanilla.java().with_file_name("javac");
+    let javac = vanilla.reference_java().with_file_name("javac");
     let classpath = env::join_paths(vanilla.classpath()).expect("classpath entries contain a separator");
     let compiled = Command::new(&javac)
         .args(["-proc:none", "-nowarn", "-d"])

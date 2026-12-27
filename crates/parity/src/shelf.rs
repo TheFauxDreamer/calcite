@@ -38,8 +38,8 @@ pub fn shelf(vanilla: &Vanilla, name: &str) -> PathBuf {
     Path::new(&home).join(TAPES).join(&vanilla.version).join(name)
 }
 
-pub fn toolchain(vanilla: &Vanilla) -> u64 {
-    let java = vanilla.java();
+/// What a tape depends on besides its own inputs. The JDK's folder tells its version, and whether it is the x86-64 one.
+pub fn toolchain(vanilla: &Vanilla, java: &Path) -> u64 {
     let jdk = java.parent().and_then(Path::parent).map(file_name).unwrap_or_default();
     [vanilla.version.as_str(), vanilla.game_sha256.as_str(), jdk.as_str()].into_iter().fold(FNV_OFFSET, |hash, part| part_hash(hash, part.as_bytes()))
 }
