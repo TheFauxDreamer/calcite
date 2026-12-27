@@ -24,6 +24,11 @@ impl RegionLight for RegionLightView {
         self.column(pos).map_or(0, |column| i32::from(column.light_value(LightLayer::Block, pos)))
     }
 
+    fn sky_light(&self, pos: Pos) -> i32 {
+        let unknown = if self.has_sky { FULL_SKY } else { 0 };
+        self.column(pos).map_or(unknown, |column| i32::from(column.light_value(LightLayer::Sky, pos)))
+    }
+
     fn raw_brightness(&self, pos: Pos) -> i32 {
         let unknown = if self.has_sky { FULL_SKY } else { 0 };
         self.column(pos).map_or(unknown, |column| column.raw_brightness(pos, 0))

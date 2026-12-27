@@ -17,7 +17,7 @@ mod world_registries;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use calcite_data::{ModPack, PackFile};
+use calcite_data::{ModFile, ModPack, PackFile};
 use calcite_nbt::Tag;
 
 use super::text::Text;
@@ -42,12 +42,14 @@ pub enum PackSource {
     /// A pack Fabric API makes from a mod's data (`ModResourcePackCreator.RESOURCE_PACK_SOURCE`), built into a modpack
     /// build. Fabric hides these from `/datapack` and enables each right after vanilla.
     Mod,
+    /// A pack a mod offers beside its own, built into a modpack build.
+    ModBuiltIn { automatic: bool },
 }
 
 impl PackSource {
     fn decoration(self) -> &'static str {
         match self {
-            PackSource::BuiltIn => "pack.source.builtin",
+            PackSource::BuiltIn | PackSource::ModBuiltIn { .. } => "pack.source.builtin",
             PackSource::Feature => "pack.source.feature",
             PackSource::World => "pack.source.world",
             PackSource::Mod => "pack.source.fabricmod",
@@ -55,7 +57,11 @@ impl PackSource {
     }
 
     pub fn adds_automatically(self) -> bool {
-        self != PackSource::Feature
+        match self {
+            PackSource::Feature => false,
+            PackSource::ModBuiltIn { automatic } => automatic,
+            PackSource::BuiltIn | PackSource::World | PackSource::Mod => true,
+        }
     }
 }
 
@@ -78,6 +84,7 @@ impl Position {
 pub enum Contents {
     BuiltIn(&'static [PackFile]),
     Mod(&'static ModPack),
+    ModBuiltIn(&'static [ModFile]),
     Folder { root: PathBuf, overlays: Vec<String> },
     Zip { file: PathBuf, overlays: Vec<String> },
 }

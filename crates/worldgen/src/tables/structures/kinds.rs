@@ -3,10 +3,10 @@ use calcite_registries::codecs::structures::max_horizontal;
 use calcite_registries::value::Value;
 
 use super::Structures;
-use super::pools::waterlogging;
+use super::pools::{provider, saved_processors, waterlogging};
 use crate::names::intern;
 use crate::structure_defs::{
-    JigsawStructureDef, ModdedJigsaw, PortalPlacement, PortalSetupDef, SpawnOverrideDef, StructureDef, StructureKind, TerrainAdjustment,
+    AetherStructure, BronzeDungeonDef, GlowstoneSetupDef, GoldDungeonDef, SilverDungeonDef, JigsawStructureDef, ModdedJigsaw, PortalPlacement, PortalSetupDef, SpawnOverrideDef, StructureDef, StructureKind, TerrainAdjustment,
 };
 use crate::tables::features::heightmap;
 use crate::tables::leak;
@@ -75,6 +75,18 @@ fn setup(value: &Value) -> PortalSetupDef {
     }
 }
 
+fn glowstone_setup(value: &Value) -> GlowstoneSetupDef {
+    GlowstoneSetupDef {
+        placement: portal_placement(value.at(0)),
+        air_pocket_probability: value.at(1).float(),
+        mossiness: value.at(2).float(),
+        overgrown: value.at(3).boolean(),
+        vines: value.at(4).boolean(),
+        replace_with_holystone: value.at(5).boolean(),
+        weight: value.at(6).float(),
+    }
+}
+
 fn max_distance(value: &Value) -> [i32; 2] {
     match value {
         Value::First(full) => [full.at(0).int(), full.at(1).int()],
@@ -126,7 +138,47 @@ impl Structures<'_, '_, '_> {
             16 => StructureKind::Jigsaw(self.mod_jigsaw(body, ModdedJigsaw::Citadel)),
             17 => StructureKind::Jigsaw(self.mod_jigsaw(body, ModdedJigsaw::IceologerCabin)),
             18 => StructureKind::Jigsaw(self.mod_jigsaw(body, ModdedJigsaw::IllusionerShack)),
-            _ => StructureKind::Jigsaw(self.mod_jigsaw(body, ModdedJigsaw::IllusionerTrainingGrounds)),
+            19 => StructureKind::Jigsaw(self.mod_jigsaw(body, ModdedJigsaw::IllusionerTrainingGrounds)),
+            _ => StructureKind::Aether(self.aether(kind, body)),
+        }
+    }
+
+    fn aether(&mut self, kind: u16, body: &Value) -> AetherStructure {
+        let mut lists = |settings: &Value| [0, 1, 2].map(|index| saved_processors(self.features, settings.at(index)));
+        match kind {
+            20 => {
+                let [rooms, tunnels, boss] = lists(body.at(4));
+                AetherStructure::BronzeDungeon(BronzeDungeonDef { max_rooms: body.at(1).int(), above_bottom: body.at(2).int(), below_top: body.at(3).int(), rooms, tunnels, boss })
+            }
+            21 => {
+                let [rooms, floors, boss] = lists(body.at(6));
+                AetherStructure::SilverDungeon(SilverDungeonDef {
+                    max_y: body.at(1).int(),
+                    below_terrain: body.at(2).int(),
+                    above_terrain: body.at(3).int(),
+                    min_y: body.at(4).int(),
+                    range_y: body.at(5).int(),
+                    rooms,
+                    floors,
+                    boss,
+                })
+            }
+            22 => {
+                let [islands, tunnels, boss] = lists(body.at(7));
+                AetherStructure::GoldDungeon(GoldDungeonDef {
+                    stub_count: body.at(1).int(),
+                    below_terrain: body.at(2).int(),
+                    min_y: body.at(3).int(),
+                    range_y: body.at(4).int(),
+                    island_foliage: self.features.placed(body.at(5)),
+                    stub_foliage: self.features.placed(body.at(6)),
+                    islands,
+                    tunnels,
+                    boss,
+                })
+            }
+            23 => AetherStructure::LargeAercloud { blocks: provider(self.features, body.at(1)), size: body.at(2).int(), range_y: body.at(3).int() },
+            _ => AetherStructure::RuinedPortal { setups: leak::slice(body.at(1).items().iter().map(glowstone_setup).collect()) },
         }
     }
 

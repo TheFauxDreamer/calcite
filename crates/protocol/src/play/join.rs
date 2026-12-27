@@ -126,14 +126,19 @@ pub fn commands(tree: &[u8]) -> Vec<u8> {
 }
 
 pub fn player_position(teleport_id: i32, position: &Position) -> Vec<u8> {
+    player_position_moving(teleport_id, position, [0.0; 3])
+}
+
+/// The position packet of a teleport that gives the player a motion of its own.
+pub fn player_position_moving(teleport_id: i32, position: &Position, delta: [f64; 3]) -> Vec<u8> {
     PacketWriter::new(clientbound::PLAYER_POSITION)
         .varint(teleport_id)
         .f64(position.x)
         .f64(position.y)
         .f64(position.z)
-        .f64(0.0)
-        .f64(0.0)
-        .f64(0.0)
+        .f64(delta[0])
+        .f64(delta[1])
+        .f64(delta[2])
         .f32(position.yaw)
         .f32(position.pitch)
         .i32(position.relatives)

@@ -2,6 +2,8 @@ mod changes;
 mod entries;
 mod old_users;
 mod stored;
+#[cfg_attr(not(feature = "mods"), allow(dead_code))]
+pub mod sun_altar;
 mod user_cache;
 
 use std::net::{IpAddr, SocketAddr};

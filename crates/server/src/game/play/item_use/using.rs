@@ -31,7 +31,7 @@ impl PlayListener {
         if self.entity_data.uses_off_hand() { EquipmentSlot::OffHand } else { EquipmentSlot::MainHand }
     }
 
-    pub(super) fn start_using_item(&mut self, slot: EquipmentSlot, stack: &ItemStack) {
+    pub(in crate::game::play) fn start_using_item(&mut self, slot: EquipmentSlot, stack: &ItemStack) {
         if stack.is_empty() || self.is_using_item() {
             return;
         }
@@ -124,6 +124,9 @@ impl PlayListener {
         let before = stack.clone();
         if item_interaction(stack.item).use_rule == ItemUseRule::Spyglass {
             self.stop_spyglass(context);
+        }
+        if self.finish_aether_item(stack, context) {
+            return self.after_use(Held::Same, stack, &before, context.commands);
         }
         if stack.consumable().is_some() && item_interaction(stack.item).use_rule != ItemUseRule::Spyglass {
             self.on_consume(stack, context);

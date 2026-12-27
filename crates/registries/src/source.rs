@@ -24,6 +24,7 @@ pub trait Source {
     fn log_error(&self, _message: &str) {}
 }
 
-pub fn registry_folder(registry: &str) -> &str {
-    registry.strip_prefix("minecraft:").unwrap_or(registry)
+/// The folder a registry's files are in: Fabric puts a mod's registry under its own namespace.
+pub fn registry_folder(registry: &str) -> String {
+    registry.strip_prefix("minecraft:").map_or_else(|| registry.replacen(':', "/", 1), str::to_owned)
 }

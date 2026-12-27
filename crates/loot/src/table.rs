@@ -44,13 +44,22 @@ fn roll_raw<'c, R: LootRandom>(table: &LootTable, context: &mut LootContext<'c, 
         return;
     }
     context.visited.push(visit);
+    let mut held = crate::modifiers::any().then(Vec::new);
     for pool in &table.pools {
         roll_pool(pool, context, &mut |stack, context| {
             let stack = apply_all(&table.modifier, stack, context);
-            output(stack, context);
+            match &mut held {
+                Some(held) => held.push(stack),
+                None => output(stack, context),
+            }
         });
     }
     context.visited.pop();
+    if let Some(held) = held {
+        for stack in crate::modifiers::modified(&table.name, held, context) {
+            output(stack, context);
+        }
+    }
 }
 
 fn split_stacks(stack: ItemStack, drops: &mut Vec<ItemStack>) {

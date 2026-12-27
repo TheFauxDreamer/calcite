@@ -49,8 +49,7 @@ pub fn generate(network: &Network, out: &mut String) {
     writeln!(out, "pub static DAMAGE_TAG_NAMES: [&str; {}] = {TAGS:?};", TAGS.len()).unwrap();
     let mut ids = String::new();
     for name in entries {
-        let file = name.trim_start_matches("minecraft:");
-        write!(ids, "pub static {}: super::RuntimeId = super::RuntimeId::new({REGISTRY:?}, {name:?});", file.to_uppercase()).unwrap();
+        write!(ids, "pub static {}: super::RuntimeId = super::RuntimeId::new({REGISTRY:?}, {name:?});", crate::attributes::constant(name)).unwrap();
     }
     writeln!(out, "pub mod damage_type_ids {{ {ids} }}").unwrap();
 }

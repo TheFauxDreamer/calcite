@@ -16,7 +16,7 @@ use super::combat::{Arena, DamageSource};
 use crate::game::play::equipment::ARMOR_SLOTS;
 use super::EffectInstance;
 use crate::world::game_events::Source;
-use super::{PlayListener, SPECTATOR, Scores};
+use super::{CREATIVE, PlayListener, SPECTATOR, Scores};
 use crate::game::Shared;
 use crate::game::freezing::{Chill, damage, frozen_for, thawed, update_slowdown};
 use crate::game::inside::{Insider, Outcome, Surroundings, apply_block_effects, extinguish_fire, in_rain, survey};
@@ -157,6 +157,9 @@ impl PlayListener {
         Collider {
             living: true,
             player: true,
+            gliding: self.entity_data.fall_flying(),
+            creative: self.game_mode == CREATIVE,
+            kind: Some(*PLAYER),
             descending: self.entity_data.shift_key_down(),
             walks_on_powder_snow: self.inventory.item_by_slot(EquipmentSlot::Feet).is_some_and(|stack| Some(stack.item) == entry_id(ITEMS, LEATHER_BOOTS)),
             held_item: self.inventory.item_by_slot(EquipmentSlot::MainHand).map(|stack| stack.item),
@@ -290,6 +293,10 @@ impl Insider for PlayerInsider<'_, '_, '_> {
         self.player.random.next_float()
     }
 
+    fn shift_key_down(&self) -> bool {
+        self.player.entity_data.shift_key_down()
+    }
+
     fn stepping_carefully(&self) -> bool {
         self.player.entity_data.shift_key_down()
     }
@@ -300,6 +307,10 @@ impl Insider for PlayerInsider<'_, '_, '_> {
 
     fn client_authoritative(&self) -> bool {
         true
+    }
+
+    fn flying(&self) -> bool {
+        self.player.abilities.flying()
     }
 
     fn ignores_bubble_columns(&self) -> bool {

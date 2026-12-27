@@ -1,6 +1,6 @@
 use super::block_states::BLOCK_STATE;
 use super::density_function::AXIS;
-use crate::schema::{Dispatch, FLOAT, Field, INT, Kinds, Preset, Schema, by_name, case, defaulted, list, required};
+use crate::schema::{Dispatch, FLOAT, Field, INT, Kinds, Preset, Schema, by_name, case, defaulted, lenient, list, required};
 
 const BLOCK: Schema = by_name("minecraft:block");
 static RULES: Schema = Schema::Record(&[required("rules", &list(&RULE_TEST))]);
@@ -30,6 +30,16 @@ const LINEAR: [Field; 4] = [
 ];
 const AXIS_ALIGNED: [Field; 5] = [LINEAR[0], LINEAR[1], LINEAR[2], LINEAR[3], defaulted("axis", &AXIS, Preset::Str("y"))];
 
+/// `BorderBoxPosTest`, whose codec reads the room's length from "width" as well. A size left out is 0 after the codec
+/// takes 1 off, as one of 1 is.
+const BORDER_BOX: [Field; 5] = [
+    lenient("baseX", &INT, Preset::Int(0)),
+    lenient("baseY", &INT, Preset::Int(0)),
+    lenient("baseZ", &INT, Preset::Int(0)),
+    lenient("width", &INT, Preset::Int(1)),
+    lenient("height", &INT, Preset::Int(1)),
+];
+
 pub static POS_RULE_TEST: Schema = Schema::Dispatch(Dispatch {
     key: "predicate_type",
     kinds: Kinds::Registry("minecraft:pos_rule_test"),
@@ -37,5 +47,6 @@ pub static POS_RULE_TEST: Schema = Schema::Dispatch(Dispatch {
         case("minecraft:always_true", &Schema::Unit),
         case("minecraft:linear_pos", &Schema::Record(&LINEAR)),
         case("minecraft:axis_aligned_linear_pos", &Schema::Record(&AXIS_ALIGNED)),
+        case("aether:border_box", &Schema::Record(&BORDER_BOX)),
     ],
 });

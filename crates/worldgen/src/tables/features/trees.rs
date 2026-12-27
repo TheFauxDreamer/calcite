@@ -74,6 +74,7 @@ impl Features<'_, '_> {
                 directions: directions(body.at(5)),
             },
             9 => DecoratorDef::PlaceOnGround { tries: body.at(0).int(), radius: body.at(1).int(), height: body.at(2).int(), provider: self.providers.provider(body.at(3)) },
+            11 => DecoratorDef::AetherHoliday(self.providers.provider(body.at(0))),
             _ => DecoratorDef::AttachedToLogs { chance: chance(), provider: self.providers.provider(body.at(1)), directions: directions(body.at(2)) },
         }
     }
@@ -108,6 +109,8 @@ fn trunk(value: &Value) -> TrunkDef {
                 end_offset: int_def(body.at(6)),
             }
         }
+        10 => TrunkKind::AetherCrystal,
+        11 => TrunkKind::AetherGoldenOak,
         _ => TrunkKind::Poplar { above_branches: int_def(body.at(3)), branch_amount: int_def(body.at(4)) },
     };
     TrunkDef { base_height: body.at(0).int(), rand_a: body.at(1).int(), rand_b: body.at(2).int(), kind }
@@ -129,6 +132,9 @@ fn foliage(value: &Value) -> FoliageDef {
         8 => FoliageKind::DarkOak,
         9 => FoliageKind::RandomSpread { height: int_def(body.at(2)), attempts: int(3) },
         10 => FoliageKind::Cherry { height: int_def(body.at(2)), wide_bottom_hole: float(3), corner_hole: float(4), hanging: float(5), hanging_extension: float(6) },
+        12 => FoliageKind::AetherCrystal(int_def(body.at(2))),
+        13 => FoliageKind::AetherGoldenOak,
+        14 => FoliageKind::AetherHoliday(int_def(body.at(2))),
         _ => FoliageKind::Poplar { height: int_def(body.at(2)), side_hole: float(3) },
     };
     FoliageDef { radius: int_def(body.at(0)), offset: int_def(body.at(1)), kind }

@@ -3,7 +3,7 @@ use calcite_items::{ItemStack, Value};
 use calcite_nbt::{Compound, Tag};
 
 use super::components::{Collected, ItemView, read};
-use super::{custom_name, decode_text, decorated, lock};
+use super::{Treasure, custom_name, decode_text, decorated, lock};
 use crate::game::component::{self, Component};
 
 const CONTAINER_COMPONENT: &str = "minecraft:container";
@@ -23,6 +23,8 @@ pub struct Container {
     pub items: Vec<Option<ItemStack>>,
     pub lock: Option<Value>,
     also_when_empty: bool,
+    /// What The Aether's treasure chests have besides.
+    pub treasure: Option<Box<Treasure>>,
 }
 
 impl Container {
@@ -33,7 +35,16 @@ impl Container {
             items: vec![None; size],
             lock: None,
             also_when_empty,
+            treasure: None,
         }
+    }
+
+    pub fn treasure(size: usize) -> Container {
+        Container { treasure: Some(Box::default()), ..Container::new(size, true) }
+    }
+
+    pub fn load_treasure(tag: &Compound, size: usize) -> Container {
+        Container { treasure: Some(Box::new(Treasure::load(tag))), ..Container::load(tag, size, true) }
     }
 
     pub fn load(tag: &Compound, size: usize, also_when_empty: bool) -> Container {
@@ -48,6 +59,9 @@ impl Container {
     }
 
     pub fn apply_implicit(&mut self, view: &mut ItemView) {
+        if let Some(treasure) = &mut self.treasure {
+            treasure.apply_implicit(view);
+        }
         apply_base(view, &mut self.name, &mut self.lock, &mut self.items);
         if let Some(loot) = view.get_tag(CONTAINER_LOOT_COMPONENT)
             && let Tag::Compound(loot) = loot
@@ -66,6 +80,9 @@ impl Container {
     }
 
     pub fn save(&self, tag: &mut Compound) {
+        if let Some(treasure) = &self.treasure {
+            treasure.save(tag);
+        }
         lock::save(self.lock.as_ref(), tag);
         if let Some(name) = &self.name {
             tag.insert("CustomName".to_owned(), component::encode(name));
@@ -82,6 +99,9 @@ impl Container {
 
     pub fn collect_implicit(&self, out: &mut Collected) {
         collect_base(out, self.name.as_deref(), self.lock.as_ref(), &self.items);
+        if let Some(treasure) = &self.treasure {
+            treasure.collect_implicit(out);
+        }
         if let Some(loot) = &self.loot {
             let mut tag = Compound::new();
             tag.insert("loot_table".to_owned(), Tag::String(loot.table.clone()));

@@ -4,9 +4,10 @@ use calcite_registries::LoadedRegistry;
 use calcite_registries::codecs::block_states::state;
 use calcite_registries::value::Value;
 
-use crate::tables::features::{block_set, heightmap, rule_test};
+use crate::tables::features::{block, block_set, heightmap, rule_test};
 use crate::tables::values::int_def;
 use crate::template::processor::Processor;
+use crate::template::processor::aether::AetherProcessor;
 use crate::template::processor::modded::EntityProcessor;
 use crate::template::processor::rules::{Modifier, PosTest, Rule};
 
@@ -66,6 +67,13 @@ fn processor(value: &Value) -> Processor {
         12 => Processor::Entities(EntityProcessor::HutItemFrame),
         13 => Processor::CitadelBottom { target: state(body.at(0)).block(), output: state(body.at(1)) },
         15 => Processor::ShackBrewingStand,
+        17 => Processor::Aether(AetherProcessor::BossRoom),
+        18 => Processor::Aether(AetherProcessor::DoubleDrops),
+        19 => Processor::Aether(AetherProcessor::NoReplace(block(body.at(0).text()).get())),
+        20 => Processor::Aether(AetherProcessor::SurfaceRule),
+        21 => Processor::Aether(AetherProcessor::VerticalGradient),
+        22 => Processor::Aether(AetherProcessor::HolystoneReplace),
+        23 => Processor::Aether(AetherProcessor::GlowstonePortalAge { mossiness: body.at(0).float() }),
         _ => Processor::Entities(EntityProcessor::ShackItemFrame),
     }
 }
@@ -82,6 +90,10 @@ fn rule(value: &Value) -> Rule {
 
 fn position_test(value: &Value) -> PosTest {
     let (kind, body) = value.case();
+    if kind == 3 {
+        let int = |index: usize| body.at(index).int();
+        return PosTest::BorderBox { min: [int(0), int(1), int(2)], max: [int(3) - 1, int(4) - 1, int(3) - 1] };
+    }
     let (min_chance, max_chance, min_dist, max_dist) = match kind {
         0 => return PosTest::Always,
         _ => (body.at(0).float(), body.at(1).float(), body.at(2).int(), body.at(3).int()),

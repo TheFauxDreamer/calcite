@@ -20,6 +20,7 @@ impl BlockEntity {
         match &self.data {
             Data::Furnace(furnace) => Some(&furnace.items),
             Data::Brewing(stand) => Some(&stand.items),
+            Data::Incubator(incubator) => Some(&incubator.items),
             Data::Lectern(lectern) => Some(std::slice::from_ref(&lectern.book)),
             _ => self.container().map(|container| container.items.as_slice()),
         }
@@ -123,12 +124,13 @@ impl Level {
 
     pub fn container_items_mut(&mut self, pos: Pos) -> Option<&mut [Option<ItemStack>]> {
         let entity = self.block_entity_mut(pos)?;
-        if !matches!(entity.data, Data::Furnace(_) | Data::Brewing(_) | Data::Lectern(_)) {
+        if !matches!(entity.data, Data::Furnace(_) | Data::Brewing(_) | Data::Lectern(_) | Data::Incubator(_)) {
             return entity.container_mut().map(|container| container.items.as_mut_slice());
         }
         match &mut entity.data {
             Data::Furnace(furnace) => Some(&mut furnace.items),
             Data::Brewing(stand) => Some(&mut stand.items),
+            Data::Incubator(incubator) => Some(&mut incubator.items),
             Data::Lectern(lectern) => Some(std::slice::from_mut(&mut lectern.book)),
             _ => None,
         }
@@ -141,6 +143,8 @@ impl Level {
     pub fn set_container_item(&mut self, pos: Pos, slot: usize, stack: Option<ItemStack>) {
         if matches!(self.block_entity(pos).map(|entity| &entity.data), Some(Data::Furnace(_))) {
             let _ = self.set_furnace_item(pos, slot, stack);
+        } else if matches!(self.block_entity(pos).map(|entity| &entity.data), Some(Data::Incubator(_))) {
+            let _ = self.set_incubator_item(pos, slot, stack);
         } else if let Some(target) = self.container_items_mut(pos).and_then(|items| items.get_mut(slot)) {
             *target = stack;
         }
@@ -151,6 +155,7 @@ impl Level {
         let entity = self.block_entity(pos)?;
         Some(match type_name(entity.kind) {
             "minecraft:chest" | "minecraft:trapped_chest" => Opening::Chest,
+            "aether:treasure_chest" => Opening::EnderChest,
             "minecraft:barrel" => Opening::Barrel,
             "minecraft:ender_chest" => Opening::EnderChest,
             "minecraft:shulker_box" => Opening::ShulkerBox,

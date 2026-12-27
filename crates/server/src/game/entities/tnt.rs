@@ -30,6 +30,12 @@ const TNT: &str = "minecraft:tnt";
 pub const TINY_TNT: &str = "immersive_aircraft:tiny_tnt";
 const TINY_AIR_DRAG: f64 = 0.98;
 const TINY_LANDED_FUSE: i32 = 5;
+/// The Aether's `TntPresent`, a primed TNT with a small blast and no block to show.
+pub const TNT_PRESENT: &str = "aether:tnt_present";
+const PRESENT_FUSE: i32 = 10;
+const PRESENT_POWER: f32 = 1.0;
+const PRESENT_PUSH: f64 = 0.02;
+const PRESENT_LIFT: f64 = 0.2;
 const CENTER_HEIGHT: f64 = 0.0625;
 
 pub struct TntState {
@@ -38,6 +44,7 @@ pub struct TntState {
     requires_precise_position: bool,
     used_portal: bool,
     tiny: bool,
+    present: bool,
 }
 
 impl TntState {
@@ -51,6 +58,7 @@ impl TntState {
             requires_precise_position: false,
             used_portal: false,
             tiny: false,
+            present: false,
         };
         (state, data)
     }
@@ -60,8 +68,24 @@ impl TntState {
         (TntState { tiny: true, ..state }, data)
     }
 
+    pub fn present() -> (TntState, SynchedData) {
+        let mut data = SynchedData::base();
+        data.define(EntityValue::Int(DEFAULT_FUSE));
+        let state = TntState { explosion_power: PRESENT_POWER, owner: None, requires_precise_position: false, used_portal: false, tiny: false, present: true };
+        (state, data)
+    }
+
+    pub fn is_present(&self) -> bool {
+        self.present
+    }
+
 
     pub fn load(&mut self, input: &mut Input, data: &mut SynchedData) {
+        if self.present {
+            let fuse = i32::from(input.short_or("Fuse", data.int(FUSE) as i16));
+            data.set(FUSE, EntityValue::Int(fuse));
+            return;
+        }
         let fuse = i32::from(input.short_or("fuse", DEFAULT_FUSE as i16));
         data.set(FUSE, EntityValue::Int(fuse));
         let state = input.read("block_state", block_state).unwrap_or_else(tnt);
@@ -71,6 +95,10 @@ impl TntState {
     }
 
     pub fn save(&self, data: &SynchedData, put: &mut impl FnMut(&str, Tag)) {
+        if self.present {
+            put("Fuse", Tag::Short(data.int(FUSE) as i16));
+            return;
+        }
         put("fuse", Tag::Short(data.int(FUSE) as i16));
         let state = match data.get(BLOCK_STATE) {
             EntityValue::BlockState(id) => BlockState::from_id(*id as u16).unwrap_or_else(tnt),
@@ -92,6 +120,14 @@ impl TntState {
     pub fn requires_precise_position(&self) -> bool {
         self.requires_precise_position
     }
+}
+
+/// `new TntPresent`, on the short fuse a treasure chest's comes with.
+pub fn prime_present(entity: &mut Entity, position: [f64; 3], turn: f64) {
+    entity.body.position = position;
+    let angle = turn * f64::from(std::f32::consts::TAU);
+    entity.body.delta = [-calcite_math::sin(angle) * PRESENT_PUSH, PRESENT_LIFT, -calcite_math::cos(angle) * PRESENT_PUSH];
+    entity.data.set(FUSE, EntityValue::Int(PRESENT_FUSE));
 }
 
 pub fn note_teleport(entity: &mut Entity) {
@@ -144,14 +180,19 @@ pub fn tick(entity: &mut Entity, world: &mut World, level: usize) -> Vec<Effect>
         return tick_tiny(entity, world, level);
     }
     let mut effects = Vec::new();
-    entity.handle_portal(world, level, &mut effects);
+    let present = state(entity).present;
+    if !present {
+        entity.handle_portal(world, level, &mut effects);
+    }
     let old_position = entity.body.position;
     entity.apply_gravity(entity.gravity(GRAVITY));
     let size = entity.size();
     let physique = physique(entity);
     let delta = entity.body.delta;
     entity.body.move_by(&Place { world, level, size }, &physique, delta);
-    entity.apply_block_effects(world, level, old_position, &mut effects);
+    if !present {
+        entity.apply_block_effects(world, level, old_position, &mut effects);
+    }
     entity.body.delta = entity.body.delta.map(|value| value * f64::from(AIR_DRAG));
     if entity.body.on_ground {
         entity.body.delta = [0, 1, 2].map(|axis| entity.body.delta[axis] * LANDING_DAMPING[axis]);
@@ -160,14 +201,14 @@ pub fn tick(entity: &mut Entity, world: &mut World, level: usize) -> Vec<Effect>
     entity.data.set(FUSE, EntityValue::Int(fuse));
     if fuse <= 0 {
         effects.push(Effect::Discard);
-        if world.rules.boolean(TNT_EXPLODES) {
+        if present || world.rules.boolean(TNT_EXPLODES) {
             effects.push(Effect::Explode(Box::new(explosion(entity))));
         }
     } else {
         entity.update_fluid_interaction(&world.levels[level], &mut effects);
     }
     let [vertical, horizontal] = entity.body.collisions();
-    state(entity).requires_precise_position = horizontal || vertical;
+    state(entity).requires_precise_position = !present && (horizontal || vertical);
     effects
 }
 

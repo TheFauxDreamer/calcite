@@ -30,6 +30,10 @@ pub trait SpawnView: LightReader {
     fn dark_outside(&self) -> bool;
     /// `StructureManager.getStructureWithPieceAt` for any of the listed structures or `#` tags.
     fn has_structure_piece_of(&self, pos: [i32; 3], entries: &[&str]) -> bool;
+    /// Where the loaded chunks have block entities within this many blocks.
+    fn block_entities_near(&self, pos: [i32; 3], radius: i32) -> Vec<[i32; 3]>;
+    /// The item picking the block at a position gives, with its block entity's data.
+    fn picked_item(&self, pos: [i32; 3]) -> calcite_items::ItemStack;
 }
 
 pub trait SpawnSpace: SpawnView {
@@ -105,6 +109,20 @@ impl SpawnView for Level {
 
     fn has_structure_piece_of(&self, pos: [i32; 3], entries: &[&str]) -> bool {
         Level::has_structure_piece_of(self, pos, entries)
+    }
+
+    fn block_entities_near(&self, pos: [i32; 3], radius: i32) -> Vec<[i32; 3]> {
+        let near = |block: &[i32; 3]| (0..3).map(|axis| (block[axis] - pos[axis]).pow(2)).sum::<i32>() <= radius * radius;
+        ((pos[0] - radius) >> 4..=(pos[0] + radius) >> 4)
+            .flat_map(|x| ((pos[2] - radius) >> 4..=(pos[2] + radius) >> 4).map(move |z| (x, z)))
+            .flat_map(|chunk| self.chunk_block_entities(chunk))
+            .map(|entity| entity.pos)
+            .filter(near)
+            .collect()
+    }
+
+    fn picked_item(&self, pos: [i32; 3]) -> calcite_items::ItemStack {
+        self.clone_item_stack(pos, Level::block(self, pos), true)
     }
 }
 

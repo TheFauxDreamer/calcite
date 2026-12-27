@@ -28,6 +28,14 @@ pub enum InsideRule {
     Button,
     Crop,
     Eyeblossom,
+    /// The Aether's `AercloudBlock`.
+    Aercloud,
+    /// The Aether's `BlueAercloudBlock`.
+    BlueAercloud,
+    /// The Aether's `BerryBushBlock` and `BerryBushStemBlock`.
+    AetherBerryBush,
+    /// The Aether's `AetherPortalBlock`.
+    AetherPortal,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,6 +50,8 @@ pub enum StepRule {
     CrabEgg,
     SculkSensor,
     BrittleIce,
+    /// The Aether's `TrappedBlock`.
+    Trapped,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

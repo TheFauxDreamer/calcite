@@ -128,10 +128,16 @@ impl Game {
             results.push(("command_storage.dat", saved.map(|oversized| nbt_strings::report_from_io(&oversized))));
         }
         world.maps.lock().save_if_dirty();
-        for level in world.levels.iter_mut().filter(|_| levels) {
+        let aether_level = world.aether_time_level();
+        for (index, level) in world.levels.iter_mut().enumerate().filter(|_| levels) {
             let folder = dimension_folder(&world.dir, &level.name).join(SAVED_DATA_FOLDER);
             results.push(("world_border.dat", level.border.save_if_dirty(&folder)));
             results.push(("raids.dat", level.raids.save_if_dirty(&folder)));
+            if aether_level == Some(index)
+                && let Some(time) = &mut world.aether_time
+            {
+                results.push(("attachments.dat", time.save_if_dirty(&folder)));
+            }
             if let Some(fight) = level.save_dragon_fight() {
                 results.push(("ender_dragon_fight.dat", write_saved_data(&folder, SAVED_FIGHT, fight)));
             }

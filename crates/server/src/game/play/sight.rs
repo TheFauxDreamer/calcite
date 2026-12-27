@@ -89,6 +89,7 @@ pub enum Signal {
     },
     Removed,
     LeftVehicle(i32),
+    Parachute(Box<crate::game::entities::Opening>),
     GameEvent(calcite_data::GameEvent, [f64; 3], crate::world::game_events::Context),
     SpinAttack(super::item_use::SpinStrike),
     HurtByPlayer(u128, Box<super::advancements::Hurt>),
@@ -103,6 +104,12 @@ pub enum Signal {
     CatalystKill(crate::world::game_events::CatalystKill),
     Trample(crate::game::fall_blocks::Trampled),
     CrackEgg(Pos, Option<calcite_data::BlockState>),
+    /// What a block of The Aether's asks of the entities around it.
+    Aether(Box<crate::world::modded::aether::AetherEvent>),
+    /// An ice ring or pendant of The Aether's, in this accessory slot, freezes what is around the player.
+    AetherFreezing { slot: usize, block: Pos },
+    /// A berry bush of The Aether's broken by a player, whose stem stays.
+    BushHarvested(Pos, calcite_data::BlockState),
     MeltBrokenIce(Pos, calcite_data::BlockState),
     Geyser(crate::world::potent_sulfur::Geyser),
     Bell(crate::world::bell::BellCall),

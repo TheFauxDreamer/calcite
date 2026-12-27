@@ -133,9 +133,31 @@ fn function_kind<'a>(kind: &str, members: &'a Members, references: &References) 
         "minecraft:exploration_map" => exploration_map(members),
         "minecraft:set_item" => json::field(members, "item", item).map(FunctionKind::SetItem),
         "minecraft:set_custom_data" => json::field(members, "tag", custom_data).map(|tag| FunctionKind::SetCustomData(owned(tag))),
+        "aether:double_drops" => DataResult::Success(FunctionKind::DoubleDrops),
+        "aether:spawn_xp" => DataResult::Success(FunctionKind::World(crate::LootEffect::Experience)),
+        "aether:spawn_tnt" => DataResult::Success(FunctionKind::World(crate::LootEffect::TntPresent)),
+        "aether:whirlwind_spawn_entity" => {
+            let mut fields = Fields::new();
+            let kinds = fields.take(json::field(members, "entity", |kinds| holder_set("minecraft:entity_type", kinds, |kind| by_name("minecraft:entity_type", kind))));
+            let count = fields.take(json::field(members, "count", sampled_count));
+            fields.finish(|| Some(FunctionKind::World(crate::LootEffect::Entities { kinds: owned_slice(kinds?), count: count? })))
+        }
         "minecraft:sequence" => json::field(members, "functions", |list| json::list(list, |entry| listed(entry, references)))
             .map(|functions| FunctionKind::Sequence(owned_slice(functions))),
         other => item_edit(other, members, references),
+    }
+}
+
+/// A value provider's constant or uniform count, as its bounds.
+fn sampled_count(input: &JsonElement) -> DataResult<'_, (i32, i32)> {
+    match json::int(input) {
+        DataResult::Success(count) => DataResult::Success((count, count)),
+        DataResult::Error(..) => json::map(input).flat_map(|members| {
+            let mut fields = Fields::new();
+            let min = fields.take(json::field(members, "min_inclusive", json::int));
+            let max = fields.take(json::field(members, "max_inclusive", json::int));
+            fields.finish(|| Some((min?, max?)))
+        }),
     }
 }
 

@@ -1,5 +1,6 @@
 mod bounds;
 mod attributes;
+pub mod block_recipes;
 mod block_rules;
 mod block_transformers;
 mod blocks;
@@ -75,7 +76,7 @@ pub use environment::{AttributeEntry, AttributeTrack, Easing, EnvValue, Operatio
 pub use environment_attributes::{EnvironmentAttributeData, environment_attribute, environment_attributes, ids as env_ids};
 pub use entity_types::{EntityTypeDefinition, RestRule, burns_in_daylight, entity_type_id, entity_types, freeze_immune, illager_friend, walks_on_powder_snow};
 pub use fluid_properties::{FluidStateTest, ValueMatch};
-pub use fluids::{Bucket, BucketKind, BucketPickup, FluidState, FluidType, LiquidContainer, PickupRule, bucket, empty_bucket};
+pub use fluids::{Bucket, BucketKind, BucketPickup, FluidState, FluidType, LiquidContainer, PickupRule, bucket, empty_bucket, emptied_bucket, is_skyroot_bucket, skyroot_filled};
 pub use insides::{InsideRule, InsideShape, Plate, PlateKind, StepRule};
 pub use interactions::{
     AfterBreakRule, AttackRule, CauldronCleaning, CauldronKind, CloneRule, DestroyRule, DestroyedRule, DropsRule, ExperienceRange, ExplosionRule, ExplosionTrigger, Fluid, ProjectileHitRule, ItemInteraction, ItemNameRule, ItemPlaceRule, ItemUseOnRule, ItemUseRule, OpenSounds, PlaceRule, PlacedByRule, ReplaceRule, UseDuration,
@@ -98,7 +99,7 @@ pub use loot_kinds::{ContainerKind, FloatProvider};
 pub use snapshot::Snapshot;
 pub use network::{RegistryTags, SynchronizedRegistry, Tag};
 pub use pack_files::{
-    FeaturePack, GameFiles, GameJar, ModFile, ModPack, PackFile, Stored, feature_packs, fabric_channels, fabric_registry_entries, fabric_synced_registries, mod_pack_defines_tag, install_game_files, mod_packs, modpack_build, mod_translations, vanilla_pack_files, vanilla_structure,
+    FeaturePack, GameFiles, GameJar, ModBuiltInPack, ModFile, ModPack, PackFile, Stored, feature_packs, fabric_channels, fabric_registry_entries, fabric_synced_registries, mod_built_in_packs, mod_pack_defines_tag, install_game_files, mod_packs, modpack_build, mod_translations, vanilla_pack_files, vanilla_structure,
     vanilla_structure_names,
 };
 pub use random_ticks::{BonemealRule, PrecipitationRule, RandomTickRule, TreeGrower, tree_grower, tree_growers};

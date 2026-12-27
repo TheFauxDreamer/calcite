@@ -1,6 +1,9 @@
+mod aether;
 mod rules;
 
 use calcite_data::{BlockState, Direction};
+
+pub use aether::set_berry_bush_passable;
 
 use crate::context::CollisionContext;
 use crate::getter::BlockGetter;
@@ -20,6 +23,10 @@ const RULE_LIQUID: u8 = 3;
 const RULE_MOVING_PISTON: u8 = 4;
 const RULE_LIGHT: u8 = 5;
 const RULE_SHULKER_BOX: u8 = 6;
+const RULE_AERCLOUD: u8 = 7;
+const RULE_BLUE_AERCLOUD: u8 = 8;
+const RULE_AETHER_DOORWAY: u8 = 9;
+const RULE_AETHER_BERRY_BUSH: u8 = 10;
 
 const PIXEL: f64 = 1.0 / 16.0;
 const CENTER_SUPPORT: [[f64; 3]; 2] = [[7.0, 0.0, 7.0], [9.0, 10.0, 9.0]];
@@ -33,6 +40,10 @@ const OFFSET_STEPS: f32 = 15.0;
 
 fn entry(state: BlockState) -> &'static StateShapes {
     &STATE_SHAPES[usize::from(state.id())]
+}
+
+fn is_aercloud(state: BlockState) -> bool {
+    matches!(rule(state).rule, RULE_AERCLOUD | RULE_BLUE_AERCLOUD)
 }
 
 fn rule(state: BlockState) -> &'static BlockShapeRule {
@@ -67,7 +78,7 @@ pub(crate) fn collision_always_empty(state: BlockState) -> bool {
 }
 
 pub(crate) fn outline_always_empty(state: BlockState) -> bool {
-    entry(state).outline == 0 && !matches!(rule(state).rule, RULE_SCAFFOLDING | RULE_LIGHT | RULE_SHULKER_BOX)
+    entry(state).outline == 0 && !matches!(rule(state).rule, RULE_SCAFFOLDING | RULE_LIGHT | RULE_SHULKER_BOX | RULE_AETHER_DOORWAY)
 }
 
 pub(crate) fn visual_always_empty(state: BlockState) -> bool {
@@ -83,6 +94,10 @@ pub fn collision_shape(state: BlockState, getter: &impl BlockGetter, pos: [i32; 
         RULE_LIQUID => rules::liquid(state, entry.detail, getter, pos, context),
         RULE_MOVING_PISTON => rules::moving_piston(getter, pos),
         RULE_SHULKER_BOX => rules::shulker_box(entry.detail, getter, pos),
+        RULE_AERCLOUD => aether::aercloud(table(entry.collision), getter, pos, context),
+        RULE_BLUE_AERCLOUD => aether::blue_aercloud(table(entry.collision), getter, pos, context),
+        RULE_AETHER_DOORWAY => aether::doorway(state, table(entry.collision), context),
+        RULE_AETHER_BERRY_BUSH => aether::berry_bush(table(entry.outline)),
         _ => placed(state, entry.collision, entry.flags & COLLISION_MOVES != 0, pos),
     }
 }
@@ -180,6 +195,7 @@ pub fn outline_shape(state: BlockState, getter: &impl BlockGetter, pos: [i32; 3]
     match rule.rule {
         RULE_SCAFFOLDING | RULE_LIGHT if context.is_holding_item(rule.item) => VoxelShape::block(),
         RULE_SHULKER_BOX => rules::shulker_box(entry.detail, getter, pos),
+        RULE_AETHER_DOORWAY if entry.detail == aether::INVISIBLE => aether::invisible_doorway_outline(context),
         _ => placed(state, entry.outline, entry.flags & OUTLINE_MOVES != 0, pos),
     }
 }

@@ -8,6 +8,7 @@ use super::super::Level;
 use super::super::blocks::Pos;
 use super::super::daylight::invert_daylight_detector;
 use super::super::game_events::Source;
+use super::super::modded::aether;
 use super::anchor::{fuel_anchor, use_anchor};
 use super::beehive::harvest_hive;
 use super::redstone_use::{cycle_repeater, light_ore, switch_comparator, teleport_egg, toggle_wire};
@@ -41,6 +42,7 @@ pub struct Hand<'a> {
     pub position: [f64; 3],
     pub may_build: bool,
     pub game_master: bool,
+    pub creative: bool,
     pub can_eat: bool,
     pub main: bool,
     pub source: Option<Source>,
@@ -119,7 +121,7 @@ pub fn use_item_on(level: &mut Level, state: BlockState, pos: Pos, hand: &Hand, 
         UseItemRule::CopperGolemStatue => Ok(pose_statue(level, state, pos, hand, effects)),
         UseItemRule::WeatheringCopperGolemStatue => pose_weathering_statue(level, state, pos, hand, effects),
         UseItemRule::Sign | UseItemRule::CeilingHangingSign | UseItemRule::WallHangingSign => Ok(BlockUse::TryEmptyHand),
-        UseItemRule::Tnt | UseItemRule::Pumpkin | UseItemRule::Lectern | UseItemRule::Shelf | UseItemRule::Vault => Ok(BlockUse::PlayerSide),
+        UseItemRule::Tnt | UseItemRule::Pumpkin | UseItemRule::Lectern | UseItemRule::Shelf | UseItemRule::Vault | UseItemRule::TreasureChest => Ok(BlockUse::PlayerSide),
     }
 }
 
@@ -185,6 +187,12 @@ pub fn use_without_item(
         }
         UseRule::Light => Ok(cycle_light(level, state, pos, hand, effects)),
         UseRule::MovingPiston => Ok(clear_moving_piston(level, pos, effects)),
+        UseRule::AetherBerryBush => Ok(aether::pick_berry_bush(level, state, pos, hand, effects)),
+        UseRule::CrystalFruitLeaves => Ok(aether::pick_crystal_fruit(level, state, pos, hand, effects)),
+        UseRule::AetherDoorway => Ok(aether::use_doorway(level, state, pos, hand, effects)),
+        UseRule::ChestMimic => Ok(aether::use_mimic(level, state, pos, effects)),
+        // A locked treasure chest; an open one is a menu.
+        UseRule::TreasureChest => Ok(BlockUse::Used(Outcome::default())),
         UseRule::Lever => {
             level.pull_lever(state, pos);
             level.drain_events(effects);

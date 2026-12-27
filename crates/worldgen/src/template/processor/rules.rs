@@ -7,6 +7,8 @@ pub enum PosTest {
     Always,
     Linear { min_chance: f32, max_chance: f32, min_dist: i32, max_dist: i32 },
     AxisAligned { min_chance: f32, max_chance: f32, min_dist: i32, max_dist: i32, axis: usize },
+    /// The Aether's `BorderBoxPosTest`: the template's own outer blocks, wherever and however it's placed.
+    BorderBox { min: [i32; 3], max: [i32; 3] },
 }
 
 pub enum Modifier {
@@ -52,9 +54,10 @@ fn clamped_lerp(factor: f32, min: f32, max: f32) -> f32 {
 }
 
 impl PosTest {
-    pub fn test(&self, world: [i32; 3], reference: [i32; 3], random: &mut LegacyRandom) -> bool {
+    pub fn test(&self, relative: [i32; 3], world: [i32; 3], reference: [i32; 3], random: &mut LegacyRandom) -> bool {
         match *self {
             PosTest::Always => true,
+            PosTest::BorderBox { min, max } => (0..3).any(|axis| relative[axis] == min[axis] || relative[axis] == max[axis]),
             PosTest::Linear { min_chance, max_chance, min_dist, max_dist } => {
                 let dist: i32 = (0..3).map(|axis| (world[axis] - reference[axis]).abs()).sum();
                 let chance = random.next_float();

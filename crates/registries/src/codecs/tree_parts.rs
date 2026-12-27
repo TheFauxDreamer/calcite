@@ -45,6 +45,9 @@ pub static FOLIAGE_PLACER: Schema = Schema::Dispatch(Dispatch {
             "minecraft:poplar_foliage_placer",
             &Schema::Record(&[FOLIAGE[0], FOLIAGE[1], required("height", &int_provider!(5, 16)), required("side_hole_chance", &CHANCE)]),
         ),
+        case("aether:crystal_foliage_placer", &Schema::Record(&SPRUCE)),
+        case("aether:golden_oak_foliage_placer", &Schema::Record(&SPRUCE)),
+        case("aether:holiday_foliage_placer", &Schema::Record(&SPRUCE)),
     ],
 });
 
@@ -141,5 +144,6 @@ pub static TREE_DECORATOR: Schema = Schema::Dispatch(Dispatch {
             "minecraft:attached_to_logs",
             &Schema::Record(&[required("probability", &CHANCE), required("block_provider", &BLOCK_STATE_PROVIDER), required("directions", &DIRECTIONS)]),
         ),
+        case("aether:holiday_tree_decorator", &Schema::Record(&[required("provider", &BLOCK_STATE_PROVIDER)])),
     ],
 });

@@ -100,7 +100,7 @@ fn json_order(patch: &mut Patch, input: &JsonElement) {
     patch.0.sort_by_key(|(id, _)| position(*id));
 }
 
-fn empty_patch() -> Box<[u8]> {
+pub fn empty_patch() -> Box<[u8]> {
     wire_patch_bytes(&Patch::default()).into_boxed_slice()
 }
 

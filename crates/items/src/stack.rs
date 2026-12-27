@@ -231,6 +231,17 @@ impl ItemStack {
         patch::write(&stack.patch, false, out);
     }
 
+    /// `ItemStack.OPTIONAL_STREAM_CODEC`.
+    pub fn read_optional(reader: &mut Reader) -> Result<Option<ItemStack>, DecodeError> {
+        let count = reader.varint()?;
+        if count <= 0 {
+            return Ok(None);
+        }
+        let item = read::item(reader)?;
+        let stack = ItemStack::new(item, count, read::patch(reader, false, false)?);
+        Ok(Some(stack).filter(|stack| !stack.is_empty()))
+    }
+
     pub fn read_untrusted(bytes: &[u8]) -> Result<Option<ItemStack>, DecodeError> {
         let mut reader = Reader::new(bytes);
         let count = reader.varint()?;

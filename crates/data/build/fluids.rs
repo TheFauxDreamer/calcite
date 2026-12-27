@@ -118,11 +118,7 @@ fn block_rules(block: &Value) -> String {
 fn bucket(bucket: &Value) -> String {
     let fields = list(bucket);
     let class = fields[2].as_str().expect("a bucket class is a name");
-    let kind = BUCKETS
-        .iter()
-        .find(|(known, _)| *known == class)
-        .map(|(_, kind)| *kind)
-        .unwrap_or_else(|| panic!("the bucket class {class} is not ported"));
+    let kind = crate::unmapped::mapped(&BUCKETS, "the bucket", class);
     let kind = match kind {
         "Mob" => format!("Mob {{ entity: {}, empty_sound: {} }}", number(&fields[3]), number(&fields[4])),
         plain => plain.to_owned(),

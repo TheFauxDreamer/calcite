@@ -80,6 +80,7 @@ pub fn fall_on(state: BlockState, distance: f64, suppressing_bounce: bool) -> Fa
         FallRule::Stalagmite if is_stalagmite_tip(state) => {
             FallOn::Damage(Impact { distance: distance + STALAGMITE_EXTRA, modifier: STALAGMITE_MODIFIER, source: STALAGMITE.get() })
         }
+        FallRule::Nothing => FallOn::Nothing,
         FallRule::PowderSnow => FallOn::PowderSnow(distance),
         FallRule::Stalagmite | FallRule::Default => FallOn::Damage(reduced(state, distance)),
     }

@@ -161,6 +161,18 @@ impl BlockSource for Level {
         self.block_entity(pos).map(BlockEntity::collect_components)
     }
 
+    fn has_container(&self, pos: [i32; 3]) -> bool {
+        self.block_entity(pos).is_some_and(|block_entity| block_entity.container().is_some())
+    }
+
+    fn random_int(&self, bound: i32) -> i32 {
+        self.random.draw_shared(|random| random.next_int_bounded(bound))
+    }
+
+    fn loot_effect(&self, origin: [f64; 3], effect: &calcite_loot::LootEffect) {
+        self.loot.deeds.push(origin, effect.clone());
+    }
+
     fn team(&self, holder: &str) -> Option<String> {
         self.loot.scores.team(holder)
     }
@@ -187,7 +199,7 @@ pub fn after_break_experience(rule: AfterBreakRule, random: &mut LegacyRandom) -
     match rule {
         AfterBreakRule::Experience(range) => sample_experience(range, random),
         AfterBreakRule::Spawner => spawner_experience(random),
-        AfterBreakRule::Infestation | AfterBreakRule::Nothing => 0,
+        AfterBreakRule::Infestation | AfterBreakRule::ChestMimic | AfterBreakRule::Nothing => 0,
     }
 }
 
@@ -249,6 +261,9 @@ impl Level {
         let rule = state.block().after_break_rule();
         if rule == AfterBreakRule::Infestation {
             self.queue_effect(Effect::Infest(pos));
+        }
+        if rule == AfterBreakRule::ChestMimic {
+            self.reveal_mimic(state, pos);
         }
         let experience = after_break_experience(rule, &mut self.random);
         if experience > 0 {
@@ -450,7 +465,7 @@ impl Level {
 
     pub fn release(&mut self) -> Vec<Effect> {
         let mut drops = mem::take(&mut self.drops.queued).into_iter().peekable();
-        let mut released = Vec::new();
+        let mut released = self.refused_doorways();
         for (index, effect) in self.blocks.take_effects().into_iter().enumerate() {
             while let Some((_, drop)) = drops.next_if(|(after, _)| *after <= index) {
                 released.push(Effect::Drop(drop));

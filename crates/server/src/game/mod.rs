@@ -2,6 +2,8 @@ mod advancement_rewards;
 mod fnf_totems;
 mod problems;
 pub(crate) mod value_input;
+mod aether_players;
+mod aether_travel;
 mod attacking;
 mod limbs;
 mod part_attacks;
@@ -465,6 +467,7 @@ impl Game {
             let tick_started = Moment::now();
             self.mods_tick_start();
             self.tick();
+            self.tick_aether_time();
             self.mods_tick_end();
             self.mods_ender_chests_changed();
             self.tick_headless();
@@ -554,6 +557,7 @@ impl Game {
             self.joined.push(id);
         }
         // Fabric API's onClientReady, between the difficulty and the rest of placeNewPlayer.
+        self.aether_joined(id);
         self.mods_joined(id);
         log::info(&format!("System chat: {}", calcite_protocol::plain_text(&placed.joined)));
         for command in late.take() {
@@ -594,6 +598,8 @@ impl Game {
         self.load_parent_vehicle(id, &mut saved);
         entities::report_problems(SPAWN_LOGGER, &tree);
         // The end of placeNewPlayer, where mods inject to greet the player.
+        self.send_own_accessories(id);
+        self.start_in_aether(id);
         self.mods_placed(id);
     }
 

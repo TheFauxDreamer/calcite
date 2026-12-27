@@ -1,10 +1,11 @@
 use super::block_predicates::BLOCK_PREDICATE;
 use super::block_states::BLOCK_STATE;
 use super::feature_configs::*;
+use super::float_providers::FLOAT_PROVIDER;
 use super::placements::{CHANCE, PLACEMENT};
 use super::positions::VEC3I;
 use super::state_providers::BLOCK_STATE_PROVIDER;
-use crate::schema::{Dispatch, HolderSetShape, Kinds, Preset, Schema, case, codec_int_range, defaulted, holder, optional, required};
+use crate::schema::{Dispatch, HolderSetShape, INT, Kinds, Preset, Schema, case, codec_int_range, defaulted, holder, optional, required};
 
 pub const FEATURE_REGISTRY: &str = "minecraft:worldgen/feature";
 pub const PLACED_REGISTRY: &str = "minecraft:worldgen/placed_feature";
@@ -147,5 +148,17 @@ pub static FEATURE_DIRECT: Schema = Schema::Dispatch(Dispatch {
         case("minecraft:void_start_platform", &Schema::Unit),
         case("minecraft:waterlogged_vegetation_patch", &VEGETATION_PATCH),
         case("minecraft:weighted_random_selector", &WEIGHTED_SELECTOR),
+        case("aether:aercloud", &Schema::Record(&[required("bounds", &INT), required("blocks", &BLOCK_STATE_PROVIDER)])),
+        case("aether:crystal_island", &Schema::Unit),
+        case("aether:lake", &Schema::Record(&[required("fluid", &BLOCK_STATE_PROVIDER), required("top", &BLOCK_STATE_PROVIDER)])),
+        case(
+            "aether:shelf",
+            &Schema::Record(&[
+                required("block", &BLOCK_STATE_PROVIDER),
+                required("radius", &FLOAT_PROVIDER),
+                required("y_range", &Schema::Record(&[required("min_inclusive", &INT), required("max_inclusive", &INT)])),
+                required("valid_blocks", &Schema::HolderSet("minecraft:block")),
+            ]),
+        ),
     ],
 });

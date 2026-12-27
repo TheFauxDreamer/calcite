@@ -116,6 +116,10 @@ impl LevelReader for Obstructed<'_> {
         LevelReader::block_light(self.level, pos)
     }
 
+    fn sky_light(&self, pos: Pos) -> i32 {
+        LevelReader::sky_light(self.level, pos)
+    }
+
     fn unobstructed(&self, pos: Pos) -> bool {
         let cell = Aabb::of_block(pos);
         !self.obstacles.iter().any(|obstacle| obstacle.intersects(&cell))

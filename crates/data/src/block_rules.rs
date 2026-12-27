@@ -17,6 +17,8 @@ const SUFFOCATING_BY_TAG: u32 = 1 << 11;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShapeRule {
+    /// The Aether's `FloatingBlock`: scheduled as a falling block is, but it rises.
+    Floating,
     Keep,
     Waterlogged,
     Fence,
@@ -123,6 +125,8 @@ pub enum FallRule {
     TurtleEgg,
     Stalagmite,
     PowderSnow,
+    /// The Aether's aerclouds: no damage, and no sound.
+    Nothing,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

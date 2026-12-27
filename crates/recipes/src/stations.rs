@@ -30,6 +30,8 @@ fn cooking_book(kind: CookingKind, category: usize) -> (&'static str, &'static s
         (CookingKind::Blasting, BLOCKS) => ("minecraft:blast_furnace_input", "minecraft:blast_furnace", "minecraft:blast_furnace_blocks"),
         (CookingKind::Blasting, _) => ("minecraft:blast_furnace_input", "minecraft:blast_furnace", "minecraft:blast_furnace_misc"),
         (CookingKind::Smoking, _) => ("minecraft:smoker_input", "minecraft:smoker", "minecraft:smoker_food"),
+        (CookingKind::Altar, _) => ("aether:altar_input", "aether:altar", "aether:enchanting_misc"),
+        (CookingKind::Freezer, _) => ("aether:freezer_input", "aether:freezer", "aether:freezable_misc"),
         (CookingKind::Campfire, _) => ("minecraft:campfire_input", "minecraft:campfire", "minecraft:campfire"),
     }
 }
@@ -47,6 +49,7 @@ pub fn cooking<'a>(kind: &str, members: &'a Members) -> DataResult<'a, Decoded> 
         let (property, furnace, category) = cooking_book(kind, common.category);
         let display = Display::Furnace {
             ingredient: Slot::Tag(input.clone()),
+            fuel: Slot::AnyFuel,
             result: Slot::Stack(result.clone()),
             station: station(furnace),
             duration: time,

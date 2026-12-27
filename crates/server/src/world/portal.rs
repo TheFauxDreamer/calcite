@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 use calcite_data::{Block, Direction, env_ids};
 use calcite_random::RandomSource;
 use calcite_worldgen::feature::shape::portal::step;
-pub use calcite_worldgen::feature::shape::portal::{PortalShape, X, Z, find_any_shape, is_frame, portal_axis};
+pub use calcite_worldgen::feature::shape::portal::{AETHER_PORTAL, NETHER_PORTAL, PortalFamily, PortalShape, X, Z, find_any_shape, portal_axis};
 
 use super::Level;
 use super::blocks::{Pos, UPDATE_CLIENTS, UPDATE_KNOWN_SHAPE, named};
@@ -15,8 +15,8 @@ const PIGLIN_SPAWN_ODDS: i32 = 2000;
 
 pub static PORTAL: LazyLock<Block> = LazyLock::new(|| named("minecraft:nether_portal"));
 
-pub fn create_portal_blocks(shape: &PortalShape, level: &mut Level) {
-    let state = with(PORTAL.default_state(), AXIS, axis_name(shape.axis));
+pub fn create_portal_blocks(family: &PortalFamily, shape: &PortalShape, level: &mut Level) {
+    let state = with(family.portal.default_state(), AXIS, axis_name(shape.axis));
     let far = step(step(shape.bottom_left, Direction::Up, shape.height - 1), shape.right, shape.width - 1);
     let low = [0, 1, 2].map(|axis| shape.bottom_left[axis].min(far[axis]));
     let high = [0, 1, 2].map(|axis| shape.bottom_left[axis].max(far[axis]));
@@ -33,13 +33,13 @@ pub fn axis_name(axis: usize) -> &'static str {
     if axis == X { "x" } else { "z" }
 }
 
-pub fn find_empty_portal_shape(level: &Level, pos: Pos, preferred_axis: usize) -> Option<PortalShape> {
+pub fn find_empty_portal_shape(family: &PortalFamily, level: &Level, pos: Pos, preferred_axis: usize) -> Option<PortalShape> {
     let empty = |shape: &PortalShape| shape.is_valid() && shape.portal_blocks == 0;
-    let first = find_any_shape(level, pos, preferred_axis);
+    let first = find_any_shape(family, level, pos, preferred_axis);
     if empty(&first) {
         return Some(first);
     }
-    let other = find_any_shape(level, pos, if preferred_axis == X { Z } else { X });
+    let other = find_any_shape(family, level, pos, if preferred_axis == X { Z } else { X });
     empty(&other).then_some(other)
 }
 

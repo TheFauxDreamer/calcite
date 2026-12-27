@@ -520,11 +520,7 @@ fn explosion(fields: &[Value]) -> String {
 
 fn clone_rule(fields: &[Value]) -> String {
     let class = text(&fields[HOOKS + 9]);
-    let (_, rule) = CLONE_RULES
-        .iter()
-        .find(|(name, _)| *name == class)
-        .unwrap_or_else(|| panic!("{class}.getCloneItemStack isn't ported"));
-    match *rule {
+    match crate::unmapped::mapped(&CLONE_RULES, "getCloneItemStack", class) {
         "Item" => format!("CloneRule::Item({})", number(&fields[CLONE_ITEM_FIELD])),
         rule => format!("CloneRule::{rule}"),
     }
@@ -532,10 +528,7 @@ fn clone_rule(fields: &[Value]) -> String {
 
 fn projectile_hit(fields: &[Value]) -> String {
     let class = text(&fields[PROJECTILE_HIT_FIELD]);
-    let (_, rule) = PROJECTILE_HIT_RULES
-        .iter()
-        .find(|(name, _)| *name == class)
-        .unwrap_or_else(|| panic!("{class}.onProjectileHit isn't ported"));
+    let rule = crate::unmapped::mapped(&PROJECTILE_HIT_RULES, "onProjectileHit", class);
     format!("ProjectileHitRule::{rule}")
 }
 

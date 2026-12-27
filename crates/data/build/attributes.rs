@@ -7,6 +7,11 @@ use crate::extractor::Extraction;
 
 pub const EXTRACTION: Extraction = Extraction { source: "build/AttributeDefaults.java", outputs: &["attributes.json"] };
 
+/// An attribute's name in `attribute_ids`: a mod's keeps its namespace.
+pub fn constant(name: &str) -> String {
+    name.strip_prefix("minecraft:").unwrap_or(name).replace([':', '.', '/'], "_").to_uppercase()
+}
+
 pub fn generate(out_dir: &Path, out: &mut String) {
     let extracted = out_dir.join(EXTRACTION.outputs[0]);
     let text = std::fs::read_to_string(&extracted).expect("the extractor wrote its output");
@@ -24,10 +29,7 @@ pub fn generate(out_dir: &Path, out: &mut String) {
     let mut ids = String::new();
     for (id, entry) in attributes.iter().enumerate() {
         let name = entry["id"].as_str().expect("attribute ids are text");
-        let constant = name
-            .strip_prefix("minecraft:")
-            .expect("vanilla attributes are in the minecraft namespace")
-            .to_uppercase();
+        let constant = constant(name);
         write!(ids, "pub const {constant}: usize = {id};").expect("writing to a string");
         write!(
             table,

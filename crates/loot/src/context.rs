@@ -74,6 +74,18 @@ pub trait BlockSource {
         None
     }
 
+    /// Whether a `BaseContainerBlockEntity` is there.
+    fn has_container(&self, _pos: [i32; 3]) -> bool {
+        false
+    }
+
+    /// A draw of the level's own random.
+    fn random_int(&self, _bound: i32) -> i32 {
+        0
+    }
+
+    fn loot_effect(&self, _origin: [f64; 3], _effect: &crate::LootEffect) {}
+
     fn team(&self, _holder: &str) -> Option<String> {
         None
     }
@@ -113,6 +125,8 @@ pub struct EntityFacts {
     pub uuid: u128,
     pub saved: Option<Compound>,
     pub living: bool,
+    /// A player whose attack has not recharged.
+    pub weak_strike: bool,
     pub state: EntityState,
     pub worn: Option<Box<[ItemStack; 6]>>,
     pub effects: Vec<EffectFacts>,
@@ -222,6 +236,8 @@ pub(crate) struct LootContext<'a, R: LootRandom> {
     pub random: &'a mut R,
     pub visited: Vec<*const LootTable>,
     pub thrown: Option<String>,
+    /// The tables whose drops are being modified, innermost last.
+    pub tables: Vec<String>,
 }
 
 #[derive(Debug)]
@@ -229,7 +245,7 @@ pub struct Escaped(pub String);
 
 impl<'a, R: LootRandom> LootContext<'a, R> {
     pub fn new(params: &'a LootParams<'a>, random: &'a mut R) -> Self {
-        LootContext { params, random, visited: Vec::new(), thrown: None }
+        LootContext { params, random, visited: Vec::new(), thrown: None, tables: Vec::new() }
     }
 
     pub fn finish<T>(self, value: T) -> Result<T, Escaped> {

@@ -1,4 +1,5 @@
 mod advancement;
+mod aether;
 mod aircraft;
 mod aircraft_cargo;
 mod aircraft_flying;
@@ -1740,6 +1741,53 @@ const GROUPS: &[Group] = &[
         run: |pair| {
             let (fabric, ours) = pair.addresses();
             friendsandfoes::compare_structures(fabric, ours)
+        },
+    },
+    Group {
+        name: aether::BLOCKS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aether::compare_blocks(fabric, ours)
+        },
+    },
+    Group {
+        name: aether::ITEMS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aether::compare_items(fabric, ours)
+        },
+    },
+    Group {
+        name: aether::STRUCTURES_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aether::compare_structures(fabric, ours)
+        },
+    },
+    Group {
+        name: aether::START_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.generated_dimension = Some("dimensions/aether/the_aether");
+            let (fabric, ours) = pair.addresses();
+            aether::compare_start(fabric, ours)
+        },
+    },
+    Group {
+        name: aether::WORLD_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.generated_dimension = Some("dimensions/aether/the_aether");
+            let (fabric, ours) = pair.addresses();
+            aether::compare_world(fabric, ours)
         },
     },
     Group {
@@ -6628,7 +6676,7 @@ fn generation_speed() {
 fn vanilla_runs_agree() {
     let runs = env::var("PARITY_RUNS").expect("PARITY_RUNS names two vanilla folders, comma separated");
     let (left, right) = runs.split_once(',').expect("two folders");
-    let failures = regions::compare(Path::new(left), Path::new(right), if env::var("PARITY_NOISE").is_ok() { regions::View::Generated } else { regions::View::Saved }, None);
+    let failures = regions::compare(Path::new(left), Path::new(right), if env::var("PARITY_NOISE").is_ok() { regions::View::Generated } else { regions::View::Saved }, None, None);
     println!("{}", failures.join("
 "));
 }

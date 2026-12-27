@@ -133,6 +133,12 @@ impl Game {
                         };
                         prepared = moved;
                     }
+                    if starting && matches!(next, Stage::Ticked(_)) && self.player_falls_from_aether(id) {
+                        let Some(moved) = self.prepare_player_tick(id) else {
+                            continue 'peers;
+                        };
+                        prepared = moved;
+                    }
                     stage = next;
                 };
                 let level = prepared.level;

@@ -80,7 +80,7 @@ impl PlayListener {
 
     pub fn command_transition(&self, level: usize, position: [f64; 3], rotation: [f32; 2], relatives: Relatives) -> Transition {
         let (change, rotation) = self.command_change((position, rotation, relatives), true);
-        Transition { level, position: change, rotation, relatives, missing_respawn_block: false, arrival: Arrival::Quiet }
+        Transition { level, position: change, rotation, relatives, missing_respawn_block: false, delta: None, arrival: Arrival::Quiet }
     }
 
     pub fn settle_after_command(&mut self, shared: &Shared, y_rot: f32, relatives: Relatives) {

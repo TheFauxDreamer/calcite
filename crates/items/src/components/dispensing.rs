@@ -3,13 +3,14 @@ use calcite_java::float_to_string;
 use super::equipment::BLOCK_TRANSFORMER;
 use super::shared::{DOUBLE, FLOAT, NO_FIELDS, SOUND_EVENT};
 use crate::particles::VEC3;
-use crate::schema::{Case, DispatchKey, Schema, float_range, list, optional, required};
+use crate::schema::{Case, DispatchKey, Schema, float_range, list, optional, reference, required};
 use crate::value::Value;
 
 const UNIFORM: u16 = 1;
 const CLAMPED_NORMAL: u16 = 2;
 const TRAPEZOID: u16 = 3;
 
+static RECIPE_TYPE: Schema = reference("minecraft:recipe_type");
 static SPREAD: Schema = float_range(0.0, 128.0);
 
 static DISPATCHED_FLOAT: Schema = Schema::Dispatch {
@@ -110,6 +111,15 @@ static BEHAVIOR: Schema = Schema::Dispatch {
         unit("minecraft:spawn_tnt", 21),
         unit("minecraft:spawn_wither_from_wither_skeleton_skull", 22),
         Case { name: "minecraft:transform_block", wire: 23, body: &Schema::Record(&[required("transformer", &BLOCK_TRANSFORMER)]) },
+        Case { name: "aether:convert_block", wire: 24, body: &Schema::Record(&[required("recipe_type", &RECIPE_TYPE)]) },
+        unit("aether:empty_skyroot_bucket", 25),
+        unit("aether:equip_accessory", 26),
+        unit("aether:fill_skyroot_bucket", 27),
+        Case {
+            name: "aether:shoot_durable_projectile",
+            wire: 28,
+            body: &Schema::Record(&[required("offset", &VEC3), required("scale", &DOUBLE), required("uncertainty", &SPREAD), required("power", &SPREAD)]),
+        },
     ],
 };
 

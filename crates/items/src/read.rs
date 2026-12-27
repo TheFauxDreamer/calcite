@@ -52,7 +52,7 @@ pub fn read(schema: &Schema, reader: &mut Reader) -> Result<Value, DecodeError> 
                 Value::List(entries)
             }
         },
-        Schema::Enum(names, form) => Value::Enum(enum_index(names, *form, reader)?),
+        Schema::Enum(names, form) => Value::Enum(enum_index(crate::schema::present(names), *form, reader)?),
         Schema::List(shape) | Schema::CompactList(shape) => {
             let count = match shape.bounds {
                 Bounds::Exact(count) if !shape.counted => count,

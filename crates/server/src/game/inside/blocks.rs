@@ -11,6 +11,7 @@ use crate::game::entities::mob::attracts_bees;
 use crate::game::entities::mob::in_entity_tag;
 use crate::game::play::{DamageSource, EffectInstance};
 use crate::game::play::body::Body;
+use crate::modded::aether::config::config;
 use crate::physics::Intersection;
 use crate::world::interaction::{is_true, value};
 
@@ -44,6 +45,8 @@ const PUSH_UP_ABOVE: f64 = 1.8;
 const PUSH_UP_ABOVE_STEP: f64 = 0.1;
 const PUSH_UP_INSIDE: f64 = 0.7;
 const PUSH_UP_INSIDE_STEP: f64 = 0.06;
+const CLOUD_SINKING: f64 = 0.005;
+const CLOUD_BOUNCE: f64 = 2.0;
 const DRIPLEAF_TILT_HEIGHT: f32 = 0.6875;
 
 struct Known {
@@ -121,6 +124,11 @@ pub(super) fn step_on(insider: &mut impl Insider, around: &Surroundings, pos: [i
         StepRule::Magma if !insider.stepping_carefully() && insider.living() => {
             insider.hurt(&DamageSource::of(HOT_FLOOR.get()), HOT_FLOOR_DAMAGE);
         }
+        StepRule::Trapped if insider.player() => {
+            let body = insider.body();
+            let from = (body.position, body.rotation[0]);
+            insider.outcome(Outcome::SpringTrap(pos, state, from));
+        }
         StepRule::Slime => {
             let delta = insider.body().delta;
             let still = delta[1].abs();
@@ -147,6 +155,14 @@ pub(super) fn entity_inside(insider: &mut impl Insider, around: &Surroundings, a
             insider.make_stuck(slowdown);
         }
         InsideRule::SweetBerryBush => sweet_berry_bush(insider, at.state),
+        InsideRule::AetherBerryBush if config().berry_bush_consistency => {
+            let kind = Some(insider.kind());
+            if insider.living() && kind != KNOWN.fox && kind != KNOWN.bee {
+                insider.make_stuck(BUSH_SLOWDOWN);
+            }
+        }
+        InsideRule::Aercloud => aercloud(insider, around),
+        InsideRule::BlueAercloud => blue_aercloud(insider, around),
         InsideRule::PowderSnow => powder_snow(insider, around, at, collector),
         InsideRule::Honey => honey(insider, around, at),
         InsideRule::BubbleColumn if at.precise => bubble_column(insider, around, at),
@@ -179,8 +195,35 @@ pub(super) fn entity_inside(insider: &mut impl Insider, around: &Surroundings, a
             let source = insider.vibration_source();
             insider.outcome(Outcome::Pressed(at.pos, at.state, source));
         }
-        InsideRule::EndPortal | InsideRule::NetherPortal | InsideRule::EndGateway => insider.outcome(Outcome::Portal(at.pos, at.state, at.cursor)),
+        InsideRule::EndPortal | InsideRule::NetherPortal | InsideRule::EndGateway | InsideRule::AetherPortal => insider.outcome(Outcome::Portal(at.pos, at.state, at.cursor)),
         _ => {}
+    }
+}
+
+/// `AercloudBlock.entityInside`: a cloud holds up whatever sinks into it.
+fn aercloud(insider: &mut impl Insider, around: &Surroundings) {
+    let projectile = insider.projectile();
+    let grounded = insider.living() && !(insider.player() && insider.flying());
+    let body = insider.body_mut();
+    body.reset_fall();
+    if body.delta[1] < 0.0 && !projectile {
+        body.delta[1] *= CLOUD_SINKING;
+    }
+    body.set_on_ground(&around.place, around.context, grounded);
+}
+
+/// `BlueAercloudBlock.entityInside`: a blue one throws it back up, unless it sneaks.
+fn blue_aercloud(insider: &mut impl Insider, around: &Surroundings) {
+    if insider.shift_key_down() || insider.steered_by_player() {
+        aercloud(insider, around);
+        return;
+    }
+    let projectile = insider.projectile();
+    let body = insider.body_mut();
+    body.reset_fall();
+    body.delta[1] = CLOUD_BOUNCE;
+    if !projectile {
+        body.set_on_ground(&around.place, around.context, false);
     }
 }
 

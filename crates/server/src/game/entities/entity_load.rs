@@ -24,6 +24,12 @@ impl Entity {
         self.load_merged(tag, Untouched::NONE, None, problems);
     }
 
+    /// `readAdditionalSaveData` alone: what the entity's own class saves.
+    pub fn load_additional(&mut self, tag: &Compound) {
+        let mut problems = Problems::default();
+        self.load_behavior(&mut Input::new(tag, &mut problems), Untouched::NONE);
+    }
+
     pub fn load_merged(&mut self, tag: &Compound, untouched: Untouched, beside: Option<&str>, problems: &mut Problems) {
         let mut input = match beside {
             Some(written) => Input::beside(tag, problems, written),
@@ -119,6 +125,7 @@ impl Entity {
             Behavior::Crystal => super::crystal::load(input, &mut self.data),
             Behavior::Fangs(fangs) => fangs.load(input),
             Behavior::Fnf(fnf) => fnf.load(input, &mut self.data),
+            Behavior::Aether(_) => {}
             Behavior::ItemSpawner(spawner) => spawner.load(input, &mut self.data),
             Behavior::Eye(eye) => eye.load(input, &mut self.data),
             Behavior::Mob(mob) => {

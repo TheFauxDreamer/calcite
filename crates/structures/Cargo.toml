@@ -8,6 +8,7 @@ publish.workspace = true
 [dependencies]
 calcite-data.workspace = true
 calcite-java.workspace = true
+calcite-lighting.workspace = true
 calcite-random.workspace = true
 calcite-worldgen.workspace = true
 calcite-math.workspace = true

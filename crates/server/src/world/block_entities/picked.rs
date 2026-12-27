@@ -12,6 +12,7 @@ use crate::world::interaction::value;
 const BLOCK_ENTITY_DATA: &str = "minecraft:block_entity_data";
 const ID: &str = "id";
 const CONTAINER_KEYS: [&str; 5] = ["CustomName", "lock", "Items", "LootTable", "LootTableSeed"];
+const TREASURE_KEYS: [&str; 7] = ["CustomName", "lock", "Items", "LootTable", "LootTableSeed", "Locked", "Kind"];
 const BASE_CONTAINER_KEYS: [&str; 3] = ["CustomName", "lock", "Items"];
 const COMMAND_BLOCK_KEYS: [&str; 3] = ["CustomName", "conditionMet", "powered"];
 const BLOCK_STATE: &str = "minecraft:block_state";
@@ -50,6 +51,10 @@ impl Level {
             CloneRule::TestBlock => with_property(TEST_MODE),
             CloneRule::Beehive if include_data => with_property(HONEY_LEVEL),
             CloneRule::Beehive => single(block.item()),
+            CloneRule::TreasureChest => match self.block_entity(pos) {
+                Some(entity) => entity.with_components(single(block.item())),
+                None => single(block.item()),
+            },
             CloneRule::Banner => match self.block_entity(pos) {
                 Some(entity) if matches!(entity.data, Data::Banner(_)) => entity.with_components(single(block.item())),
                 _ => single(block.item()),
@@ -87,8 +92,9 @@ impl BlockEntity {
 
     fn component_keys(&self) -> &'static [&'static str] {
         match &self.data {
+            Data::Container(container) if container.treasure.is_some() => &TREASURE_KEYS,
             Data::Container(_) | Data::Hopper(_) | Data::Crafter(_) => &CONTAINER_KEYS,
-            Data::Furnace(_) | Data::Brewing(_) => &BASE_CONTAINER_KEYS,
+            Data::Furnace(_) | Data::Brewing(_) | Data::Incubator(_) => &BASE_CONTAINER_KEYS,
             Data::Beacon(_) => &["CustomName", "lock"],
             Data::Beehive(_) => &["bees"],
             Data::Campfire(_) | Data::Bookshelf(_) | Data::Shelf(_) => &["Items"],

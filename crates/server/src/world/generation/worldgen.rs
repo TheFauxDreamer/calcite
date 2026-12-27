@@ -10,6 +10,7 @@ use calcite_structures::place::{ChunkPlacer, Conditions, Finalize, SpawnedEntity
 use calcite_structures::commands::{PiecesRequest, generate_anywhere, jigsaw_pieces};
 use calcite_structures::jigsaw::Unplaced;
 use calcite_structures::context::Logged;
+use calcite_structures::definition::structure_tag;
 use calcite_structures::{Beardifier, Dimension, Piece, References, StructureStart, StructureState, can_create, create_structures_logged};
 
 use super::super::structure_commands::JigsawRequest;
@@ -347,6 +348,11 @@ impl Worldgen {
         }
     }
 
+    /// Whether the terrain has The Aether's own surface rule.
+    fn has_aether_terrain(&self) -> bool {
+        self.noise_terrain().is_some_and(|noise| noise.generator.settings().name == AETHER_SETTINGS)
+    }
+
     pub fn decorate(
         &self,
         level: usize,
@@ -364,9 +370,10 @@ impl Worldgen {
             chunks[4].set_status(calcite_worldgen::ChunkStatus::Features);
             return Vec::new();
         }
+        let blacklisted = aether_dungeons(&references, starts);
         let mut placer = ChunkPlacer::new(self.seed, references, starts, self.finalize.under(conditions));
         let uncached_biome = |block: [i32; 3]| self.uncached_biome(level, block) as Biome;
-        let mut region = Region::new(self.seed, shape, chunks).with_light(light).with_uncached_biome(&uncached_biome);
+        let mut region = Region::new(self.seed, shape, chunks).with_light(light).with_uncached_biome(&uncached_biome).with_blacklisted(blacklisted).with_aether_terrain(self.has_aether_terrain());
         self.decorator.decorate_with_structures(&mut region, &mut |step, region, random, seed| {
             placer.place_step(step, region, random, seed);
         });
@@ -385,6 +392,22 @@ impl Worldgen {
         entities.iter_mut().for_each(self.create);
         entities
     }
+}
+
+const AETHER_SETTINGS: &str = "aether:skylands";
+
+/// The boxes of the dungeons this chunk is in, which The Aether's features keep out of.
+fn aether_dungeons(references: &References, starts: &mut dyn StartStore) -> Vec<[[i32; 3]; 2]> {
+    let mut boxes = Vec::new();
+    for structure in structure_tag("aether:dungeons").unwrap_or_default().into_iter().map(usize::from) {
+        for source in references.for_structure(structure) {
+            starts.with_start(structure, source, &mut |start| {
+                let bb = start.bounding_box();
+                boxes.push([[bb.min_x, bb.min_y, bb.min_z], [bb.max_x, bb.max_y, bb.max_z]]);
+            });
+        }
+    }
+    boxes
 }
 
 fn source_of(biomes: &Biomes) -> BiomeSource<'_> {

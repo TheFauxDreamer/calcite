@@ -88,6 +88,7 @@ pub fn place_new_player(
         information,
         latency,
         debug,
+        serializers,
     } = joining;
     let Newcomer { connection, address, entity_id, transferred } = newcomer;
     let uuid = uuid_to_string(profile.id);
@@ -132,6 +133,7 @@ pub fn place_new_player(
     let mut carried = Carried::load(spawn.saved.as_ref(), previous_game_mode, &mut random);
     let effects = PlayListener::take_saved_effects(carried.kept_mut());
     let combat = Combat::load(spawn.saved.as_ref(), carried.kept_mut());
+    let aether = PlayListener::load_aether(carried.kept_mut());
     let levels: Vec<&str> = world
         .levels
         .iter()
@@ -178,6 +180,9 @@ pub fn place_new_player(
     let inventory = Inventory::load(saved);
     send(commands, abilities.packet());
     send(commands, play::set_held_slot(inventory.selected_slot()));
+    if let Some(packet) = crate::modded::recipe_sync::packet(&serializers) {
+        send(commands, packet);
+    }
     if crate::modded::friendsandfoes::present() {
         send(commands, crate::modded::friendsandfoes::moobloom_variants::sync_packet());
     }
@@ -262,6 +267,7 @@ pub fn place_new_player(
         level: spawn.level,
         game_mode,
         information,
+        serializers,
         keep_alive: KeepAlive::new(now, latency),
         movement: Movement::new(body, FIRST_TELEPORT),
         last_action: now,
@@ -298,6 +304,7 @@ pub fn place_new_player(
         demo: shared.settings.demo.then(Default::default),
         item_use: Default::default(),
         fishing: None,
+        aether,
         located: Default::default(),
         extra_fall_particles: false,
         life: 0,

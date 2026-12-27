@@ -4,7 +4,7 @@ use calcite_nbt::Tag;
 use crate::HeightmapKind;
 use crate::biome::Biome;
 use crate::definition::DefId;
-use crate::feature::defs::{HeightDef, PlacedId};
+use crate::feature::defs::{HeightDef, PlacedId, ProviderDef};
 use crate::names::NameId;
 use crate::template::TemplateId;
 
@@ -106,6 +106,84 @@ pub enum StructureKind {
     OceanRuin { warm: bool, large_probability: f32, cluster_probability: f32 },
     RuinedPortal { setups: &'static [PortalSetupDef] },
     Shipwreck { beached: bool },
+    Aether(AetherStructure),
+}
+
+/// The Aether's structures, which it builds in code.
+pub enum AetherStructure {
+    BronzeDungeon(BronzeDungeonDef),
+    SilverDungeon(SilverDungeonDef),
+    GoldDungeon(GoldDungeonDef),
+    LargeAercloud { blocks: SavedProvider, size: i32, range_y: i32 },
+    RuinedPortal { setups: &'static [GlowstoneSetupDef] },
+}
+
+/// A processor list and how a piece that uses it saves it.
+#[derive(Clone, Copy, Debug)]
+pub struct SavedProcessors {
+    pub list: u16,
+    pub tag: &'static Tag,
+}
+
+/// A block state provider and how a piece that uses it saves it.
+#[derive(Clone, Copy)]
+pub struct SavedProvider {
+    pub provider: &'static ProviderDef,
+    pub tag: &'static Tag,
+}
+
+pub struct BronzeDungeonDef {
+    pub max_rooms: i32,
+    pub above_bottom: i32,
+    pub below_top: i32,
+    pub rooms: SavedProcessors,
+    pub tunnels: SavedProcessors,
+    pub boss: SavedProcessors,
+}
+
+pub struct SilverDungeonDef {
+    pub max_y: i32,
+    pub below_terrain: i32,
+    pub above_terrain: i32,
+    pub min_y: i32,
+    pub range_y: i32,
+    pub rooms: SavedProcessors,
+    pub floors: SavedProcessors,
+    pub boss: SavedProcessors,
+}
+
+pub struct GoldDungeonDef {
+    pub stub_count: i32,
+    pub below_terrain: i32,
+    pub min_y: i32,
+    pub range_y: i32,
+    pub island_foliage: PlacedId,
+    pub stub_foliage: PlacedId,
+    pub islands: SavedProcessors,
+    pub tunnels: SavedProcessors,
+    pub boss: SavedProcessors,
+}
+
+pub struct GlowstoneSetupDef {
+    pub placement: PortalPlacement,
+    pub air_pocket_probability: f32,
+    pub mossiness: f32,
+    pub overgrown: bool,
+    pub vines: bool,
+    pub replace_with_holystone: bool,
+    pub weight: f32,
+}
+
+impl AetherStructure {
+    pub fn java_class(&self) -> &'static str {
+        match self {
+            AetherStructure::BronzeDungeon(_) => "BronzeDungeonStructure",
+            AetherStructure::SilverDungeon(_) => "SilverDungeonStructure",
+            AetherStructure::GoldDungeon(_) => "GoldDungeonStructure",
+            AetherStructure::LargeAercloud { .. } => "LargeAercloudStructure",
+            AetherStructure::RuinedPortal { .. } => "GlowstoneRuinedPortalStructure",
+        }
+    }
 }
 
 impl StructureKind {
@@ -113,6 +191,7 @@ impl StructureKind {
     pub fn java_package(&self) -> &'static str {
         match self {
             StructureKind::Jigsaw(JigsawStructureDef { modded: Some(_), .. }) => "com.faboslav.friendsandfoes.common.world.structures",
+            StructureKind::Aether(_) => "com.aetherteam.aether.world.structure",
             _ => "net.minecraft.world.level.levelgen.structure.structures",
         }
     }
@@ -135,6 +214,7 @@ impl StructureKind {
             StructureKind::OceanRuin { .. } => "OceanRuinStructure",
             StructureKind::RuinedPortal { .. } => "RuinedPortalStructure",
             StructureKind::Shipwreck { .. } => "ShipwreckStructure",
+            StructureKind::Aether(structure) => structure.java_class(),
         }
     }
 }

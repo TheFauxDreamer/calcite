@@ -122,6 +122,7 @@ impl Game {
     }
 
     fn leave(&mut self, id: ConnectionId, mut player: PlayListener, commands: &Outbox, removed_first: bool) {
+        player.aether_logged_out();
         self.mods_left(id, &player);
         self.joined.retain(|&other| other != id);
         self.filter_left(id);

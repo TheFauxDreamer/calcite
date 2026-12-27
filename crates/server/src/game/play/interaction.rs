@@ -193,6 +193,10 @@ impl PlayListener {
                     self.defer_own_packets();
                     self.signal(Signal::Golem(golem));
                 }
+                Effect::Aether(event) => {
+                    self.defer_own_packets();
+                    self.signal(Signal::Aether(event));
+                }
                 Effect::ReleaseGolem(released) => {
                     self.defer_own_packets();
                     self.signal(Signal::ReleaseGolem(released));

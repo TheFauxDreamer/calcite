@@ -20,6 +20,9 @@ fn default_launch() -> DispenseSound {
     DispenseSound { sound: SoundEvent::Registered(*DISPENSER_LAUNCH), volume: FloatProvider::Constant(1.0), pitch: FloatProvider::Constant(LAUNCH_PITCH) }
 }
 
+/// The level event of The Aether's `ShootDurableProjectileDispenseBehavior`.
+const PROJECTILE_DISPENSED: i32 = 1002;
+
 impl Level {
     pub fn dispense_stopped(&mut self, source: Source, behavior: DispenseBehavior, success: bool) {
         if behavior == DispenseBehavior::InsertIntoContainer {
@@ -60,6 +63,7 @@ impl Level {
                 let pitch = sound.pitch.sample(&mut self.random);
                 self.play_sound_at(sound.sound, source.toward_facing(SOUND_OFFSET), volume, pitch, false);
             }
+            DispenseBehavior::AetherShootDurable(_) => self.level_event(PROJECTILE_DISPENSED, source.pos, 0),
             _ => self.level_event(DISPENSED, source.pos, 0),
         }
     }

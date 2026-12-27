@@ -106,6 +106,9 @@ impl Level {
             if block.after_break_rule() == AfterBreakRule::Infestation {
                 self.queue_effect(Effect::Infest(pos));
             }
+            if block.after_break_rule() == AfterBreakRule::ChestMimic {
+                self.reveal_mimic(state, pos);
+            }
             if hive && blast.source_kind.is_some_and(|kind| RELEASERS.contains(&kind)) {
                 self.release_hive(pos, state, ReleaseStatus::Emergency, None);
             }
@@ -114,7 +117,11 @@ impl Level {
                 add_or_append(drops, stack, pos);
             }
         }
-        self.set_block(pos, BlockState::AIR, UPDATE_ALL);
+        if block.player_destroy_rule() == calcite_data::PlayerDestroyRule::AetherBerryBush {
+            self.leave_berry_bush_stem(state, pos);
+        } else {
+            self.set_block(pos, BlockState::AIR, UPDATE_ALL);
+        }
         if tnt && rules.tnt_explodes {
             let primed = self.exploded_tnt(pos, blast.cause.map(Cause::uuid));
             spawns.prime(self, primed);
