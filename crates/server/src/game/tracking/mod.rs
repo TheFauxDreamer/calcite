@@ -630,15 +630,6 @@ fn refresh_sight(sight: &Sight, (level, entity, tracked): (usize, i32, &mut Trac
             let index = tracked.seen_by.binary_search(&viewer).unwrap_or_else(|index| index);
             tracked.seen_by.insert(index, viewer);
             seen_here.insert(entity);
-            if crate::modded::aether::present() {
-                let worn = match player {
-                    Some(player) => player.aether().map(|aether| aether.accessories.full_packet(entity)),
-                    None => super::aether_players::worn_by_mob(&entities[level], entity),
-                };
-                if let Some(packet) = worn {
-                    send(commands, packet);
-                }
-            }
             let shot_owner = match tracked.owner {
                 Owner::Entity => entities[level].get(entity).and_then(|shot| shot_owner_id(entities, peers.keys().filter_map(|&id| player_of(peers, id)), shot)),
                 Owner::Player(_) => None,
@@ -650,6 +641,16 @@ fn refresh_sight(sight: &Sight, (level, entity, tracked): (usize, i32, &mut Trac
             }
             if let Some(packet) = entities[level].get(entity).and_then(super::entities::mob::boss_bar_added) {
                 send(commands, packet);
+            }
+            // Fabric API's `START_TRACKING` comes at the end of `ServerEntity.addPairing`.
+            if crate::modded::aether::present() {
+                let worn = match player {
+                    Some(player) => player.aether().map(|aether| aether.accessories.full_packet(entity)),
+                    None => super::aether_players::worn_by_mob(&entities[level], entity),
+                };
+                if let Some(packet) = worn {
+                    send(commands, packet);
+                }
             }
         }
         (false, true) => {

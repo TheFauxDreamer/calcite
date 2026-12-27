@@ -40,7 +40,7 @@ pub fn play_packet(
     transcript: &mut Transcript,
 ) -> bool {
     transcript.record_play(packet);
-    if id == play_out::CUSTOM_PAYLOAD && transcript.repeats_payload(packet) {
+    if id == play_out::CUSTOM_PAYLOAD && (transcript.repeats_payload(packet) || transcript.repeats_settings(Reader::new(&packet[1..]))) {
         return false;
     }
     if id == play_out::CUSTOM_PAYLOAD

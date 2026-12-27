@@ -35,32 +35,40 @@ const ITEM_BREAK: SoundEvent = SoundEvent { name: "minecraft:entity.item.break",
 static DEBUFF_TOLD: AtomicBool = AtomicBool::new(false);
 
 impl Game {
-    /// The Aether's `ServerPlayConnectionEvents.JOIN` listeners, in the order it registers them. The player is not yet
-    /// among those a packet for everyone goes to.
-    pub(super) fn aether_joined(&mut self, id: ConnectionId) {
+    /// What the Aether's `ServerPlayConnectionEvents.JOIN` listeners send the players already in, as another joins.
+    /// Whether tools were debuffed before; if not, only the others hear that they are now.
+    pub(super) fn aether_announced(&self, joining: u128) -> bool {
+        if !present() {
+            return false;
+        }
+        let debuffed = DEBUFF_TOLD.load(Ordering::Relaxed);
+        let mut packets = Vec::new();
+        if !debuffed && config().tools_debuff {
+            DEBUFF_TOLD.store(true, Ordering::Relaxed);
+            packets.push(payload("aether:apply_tool_debuff", &[1]));
+        }
+        for channel in ["aether:remove_moa_skin", "aether:remove_halo", "aether:remove_developer_glow"] {
+            packets.push(payload(channel, &joining.to_be_bytes()));
+        }
+        for (other, _) in self.in_game() {
+            for packet in &packets {
+                self.send_aether(other, packet.clone());
+            }
+        }
+        debuffed
+    }
+
+    /// The Aether's `ServerPlayConnectionEvents.JOIN` listeners, in the order it registers them, for the player who
+    /// joins.
+    pub(super) fn aether_joined(&mut self, id: ConnectionId, debuffed: bool) {
         if !present() {
             return;
         }
-        let others: Vec<ConnectionId> = self.in_game().map(|(other, _)| other).filter(|other| *other != id).collect();
-        let to_others = |game: &Game, packet: Vec<u8>| {
-            for other in &others {
-                send(&game.peers[other].commands, packet.clone());
-            }
-        };
-        if DEBUFF_TOLD.load(Ordering::Relaxed) {
+        if debuffed {
             self.send_aether(id, payload("aether:apply_tool_debuff", &[1]));
-        } else if config().tools_debuff {
-            DEBUFF_TOLD.store(true, Ordering::Relaxed);
-            to_others(self, payload("aether:apply_tool_debuff", &[1]));
         }
         self.aether_logged_in(id);
         self.sync_aether_time(id);
-        let Some(uuid) = self.player(id).map(PlayListener::uuid) else {
-            return;
-        };
-        for channel in ["aether:remove_moa_skin", "aether:remove_halo", "aether:remove_developer_glow"] {
-            to_others(self, payload(channel, &uuid.to_be_bytes()));
-        }
         self.send_aether(id, payload("aether:register_moa_skin", &[]));
     }
 

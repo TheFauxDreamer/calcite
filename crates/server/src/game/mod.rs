@@ -549,6 +549,8 @@ impl Game {
             &mut self.shared,
         );
         drop(others);
+        // Fabric API's onClientReady comes before the others hear of the player: what its listeners tell them is first.
+        let debuffed = self.aether_announced(placed.player.profile.id);
         self.send_system_message(&placed.joined);
         for other in &in_game {
             send(&self.peers[other].commands, placed.own_info.clone());
@@ -559,7 +561,7 @@ impl Game {
             self.joined.push(id);
         }
         // Fabric API's onClientReady, between the difficulty and the rest of placeNewPlayer.
-        self.aether_joined(id);
+        self.aether_joined(id, debuffed);
         self.mods_joined(id);
         log::info(&format!("System chat: {}", calcite_protocol::plain_text(&placed.joined)));
         for command in late.take() {
