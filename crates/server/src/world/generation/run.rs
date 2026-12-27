@@ -64,10 +64,11 @@ impl Level {
                         self.worldgen_entities.chunks.push((pos, entities));
                     }
                     let chunk = Arc::new(proto.into_full());
-                    if let Some(notes) = self.chunk_notes.as_mut() {
-                        notes.push(crate::world::ChunkNote { kind: crate::world::ChunkNoteKind::Generated, chunk: Arc::clone(&chunk) });
-                    }
                     self.insert_loaded(pos, chunk, false);
+                    // Only now: the level takes the block entities and scheduled ticks out of a chunk nobody else holds.
+                    if let (Some(notes), Some(slot)) = (self.chunk_notes.as_mut(), self.chunks.get(&pos)) {
+                        notes.push(crate::world::ChunkNote { kind: crate::world::ChunkNoteKind::Generated, chunk: Arc::clone(&slot.chunk) });
+                    }
                     self.mark_unsaved(pos);
                 }
                 return Ran::Done;
