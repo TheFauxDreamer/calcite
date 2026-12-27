@@ -127,6 +127,9 @@ impl Server {
             .arg(jar)
             .arg("nogui")
             .current_dir(run)
+            // Cargo's list of library folders ends up in macOS's message for a library it can't open, and 1.19.4's JNA
+            // aborts when that message is long.
+            .env_remove("DYLD_FALLBACK_LIBRARY_PATH")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())

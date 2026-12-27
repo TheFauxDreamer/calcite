@@ -3,27 +3,10 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 cache="$root/.vanilla"
+source "$root/tools/jdk.sh"
 version="$1"
 out="$cache/old/$version"
 mkdir -p "$out"
-
-download() {
-  local url
-  url="$1"
-  local dest
-  dest="$2"
-  local algorithm
-  algorithm="$3"
-  local expected
-  expected="$4"
-  if [[ -f "$dest" ]]; then
-    return
-  fi
-  echo "Downloading $url" >&2
-  curl -fsSL "$url" -o "$dest.part"
-  echo "$expected  $dest.part" | "${algorithm}sum" --check --quiet
-  mv "$dest.part" "$dest"
-}
 
 if [[ ! -f "$out/version.json" ]]; then
   manifest=$(curl -fsSL https://piston-meta.mojang.com/mc/game/version_manifest_v2.json)
@@ -37,17 +20,15 @@ java_major=$(jq -r '.javaVersion.majorVersion // 8' "$out/version.json")
 download "$server_url" "$out/server.jar" sha1 "$server_sha1"
 
 jdk="$cache/jdk-$java_major"
-if [[ ! -x "$jdk/bin/java" ]]; then
-  jdk_assets=$(curl -fsSL "https://api.adoptium.net/v3/assets/latest/$java_major/hotspot?architecture=x64&image_type=jdk&os=linux&vendor=eclipse")
-  jdk_url=$(jq -er '.[0].binary.package.link' <<<"$jdk_assets")
-  jdk_sha256=$(jq -er '.[0].binary.package.checksum' <<<"$jdk_assets")
-  download "$jdk_url" "$jdk.tar.gz" sha256 "$jdk_sha256"
-  rm -rf "$jdk.part"
-  mkdir -p "$jdk.part"
-  tar -xzf "$jdk.tar.gz" -C "$jdk.part" --strip-components=1
-  mv "$jdk.part" "$jdk"
-  rm "$jdk.tar.gz"
+if [[ ! -x "$jdk/bin/java$exe" ]]; then
+  # Beside the old versions: `Vanilla::java` takes any `jdk-` folder of the cache itself for the current version's.
+  jdk="$cache/old/jdk-$java_major"
+  if [[ $jdk_os == mac && $java_major == 8 ]]; then
+    # Java 8 was never built for ARM Macs.
+    jdk_architecture=x64
+  fi
+  install_jdk "$jdk" "$java_major" "$jdk_architecture"
 fi
 
-echo "$jdk/bin/java"
+echo "$jdk/bin/java$exe"
 echo "$out/server.jar"
