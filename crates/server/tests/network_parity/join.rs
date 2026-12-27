@@ -107,6 +107,8 @@ pub struct Transcript {
     pub time_syncs: u64,
     /// Payload channels on which a payload the same as the last one is left out: mods that resend on a wall clock.
     pub folded_payloads: Vec<&'static str>,
+    /// The lines of the settings Forge Config API Port last sent, sorted: it sends a file's sections in any order.
+    settings: Vec<Vec<u8>>,
     last_payloads: Vec<(String, Vec<u8>)>,
     /// Shows custom payloads a mod's way, its UUIDs by their order of appearance in `aliases`; `None` from it shows
     /// the bytes. Payloads seen while it is set are kept in `captured_payloads`.
@@ -158,6 +160,17 @@ impl Transcript {
         let (payloads, rest): (Vec<String>, Vec<String>) = self.packets.drain(start..).partition(|entry| prefixes.iter().any(|prefix| entry.starts_with(prefix.as_str())));
         self.packets.extend(rest);
         self.packets.extend(payloads);
+    }
+
+    /// Whether a settings payload, given from its channel on, says what the last one said. Forge Config API Port writes a
+    /// new settings file as the server starts, and tells whoever is in by the time its file watcher notices.
+    pub fn repeats_settings(&mut self, mut payload: Reader) -> bool {
+        if !payload.utf(32767).is_ok_and(|channel| channel == SETTINGS_CHANNEL) {
+            return false;
+        }
+        let mut lines: Vec<Vec<u8>> = payload.rest().split(|&byte| byte == b'\n').map(<[u8]>::to_vec).collect();
+        lines.sort();
+        std::mem::replace(&mut self.settings, lines) == self.settings
     }
 
     /// Whether a clientbound custom payload, given whole, repeats the last one on a channel whose repeats are folded.
@@ -634,10 +647,11 @@ const FABRIC_CLIENT_CHANNELS: [&str; 8] = [
     "fabric:mod_protocol/request/v1",
     "fabric:accepted_attachments_v1",
     "fabric:extended_block_particle_option_sync",
-    "forgeconfigapiport:config_file",
+    SETTINGS_CHANNEL,
 ];
+const SETTINGS_CHANNEL: &str = "forgeconfigapiport:config_file";
 /// Play channels it registers through `c:register`.
-const FABRIC_CLIENT_PLAY_CHANNELS: [&str; 3] = ["fabric:attachment_sync_v1", "fabric:recipe_sync", "forgeconfigapiport:config_file"];
+const FABRIC_CLIENT_PLAY_CHANNELS: [&str; 3] = ["fabric:attachment_sync_v1", "fabric:recipe_sync", SETTINGS_CHANNEL];
 /// The recipe serializers the Aether's client asks for, once the server says it takes the channel.
 const SERIALIZERS_CHANNEL: &str = "fabric:recipe_sync/supported_serializers";
 const SYNCED_SERIALIZERS: [&str; 7] = [
@@ -960,6 +974,7 @@ fn join_with((address, services): Target, name: &str, mut transcript: Transcript
                     // Fabric's registry sync, from the modpack's Fabric server or a modpack build: answered as a Fabric
                     // client with the same mods answers it. Vanilla never sends these.
                     configuration_out::CUSTOM_PAYLOAD => {
+                        transcript.repeats_settings(Reader::new(&packet[1..]));
                         if let Some((channel, data)) = fabric_answer(&reader.utf(32767).expect("channel")) {
                             client.send(&configuration_payload(channel, &data)).expect("Fabric's configuration answered");
                         }

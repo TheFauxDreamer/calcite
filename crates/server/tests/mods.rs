@@ -552,6 +552,9 @@ fn copper_rails_on_a_modpack_build() {
     }
     let dir = scratch_named("-copper-rails");
     let port = free_port_in(26700..27700);
+    // Voice chat, where the modpack has it, on the server's own port: a second server on its usual one stops.
+    fs::create_dir_all(dir.join("config/voicechat")).unwrap();
+    fs::write(dir.join("config/voicechat/voicechat-server.properties"), "port=-1\n").unwrap();
     fs::write(dir.join("eula.txt"), "eula=true\n").unwrap();
     fs::write(
         dir.join("server.properties"),
