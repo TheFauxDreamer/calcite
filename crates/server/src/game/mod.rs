@@ -3,6 +3,7 @@ mod fnf_totems;
 mod problems;
 pub(crate) mod value_input;
 mod aether_players;
+pub(crate) mod aether_climb;
 mod aether_travel;
 mod attacking;
 mod limbs;
