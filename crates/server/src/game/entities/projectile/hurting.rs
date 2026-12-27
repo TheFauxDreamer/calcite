@@ -40,7 +40,11 @@ pub(super) fn tick<A: Airspace>(entity: &mut Entity, airspace: &A, owner: Option
     let left_owner = state(entity).left_owner;
     let owner_root = owner.map(|party| party.root);
     let wind = state(entity).throwable.wind_charge();
+    let bullet = throwable == Throwable::CannonBullet;
     let can_hit = |candidate: &Candidate<A::Target>| {
+        if bullet {
+            return owner_root.is_none_or(|root| root != candidate.root);
+        }
         (left_owner || owner_root.is_none_or(|root| root != candidate.root)) && !candidate.no_physics && !(wind && super::shields_wind_charges(candidate.struck.kind))
     };
     let area = entity.bounding_box();
@@ -65,7 +69,7 @@ pub(super) fn tick<A: Airspace>(entity: &mut Entity, airspace: &A, owner: Option
         projectile.left_owner = flight::left_party(owner, &moved, delta);
     }
     entity.base_tick(level, effects);
-    if state(entity).throwable.fireball() {
+    if state(entity).throwable.burns() {
         crate::game::entities::mob::ignite(entity, BURN_TICKS);
     }
     (flight::lands(&hit, level) && !entity.removed).then_some(Landing { hit, from: position })

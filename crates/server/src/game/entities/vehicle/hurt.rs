@@ -3,7 +3,7 @@ use calcite_protocol::play::EntityValue;
 
 use super::{DAMAGE, HURT_DIR, HURT_TIME, damage};
 use crate::game::entities::entity::{Behavior, Entity};
-use crate::game::entities::minecart;
+use crate::game::entities::{aircraft, minecart};
 use crate::game::entities::tick::Effect;
 use crate::game::entities::{ENTITY_DAMAGE, ENTITY_DIE, attributed_event, game_event};
 use crate::game::play::DamageSource;
@@ -24,6 +24,9 @@ impl VehicleHurt {
 }
 
 pub fn hurt(entity: &mut Entity, source: &DamageSource, amount: f32, rules: &VehicleHurt, effects: &mut Vec<Effect>) -> bool {
+    if aircraft::state(entity).is_some() {
+        return aircraft::hurt(entity, source, amount, rules, effects);
+    }
     minecart::ignite_by_arrow(entity, source, rules, effects);
     if entity.removed {
         return true;

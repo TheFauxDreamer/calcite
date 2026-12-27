@@ -44,11 +44,12 @@ pub struct Passing<T> {
 
 pub struct Present {
     pub(super) connection: ConnectionId,
+    pub(super) uuid: u128,
     section: i64,
 }
 
 impl Entities {
-    pub fn add_player(&mut self, id: i32, connection: ConnectionId, position: [f64; 3]) {
+    pub fn add_player(&mut self, id: i32, uuid: u128, connection: ConnectionId, position: [f64; 3]) {
         if self.players.contains_key(&id) {
             return;
         }
@@ -59,7 +60,7 @@ impl Entities {
         self.tag_index.get_mut().appended((self.order_version - 1, self.order_version), id, None::<&Vec<String>>);
         self.player_order.push(id);
         self.start_ticking_always(id);
-        self.players.insert(id, Present { connection, section });
+        self.players.insert(id, Present { connection, uuid, section });
     }
 
     pub fn players_in_order(&self) -> Vec<ConnectionId> {

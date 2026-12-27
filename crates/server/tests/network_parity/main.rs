@@ -1,4 +1,8 @@
 mod advancement;
+mod aircraft;
+mod aircraft_cargo;
+mod aircraft_flying;
+mod aircraft_weapons;
 mod attached;
 mod bells;
 mod books;
@@ -1195,6 +1199,167 @@ const GROUPS: &[Group] = &[
         mode: Mode::Online,
         whitelisted: &[],
         run: no_chat_reports::compare,
+    },
+    Group {
+        name: aircraft::GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aircraft::compare(fabric, ours)
+        },
+    },
+    Group {
+        name: aircraft::BREAK_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aircraft::compare_breaking(fabric, ours)
+        },
+    },
+    Group {
+        name: aircraft::SEATS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = aircraft::compare_seats(fabric, ours);
+            failures.extend(fabric::compare_files(pair, &[aircraft::CONFIG]));
+            failures
+        },
+    },
+    Group {
+        name: aircraft::STEER_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aircraft::compare_steering(fabric, ours)
+        },
+    },
+    Group {
+        name: aircraft_flying::DRIFT_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aircraft_flying::compare_drift(fabric, ours)
+        },
+    },
+    Group {
+        name: aircraft_flying::FUEL_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aircraft_flying::compare_fuel(fabric, ours)
+        },
+    },
+    Group {
+        name: aircraft_flying::DAMAGE_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aircraft_flying::compare_damage(fabric, ours)
+        },
+    },
+    Group {
+        name: aircraft_flying::WINGS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aircraft_flying::compare_wings(fabric, ours)
+        },
+    },
+    Group {
+        name: aircraft_flying::SAVE_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aircraft_flying::compare_saving(fabric, ours)
+        },
+    },
+    Group {
+        name: aircraft_cargo::MENU_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aircraft_cargo::compare_menus(fabric, ours)
+        },
+    },
+    Group {
+        name: aircraft_cargo::MORE_MENUS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aircraft_cargo::compare_more_menus(fabric, ours)
+        },
+    },
+    Group {
+        name: aircraft_cargo::RECIPES_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aircraft_cargo::compare_recipes(fabric, ours)
+        },
+    },
+    Group {
+        name: aircraft_cargo::CONFIG_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = aircraft_cargo::compare_configured(fabric, ours);
+            failures.extend(fabric::compare_files(pair, &[aircraft::CONFIG]));
+            failures
+        },
+    },
+    Group {
+        name: aircraft_cargo::CLOSED_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = aircraft_cargo::compare_closed(fabric, ours);
+            failures.extend(fabric::compare_files(pair, &[aircraft::CONFIG]));
+            failures
+        },
+    },
+    Group {
+        name: aircraft_weapons::WEAPONS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aircraft_weapons::compare_weapons(fabric, ours)
+        },
+    },
+    Group {
+        name: aircraft_weapons::SHOTS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aircraft_weapons::compare_shots(fabric, ours)
+        },
+    },
+    Group {
+        name: aircraft_weapons::DESTRUCTIVE_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = aircraft_weapons::compare_destructive(fabric, ours);
+            failures.extend(fabric::compare_files(pair, &[aircraft::CONFIG]));
+            failures
+        },
     },
     Group {
         name: backpacks::GROUP,

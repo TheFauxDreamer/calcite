@@ -147,6 +147,7 @@ impl Entity {
             Behavior::Interaction(_) => super::interaction::load(self, input),
             Behavior::Display(_) => super::display::load(self, input, untouched),
             Behavior::Boat(_) => super::boat::load(self, input),
+            Behavior::Aircraft(_) => super::aircraft::load(self, input),
             Behavior::Minecart(_) => super::minecart::load(self, input),
         }
     }

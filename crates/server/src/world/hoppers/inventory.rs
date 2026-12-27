@@ -7,12 +7,14 @@ use super::super::blocks::{Pos, chest_is_first, chest_partner};
 use super::super::brewing::{brewing_can_place, brewing_can_take_through_face, brewing_slots_for_face};
 use super::super::cooking::{furnace_can_place, furnace_can_take_through_face, furnace_slots_for_face};
 use super::composter;
+use crate::modded::aircraft::slots;
 use crate::crash_report::TICKING_BLOCK_ENTITY;
 
 const CHESTS: [&str; 2] = ["minecraft:chest", "minecraft:trapped_chest"];
 const SHULKER_BOX: &str = "minecraft:shulker_box";
 const SHULKER_BOX_TAG: &str = "minecraft:shulker_boxes";
-const MAX_FLAT_SLOTS: usize = 54;
+/// The largest an aircraft can be: its slots are numbered with a byte.
+const MAX_FLAT_SLOTS: usize = 256;
 const CONTAINER_MAX_STACK_SIZE: i32 = 99;
 const SINGLE_ITEM_MAX_STACK_SIZE: i32 = 1;
 const BOOKSHELF_BOOKS: &str = "minecraft:bookshelf_books";
@@ -302,7 +304,8 @@ impl Level {
     pub(super) fn can_place_in(&self, inventory: Inventory, slot: usize, stack: &ItemStack) -> bool {
         let items = || self.container_items(inventory.first).unwrap_or_default();
         match inventory.kind {
-            Kind::Plain | Kind::Hopper | Kind::Pot | Kind::Entity(_) => true,
+            Kind::Plain | Kind::Hopper | Kind::Pot => true,
+            Kind::Entity(id) => self.entity_chest(id).is_none_or(|chest| chest.aircraft.is_none_or(|aircraft| slots::may_place(aircraft, slot, stack, &chest.items))),
             Kind::Jukebox => self.accepts_record(inventory.first, stack),
             Kind::Bookshelf => is_book(stack) && room_in_slot(items().get(slot), stack, inventory.max_stack_size()),
             Kind::Shelf => room_in_slot(items().get(slot), stack, inventory.max_stack_size()),
@@ -326,7 +329,8 @@ impl Level {
             Kind::Furnace => furnace_can_take_through_face(slot, stack, face),
             Kind::Brewing => brewing_can_take_through_face(slot, stack),
             Kind::Composter { state, changed } => !changed && composter::gives(state, stack, face),
-            Kind::Plain | Kind::ShulkerBox | Kind::Hopper | Kind::Crafter | Kind::Pot | Kind::Shelf | Kind::Entity(_) => true,
+            Kind::Entity(id) => self.entity_chest(id).is_none_or(|chest| chest.aircraft.is_none_or(|aircraft| slots::may_take(aircraft, slot))),
+            Kind::Plain | Kind::ShulkerBox | Kind::Hopper | Kind::Crafter | Kind::Pot | Kind::Shelf => true,
         }
     }
 
@@ -339,7 +343,7 @@ impl Level {
             (Kind::Furnace, Some(face)) => furnace_slots_for_face(face),
             (Kind::Brewing, Some(face)) => brewing_slots_for_face(face),
             (Kind::Composter { state, .. }, face) => composter::slots(state, face),
-            _ => &FLAT_SLOTS[..self.inventory_size(inventory)],
+            _ => &FLAT_SLOTS[..self.inventory_size(inventory).min(MAX_FLAT_SLOTS)],
         }
     }
 

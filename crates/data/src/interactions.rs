@@ -313,6 +313,8 @@ pub enum ItemUseRule {
     EnderEye,
     /// Simple Backpacks' `BackpackItem`.
     Backpack,
+    /// Immersive Aircraft's `VehicleItem`.
+    Aircraft,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

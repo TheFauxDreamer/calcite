@@ -5,7 +5,7 @@ use calcite_physics::CollisionContext;
 use calcite_protocol::play::{self, MoveVehicle};
 use calcite_protocol::plain_text;
 
-use super::entities::{Effect, Entity, boat, mob};
+use super::entities::{Behavior, Effect, Entity, aircraft, boat, mob};
 use super::play::PlayListener;
 use super::play::body::Place;
 use super::{Game, Listener, send};
@@ -149,9 +149,10 @@ impl Steer<'_> {
         let old_area = vehicle.body.area(size);
         let step = difference(target, self.last_good);
         let rests = vehicle.body.vertical_collision_below;
-        let physique = match boat::state(vehicle) {
-            Some(_) => boat::physique(vehicle).remote(),
-            None => mob::physique(vehicle).remote(),
+        let physique = match &vehicle.behavior {
+            Behavior::Boat(_) => boat::physique(vehicle).remote(),
+            Behavior::Aircraft(_) => aircraft::physique(vehicle).remote(),
+            _ => mob::physique(vehicle).remote(),
         };
         if mob::state(vehicle).is_some() && vehicle.body.on_climbable(&place, &physique) {
             vehicle.body.reset_fall();
@@ -177,7 +178,9 @@ impl Steer<'_> {
         let horizontal = vehicle.body.collisions()[0];
         let context = vehicle.body.collision_context(&physique);
         vehicle.body.set_on_ground_with_movement(&place, &context, request.on_ground, horizontal, delta);
-        if boat::state(vehicle).is_some() {
+        if aircraft::state(vehicle).is_some() {
+            aircraft::steered(vehicle);
+        } else if boat::state(vehicle).is_some() {
             boat::steered_fall(vehicle, &place, &context, delta, request.on_ground);
         } else {
             self.land_steered_mob(vehicle, &place, &context, (delta, request.on_ground), effects);

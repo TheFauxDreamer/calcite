@@ -2938,7 +2938,24 @@ pub fn compare(wild: &Wild, vanilla: SocketAddr, ours: SocketAddr) -> Vec<String
     compare_scenarios((vanilla, None), (ours, None), wild.group, &[(OPERATOR, wild.script)])
 }
 
-const SEEDED_SCENES: [&str; 113] = [
+const SEEDED_SCENES: [&str; 130] = [
+    super::aircraft::GROUP,
+    super::aircraft::BREAK_GROUP,
+    super::aircraft::SEATS_GROUP,
+    super::aircraft::STEER_GROUP,
+    super::aircraft_flying::DRIFT_GROUP,
+    super::aircraft_flying::FUEL_GROUP,
+    super::aircraft_flying::DAMAGE_GROUP,
+    super::aircraft_flying::WINGS_GROUP,
+    super::aircraft_flying::SAVE_GROUP,
+    super::aircraft_cargo::MENU_GROUP,
+    super::aircraft_cargo::RECIPES_GROUP,
+    super::aircraft_cargo::CONFIG_GROUP,
+    super::aircraft_cargo::CLOSED_GROUP,
+    super::aircraft_cargo::MORE_MENUS_GROUP,
+    super::aircraft_weapons::WEAPONS_GROUP,
+    super::aircraft_weapons::DESTRUCTIVE_GROUP,
+    super::aircraft_weapons::SHOTS_GROUP,
     super::clumps::GROUP,
     super::friendsandfoes::ILLUSIONER_SWAP_GROUP,
     super::friendsandfoes::CONFIG_GROUP,

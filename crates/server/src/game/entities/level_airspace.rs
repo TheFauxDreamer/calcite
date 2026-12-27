@@ -1,6 +1,7 @@
 use calcite_data::entity_type_id;
 
 use super::Entities;
+use super::aircraft::additional_shapes;
 use super::arrow::Anchor;
 use super::entity::{Behavior, Entity};
 use super::members::Member;
@@ -184,6 +185,20 @@ impl Airspace for LevelAirspace<'_> {
             found.push(Candidate { struck: Struck { target: member, kind }, area: part.area, position: part.position, root: self.root_of(Member::Entity(part.owner)), no_physics: false });
         }
         found
+    }
+
+    fn wings(&self, area: &Aabb) -> Vec<(Candidate<Member>, Vec<Aabb>)> {
+        let hittable = |entity: &&Entity| alive(entity) && pickable(entity);
+        self.store
+            .aircraft_in(area)
+            .filter(hittable)
+            .map(|entity| {
+                let member = Member::Entity(entity.id);
+                let struck = Struck { target: member, kind: entity.kind };
+                let candidate = Candidate { struck, area: entity.bounding_box(), position: entity.body.position, root: self.root_of(member), no_physics: entity.no_physics };
+                (candidate, additional_shapes(entity))
+            })
+            .collect()
     }
 
     fn redirect(&self, hit: &projectile::Hit<Member>, owner: Option<u128>) -> Option<Effect> {

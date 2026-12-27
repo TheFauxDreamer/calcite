@@ -6,6 +6,7 @@ use super::super::{CREATIVE, PlayListener};
 use super::layout::{Place, Rule, gear_index};
 use super::{Acting, item, present};
 use crate::game::send;
+use crate::modded::aircraft::slots;
 use crate::world::brewing::{is_brewing_fuel, is_potion_input, is_reagent};
 use crate::world::cooking::{is_bucket, is_fuel};
 
@@ -146,6 +147,7 @@ impl PlayListener {
             Rule::Armor(slot) => equippable_in_player_slot(stack, slot),
             Rule::Gear(slot) => self.gear_may_place(slot, stack, acting),
             Rule::Shulker => stack.can_fit_inside_containers(),
+            Rule::Aircraft(vehicle, slot) => self.aircraft_may_place((vehicle, slot), stack, acting),
             Rule::Backpack => crate::modded::backpacks::can_store(stack),
             Rule::Fuel => is_fuel(stack) || is_bucket(stack),
             Rule::Potion => is_potion_input(stack),
@@ -180,6 +182,7 @@ impl PlayListener {
             Rule::Potion => POTION_MAX_STACK_SIZE,
             Rule::Input(station, slot) if station.single_item_slot(slot) => SINGLE_ITEM_MAX_STACK_SIZE,
             Rule::Lectern => SINGLE_ITEM_MAX_STACK_SIZE,
+            Rule::Aircraft(vehicle, slot) => slots::limit(vehicle, slot).unwrap_or(CONTAINER_MAX_STACK_SIZE),
             _ => CONTAINER_MAX_STACK_SIZE,
         };
         container.min(stack.max_stack_size())
@@ -189,6 +192,7 @@ impl PlayListener {
         self.may_pickup(acting, index)
             && match self.menu_item(acting, index) {
                 Some(stack) => self.may_place(index, stack, acting),
+                None if let Rule::Aircraft(vehicle, slot) = self.rule(index) => slots::may_take(vehicle, slot),
                 None => !matches!(
                     self.rule(index),
                     Rule::Result

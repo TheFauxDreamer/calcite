@@ -284,6 +284,7 @@ impl Game {
         }
         self.restore_leash(level, id);
         self.begin_boat_tick(level, id);
+        self.begin_aircraft_tick(level, id);
         let colliders = if self.entities[level].collidables() { self.entity_colliders(level, id) } else { Vec::new() };
         let own_texts = match self.entities[level].get(id) {
             Some(entity) if mob::sheds_soon(entity) => self.own_texts(crate::game::commands::Target::Entity(level, id)),
@@ -365,6 +366,7 @@ impl Game {
         }
         let pushees = &self.sight(level, sighting).pushees;
         self.push_from_boat(level, id, pushees);
+        self.finish_aircraft_tick(level, id, pushees);
         self.push_from_cart(level, id, pushees);
         self.finish_cart_tick(level, id);
         self.keep_pearl_loaded(level, id, before);
@@ -575,6 +577,7 @@ fn tick_entity(
             let around = super::leash::Around { store, players: glimpses, world, level, entity_drops };
             super::boat::tick(entity, &around, &mut effects);
         }
+        Behavior::Aircraft(_) => super::aircraft::tick(entity, world, level, &mut effects),
         Behavior::Minecart(_) => {
             let tnt_explodes = world.rules.boolean(TNT_EXPLODES);
             let max_minecart_speed = world.rules.int(calcite_data::game_rule_ids::MAX_MINECART_SPEED);
@@ -713,7 +716,7 @@ fn lodged_last_tick(behavior: &Behavior) -> bool {
 fn portals_at_base_tick(behavior: &Behavior) -> bool {
     matches!(
         behavior,
-        Behavior::Item(_) | Behavior::Orb(_) | Behavior::Projectile(_) | Behavior::Arrow(_) | Behavior::Cloud(_) | Behavior::Hook(_) | Behavior::Lightning(_) | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Eye(_) | Behavior::Fnf(_)
+        Behavior::Item(_) | Behavior::Orb(_) | Behavior::Projectile(_) | Behavior::Arrow(_) | Behavior::Cloud(_) | Behavior::Hook(_) | Behavior::Lightning(_) | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Aircraft(_) | Behavior::Eye(_) | Behavior::Fnf(_)
     )
 }
 

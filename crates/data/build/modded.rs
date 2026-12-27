@@ -29,6 +29,8 @@ const RULES: &[(&str, &str, &str)] = &[
     ("useWithoutItem", "OxidizableButtonBlock", "CopperButton"),
     // Simple Backpacks: using a backpack opens it.
     ("Item.use", "BackpackItem", "Backpack"),
+    // Immersive Aircraft: using an aircraft places it.
+    ("Item.use", "VehicleItem", "Aircraft"),
 ];
 
 pub fn rule(hook: &str, class: &str) -> Option<&'static str> {

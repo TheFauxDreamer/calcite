@@ -86,7 +86,7 @@ pub fn fly(entity: &mut Entity, store: &Entities, (world, level): (&World, usize
         let spat = projectile::tick_spit(entity, &airspace, party.as_ref(), &mut effects);
         (spat.landing, spat.discard)
     } else {
-        (projectile::tick(entity, &airspace, party.as_ref(), &mut effects), false)
+        (projectile::tick(entity, &airspace, party.as_ref(), &mut effects), projectile::spent(entity))
     };
     if landing.is_none() && discard {
         effects.push(Effect::Discard);
@@ -115,6 +115,9 @@ pub fn land(entity: &mut Entity, store: &Entities, (world, level): (&World, usiz
         && let Some(deflection) = projectile::deflected(entity, &struck.entity)
     {
         effects.extend(deflection);
+        if projectile::spent(entity) {
+            effects.push(Effect::Discard);
+        }
         return effects;
     }
     effects.extend(airspace.redirect(&landing.hit, owner));

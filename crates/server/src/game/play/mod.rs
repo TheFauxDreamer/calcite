@@ -170,7 +170,7 @@ pub use lunging::{IMPULSE_GRACE, look_transform};
 pub use mob_use::MobUse;
 pub use relative::Relatives;
 pub use respawn::Rebirth;
-pub use riding::Boarding;
+pub use riding::{Aboard, Boarding};
 pub use chest_vehicles::ChestVehicle;
 pub use sight::{DirtyData, Emblem, Leaver, Live, Signal, Watcher, WaypointReceiver, WaypointSource};
 pub use slots::SlotWrite;
@@ -213,7 +213,7 @@ use food::Food;
 use interaction::{Interaction, digs};
 use inventory::Inventory;
 use menu::{Acting, Menus};
-pub use menu::{GearChange, MountScreen, Outgoing};
+pub use menu::{AircraftScreen, GearChange, MountScreen, Outgoing};
 use movement::{Moved, Movement, Step};
 pub(in crate::game) use pose::Pose;
 use recipe_book::RecipeBook;
@@ -312,6 +312,8 @@ pub struct PlayListener {
     item_use: item_use::ItemUse,
     camera: Option<crate::game::commands::Target>,
     vehicle: Option<i32>,
+    /// What the aircraft at the root of what they ride makes of them.
+    aircraft: Option<Aboard>,
     vehicle_watch: steering::VehicleWatch,
     vehicle_reset_at: i32,
     portaling: portal::Portaling,

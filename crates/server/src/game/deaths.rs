@@ -226,6 +226,16 @@ impl Game {
         self.broadcast_from(player, &others);
     }
 
+    /// `Player.awardStat` for a statistic a mod added.
+    pub(super) fn award_named(&mut self, player: u128, stat: &'static str, amount: i32) {
+        let Some(player) = self.player_by_profile(player) else {
+            return;
+        };
+        let mut others = Vec::new();
+        self.with_arena(player, &mut others, |player, arena| player.award_modded(stat, amount, arena));
+        self.broadcast_from(player, &others);
+    }
+
     pub(super) fn remove_body(&mut self, id: ConnectionId, killed: bool) {
         if killed {
             let Game { peers, scoreboard, shared, .. } = self;

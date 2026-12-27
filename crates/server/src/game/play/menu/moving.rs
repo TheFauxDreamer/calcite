@@ -29,6 +29,7 @@ impl PlayListener {
             Kind::Brewing(_) => return self.quick_move_brewing(index, acting),
             Kind::Mount { .. } => return self.quick_move_mount(index, acting),
             Kind::Merchant(_) => return self.quick_move_merchant(index, acting),
+            Kind::Aircraft { .. } => return self.quick_move_aircraft(index, acting),
             _ => {}
         }
         self.before_product_take(index, acting);

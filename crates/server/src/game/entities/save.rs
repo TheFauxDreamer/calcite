@@ -1,6 +1,6 @@
 use calcite_nbt::{Compound, Tag};
 
-use super::data::{CUSTOM_NAME_VISIBLE, NO_GRAVITY, SILENT, TICKS_FROZEN};
+use super::data::{CUSTOM_NAME_VISIBLE, SILENT, TICKS_FROZEN};
 use super::Entities;
 use super::entity::{Behavior, Entity};
 use super::untouched::Untouched;
@@ -208,7 +208,7 @@ impl Entity {
         let flags = [
             ("CustomNameVisible", self.data.boolean(CUSTOM_NAME_VISIBLE)),
             ("Silent", self.data.boolean(SILENT)),
-            ("NoGravity", self.data.boolean(NO_GRAVITY)),
+            ("NoGravity", self.no_gravity()),
             ("Glowing", self.glowing_tag),
         ];
         for (key, on) in flags {
@@ -275,6 +275,7 @@ impl Entity {
             Behavior::Interaction(_) => super::interaction::save(self, &mut put),
             Behavior::Display(_) => super::display::save(self, fields, &mut put),
             Behavior::Boat(_) => super::boat::save(self, &mut put),
+            Behavior::Aircraft(_) => super::aircraft::save(self, &mut put),
             Behavior::Minecart(_) => super::minecart::save(self, &mut put),
         }
         if let Some(leash) = &self.leash {

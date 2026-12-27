@@ -78,6 +78,9 @@ fn location_for_passenger<P: Copy>(world: &World, level: usize, vehicle: &Entity
     if super::minecart::state(vehicle).is_some() {
         return super::minecart::dismount_location(world, level, vehicle, rider);
     }
+    if super::aircraft::state(vehicle).is_some() && let Some(landing) = super::aircraft::dismount_location(world, level, vehicle, rider) {
+        return landing;
+    }
     if super::boat::state(vehicle).is_some() && let Some(landing) = super::boat::dismount_location(world, level, vehicle, rider) {
         return landing;
     }

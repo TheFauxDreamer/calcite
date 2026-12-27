@@ -132,7 +132,7 @@ impl Game {
             synced: Box::new(Synced::new(&live, player.tracked_data())),
             boss_bar: None,
         };
-        self.entities[level].add_player(live.id, id, live.position);
+        self.entities[level].add_player(live.id, live.uuid, id, live.position);
         self.sights[level].track(live.id, tracked);
         for viewer in self.level_players(level) {
             self.update_player(level, live.id, viewer);

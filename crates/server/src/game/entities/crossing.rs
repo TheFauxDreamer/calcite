@@ -85,6 +85,7 @@ impl Game {
             self.shared.next_entity_id();
         }
         moved.load(&tag);
+        super::aircraft::forget_seats(&mut moved);
         super::tnt::note_teleport(&mut moved);
         moved.portal_cooldown = portal_cooldown;
         moved.portal = portal;

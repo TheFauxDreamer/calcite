@@ -22,12 +22,13 @@ pub fn damage(data: &SynchedData) -> f32 {
 }
 
 pub fn is_vehicle(kind: usize) -> bool {
-    super::boat::is_boat(kind) || super::minecart::is_minecart(kind)
+    super::boat::is_boat(kind) || super::minecart::is_minecart(kind) || super::aircraft::is_aircraft(kind)
 }
 
 pub fn cargo(entity: &Entity) -> Option<&Cargo> {
     match &entity.behavior {
         Behavior::Boat(boat) => boat.cargo.as_deref(),
+        Behavior::Aircraft(aircraft) => Some(&aircraft.cargo),
         Behavior::Minecart(cart) => cart.cargo.as_deref(),
         _ => None,
     }
@@ -36,6 +37,7 @@ pub fn cargo(entity: &Entity) -> Option<&Cargo> {
 pub fn cargo_mut(entity: &mut Entity) -> Option<&mut Cargo> {
     match &mut entity.behavior {
         Behavior::Boat(boat) => boat.cargo.as_deref_mut(),
+        Behavior::Aircraft(aircraft) => Some(&mut aircraft.cargo),
         Behavior::Minecart(cart) => cart.cargo.as_deref_mut(),
         _ => None,
     }

@@ -314,7 +314,7 @@ impl Game {
         let mut effects = Vec::new();
         let hurt = match entity.behavior {
             Behavior::Mob(_) => mob::hurt(&mut entity, source, damage, &Place { world: &self.shared.world, level, store: Some(&self.entities[level]) }, &mut effects),
-            Behavior::Boat(_) | Behavior::Minecart(_) => vehicle::hurt(&mut entity, source, damage, &self.vehicle_hurt(), &mut effects),
+            Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Aircraft(_) => vehicle::hurt(&mut entity, source, damage, &self.vehicle_hurt(), &mut effects),
             _ if bullets::is_bullet(&entity) => {
                 effects.extend(bullets::hurt(&entity));
                 true
@@ -322,7 +322,7 @@ impl Game {
             _ => entity.hurt_object(source, damage),
         };
         let blast = if hurt { crystal_blast(&entity, source) } else { None };
-        let removed = entity.removed && !matches!(entity.behavior, Behavior::Mob(_) | Behavior::Boat(_) | Behavior::Minecart(_));
+        let removed = entity.removed && !matches!(entity.behavior, Behavior::Mob(_) | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Aircraft(_));
         let shoves = match hurt {
             true => shoves.resolve(&StruckVictim::of_entity(&entity, &self.shared.world.levels[level], source, shoves.reads_loot()), &mut entity.random),
             false => Vec::new(),

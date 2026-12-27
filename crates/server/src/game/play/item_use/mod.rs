@@ -1,3 +1,4 @@
+mod aircraft;
 mod boat;
 mod books;
 pub(in crate::game::play) mod bundle;
@@ -319,6 +320,7 @@ impl PlayListener {
             ItemUseRule::EmptyMap => self.use_empty_map(stack, origin),
             ItemUseRule::Rocket => self.boost_with_rocket(stack, origin),
             ItemUseRule::Boat => self.place_boat(stack, origin),
+            ItemUseRule::Aircraft => self.place_aircraft(stack, origin),
             ItemUseRule::PlaceOnWater => self.place_on_water(stack, slot, origin),
             ItemUseRule::WrittenBook => self.open_written_book(stack, slot, origin),
             ItemUseRule::WritableBook => self.open_writable_book(stack, origin),

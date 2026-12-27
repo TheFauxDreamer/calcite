@@ -225,6 +225,11 @@ pub fn impacts<T: Copy>(entity: &mut Entity, landing: &Landing<T>, owner_alive: 
             out.push(Impact::Land);
             out.push(Impact::SkullBlast);
         }
+        Throwable::CannonBullet => {
+            let damage = state(entity).damage;
+            strike(hit, |_| damage, &mut out);
+            out.push(Impact::Land);
+        }
         Throwable::FireworkRocket | Throwable::ShulkerBullet => {}
     }
     out.push(Impact::Discard);

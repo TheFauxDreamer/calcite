@@ -12,6 +12,7 @@ use crate::game::value_input::Input;
 use super::tick::Effect;
 use crate::game::explosion::{Explosion, Interaction, Source};
 use crate::game::play::body::Place;
+use crate::modded::aircraft::config::config;
 use crate::world::World;
 use crate::world::explosion::Calculator;
 use crate::world::tnt::{DEFAULT_FUSE, Primed};
@@ -25,6 +26,10 @@ const LANDING_DAMPING: [f64; 3] = [0.7, -0.5, 0.7];
 const DEFAULT_POWER: f32 = 4.0;
 const MAX_POWER: f32 = 128.0;
 const TNT: &str = "minecraft:tnt";
+/// Immersive Aircraft's, from a bomb bay.
+pub const TINY_TNT: &str = "immersive_aircraft:tiny_tnt";
+const TINY_AIR_DRAG: f64 = 0.98;
+const TINY_LANDED_FUSE: i32 = 5;
 const CENTER_HEIGHT: f64 = 0.0625;
 
 pub struct TntState {
@@ -32,6 +37,7 @@ pub struct TntState {
     owner: Option<u128>,
     requires_precise_position: bool,
     used_portal: bool,
+    tiny: bool,
 }
 
 impl TntState {
@@ -44,8 +50,14 @@ impl TntState {
             owner: None,
             requires_precise_position: false,
             used_portal: false,
+            tiny: false,
         };
         (state, data)
+    }
+
+    pub fn tiny() -> (TntState, SynchedData) {
+        let (state, data) = TntState::new();
+        (TntState { tiny: true, ..state }, data)
     }
 
 
@@ -128,6 +140,9 @@ fn state(entity: &mut Entity) -> &mut TntState {
 }
 
 pub fn tick(entity: &mut Entity, world: &mut World, level: usize) -> Vec<Effect> {
+    if state(entity).tiny {
+        return tick_tiny(entity, world, level);
+    }
     let mut effects = Vec::new();
     entity.handle_portal(world, level, &mut effects);
     let old_position = entity.body.position;
@@ -153,6 +168,29 @@ pub fn tick(entity: &mut Entity, world: &mut World, level: usize) -> Vec<Effect>
     }
     let [vertical, horizontal] = entity.body.collisions();
     state(entity).requires_precise_position = horizontal || vertical;
+    effects
+}
+
+/// `TinyTNT.tick`, which knows no portals, block effects or explosion rule.
+fn tick_tiny(entity: &mut Entity, world: &World, level: usize) -> Vec<Effect> {
+    let mut effects = Vec::new();
+    entity.apply_gravity(entity.gravity(GRAVITY));
+    let (size, physique, delta) = (entity.size(), physique(entity), entity.body.delta);
+    entity.body.move_by(&Place { world, level, size }, &physique, delta);
+    entity.body.delta = entity.body.delta.map(|value| value * TINY_AIR_DRAG);
+    let landed = entity.body.on_ground;
+    if landed {
+        entity.body.delta = [0, 1, 2].map(|axis| entity.body.delta[axis] * LANDING_DAMPING[axis]);
+    }
+    let fuse = entity.data.int(FUSE) - if landed { TINY_LANDED_FUSE } else { 1 };
+    entity.data.set(FUSE, EntityValue::Int(fuse));
+    if fuse <= 0 {
+        effects.push(Effect::Discard);
+        let interaction = if config().weapons_are_destructive { Interaction::Tnt } else { Interaction::Inert };
+        effects.push(Effect::Explode(Box::new(Explosion { radius: DEFAULT_POWER, calculator: Calculator::Default, interaction, ..explosion(entity) })));
+    } else {
+        entity.update_fluid_interaction(&world.levels[level], &mut effects);
+    }
     effects
 }
 

@@ -39,7 +39,7 @@ impl Game {
             return;
         };
         let search_rank = self.entities[level].search_rank(entity);
-        let chest = EntityChest { items: mount_items(entity), bounds: entity.bounding_box(), position: entity.body.position, removed: !mount_alive(entity), loot: None, mount: Some(mount), search_rank };
+        let chest = EntityChest { items: mount_items(entity), bounds: entity.bounding_box(), position: entity.body.position, removed: !mount_alive(entity), loot: None, mount: Some(mount), aircraft: None, search_rank };
         self.shared.world.levels[level].lend_entity_chest(id, chest);
         let screen = MountScreen { id, columns: columns(entity), inventory: mount.inventory };
         let mut others = Vec::new();

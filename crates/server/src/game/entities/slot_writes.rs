@@ -71,7 +71,7 @@ fn set_cargo(entity: &mut Entity, slot: i32, mut stack: ItemStack) -> SlotWritte
     SlotWritten::Written(Vec::new())
 }
 
-fn limit_size(stack: &mut ItemStack) {
+pub(super) fn limit_size(stack: &mut ItemStack) {
     let limit = CONTAINER_STACK_LIMIT.min(stack.max_stack_size());
     if !stack.is_empty() && stack.count > limit {
         stack.count = limit;

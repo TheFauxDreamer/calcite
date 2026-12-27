@@ -1,4 +1,5 @@
 mod acting;
+mod aircraft;
 mod backpack;
 mod bundles;
 mod click_report;
@@ -40,6 +41,7 @@ use crate::world::blocks::Pos;
 pub use acting::{Acting, Drop, GearChange, Outgoing};
 pub use layout::{Kind, Storage};
 pub use stations::Station;
+pub use aircraft::AircraftScreen;
 pub use mount::MountScreen;
 pub(in crate::game::play) use click_report::describe as describe_click;
 use layout::{ARMOR_START, Place};

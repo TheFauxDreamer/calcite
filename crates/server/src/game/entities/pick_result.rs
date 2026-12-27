@@ -30,7 +30,7 @@ pub fn pick_result(entity: &Entity) -> Option<ItemStack> {
         _ => match &entity.behavior {
             Behavior::Frame(_) => Some(hanging::frame::pick_result(entity)),
             Behavior::Cushion(_) => item(&cushion::item_name(cushion::color(entity))),
-            Behavior::Boat(_) | Behavior::Minecart(_) => item(name),
+            Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Aircraft(_) => item(name),
             Behavior::Mob(_) => SPAWN_EGGS.get(&entity.kind).map(|&egg| ItemStack::new(egg, 1, Patch::default())),
             _ => None,
         },

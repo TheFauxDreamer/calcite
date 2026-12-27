@@ -34,7 +34,7 @@ fn still_there(level: &Level, storage: Storage, pos: Pos) -> bool {
 
 fn blocks_still_valid(level: &Level, (kind, owners): (Kind, &[(Pos, u64)]), near: impl Fn(Pos) -> bool) -> bool {
     !super::replaced(level, owners, None) && match kind {
-        Kind::Inventory | Kind::HopperCart(_) | Kind::Mount { .. } | Kind::Merchant(_) | Kind::Backpack { .. } => true,
+        Kind::Inventory | Kind::HopperCart(_) | Kind::Mount { .. } | Kind::Merchant(_) | Kind::Backpack { .. } | Kind::Aircraft { .. } => true,
         Kind::Crafting(pos) => level.block(pos).block().use_rule() == UseRule::CraftingTable && near(pos),
         Kind::Chest { storage, .. } => storage.positions().into_iter().all(|pos| still_there(level, storage, pos) && near(pos)),
         Kind::Station { pos, station } => level.block(pos).block().use_rule() == station.use_rule() && near(pos),
@@ -52,7 +52,7 @@ fn blocks_still_valid(level: &Level, (kind, owners): (Kind, &[(Pos, u64)]), near
 impl Kind {
     pub fn entity_chest(self) -> Option<i32> {
         match self {
-            Kind::Chest { storage: Storage::Entity(id), .. } | Kind::HopperCart(id) | Kind::Mount { id, .. } => Some(id),
+            Kind::Chest { storage: Storage::Entity(id), .. } | Kind::HopperCart(id) | Kind::Mount { id, .. } | Kind::Aircraft { id, .. } => Some(id),
             _ => None,
         }
     }
@@ -68,13 +68,13 @@ impl Kind {
         match self {
             Kind::Chest { storage, .. } => storage.positions(),
             Kind::ShulkerBox(pos) | Kind::Dispenser(pos) | Kind::Hopper(pos) | Kind::Brewing(pos) | Kind::Furnace { pos, .. } | Kind::Crafter(pos) | Kind::Lectern(pos) => vec![pos],
-            Kind::Inventory | Kind::Crafting(_) | Kind::Station { .. } | Kind::HopperCart(_) | Kind::Mount { .. } | Kind::Merchant(_) | Kind::Backpack { .. } => Vec::new(),
+            Kind::Inventory | Kind::Crafting(_) | Kind::Station { .. } | Kind::HopperCart(_) | Kind::Mount { .. } | Kind::Merchant(_) | Kind::Backpack { .. } | Kind::Aircraft { .. } => Vec::new(),
         }
     }
 
     fn opened_positions(self) -> Vec<Pos> {
         match self {
-            Kind::Inventory | Kind::Crafting(_) | Kind::Furnace { .. } | Kind::Brewing(_) | Kind::Station { .. } | Kind::Lectern(_) | Kind::Crafter(_) | Kind::HopperCart(_) | Kind::Mount { .. } | Kind::Merchant(_) | Kind::Backpack { .. } => Vec::new(),
+            Kind::Inventory | Kind::Crafting(_) | Kind::Furnace { .. } | Kind::Brewing(_) | Kind::Station { .. } | Kind::Lectern(_) | Kind::Crafter(_) | Kind::HopperCart(_) | Kind::Mount { .. } | Kind::Merchant(_) | Kind::Backpack { .. } | Kind::Aircraft { .. } => Vec::new(),
             Kind::Chest { storage, .. } => storage.positions(),
             Kind::ShulkerBox(pos) | Kind::Dispenser(pos) | Kind::Hopper(pos) => vec![pos],
         }
@@ -89,6 +89,9 @@ impl PlayListener {
         }
         if let Kind::Mount { id, inventory, .. } = kind {
             return self.mount_still_valid(shared, id, inventory);
+        }
+        if let Kind::Aircraft { id, size, .. } = kind {
+            return self.aircraft_still_valid(shared, id, size);
         }
         if let Kind::Merchant(id) = kind {
             let eye = self.eye_position(shared, true);
