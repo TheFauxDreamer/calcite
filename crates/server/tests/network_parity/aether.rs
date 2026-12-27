@@ -1046,17 +1046,19 @@ fn aerbunnies(session: &mut Session) {
     run(session, &["execute on passengers run data get entity @s UUID", "setblock 0 -59 0 minecraft:air", "setblock 0 -60 0 minecraft:air"]);
     run(session, &["kill @e[tag=other]", "tp @e[tag=tame,limit=1] 2.5 -60 1.5", "tp @s 0.5 -60 0.5 0 0"]);
     rest(session);
+    // Where it would hop while it is carried is luck.
     use_on(session, "lifts it to haunt", EMPTY_SLOT, tame);
-    run(session, &["gamemode spectator"]);
+    run(session, &["data merge entity @e[tag=tame,limit=1] {NoAI:1b}", "gamemode spectator"]);
     session.step("haunts", &[], MOB_SETTLE);
     run(session, &["execute on passengers run data get entity @s UUID", "gamemode survival", "tp @e[tag=tame,limit=1] 2.5 -60 1.5", "tp @s 0.5 -60 0.5 0 0"]);
     rest(session);
     use_on(session, "lifts it to travel", EMPTY_SLOT, tame);
-    // Where it would hop while it is carried is luck.
     // The kit stays loaded meanwhile, or it is another entity by the time they are back.
     run(session, &["data merge entity @e[tag=tame,limit=1] {NoAI:1b}", "forceload add -16 -16 15 15"]);
     for place in ["minecraft:the_end run tp @s 512.5 100 512.5 0 0", "minecraft:overworld run tp @s 0.5 -60 0.5 0 0"] {
         run(session, &["gamemode creative"]);
+        // Whoever answers before the chunk is there and then stays still never sees the kit in it.
+        session.transcript.confirm_on_chunk = place.starts_with("minecraft:overworld").then_some((-1, 0));
         session.step("travels with it", &[play::chat_command(&format!("execute in {place}"))], SETTLE);
         run(session, RETURNED);
     }

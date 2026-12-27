@@ -370,8 +370,8 @@ fn altar(session: &mut Session) {
     set_up(session);
     run(session, &["setblock 0 -60 2 aether:sun_altar"]);
     session.step("has no power in the Overworld", &[hand.click(MAIN_HAND, [0, -60, 2], Direction::Up, FACE)], MOB_SETTLE);
-    run(session, &["setblock 0 -60 2 minecraft:air", "gamemode creative", "execute in aether:the_aether run tp @s 8.5 3 8.5 0 0"]);
-    session.step("arrives in the Aether", &[], std::time::Duration::from_secs(3));
+    run(session, &["setblock 0 -60 2 minecraft:air", "gamemode creative"]);
+    session.step("arrives in the Aether", &[play::chat_command("execute in aether:the_aether run tp @s 8.5 3 8.5 0 0")], std::time::Duration::from_secs(3));
     let there = |command: &str| format!("execute in aether:the_aether run {command}");
     run(session, &[
         &there("fill 4 1 4 12 1 12 minecraft:stone"),

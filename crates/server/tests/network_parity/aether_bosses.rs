@@ -255,9 +255,10 @@ fn provoked(session: &mut Session) {
     }
     // How much of the glass is left and whether a crystal is about are luck.
     let start = session.transcript.packets.len();
+    run(session, &["gamerule log_admin_commands false"]);
     leave_nothing(session, &["kill @e[tag=foe]", "kill @e[tag=bait]", "kill @e[type=aether:thunder_crystal]", "fill 398 -61 -2 410 -51 10 minecraft:air"]);
     session.transcript.packets.truncate(start);
-    run(session, &["forceload remove 384 -16 431 31"]);
+    run(session, &["gamerule log_admin_commands true", "forceload remove 384 -16 431 31"]);
 }
 
 const SUN_SPIRIT: &str = "aether:sun_spirit";
