@@ -626,7 +626,7 @@ fn timing(session: &str, label: &str, last: Duration, gap: Duration) {
 }
 
 /// The configuration channels a Fabric client with Fabric API registers, so the server runs every task it would.
-const FABRIC_CLIENT_CHANNELS: [&str; 7] = [
+const FABRIC_CLIENT_CHANNELS: [&str; 8] = [
     "fabric:registry/sync",
     "c:version",
     "c:register",
@@ -634,9 +634,10 @@ const FABRIC_CLIENT_CHANNELS: [&str; 7] = [
     "fabric:mod_protocol/request/v1",
     "fabric:accepted_attachments_v1",
     "fabric:extended_block_particle_option_sync",
+    "forgeconfigapiport:config_file",
 ];
 /// Play channels it registers through `c:register`.
-const FABRIC_CLIENT_PLAY_CHANNELS: [&str; 2] = ["fabric:attachment_sync_v1", "fabric:recipe_sync"];
+const FABRIC_CLIENT_PLAY_CHANNELS: [&str; 3] = ["fabric:attachment_sync_v1", "fabric:recipe_sync", "forgeconfigapiport:config_file"];
 /// The recipe serializers the Aether's client asks for, once the server says it takes the channel.
 const SERIALIZERS_CHANNEL: &str = "fabric:recipe_sync/supported_serializers";
 const SYNCED_SERIALIZERS: [&str; 7] = [
