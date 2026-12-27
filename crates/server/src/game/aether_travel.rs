@@ -105,7 +105,7 @@ impl Game {
             rotation: player.rotation(),
             relatives: Relatives::NONE,
             missing_respawn_block: false,
-            delta: Some(player.own_motion()),
+            delta: Some(if player.fall_flying() && super::aether_climb::flies_across() { player.own_known_movement() } else { player.own_motion() }),
             arrival: Arrival::Quiet,
         };
         if let Some(player) = self.player_mut(id) {
@@ -128,10 +128,9 @@ impl Game {
             return false;
         }
         let top = (self.shared.world.levels[to].max_y() + 1) as f32;
-        let Some(entity) = self.entities[from].get_mut(id) else {
+        let Some(entity) = self.entities[from].get(id) else {
             return false;
         };
-        entity.portal_cooldown = entity.dimension_changing_delay();
         let [x, _, z] = entity.body.position;
         let crossing = Crossing {
             level: to,
@@ -141,7 +140,7 @@ impl Game {
             arriving: Arriving::Command,
             delta: Some(entity.body.delta),
         };
-        self.move_entity_across(from, id, &crossing);
+        self.fly_across(from, id, crossing);
         true
     }
 

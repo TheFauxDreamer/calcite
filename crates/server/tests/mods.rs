@@ -6,6 +6,9 @@
 
 #![cfg(feature = "mods")]
 
+#[path = "mods/climb.rs"]
+mod climb;
+
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::net::{SocketAddr, TcpListener};
