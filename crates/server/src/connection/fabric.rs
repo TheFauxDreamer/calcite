@@ -14,10 +14,11 @@
 //!    answers once it has renumbered its registries;
 //! 4. vanilla's configuration starts: brand, links and enabled features;
 //! 5. the tasks added on `CONFIGURE`, ahead of vanilla's, in the order the Fabric server runs them: the accepted
-//!    attachments request, `c:version`, `c:register` with the server's play channels, and the custom ingredient
-//!    protocol;
+//!    attachments request, `c:version`, `c:register` with the server's play channels, the custom ingredient protocol,
+//!    and the settings mods sync through Forge Config API Port, which no client answers;
 //! 6. vanilla's first task, the known packs, and the rest of vanilla's configuration.
 
+use std::borrow::Cow;
 use std::collections::VecDeque;
 use std::sync::LazyLock;
 
@@ -25,6 +26,8 @@ use calcite_nbt::{Compound, Tag};
 use calcite_protocol::configuration::{self, Serverbound};
 use calcite_protocol::custom_payload::{self, Payload};
 use calcite_protocol::{Component, write_utf, write_varint};
+
+use crate::modded::aether;
 
 const REGISTER: &str = "minecraft:register";
 const SYNC: &str = "fabric:registry/sync";
@@ -48,13 +51,28 @@ const MAX_UTF: usize = 32767;
 const NAMESPACES_SHOWN: usize = 4;
 
 /// A configuration task: a packet on a channel the client must have registered, done when the client answers on
-/// `answer`.
+/// `answer`, or at once where there is none.
 struct Task {
     channel: &'static str,
     /// Another channel the client must have registered too.
     also: Option<&'static str>,
-    packet: Vec<u8>,
-    answer: &'static str,
+    packet: Packet,
+    answer: Option<&'static str>,
+}
+
+enum Packet {
+    Same(Vec<u8>),
+    /// Of the moment the client joins.
+    Now(fn() -> Vec<u8>),
+}
+
+impl Packet {
+    fn bytes(&'static self) -> Cow<'static, [u8]> {
+        match self {
+            Packet::Same(packet) => Cow::Borrowed(packet),
+            Packet::Now(packet) => Cow::Owned(packet()),
+        }
+    }
 }
 
 struct Plan {
@@ -71,7 +89,7 @@ struct Plan {
 
 static PLAN: LazyLock<Option<Plan>> = LazyLock::new(|| {
     let plan = plan()?;
-    let answers = plan.early.iter().chain(&plan.late).map(|task| task.answer.to_owned());
+    let answers = plan.early.iter().chain(&plan.late).filter_map(|task| task.answer).map(str::to_owned);
     custom_payload::keep_configuration_channels(std::iter::once(REGISTER.to_owned()).chain(answers).chain([crate::modded::recipe_sync::SUPPORTED.to_owned()]).collect());
     Some(plan)
 });
@@ -89,7 +107,7 @@ pub(super) struct Handshake {
 
 /// What the connection does for a packet the handshake took.
 pub(super) enum Out {
-    Send(&'static [u8]),
+    Send(Cow<'static, [u8]>),
     /// Vanilla's configuration starts: the packets ahead of its first task, the brand, links and enabled features.
     Start,
     /// The handshake is done: vanilla's first task, the known packs, and on as usual.
@@ -127,7 +145,7 @@ impl Handshake {
                 Some(self.next(plan))
             }
             Serverbound::CustomPayload(Payload::Kept { channel, .. }) => {
-                if self.current.is_some_and(|task| task.answer == channel) {
+                if self.current.is_some_and(|task| task.answer == Some(channel.as_str())) {
                     return Some(self.next(plan));
                 }
                 Some(Vec::new())
@@ -153,11 +171,15 @@ impl Handshake {
             let registered = self.registered.as_deref().unwrap_or_default();
             self.queue = plan.late.iter().filter(|task| sendable(registered, task)).collect();
         }
-        self.current = self.queue.pop_front();
-        match self.current {
-            Some(task) => out.push(Out::Send(&task.packet)),
-            None => out.push(Out::Finish),
+        self.current = None;
+        while let Some(task) = self.queue.pop_front() {
+            out.push(Out::Send(task.packet.bytes()));
+            if task.answer.is_some() {
+                self.current = Some(task);
+                return out;
+            }
         }
+        out.push(Out::Finish);
         out
     }
 }
@@ -196,12 +218,12 @@ fn plan() -> Option<Plan> {
         configuration::custom_payload(REGISTER, configuration_channels.join("\0").as_bytes()).expect("the channel name is short"),
         configuration::ping(PING_ID),
     ];
-    let payload = |channel: &str, data: &[u8]| configuration::custom_payload(channel, data).expect("channel names are short");
-    let mut early = vec![Task { channel: MOD_PROTOCOL_REQUEST, also: None, packet: payload(MOD_PROTOCOL_REQUEST, mod_protocol_request), answer: MOD_PROTOCOL_RESPONSE }];
+    let payload = |channel: &str, data: &[u8]| Packet::Same(configuration::custom_payload(channel, data).expect("channel names are short"));
+    let mut early = vec![Task { channel: MOD_PROTOCOL_REQUEST, also: None, packet: payload(MOD_PROTOCOL_REQUEST, mod_protocol_request), answer: Some(MOD_PROTOCOL_RESPONSE) }];
     // RegistrySyncManager.configureClient sends nothing when no synced registry has modded entries.
     let syncs = !synced.is_empty();
     if syncs {
-        early.push(Task { channel: SYNC, also: None, packet: payload(SYNC, &sync_payload(&synced)), answer: COMPLETE });
+        early.push(Task { channel: SYNC, also: None, packet: payload(SYNC, &sync_payload(&synced)), answer: Some(COMPLETE) });
     }
     let mut versions = Vec::new();
     write_varint(&mut versions, COMMON_VERSIONS.len() as i32);
@@ -217,13 +239,20 @@ fn plan() -> Option<Plan> {
     }
     let mut ingredients = Vec::new();
     write_varint(&mut ingredients, CUSTOM_INGREDIENT_PROTOCOL);
-    let late = vec![
-        Task { channel: ACCEPTED_ATTACHMENTS, also: None, packet: payload(ACCEPTED_ATTACHMENTS, &[]), answer: ACCEPTED_ATTACHMENTS },
-        Task { channel: COMMON_VERSION, also: None, packet: payload(COMMON_VERSION, &versions), answer: COMMON_VERSION },
-        Task { channel: COMMON_VERSION, also: Some(COMMON_REGISTER), packet: payload(COMMON_REGISTER, &register), answer: COMMON_REGISTER },
-        Task { channel: CUSTOM_INGREDIENT, also: None, packet: payload(CUSTOM_INGREDIENT, &ingredients), answer: CUSTOM_INGREDIENT },
+    let mut late = vec![
+        Task { channel: ACCEPTED_ATTACHMENTS, also: None, packet: payload(ACCEPTED_ATTACHMENTS, &[]), answer: Some(ACCEPTED_ATTACHMENTS) },
+        Task { channel: COMMON_VERSION, also: None, packet: payload(COMMON_VERSION, &versions), answer: Some(COMMON_VERSION) },
+        Task { channel: COMMON_VERSION, also: Some(COMMON_REGISTER), packet: payload(COMMON_REGISTER, &register), answer: Some(COMMON_REGISTER) },
+        Task { channel: CUSTOM_INGREDIENT, also: None, packet: payload(CUSTOM_INGREDIENT, &ingredients), answer: Some(CUSTOM_INGREDIENT) },
     ];
+    if aether::present() {
+        late.push(Task { channel: aether::config::SYNC, also: None, packet: Packet::Now(aether_settings), answer: None });
+    }
     Some(Plan { opening, early, late, namespaces, syncs })
+}
+
+fn aether_settings() -> Vec<u8> {
+    configuration::custom_payload(aether::config::SYNC, &aether::config::synced()).expect("the channel name is short")
 }
 
 fn namespace(entry: &str) -> &str {
@@ -412,7 +441,7 @@ mod tests {
             .into_iter()
             .map(|out| match out {
                 Out::Send(packet) => {
-                    let mut reader = calcite_protocol::Reader::new(packet);
+                    let mut reader = calcite_protocol::Reader::new(&packet);
                     reader.varint().unwrap();
                     reader.utf(MAX_UTF).unwrap()
                 }

@@ -469,6 +469,7 @@ impl Game {
             self.mods_tick_start();
             self.tick();
             self.tick_aether_time();
+            self.tell_aether_settings();
             self.mods_tick_end();
             self.mods_ender_chests_changed();
             self.tick_headless();

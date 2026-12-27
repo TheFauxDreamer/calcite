@@ -70,6 +70,16 @@ impl Game {
         }
     }
 
+    /// `ConfigSync.syncPendingConfigs`, as a tick ends.
+    pub(super) fn tell_aether_settings(&mut self) {
+        if let Some(settings) = present().then(crate::modded::aether::config::take_changed).flatten() {
+            let everyone: Vec<ConnectionId> = self.in_game().map(|(id, _)| id).collect();
+            for id in everyone {
+                self.send_aether(id, payload(crate::modded::aether::config::SYNC, &settings));
+            }
+        }
+    }
+
     /// `AetherPlayerAttachment.onLogin`. The perks of the mod's Patreon supporters are left out: finding them would ask
     /// a server of the mod's about every player.
     fn aether_logged_in(&mut self, id: ConnectionId) {

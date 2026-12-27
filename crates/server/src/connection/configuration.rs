@@ -18,7 +18,7 @@ impl Connection<'_> {
             let state = self.state;
             for out in outs {
                 match out {
-                    Out::Send(reply) => self.send(reply),
+                    Out::Send(reply) => self.send(&reply),
                     Out::Start => {
                         for packet in state.sync.opening() {
                             self.send(packet);
