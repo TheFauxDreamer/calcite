@@ -400,6 +400,15 @@ fn seats(party: &mut Party) {
         crew.act(OPERATOR, "closes the menu", play::container_close(1));
         crew.clear();
     }
+    // A passenger who logs out frees the seat; the pilot flies on.
+    crew.summon("warship", "");
+    crew.board(OPERATOR);
+    crew.board(ASKER);
+    crew.look();
+    crew.party.leave(ASKER);
+    crew.run(&["data get entity @e[tag=ship,limit=1] SeatAssignments", "execute as @e[tag=ship] on passengers run say aboard"]);
+    crew.off(OPERATOR);
+    crew.run(&["kill @e[type=!player]"]);
     crew.run(END);
 }
 
