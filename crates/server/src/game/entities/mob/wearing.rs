@@ -1,3 +1,4 @@
+use calcite_data::attribute_ids::ATTACK_DAMAGE;
 use calcite_data::game_rule_ids::MOB_GRIEFING;
 use calcite_items::{EquipmentSlot, ItemStack};
 use calcite_random::RandomSource;
@@ -28,6 +29,7 @@ impl MobKind {
     fn can_use_slot(&self, slot: EquipmentSlot, alive: bool, baby: bool) -> bool {
         match self {
             MobKind::Pig(_) => pig::can_use_slot(slot, alive, baby),
+            MobKind::Aether(aether) => aether.mount().is_none() || pig::can_use_slot(slot, alive, baby),
             MobKind::Nether(nether) if nether.saddles() => pig::can_use_slot(slot, alive, baby),
             MobKind::Nether(_) => true,
             MobKind::Equine(_) => true,
@@ -57,6 +59,7 @@ impl MobKind {
     fn can_dispenser_equip_into_slot(&self, slot: EquipmentSlot, can_pick_up_loot: bool, tamed: bool) -> bool {
         match self {
             MobKind::Pig(_) => slot == EquipmentSlot::Saddle || can_pick_up_loot,
+            MobKind::Aether(aether) => aether.mount().is_some() && slot == EquipmentSlot::Saddle || can_pick_up_loot,
             MobKind::Nether(nether) => nether.saddles() && slot == EquipmentSlot::Saddle || can_pick_up_loot,
             MobKind::Equine(_) => matches!(slot, EquipmentSlot::Body | EquipmentSlot::Saddle) && tamed || can_pick_up_loot,
             MobKind::Nautilus(_) => matches!(slot, EquipmentSlot::Body | EquipmentSlot::Saddle) || can_pick_up_loot,
@@ -89,6 +92,7 @@ impl MobKind {
         let slot = EquipmentSlot::Saddle;
         match self {
             MobKind::Pig(_) => pig::equip_sound(slot),
+            MobKind::Aether(aether) => aether.saddle_sound(),
             MobKind::Nether(nether) => nether.equip_sound(slot),
             MobKind::Equine(equine) => super::equine::equip_sound(equine.breed, slot),
             MobKind::Cow(_)
@@ -121,6 +125,9 @@ fn grown_body_slot(slot: EquipmentSlot, alive: bool, baby: bool) -> bool {
 }
 
 pub fn can_use_slot(entity: &Entity, slot: EquipmentSlot) -> bool {
+    if super::aether::refuses_slot(entity, slot) {
+        return false;
+    }
     if super::equine::equine(entity).is_some() {
         return super::equine::can_use_slot(entity, slot, alive(entity));
     }
@@ -246,6 +253,11 @@ pub(super) fn can_replace(mob: &MobState, stack: &ItemStack, slot: EquipmentSlot
 }
 
 pub(super) fn equip_item_if_possible(entity: &mut Entity, stack: &ItemStack, effects: &mut Vec<Effect>) -> Option<ItemStack> {
+    let equipped = equip_item(entity, stack, effects);
+    if super::aether::worn::pick_up(entity, stack, effects) { Some(stack.clone()) } else { equipped }
+}
+
+fn equip_item(entity: &mut Entity, stack: &ItemStack, effects: &mut Vec<Effect>) -> Option<ItemStack> {
     let mut slot = slot_for_item(entity, stack);
     if !equippable_in_slot(entity, stack, slot) {
         return None;
@@ -309,6 +321,7 @@ pub(super) fn loot_rule(kind: &MobKind) -> fn(&ItemStack) -> bool {
         | MobKind::Mooshroom(_)
         | MobKind::Moobloom(_)
         | MobKind::Fnf(_)
+        | MobKind::Aether(_)
         | MobKind::Sheep(_)
         | MobKind::Chicken(_)
         | MobKind::Rabbit(_)
@@ -426,6 +439,12 @@ pub fn drop_custom_death_loot(entity: &mut Entity, source: &DamageSource, place:
         effects.push(Effect::Drop(stack));
         set_item_slot(entity, slot, None, effects);
     }
+}
+
+/// The attack damage it has before anything adds to it, if it has any.
+pub fn punch(entity: &Entity) -> Option<f64> {
+    let attributes = &super::state(entity)?.living.attributes;
+    attributes.has_attribute(ATTACK_DAMAGE).then(|| attributes.base(ATTACK_DAMAGE))
 }
 
 pub fn worn_value_enchantments(entity: &Entity) -> Vec<(u32, i32)> {

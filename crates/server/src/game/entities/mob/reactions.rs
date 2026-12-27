@@ -92,15 +92,21 @@ pub fn on_hit(entity: &mut Entity, (difficulty, world_difficulty): (f32, u8), at
     }
 }
 
-pub fn ate(entity: &mut Entity) -> crate::game::entities::tick::Effect {
+pub fn ate(entity: &mut Entity) -> Option<crate::game::entities::tick::Effect> {
     let eaten = game_event(entity, EAT);
     let Entity { data, behavior, .. } = entity;
+    if let Behavior::Mob(mob) = behavior
+        && let MobKind::Aether(super::aether::Aether::Sheepuff(sheepuff)) = &mut mob.kind
+    {
+        super::aether::sheepuff::ate(sheepuff, data);
+        return None;
+    }
     if let Behavior::Mob(mob) = behavior
         && let MobKind::Sheep(sheep) = &mut mob.kind
     {
         sheep::ate(&mut sheep.animal, data);
     }
-    eaten
+    Some(eaten)
 }
 
 pub fn mark_sheared(entity: &mut Entity) {

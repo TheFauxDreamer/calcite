@@ -28,6 +28,9 @@ pub fn controlling_mob(entity: &Entity, store: &Entities) -> Option<i32> {
 }
 
 pub fn steers(vehicle: &Entity, rider: &Entity) -> bool {
+    if mob::aether::mount::mount(vehicle).is_some() {
+        return mob::aether::mount::controller(vehicle) == Some(rider.id) && mob::state(rider).is_some();
+    }
     vehicle.passengers.first() == Some(&rider.id)
         && entity_is(vehicle.kind, MOB)
         && mob::state(vehicle).is_some_and(|_| !mob::no_ai(&vehicle.data))

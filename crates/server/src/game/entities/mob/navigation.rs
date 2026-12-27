@@ -30,6 +30,8 @@ pub struct Fall {
     pub health: f32,
     pub max_health: f32,
     pub difficulty: u8,
+    /// A mod mob's own `getMaxFallDistance`.
+    pub own: Option<i32>,
 }
 
 pub fn stop_in_place(path: &mut PathNavigation, living: &mut Living, delta: &mut [f64; 3], leash: Option<&mut Leash>) {
@@ -55,6 +57,9 @@ fn comfortable_fall_distance(allowed_damage: f32) -> i32 {
 }
 
 pub fn max_fall_distance(fall: &Fall) -> i32 {
+    if let Some(own) = fall.own {
+        return own;
+    }
     if !fall.targeting {
         return comfortable_fall_distance(0.0);
     }
@@ -128,6 +133,7 @@ pub fn footing(entity: &Entity, mob: &MobState, around: (&Entities, &[PlayerGlim
         health: super::living::health(&entity.data),
         max_health: mob.living.max_health(),
         difficulty,
+        own: super::aether::max_fall_distance(entity.kind, &entity.data, entity.body.on_ground),
     };
     Footing {
         size: entity.size(),

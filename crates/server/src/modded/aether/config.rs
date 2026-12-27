@@ -4,12 +4,17 @@
 
 use std::fmt::Write as _;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{PoisonError, RwLock};
 
 use toml::{Table, Value};
 
 const COMMON_FILE: &str = "config/aether-common.toml";
 const SERVER_FILE: &str = "config/aether-server.toml";
+const SERVER_FILE_NAME: &str = "aether-server.toml";
+/// The channel Forge Config API Port gives clients the server's settings on (`ConfigFilePayload`). A client has none of
+/// its own for `aether-server.toml`, and fails in the Aether without them.
+pub const SYNC: &str = "forgeconfigapiport:config_file";
 
 enum Default {
     Flag(bool),
@@ -116,6 +121,8 @@ struct Files {
 
 /// The settings in use. A change leaves the old ones behind, as code may still be reading them.
 static FILES: RwLock<Option<&'static Files>> = RwLock::new(None);
+/// Whether the settings changed since the players were last told them.
+static CHANGED: AtomicBool = AtomicBool::new(false);
 
 fn install(common: Table, server: Table) -> &'static Files {
     let files: &'static Files = Box::leak(Box::new(Files { config: Config::of(&common, &server), common, server }));
@@ -139,6 +146,31 @@ pub fn set_sun_altar_whitelist(on: bool) {
     put(&mut server, "Multiplayer", "Only whitelisted users access Sun Altars", on);
     install(files.common.clone(), server.clone());
     write(Path::new(SERVER_FILE), SERVER, &server);
+    CHANGED.store(true, Ordering::Relaxed);
+}
+
+/// `ConfigFilePayload` of the server's settings, as their file has them.
+pub fn synced() -> Vec<u8> {
+    let contents = std::fs::read(SERVER_FILE).unwrap_or_else(|_| written(&arranged(SERVER, ""), &files().server).into_bytes());
+    let mut data = Vec::with_capacity(contents.len() + 32);
+    calcite_protocol::write_utf(&mut data, SERVER_FILE_NAME, 32767).expect("the name is short");
+    calcite_protocol::write_varint(&mut data, contents.len() as i32);
+    data.extend_from_slice(&contents);
+    data
+}
+
+/// The settings to tell the players at the end of a tick in which a command changed them, `syncPendingConfigs`.
+pub fn take_changed() -> Option<Vec<u8>> {
+    CHANGED.swap(false, Ordering::Relaxed).then(synced)
+}
+
+/// `AetherConfig.COMMON.show_patreon_message.set(false)` and `save`.
+pub fn hide_patreon_message() {
+    let files = files();
+    let mut common = files.common.clone();
+    put(&mut common, "Gameplay", "Show Patreon message", false);
+    install(common.clone(), files.server.clone());
+    write(Path::new(COMMON_FILE), COMMON, &common);
 }
 
 fn put(table: &mut Table, section: &str, key: &str, on: bool) {
@@ -148,7 +180,8 @@ fn put(table: &mut Table, section: &str, key: &str, on: bool) {
 }
 
 fn write(file: &Path, entries: &[Entry], table: &Table) {
-    let result = file.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(file, written(entries, table)));
+    let before = std::fs::read_to_string(file).unwrap_or_default();
+    let result = file.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(file, written(&arranged(entries, &before), table)));
     if let Err(error) = result {
         crate::log::warn(&format!("Couldn't write {}: {error}", file.display()));
     }
@@ -198,7 +231,36 @@ fn complete(entries: &[Entry], read: &Table) -> (Table, bool) {
     (table, whole)
 }
 
-fn written(entries: &[Entry], table: &Table) -> String {
+/// The settings in the order the file keeps: those it had stay where they were, and the rest follow in their own order.
+fn arranged<'a>(entries: &'a [Entry], before: &str) -> Vec<&'a Entry> {
+    let bare = |name: &str| name.trim().trim_matches('"').to_owned();
+    let mut sections: Vec<String> = Vec::new();
+    let mut keys: Vec<(String, String)> = Vec::new();
+    for line in before.lines().map(str::trim) {
+        if let Some(name) = line.strip_prefix('[').and_then(|name| name.strip_suffix(']')) {
+            sections.push(bare(name));
+        } else if let (Some(section), Some((key, _)), false) = (sections.last(), line.split_once('='), line.starts_with('#')) {
+            keys.push((section.clone(), bare(key)));
+        }
+    }
+    let mut known: Vec<&str> = Vec::new();
+    for entry in entries {
+        if !known.contains(&entry.section) {
+            known.push(entry.section);
+        }
+    }
+    let place = |entry: &Entry| {
+        let section = sections.iter().position(|section| section == entry.section);
+        let own = known.iter().position(|section| *section == entry.section);
+        let key = keys.iter().position(|(section, key)| section == entry.section && key == entry.key);
+        (section.is_none(), section.or(own), key.is_none(), key)
+    };
+    let mut arranged: Vec<&Entry> = entries.iter().collect();
+    arranged.sort_by_key(|entry| place(entry));
+    arranged
+}
+
+fn written(entries: &[&Entry], table: &Table) -> String {
     let mut out = String::new();
     let mut section = "";
     for entry in entries {
@@ -285,5 +347,21 @@ impl Config {
             portal_destination_dimension: text(server, "Modpack", "Sets portal destination dimension"),
             portal_return_dimension: text(server, "Modpack", "Sets portal return dimension"),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_keeps_the_order_it_had() {
+        let before = "[Modpack]\n\"Disables Aether Portal creation\" = true\n#\"Beds explode\" = true\n[Loot]\n\"Valkyrie Cape in loot\" = false\n";
+        let keys: Vec<&str> = arranged(SERVER, before).iter().map(|entry| entry.key).collect();
+        assert_eq!(keys[..3], ["Disables Aether Portal creation", "Spawns the player in the Aether", "Disables falling into the Overworld"]);
+        let loot = keys.iter().position(|key| *key == "Valkyrie Cape in loot").unwrap();
+        assert_eq!(keys[loot + 1..loot + 3], ["Golden Feather in loot", "Beds explode"]);
+        assert_eq!(keys.len(), SERVER.len());
+        assert!(arranged(SERVER, "").iter().map(|entry| entry.key).eq(SERVER.iter().map(|entry| entry.key)));
     }
 }

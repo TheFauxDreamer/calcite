@@ -4,7 +4,7 @@ use calcite_loot::{EntityParams, loot_table};
 use calcite_random::RandomSource;
 
 use super::Game;
-use super::block_drops::interact_drops;
+use super::block_drops::{golden_oak_drops, interact_drops};
 use super::dispensing::block_area;
 use super::entities::{Member, mob};
 use super::play::{InteractDrop, chest_partner, optional_state, particle_event};
@@ -13,6 +13,8 @@ use crate::world::blocks::UPDATE_ALL_IMMEDIATE;
 use crate::world::dispensing::{Outcome, Source};
 use crate::world::game_events::{BLOCK_CHANGE, Context};
 
+/// Just past the dispenser's face.
+const EDGE: f64 = 0.5000099999997474;
 const BRUSH_WEAR: i32 = 16;
 const CHEST_PITCH_SPREAD: f32 = 0.2;
 
@@ -75,6 +77,11 @@ impl Game {
             };
             let updated = if data.update_from_neighbors { world.update_from_neighbour_shapes_ticking(state, pos) } else { state };
             let old = world.block(pos);
+            let offset = source.facing.offset();
+            let edge = std::array::from_fn(|axis| f64::from(source.pos[axis]) + 0.5 + f64::from(offset[axis]) * EDGE);
+            for entity in golden_oak_drops(&mut self.shared, level, (old, pos), stack, edge) {
+                self.spawn_entity(level, entity);
+            }
             if let Some(table) = data.loot.and_then(loot_table) {
                 let face = (data.drop_strategy == DropStrategy::ClickedFace).then_some(face);
                 let drop = InteractDrop { table, state: old, pos, face, tool: stack.clone(), user: EntityParams::default() };

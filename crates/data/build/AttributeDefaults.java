@@ -31,6 +31,7 @@ public class AttributeDefaults {
             }
             JsonObject entry = new JsonObject();
             entry.addProperty("id", holder.getRegisteredName());
+            entry.addProperty("description", attribute.getDescriptionId());
             entry.addProperty("default", bits(attribute.getDefaultValue()));
             entry.addProperty("min", bits(ranged.getMinValue()));
             entry.addProperty("max", bits(ranged.getMaxValue()));

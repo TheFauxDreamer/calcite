@@ -1,6 +1,6 @@
 use calcite_nbt::{Compound, Tag};
 
-use super::data::{CUSTOM_NAME_VISIBLE, NO_GRAVITY, SILENT, TICKS_FROZEN};
+use super::data::{CUSTOM_NAME_VISIBLE, SILENT, TICKS_FROZEN};
 use super::Entities;
 use super::entity::{Behavior, Entity};
 use super::untouched::Untouched;
@@ -208,7 +208,7 @@ impl Entity {
         let flags = [
             ("CustomNameVisible", self.data.boolean(CUSTOM_NAME_VISIBLE)),
             ("Silent", self.data.boolean(SILENT)),
-            ("NoGravity", self.data.boolean(NO_GRAVITY)),
+            ("NoGravity", self.no_gravity()),
             ("Glowing", self.glowing_tag),
         ];
         for (key, on) in flags {
@@ -272,7 +272,10 @@ impl Entity {
             Behavior::Aether(_) => {}
             Behavior::ItemSpawner(spawner) => spawner.save(&mut put),
             Behavior::Eye(eye) => eye.save(&mut put),
-            Behavior::Mob(mob) => mob.save(&self.data, self.tick_count, (self.eye_in_water(), self.freezing_in_powder_snow()), &mut put),
+            Behavior::Mob(mob) => {
+                mob.save(&self.data, self.tick_count, (self.eye_in_water(), self.freezing_in_powder_snow()), &mut put);
+                super::mob::aether::save_placed(self, &mut put);
+            }
             Behavior::Knot(_) => {}
             Behavior::Frame(_) => super::hanging::frame::save(self, &mut put),
             Behavior::Painting(_) => super::hanging::painting::save(self, &mut put),

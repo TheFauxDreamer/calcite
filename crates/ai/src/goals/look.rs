@@ -60,6 +60,7 @@ pub(crate) struct Gaze {
     look_time: i32,
     pub(crate) probability: f32,
     only_horizontal: bool,
+    sees_invisible: bool,
 }
 
 impl Gaze {
@@ -70,11 +71,13 @@ impl Gaze {
             look_time: 0,
             probability,
             only_horizontal,
+            sees_invisible: false,
         }
     }
 
     pub(crate) fn targeting(&self) -> Targeting {
-        Targeting::non_combat().range(f64::from(self.look_distance))
+        let targeting = Targeting::non_combat().range(f64::from(self.look_distance));
+        if self.sees_invisible { targeting.ignore_invisibility_testing() } else { targeting }
     }
 
     pub(crate) fn can_continue_to_use<C: MobView>(&self, mob: &mut C) -> bool {
@@ -118,6 +121,12 @@ impl LookAtPlayerGoal {
             flags: Flags::of(&[Flag::Look]),
             name: "LookAtPlayerGoal",
         }
+    }
+
+    /// Whether it finds the invisible from as far as others.
+    pub fn seeing_invisible(mut self) -> LookAtPlayerGoal {
+        self.gaze.sees_invisible = true;
+        self
     }
 
     pub fn interact(look_distance: f32, probability: f32) -> LookAtPlayerGoal {

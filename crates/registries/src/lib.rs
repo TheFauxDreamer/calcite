@@ -26,6 +26,7 @@ mod text;
 pub mod value;
 mod vanilla;
 
+pub use aether::MOA_TYPES;
 pub use catalog::{RegistryData, WORLD_REGISTRIES};
 pub use decode::{Named, TextDecoder};
 pub use encode::encode;

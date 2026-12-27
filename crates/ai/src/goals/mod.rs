@@ -1,3 +1,4 @@
+mod aggro;
 mod animal;
 mod archery;
 mod avoid;
@@ -71,17 +72,18 @@ mod wither;
 mod village;
 mod turtle;
 
+pub use aggro::{Aggro, AggroView, MostDamageTargetGoal};
 pub use animal::{BreedGoal, FollowParentGoal};
 pub use guardian::{GuardianAttackGoal, GuardianRestrictionGoal, GuardianStrollGoal, GuardianView, Kin, LookAtGuardianGoal};
 pub use archery::{ArcherView, RangedBowAttackGoal, look_at_rotation, power_for_time};
 pub use avoid::{AvoidEntityGoal, AvoiderView, LlamaWaryView, WolfAvoidEntityGoal};
 pub use beg::{BegGoal, BeggarView};
 pub use bee::{
-    BeeAttackGoal, BeeBecomeAngryTargetGoal, BeeEnterHiveGoal, BeeGoToHiveGoal, BeeGoToKnownFlowerGoal, BeeGrowCropGoal, BeeHurtByOtherGoal, BeeLocateHiveGoal, BeeMind, BeePollinateGoal, BeeView,
+    BeeAttackGoal, BeeBecomeAngryTargetGoal, BeeEnterHiveGoal, BeeGoToHiveGoal, BeeGoToKnownFlowerGoal, BeeGrowBerryBushGoal, BeeGrowCropGoal, BeeHurtByOtherGoal, BeeLocateHiveGoal, BeeMind, BeePollinateGoal, BeeView,
     BeeWanderGoal, Hive, PathGlance, ValidateFlowerGoal, ValidateHiveGoal,
 };
 pub use blaze::{BlazeAttackGoal, BlazeView};
-pub use cube::{CubeAttackGoal, CubeFloatGoal, CubeKeepOnJumpingGoal, CubeRandomDirectionGoal, CubeSearchForItemsGoal, CubeView, constructed_steering, cube_steer, square_look};
+pub use cube::{CubeAttackGoal, CubeFloatGoal, CubeKeepOnJumpingGoal, CubeRandomDirectionGoal, CubeSearchForItemsGoal, CubeView, constructed_steering, cube_steer, look_at_target, square_look};
 pub use ghast::{GhastLookGoal, GhastShootFireballGoal, GhastView, RandomFloatAroundGoal, ghast_flight};
 pub use dolphin::{BreathAirGoal, DolphinJumpGoal, DolphinSwimWithPlayerGoal, DolphinView, TryFindLiquidGoal, motion_step};
 pub use dolphin_play::{DolphinMoveToItemGoal, DolphinPlayView, DolphinPlayWithItemsGoal, DolphinSwimToTreasureGoal};

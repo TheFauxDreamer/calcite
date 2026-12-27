@@ -63,6 +63,9 @@ impl Game {
             player: false,
             may_build: true,
             weapon: mob::state(entity).and_then(|mob| mob.equipment.get(EquipmentSlot::MainHand)).cloned(),
+            punch: mob::punch(entity),
+            charged: true,
+            phoenix: false,
             worn_enchantments: mob::worn_value_enchantments(entity),
             loot_facts: None,
             drop_random: None,
@@ -142,6 +145,9 @@ impl Game {
         if blow.smash && living {
             let smasher = Smasher { member: Member::Entity(attacker), position: attack.position, fall_distance: attack.fall_distance };
             self.mace_smash(level, &smasher, victim);
+        }
+        if let Some(weapon) = main_hand.as_ref().filter(|_| living && blow.knockback.is_some()) {
+            self.aether_weapon_hits(level, victim, Member::Entity(attacker), weapon);
         }
         if !attack.plain {
             self.post_attack_effects(level, victim, &source);

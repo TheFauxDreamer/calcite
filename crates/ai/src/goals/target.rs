@@ -90,6 +90,7 @@ pub struct NearestAttackableTargetGoal {
     beyond_sqr: Option<f64>,
     spared: Option<&'static str>,
     height_reach: Option<f64>,
+    through_walls: bool,
     range: f64,
     pub(crate) target: Option<i32>,
 }
@@ -110,6 +111,7 @@ impl NearestAttackableTargetGoal {
             beyond_sqr: None,
             spared: None,
             height_reach: None,
+            through_walls: false,
             range: 0.0,
             target: None,
         }
@@ -141,6 +143,11 @@ impl NearestAttackableTargetGoal {
         NearestAttackableTargetGoal { height_reach: Some(reach), ..self }
     }
 
+    /// Whether it finds those it can't see, though it may forget them again.
+    pub fn through_walls(self) -> NearestAttackableTargetGoal {
+        NearestAttackableTargetGoal { through_walls: true, ..self }
+    }
+
     pub fn angry(prey: Prey, random_interval: i32, must_see: bool) -> NearestAttackableTargetGoal {
         NearestAttackableTargetGoal {
             angry_only: true,
@@ -151,7 +158,7 @@ impl NearestAttackableTargetGoal {
     pub(crate) fn find_target<C: CombatView>(&mut self, mob: &mut C) {
         let range = self.tracking.follow_distance(mob);
         self.range = range;
-        let conditions = CombatTargeting::new().range(range);
+        let conditions = CombatTargeting { check_line_of_sight: !self.through_walls, ..CombatTargeting::new().range(range) };
         let candidates = match self.prey {
             Prey::Players => mob.players().iter().map(Combatant::of_player).collect(),
             Prey::Kinds(kinds) => mob.combatants_of(kinds, range),

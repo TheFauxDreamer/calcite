@@ -39,6 +39,9 @@ pub trait Bystanders {
     fn join(&self, spawned: SpawnedEntity) -> Option<SpawnedEntity> {
         Some(spawned)
     }
+
+    /// Tells the Valkyrie Queens in an area the bounds of the dungeon placed around them.
+    fn bound_queens(&self, _area: [[f64; 3]; 2], _dungeon: [[f64; 3]; 2]) {}
 }
 
 pub struct Nobody;

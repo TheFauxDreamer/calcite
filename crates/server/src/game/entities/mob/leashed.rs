@@ -72,6 +72,7 @@ fn walk_to(entity: &mut Entity, target: [f64; 3], around: &Around, speed: f64) {
         health: super::living::health(&entity.data),
         max_health: super::state(entity).map_or(0.0, |mob| mob.living.max_health()),
         difficulty: around.world.difficulty,
+        own: super::aether::max_fall_distance(entity.kind, &entity.data, entity.body.on_ground),
     };
     let Entity { body, random, behavior, .. } = entity;
     let Behavior::Mob(mob) = behavior else {

@@ -95,7 +95,7 @@ impl PlayListener {
         if !self.movement.body.on_ground {
             speed /= AIRBORNE_DIVISOR;
         }
-        speed
+        self.aether_mining_speed(state, speed)
     }
 
     fn with_dig_speed_effects(&self, mut speed: f32) -> f32 {

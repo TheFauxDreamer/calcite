@@ -12,6 +12,7 @@ pub fn remove_when_far_away(kind: &MobKind, (data, tick_count): (&SynchedData, i
         MobKind::Raider(raider) => raider.raid.is_none() && raider.patrol.remove_when_far_away(distance_sqr),
         MobKind::Fauna(fauna) => fauna.remove_when_far_away(data, tick_count),
         MobKind::Fnf(fnf) => fnf.remove_when_far_away(),
+        MobKind::Aether(aether) => aether.animal().is_none(),
         MobKind::Pig(_) | MobKind::Cow(_) | MobKind::Mooshroom(_) | MobKind::Moobloom(_) | MobKind::Sheep(_) | MobKind::Rabbit(_) | MobKind::Armadillo(_) | MobKind::Goat(_) | MobKind::Sniffer(_) | MobKind::Frog(_) | MobKind::Villager(_) | MobKind::Trader(_) | MobKind::HappyGhast(_) => false,
         MobKind::Chicken(chicken) => chicken.jockey,
         MobKind::Equine(equine) => equine.breed.mob_controllable(),
@@ -42,7 +43,7 @@ pub fn check_despawn(entity: &mut Entity, witnesses: &[[f64; 3]], peaceful: bool
     if !super::is_mob(entity) {
         return false;
     }
-    if super::dragon::is_dragon(entity) {
+    if super::dragon::is_dragon(entity) || super::aether::boss::boss(entity).is_some() {
         return false;
     }
     let definition = entity.definition();

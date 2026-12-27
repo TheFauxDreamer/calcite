@@ -17,8 +17,6 @@ const ATTRIBUTE: &str = "attribute";
 const SCALE: &str = "scale";
 const VALUE: &str = "value";
 const ID: &str = "id";
-const NAMESPACE: &str = "minecraft:";
-const DESCRIPTION_PREFIX: &str = "attribute.name.";
 const DEFAULT_SCALE: f64 = 1.0;
 
 pub const EXECUTORS: &[(&str, Executor)] = &[
@@ -54,10 +52,8 @@ fn target(game: &Game, context: &Ctx) -> Result<Target, CommandError> {
     if !game.view(selected).is_some_and(View::is_living) {
         return Err(failure("commands.attribute.failed.entity", vec![name]));
     }
-    let key = identifier(context, ATTRIBUTE);
-    let path = key.strip_prefix(NAMESPACE).unwrap_or(key);
     let attribute = attribute_index(context);
-    let description = Text::translatable(&format!("{DESCRIPTION_PREFIX}{path}"), Vec::new()).into_tag();
+    let description = Text::translatable(attributes()[attribute].description, Vec::new()).into_tag();
     Ok(Target {
         selected,
         name,

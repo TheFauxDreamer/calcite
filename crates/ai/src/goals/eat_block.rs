@@ -17,6 +17,12 @@ pub enum Grazed {
 }
 
 pub trait GrazerView: AnimalView {
+    /// One in how many tries it eats, by whether it's a baby: the Aether's sheepuff tries as often as it says, vanilla's
+    /// sheep twice as often, for goals are only asked every other tick.
+    fn grazing_chance(&self, chance: i32) -> i32 {
+        adjusted_tick_delay(false, chance)
+    }
+
     fn edible(&self, block: [i32; 3]) -> bool;
 
     fn grass(&self, block: [i32; 3]) -> bool;
@@ -46,7 +52,8 @@ impl<C: GrazerView> Goal<C> for EatBlockGoal {
 
     fn can_use(&mut self, mob: &mut C) -> bool {
         let chance = if mob.age() < 0 { BABY_CHANCE } else { ADULT_CHANCE };
-        if mob.random().next_int_bounded(adjusted_tick_delay(false, chance)) != 0 {
+        let chance = mob.grazing_chance(chance);
+        if mob.random().next_int_bounded(chance) != 0 {
             return false;
         }
         let block = block_position(mob);

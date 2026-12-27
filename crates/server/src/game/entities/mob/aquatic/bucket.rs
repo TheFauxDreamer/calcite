@@ -17,6 +17,7 @@ use crate::game::entities::tick::Effect;
 use crate::game::play::body::Footstep;
 
 const WATER_BUCKET: &str = "minecraft:water_bucket";
+const SKYROOT_WATER_BUCKET: &str = "aether:skyroot_water_bucket";
 const EMPTY_BUCKET: &str = "minecraft:bucket";
 const SULFUR_CUBE_BUCKET: &str = "minecraft:sulfur_cube_bucket";
 const SULFUR_CUBE_PICKUP_SOUND: &str = "minecraft:item.bucket.fill_sulfur_cube";
@@ -95,16 +96,25 @@ fn bucket_entity_data(entity: &Entity) -> Compound {
 pub fn bucket_pickup(entity: &mut Entity, player: &Interactor) -> Option<Interacted> {
     let bucketing = bucket_of(entity)?;
     let alive = !entity.removed && health(&entity.data) > 0.0;
-    if !held_is(player.held, bucketing.held) || !alive {
+    let skyroot = held_is(player.held, SKYROOT_WATER_BUCKET);
+    if !held_is(player.held, bucketing.held) && !skyroot || !alive {
         return None;
     }
+    let bucket = match skyroot {
+        // `EntityHooks.pickupBucketable`, which has no bucket for whatever the mod doesn't know.
+        true => match bucketing.bucket.strip_prefix("minecraft:").map(|kind| format!("aether:skyroot_{kind}")) {
+            Some(bucket) if calcite_data::entry_id("minecraft:item", &bucket).is_some() => bucket,
+            _ => return Some(Interacted::pass()),
+        },
+        false => bucketing.bucket.to_owned(),
+    };
     let source = mob_mut(&mut entity.behavior).voicing().source;
     let mut effects = Vec::new();
     if !entity.data.boolean(SILENT) {
         let sound = Footstep { sound: sound_id(bucketing.pickup_sound).into(), volume: 1.0, pitch: 1.0, position: entity.body.position };
         effects.push(Effect::Sound(sound, source));
     }
-    let mut result = entity.named_item(bucketing.bucket);
+    let mut result = entity.named_item(&bucket);
     result.set_component(BUCKET_ENTITY_DATA, Value::Nbt(Tag::Compound(bucket_entity_data(entity))));
     if let Some(mob) = state(entity)
         && let Some((id, content)) = sulfur_content_component(mob)
@@ -122,7 +132,8 @@ pub fn bucket_pickup(entity: &mut Entity, player: &Interactor) -> Option<Interac
     effects.push(Effect::Bucketed(player.uuid, player.main_hand, Box::new(result)));
     effects.extend(drop_leash(entity, true, true).map(Effect::Unleashed));
     effects.push(Effect::Discard);
-    Some(Interacted { swing: Some(Swing::Predicted), held: Held::Kept, effects })
+    // Fabric leaves out the swing, and the advancements, when a mod handles the click.
+    Some(Interacted { swing: (!skyroot).then_some(Swing::Predicted), held: Held::Kept, effects })
 }
 
 pub fn load_bucket_data(entity: &mut Entity, stack: &calcite_items::ItemStack) {

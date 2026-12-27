@@ -179,6 +179,7 @@ pub enum Effect {
     Pull(i32, [f64; 3]),
     Tentacle(mob::friendsandfoes::barnacle::Tentacle),
     Fnf(Box<mob::friendsandfoes::FnfEffect>),
+    Aether(Box<mob::aether::AetherEffect>),
     Devour(Box<mob::MobAttack>),
     Gift(&'static str),
     MorningGift([f64; 3]),

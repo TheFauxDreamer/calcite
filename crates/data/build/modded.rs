@@ -71,6 +71,7 @@ const RULES: &[(&str, &str, &str)] = &[
     ("useWithoutItem", "CrystalFruitLeavesBlock", "CrystalFruitLeaves"),
     ("useWithoutItem", "DoorwayBlock", "AetherDoorway"),
     ("useWithoutItem", "IncubatorBlock", "Incubator"),
+    ("useWithoutItem", "SunAltarBlock", "SunAltar"),
     ("useWithoutItem", "TreasureChestBlock", "TreasureChest"),
     // Items that only render differently, and the Skyroot powder snow bucket, place their block as vanilla's do.
     ("the item placement", "EntityBlockItem", "Block"),
@@ -81,8 +82,13 @@ const RULES: &[(&str, &str, &str)] = &[
     ("Item.use", "AmbrosiumShardItem", "AetherAmbrosium"),
     ("Item.use", "GummySwetItem", "AetherGummySwet"),
     ("Item.use", "LifeShardItem", "AetherLifeShard"),
+    ("Item.use", "MoaEggItem", "AetherMoaEgg"),
     ("Item.use", "ParachuteItem", "AetherParachute"),
     ("Item.use", "LoreBookItem", "AetherLoreBook"),
+    ("Item.use", "CloudStaffItem", "AetherCloudStaff"),
+    ("Item.use", "DartShooterItem", "AetherDartShooter"),
+    ("Item.use", "HammerOfKingbdogzItem", "AetherHammer"),
+    ("Item.use", "LightningKnifeItem", "AetherLightningKnife"),
     ("Item.use", "SkyrootBucketItem", "Bucket"),
     ("Item.use", "SkyrootMobBucketItem", "Bucket"),
     ("Item.useOn", "AetherPortalItem", "AetherPortalFrame"),
@@ -91,6 +97,7 @@ const RULES: &[(&str, &str, &str)] = &[
     ("Item.useOn", "GravititeHoeItem", "AetherGravititeTool"),
     ("Item.useOn", "GravititePickaxeItem", "AetherGravititeTool"),
     ("Item.useOn", "GravititeShovelItem", "AetherGravititeTool"),
+    ("Item.useOn", "MoaEggItem", "AetherMoaEgg"),
     ("Item.useOn", "SkyrootSolidBucketItem", "SolidBucket"),
     ("Item.useOn", "SliderSpawnEggItem", "AetherSliderSpawnEgg"),
     ("Item.useOn", "SwetBallItem", "AetherSwetBall"),
@@ -100,15 +107,7 @@ const RULES: &[(&str, &str, &str)] = &[
 
 /// Hooks of a mod still being ported, as `(hook, class, stand-in)`: until its row in `RULES` or a table of its own
 /// lands, the class does what the vanilla stand-in does. The build warns while any row is used; a finished port has none.
-const PENDING: &[(&str, &str, &str)] = &[
-    ("Item.use", "CloudStaffItem", "Item"),
-    ("Item.use", "DartShooterItem", "Item"),
-    ("Item.use", "HammerOfKingbdogzItem", "Item"),
-    ("Item.use", "LightningKnifeItem", "Item"),
-    ("Item.use", "MoaEggItem", "Item"),
-    ("Item.useOn", "MoaEggItem", "Item"),
-    ("useWithoutItem", "SunAltarBlock", "BlockBehaviour"),
-];
+const PENDING: &[(&str, &str, &str)] = &[];
 
 pub fn pending(hook: &str, class: &str) -> Option<&'static str> {
     PENDING.iter().find(|(known, name, _)| *known == hook && *name == class).map(|(_, _, stand_in)| *stand_in)

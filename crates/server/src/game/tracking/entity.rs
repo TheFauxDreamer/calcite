@@ -57,6 +57,11 @@ pub trait Subject {
     fn spawn_position(&self) -> Option<[f64; 3]> {
         None
     }
+
+    /// What a mod's client needs to hear of an entity as soon as it appears.
+    fn spawn_data(&self) -> Option<Vec<u8>> {
+        None
+    }
 }
 
 pub struct Synced {
@@ -115,6 +120,7 @@ impl Synced {
                 data,
             }),
         ];
+        packets.extend(subject.spawn_data());
         packets.extend(self.tracked_data.iter().cloned());
         packets.extend(subject.pairing_extras());
         if !riding.passengers.is_empty() {

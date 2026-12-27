@@ -35,6 +35,8 @@ pub trait TemplateLevel: FeatureLevel {
         Some(entity)
     }
 
+    fn bound_queens(&mut self, _area: [[f64; 3]; 2], _dungeon: [[f64; 3]; 2]) {}
+
     fn with_level_random<T>(&mut self, random: &mut Self::Random, draw: impl FnOnce(&mut AnyRandom) -> T) -> T;
 
     fn inhabited_time(&self, position: [i32; 3]) -> i64;

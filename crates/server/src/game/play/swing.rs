@@ -104,6 +104,7 @@ impl PlayListener {
     }
 
     fn start_swing(&mut self, hand: i32, animation: SwingAnimation) -> Option<Vec<u8>> {
+        self.cloud_staff_swung(hand);
         self.swinging.start_if_able(&self.effects, animation).then(|| {
             play::swing_animation(self.entity_id, hand, animation.kind as i32, animation.duration)
         })

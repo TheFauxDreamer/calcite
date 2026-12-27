@@ -52,7 +52,7 @@ pub fn draw(kind: &MobKind) -> Draw {
         | MobKind::Mannequin(_) => either_parent,
         MobKind::Mooshroom(_) => mooshroom::offspring,
         MobKind::Moobloom(_) => either_parent,
-        MobKind::Fnf(_) => neither,
+        MobKind::Fnf(_) | MobKind::Aether(_) => neither,
         MobKind::Sheep(_) | MobKind::Nether(_) => mixed,
         MobKind::Rabbit(_) => rabbit::offspring,
         MobKind::Armadillo(_) => either_parent,
@@ -83,6 +83,7 @@ pub fn pass_on(child: &mut Entity, (mother, father): (&Entity, &Entity), (inheri
             return rabbit::set_variant(child, variant);
         }
         MobKind::Fnf(_) => return super::friendsandfoes::glare::pass_on(child, mother),
+        MobKind::Aether(_) => return super::aether::pass_on(child, (&mother.data, &father.data), random),
         MobKind::Armadillo(_) => {}
         MobKind::Goat(_) => return super::goat::pass_on(child, (&mother.data, &father.data), random),
         MobKind::Nether(super::nether::Nether::Hoglin(_)) => return super::mob_mut(&mut child.behavior).persistence_required = true,

@@ -27,7 +27,6 @@ const EXTINGUISH: &str = "minecraft:block.fire.extinguish";
 const LARGE_SMOKE: &str = "minecraft:large_smoke";
 const SMOKE: usize = 10;
 const TRAP_REACH: f32 = 3.0;
-const SPAWN_ANIM_EVENT: u8 = 20;
 const CENTER: f64 = 0.5;
 const VOLUME: f32 = 0.5;
 
@@ -85,7 +84,7 @@ impl Game {
             self.spawn_entity(level, mimic);
             self.clear_block(level, pos);
             self.aether_block_sound(level, MIMIC_SOUND, pos);
-            self.send_to_entity_trackers(level, id, &play::entity_event(id, SPAWN_ANIM_EVENT));
+            self.send_to_entity_trackers(level, id, &play::entity_event(id, crate::game::entities::mob::aether::mimic::SPAWN_EVENT));
         }
     }
 

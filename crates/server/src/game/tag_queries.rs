@@ -25,7 +25,7 @@ impl Game {
         };
         let tag = match self.entities[level].player_connection(entity) {
             Some(connection) => self.player(connection).map(|player| player.saved_data(&self.shared, &self.attached(player))),
-            None => self.entities[level].save_without_id(entity),
+            None => self.entities[level].save_without_id(entity).map(|data| self.saved_on_bearer(level, entity, data)),
         };
         if let Some(tag) = tag {
             send(&self.peers[&id].commands, play::tag_query(transaction, Some(&Tag::Compound(tag))));

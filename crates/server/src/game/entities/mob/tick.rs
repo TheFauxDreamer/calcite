@@ -105,6 +105,7 @@ pub fn tick(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[P
     super::friendsandfoes::illusioner::tick_start(entity, &mut effects);
     super::friendsandfoes::mauler::tick_start(entity, world.levels[level].game_time(), &mut effects);
     super::friendsandfoes::wildfire::tick_start(entity, &mut effects);
+    super::aether::tick_start(entity, &HurtPlace { world, level, store: Some(store) }, players, &mut effects);
     super::happy_ghast::follow_entity_age(entity);
     let above = super::happy_ghast::is_happy_ghast(entity) && super::happy_ghast_life::player_above(entity, store, players);
     super::happy_ghast_life::passengers_changed(entity, above, &mut effects);
@@ -239,7 +240,7 @@ fn finish_equipped(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays
 }
 
 fn after_thought(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[PlayerGlimpse], &[Keeper], &[PlayerGlimpse]), level_random: &mut LegacyRandom, (was_baby, thought): (bool, Thought), effects: Vec<Effect>) -> (Vec<Effect>, Option<Paused>) {
-    if thought.halted || effects.iter().any(|effect| matches!(effect, Effect::Attack(_) | Effect::WitherBreak(_) | Effect::WitherBlast(_) | Effect::WitherSkull(_) | Effect::Board(_) | Effect::Alight | Effect::WitchThrow(_) | Effect::SpringTrap(_))) {
+    if thought.halted || effects.iter().any(|effect| matches!(effect, Effect::Attack(_) | Effect::WitherBreak(_) | Effect::WitherBlast(_) | Effect::WitherSkull(_) | Effect::Board(_) | Effect::Alight | Effect::WitchThrow(_) | Effect::SpringTrap(_)) || super::aether::halts_turn(effect)) {
         return (effects, Some(Paused::Striking(Box::new(Struck { was_baby, thought }))));
     }
     (finish_after_thought(entity, crowd, (players, keepers, strays), level_random, (was_baby, Some(thought)), effects), None)
@@ -305,6 +306,7 @@ fn finish_after_thought(
     super::happy_ghast_life::tick_end(entity, store, players, &mut effects);
     super::golem::copper_tick_end(entity, &mut effects);
     super::nautilus::tick_end(entity, players, &world.levels[level], &mut effects);
+    super::aether::tick_end(entity, &place, players, &mut effects);
     effects
 }
 
@@ -335,7 +337,7 @@ fn effective_ai(entity: &Entity) -> bool {
     }
 }
 
-pub(super) fn alive(entity: &Entity) -> bool {
+pub(in crate::game) fn alive(entity: &Entity) -> bool {
     !entity.removed && health(&entity.data) > 0.0
 }
 
@@ -468,6 +470,7 @@ fn think_step(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&
     super::nether::ai_step_start(entity);
     super::happy_ghast_life::ai_step_start(entity);
     super::friendsandfoes::override_speed(entity);
+    super::aether::override_speed(entity);
     let controller = controller_of(entity, players);
     let travels = effective_ai(entity) && controller.is_none();
     let thinking = travels && super::is_mob(entity);
@@ -527,21 +530,23 @@ fn rethink(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[Pl
 fn act_step(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[PlayerGlimpse], &[Keeper], &[PlayerGlimpse]), level_random: &mut LegacyRandom, thought: Thought, effects: &mut Vec<Effect>) -> Option<Breeding> {
     let (store, world, level) = (crowd.store, crowd.world, crowd.level);
     let Thought { bred, controller, travels, dead, .. } = thought;
+    let ridden = if travels { super::aether::mount::before_travel(entity) } else { None };
     let size = entity.size();
     let physique = physique(entity).controlled_by_passenger(crate::game::entities::controlling::controlling_mob(entity, store).is_some());
     let under_water = entity.under_water();
+    let own_speed = super::aether::speed(entity);
     let mob = mob_mut(&mut entity.behavior);
     let place = Place { world, level, size };
     let holding = mob.equipment.get(calcite_items::EquipmentSlot::MainHand).is_some();
     let speed = match &mob.kind {
         MobKind::Fnf(fnf) => fnf.speed(mob.baby(), under_water, holding).unwrap_or(mob.living.speed),
-        _ => mob.living.speed,
+        _ => own_speed.unwrap_or(mob.living.speed),
     };
     mob.living.speed_override = match &mob.kind {
         MobKind::Fnf(fnf) => fnf.speed(mob.baby(), under_water, holding),
-        _ => None,
+        _ => own_speed,
     };
-    let (input, speed) = ([mob.living.xxa, mob.living.yya, mob.living.zza], speed);
+    let (input, speed) = (ridden.unwrap_or([mob.living.xxa, mob.living.yya, mob.living.zza]), speed);
     effects.extend(swimming::jump(entity, &place, &physique));
     super::gliding::update_fall_flying(entity, &HurtPlace { world, level, store: Some(store) }, effects);
     let physique = physique.gliding_by_flag(super::gliding::gliding(&entity.data));
@@ -550,7 +555,7 @@ fn act_step(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[P
         Some(Controller { rotation, drives_forward }) if !dead => {
             if super::equine::camel_refuses_to_move(entity, world.levels[level].game_time()) {
                 super::equine::hold_camel_rotation(entity);
-            } else if !super::nautilus::tick_ridden(entity, rotation) && !super::happy_ghast_life::tick_ridden(entity, rotation) {
+            } else if super::aether::aether(entity).is_none() && !super::nautilus::tick_ridden(entity, rotation) && !super::happy_ghast_life::tick_ridden(entity, rotation) {
                 super::pig::tick_ridden(entity, rotation);
             }
             super::equine::tick_ridden(entity, drives_forward);
@@ -568,6 +573,7 @@ fn act_step(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[P
                 && !super::friendsandfoes::travel(entity, (store, players), &place, &physique, (input, speed))
                 && !super::guardian::travel(entity, (store, players), &place, &physique, input)
                 && !super::nether::travel(entity, &place, &physique, input)
+                && !super::aether::travel(entity, &place, &physique, input)
                 && !super::hostile::travel(entity, &place, &physique, input)
                 && !super::drowned::travel(entity, (store, players), &place, &physique, input)
                 && !super::happy_ghast_life::travel(entity, &place, &physique, input)
@@ -665,6 +671,10 @@ fn act_step(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[P
     super::friendsandfoes::mauler::tick_end(entity);
     super::friendsandfoes::wildfire::tick_end(entity);
     super::friendsandfoes::player_illusion::ai_step(entity, players, effects);
+    if super::aether::aether(entity).is_some_and(|aether| aether.anger().is_some()) {
+        super::fauna::update_persistent_anger(entity, &temperament);
+    }
+    super::aether::ai_step_end(entity, &HurtPlace { world, level, store: Some(crowd.store) }, players, effects);
     bred
 }
 

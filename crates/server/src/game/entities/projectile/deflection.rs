@@ -4,6 +4,7 @@ use calcite_random::RandomSource;
 
 use super::flight::{Hit, Struck};
 use super::state;
+use crate::game::entities::mob::aether::AetherEffect;
 use crate::game::entities::tick::{Effect, Heard};
 use crate::game::play::body::Footstep;
 use crate::game::sounds::sound_id;
@@ -19,6 +20,8 @@ const DEFLECT_PITCH: f32 = 1.0;
 const TURN: f32 = 170.0;
 const TURN_SPREAD: f32 = 20.0;
 const REVERSE_SCALE: f64 = 0.5;
+const DEFLECTABLE: &str = "aether:deflectable_projectiles";
+const REPELLED_SCALE: f64 = 0.25;
 const ATTACKED_ACCELERATION: f64 = 0.1;
 pub const WIND_CHARGE_NO_DEFLECT_TICKS: i32 = 5;
 
@@ -72,6 +75,9 @@ fn last_deflected_by(behavior: &mut Behavior) -> Option<&mut Option<Member>> {
 }
 
 pub fn deflected(entity: &mut Entity, struck: &Struck<Member>) -> Option<Vec<Effect>> {
+    if let Some(effects) = repelled(entity, struck) {
+        return Some(effects);
+    }
     let deflector = deflector(entity, struck.kind)?;
     let mut effects = Vec::new();
     if last_deflected_by(&mut entity.behavior).is_some_and(|last| *last == Some(struck.target)) {
@@ -90,6 +96,31 @@ pub fn deflected(entity: &mut Entity, struck: &Struck<Member>) -> Option<Vec<Eff
         *last = Some(struck.target);
     }
     Some(effects)
+}
+
+fn owner_of(entity: &Entity) -> Option<u128> {
+    match &entity.behavior {
+        Behavior::Projectile(projectile) => projectile.owner,
+        Behavior::Arrow(arrow) => arrow.owner,
+        _ => None,
+    }
+}
+
+/// `ShieldOfRepulsionAccessory.deflectProjectile`: what the shield stops hits no one, and turns back unless it is its
+/// wearer's own.
+pub fn repelled(entity: &mut Entity, struck: &Struck<Member>) -> Option<Vec<Effect>> {
+    let wearer = struck.repels.filter(|_| in_tag(DEFLECTABLE, entity.kind))?;
+    if owner_of(entity) == Some(wearer) {
+        return Some(Vec::new());
+    }
+    deflect_back(entity, [1.0; 3]);
+    if let Behavior::Projectile(projectile) = &mut entity.behavior
+        && projectile.throwable.accelerates()
+    {
+        projectile.acceleration *= REVERSE_SCALE;
+    }
+    entity.body.delta = entity.body.delta.map(|axis| axis * REPELLED_SCALE);
+    Some(vec![Effect::Aether(Box::new(AetherEffect::Repelled(struck.target)))])
 }
 
 pub fn deflect_back(entity: &mut Entity, power: [f64; 3]) {

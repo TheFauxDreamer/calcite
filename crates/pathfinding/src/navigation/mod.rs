@@ -34,12 +34,15 @@ pub enum NavigationKind {
     Warden,
     Bee,
     BabyHappyGhast,
+    /// The Aether's `FallPathNavigation`: follows its path in the air too, and counts a node as reached from as high
+    /// above it as the mob may drop.
+    Fall,
 }
 
 impl NavigationKind {
     pub fn base(self) -> NavigationKind {
         match self {
-            NavigationKind::Strider | NavigationKind::Creaking | NavigationKind::Warden => NavigationKind::Ground,
+            NavigationKind::Strider | NavigationKind::Creaking | NavigationKind::Warden | NavigationKind::Fall => NavigationKind::Ground,
             NavigationKind::Turtle | NavigationKind::Frog => NavigationKind::Amphibious,
             NavigationKind::Bee | NavigationKind::BabyHappyGhast => NavigationKind::Flying,
             NavigationKind::ModWallClimber => NavigationKind::WallClimber,

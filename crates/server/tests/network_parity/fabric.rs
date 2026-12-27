@@ -8,10 +8,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
 
-use super::{MANIFEST_DIR, aether, chunky, clumps, copper_rails, distant_horizons, friendsandfoes, no_chat_reports, shulker_box_tooltip, voice_chat, xaero};
+use super::{MANIFEST_DIR, aether, aether_bosses, aether_foes, aether_gear, chunky, clumps, copper_rails, distant_horizons, friendsandfoes, no_chat_reports, shulker_box_tooltip, voice_chat, xaero};
 
 /// Groups that run against the modpack's Fabric server, each with the jar its mod comes in.
-const FABRIC_GROUPS: [(&str, &str); 43] = [
+const FABRIC_GROUPS: [(&str, &str); 56] = [
     (copper_rails::GROUP, "copper_rails-"),
     (clumps::GROUP, "Clumps-"),
     (shulker_box_tooltip::GROUP, "shulkerboxtooltip-"),
@@ -55,6 +55,19 @@ const FABRIC_GROUPS: [(&str, &str); 43] = [
     (aether::WORLD_GROUP, "aether-"),
     (aether::START_GROUP, "aether-"),
     (aether::STRUCTURES_GROUP, "aether-"),
+    (aether::WINGED_GROUP, "aether-"),
+    (aether::SHEEPUFF_GROUP, "aether-"),
+    (aether::AERBUNNY_GROUP, "aether-"),
+    (aether::MOA_GROUP, "aether-"),
+    (aether::AERWHALE_GROUP, "aether-"),
+    (aether::WEAPONS_GROUP, "aether-"),
+    (aether_foes::MONSTERS_GROUP, "aether-"),
+    (aether_foes::VALKYRIE_GROUP, "aether-"),
+    (aether_bosses::SLIDER_GROUP, "aether-"),
+    (aether_bosses::QUEEN_GROUP, "aether-"),
+    (aether_bosses::SUN_SPIRIT_GROUP, "aether-"),
+    (aether_gear::GEAR_GROUP, "aether-"),
+    (aether_gear::WORN_GROUP, "aether-"),
 ];
 pub const GROUPS: [&str; FABRIC_GROUPS.len()] = {
     let mut names = [""; FABRIC_GROUPS.len()];

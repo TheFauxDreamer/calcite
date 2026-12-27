@@ -167,6 +167,8 @@ impl Game {
             player.set_store_facts(StoreFacts::default());
             player.tick_aether(other_players, &mut super::play::Arena { commands: &peer.commands, shared: &self.shared, scores: &mut scores });
         }
+        self.check_mounted_aerbunny(id);
+        self.check_cloud_minions(id);
         self.flush_signals(id);
         self.broadcast_from(id, &others);
         for followup in followups {

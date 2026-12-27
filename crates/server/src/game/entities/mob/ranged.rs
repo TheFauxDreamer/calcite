@@ -29,6 +29,9 @@ impl RangedAttackMob for MobCtx<'_> {
         if matches!(self.hostile.as_deref(), Some(Hostile::Wither(_))) {
             self.wither_ranged_attack(target);
         }
+        if self.aether.is_some() {
+            super::aether::perform_ranged_attack(self, target);
+        }
         if matches!(self.golem, Some(super::golem::GolemCtx::Snow)) {
             super::golem::perform_ranged_attack(self, target);
         }

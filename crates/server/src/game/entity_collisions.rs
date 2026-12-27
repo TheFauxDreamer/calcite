@@ -120,9 +120,9 @@ fn hard_kinds() -> KindSet {
 
 fn may_be_collided_with(kind: usize) -> bool {
     let name = calcite_data::entity_types()[kind].name;
-    boat::is_boat(kind) || name == mob::SHULKER || name == mob::HAPPY_GHAST
+    boat::is_boat(kind) || name == mob::SHULKER || name == mob::HAPPY_GHAST || mob::aether::may_be_stood_on(kind)
 }
 
 pub(in crate::game) fn can_be_collided_with(entity: &Entity, other: Option<&Entity>) -> bool {
-    boat::state(entity).is_some() || super::entities::mob::shulker_collidable(entity) || super::entities::mob::happy_ghast_collidable(entity, other)
+    boat::state(entity).is_some() || super::entities::mob::shulker_collidable(entity) || super::entities::mob::happy_ghast_collidable(entity, other) || mob::aether::can_be_stood_on(entity)
 }

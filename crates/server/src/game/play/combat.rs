@@ -161,6 +161,12 @@ pub struct Culprit {
     pub player: bool,
     pub may_build: bool,
     pub weapon: Option<ItemStack>,
+    /// The attack damage it has of its own, if it has any.
+    pub punch: Option<f64>,
+    /// Whether it hits at full strength (`EquipmentUtil.isFullStrength`), as all but players do.
+    pub charged: bool,
+    /// Whether it is an arrow that a Phoenix Bow shot.
+    pub phoenix: bool,
     pub worn_enchantments: Vec<(u32, i32)>,
     pub loot_facts: Option<std::sync::Arc<EntityFacts>>,
     pub drop_random: Option<std::sync::Arc<std::sync::Mutex<calcite_random::LegacyRandom>>>,

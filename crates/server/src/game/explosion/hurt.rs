@@ -92,7 +92,7 @@ impl Game {
                     };
                     let size = entity.size();
                     let entity_area = entity.bounding_box();
-                    if Some(id) == source_id || !entity_area.intersects(area) {
+                    if Some(id) == source_id || !entity_area.intersects(area) || super::super::entities::mob::aether::ignores_explosions(entity) {
                         continue;
                     }
                     let [x, y, z] = entity.body.position;

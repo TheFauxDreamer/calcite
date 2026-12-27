@@ -43,7 +43,7 @@ pub fn jump(entity: &mut Entity, place: &Place, physique: &Physique) -> Option<E
     let living = &mut mob_mut(&mut entity.behavior).living;
     if on_ground && living.no_jump_delay == 0 {
         living.no_jump_delay = JUMP_DELAY;
-        if super::friendsandfoes::crab::is_crab(entity) {
+        if super::friendsandfoes::crab::is_crab(entity) || super::aether::rooted(entity) {
             return None;
         }
         if super::sniffer::is_sniffer(entity) {
@@ -53,7 +53,11 @@ pub fn jump(entity: &mut Entity, place: &Place, physique: &Physique) -> Option<E
         if super::hostile::cube_jump_from_ground(entity, place, physique) {
             return None;
         }
-        return super::rabbit::jump_from_ground(entity, place, physique);
+        super::aether::jumped_from_ground(entity);
+        let jumped = super::rabbit::jump_from_ground(entity, place, physique);
+        super::aether::jumped(entity);
+        super::aether::worn::jumped(entity);
+        return jumped;
     }
     None
 }
@@ -75,7 +79,8 @@ fn jump_in_liquid(entity: &mut Entity, fluids: &[FluidType]) {
 
 pub fn travel(entity: &mut Entity, place: &Place, physique: &Physique, input: [f32; 3], speed: f32) {
     let in_fluid = entity.in_water() || entity.in_lava();
-    entity.body.travel_with_input(place, physique, input, speed);
+    let lift = super::aether::worn::lava_rise(entity);
+    entity.body.travel_with_input(place, &physique.lifted_in_lava(lift), input, speed);
     if in_fluid {
         float_while_ridden(entity);
         super::hostile::sulfur_float_in_fluid(entity);

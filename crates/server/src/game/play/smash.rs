@@ -71,6 +71,7 @@ impl PlayListener {
         let packet = play::block_particles(&BlockParticles {
             particle,
             state: i32::from(state.id()),
+            block: calcite_data::fabric_registry_entries().map(|_| pos),
             position,
             spread: [PARTICLE_SPREAD; 3],
             speed: PARTICLE_SPEED,

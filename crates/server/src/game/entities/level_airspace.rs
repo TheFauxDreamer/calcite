@@ -26,6 +26,7 @@ pub struct PlayerMark {
     pub carrier: projectile::rocket::Carrier,
     pub team: Option<(String, bool)>,
     pub vehicle: Option<i32>,
+    pub repels: bool,
 }
 
 pub struct LevelAirspace<'a> {
@@ -159,15 +160,15 @@ impl Airspace for LevelAirspace<'_> {
                 Member::Player(connection) => self
                     .mark(connection)
                     .filter(|mark| mark.alive && !mark.spectator && mark.area.intersects(area))
-                    .map(|mark| Candidate { struck: Struck { target: member, kind: player }, area: mark.area, position: mark.position, root: self.root_of(member), no_physics: false }),
+                    .map(|mark| Candidate { struck: Struck { target: member, kind: player, repels: mark.repels.then_some(mark.uuid) }, area: mark.area, position: mark.position, root: self.root_of(member), no_physics: false }),
                 Member::Entity(id) => self
                     .store
                     .get(id)
                     .filter(|entity| alive(entity) && (hittable(entity) || self.items && matches!(entity.behavior, Behavior::Item(_)) || self.interactions && matches!(entity.behavior, Behavior::Interaction(_))))
-                    .map(|entity| (entity.kind, entity.bounding_box(), entity.body.position, entity.no_physics))
-                    .filter(|(_, entity_area, _, _)| entity_area.intersects(area))
-                    .map(|(kind, entity_area, position, no_physics)| Candidate {
-                        struck: Struck { target: member, kind },
+                    .map(|entity| (entity.kind, entity.bounding_box(), entity.body.position, entity.no_physics, crate::game::entities::mob::aether::worn::repels(entity).then_some(entity.uuid)))
+                    .filter(|(_, entity_area, ..)| entity_area.intersects(area))
+                    .map(|(kind, entity_area, position, no_physics, repels)| Candidate {
+                        struck: Struck { target: member, kind, repels },
                         area: entity_area,
                         position,
                         root: self.root_of(member),
@@ -181,7 +182,7 @@ impl Airspace for LevelAirspace<'_> {
                 continue;
             };
             let member = Member::Entity(part.id);
-            found.push(Candidate { struck: Struck { target: member, kind }, area: part.area, position: part.position, root: self.root_of(Member::Entity(part.owner)), no_physics: false });
+            found.push(Candidate { struck: Struck { target: member, kind, repels: None }, area: part.area, position: part.position, root: self.root_of(Member::Entity(part.owner)), no_physics: false });
         }
         found
     }

@@ -64,11 +64,13 @@ impl MobState {
             MobKind::Golem(super::golem::Golem::Shulker(_)) => super::monster::HOSTILE,
             MobKind::Hostile(hostile) if hostile.neutral_sounds() => NEUTRAL,
             MobKind::Fnf(fnf) if fnf.monster() => super::monster::HOSTILE,
+            MobKind::Aether(aether) if aether.monster() || aether.cube() || matches!(aether, super::aether::Aether::Slider(_)) => super::monster::HOSTILE,
             MobKind::Pig(_)
             | MobKind::Cow(_)
             | MobKind::Mooshroom(_)
             | MobKind::Moobloom(_)
             | MobKind::Fnf(_)
+            | MobKind::Aether(_)
             | MobKind::Sheep(_)
             | MobKind::Chicken(_)
             | MobKind::Rabbit(_)
@@ -106,6 +108,7 @@ impl MobState {
             | MobKind::Trader(_)
             | MobKind::Golem(_)
             | MobKind::ArmorStand(_) | MobKind::Mannequin(_) | MobKind::Fnf(_) => VOLUME,
+            MobKind::Aether(ref aether) => aether.sound_volume().unwrap_or(VOLUME),
             MobKind::Nether(ref nether) => nether.sound_volume().unwrap_or(VOLUME),
             MobKind::Hostile(ref hostile) => hostile.sound_volume().unwrap_or(VOLUME),
             MobKind::Cow(_) | MobKind::Mooshroom(_) | MobKind::Moobloom(_) => super::cow::SOUND_VOLUME,
@@ -128,6 +131,7 @@ impl MobState {
             MobKind::Mooshroom(_) | MobKind::Moobloom(_) => super::mooshroom::voice(self.baby(), voice),
             MobKind::Sheep(_) => super::sheep::voice(voice).map(SoundEvent::from),
             MobKind::Fnf(fnf) => fnf.voice(voice).map(SoundEvent::from),
+            MobKind::Aether(aether) => aether.voice(voice).map(SoundEvent::from),
             MobKind::Rabbit(_) => super::rabbit::voice(voice).map(SoundEvent::from),
             MobKind::Armadillo(armadillo) => super::armadillo::voice(&armadillo.shell, voice).map(SoundEvent::from),
             MobKind::Goat(_) => super::goat::voice(data, voice).map(SoundEvent::from),
@@ -170,6 +174,7 @@ impl MobState {
             MobKind::Fauna(fauna) => fauna.step_sound(data, self.baby()),
             MobKind::Equine(_) => StepSound::Deferred,
             MobKind::Fnf(fnf) => fnf.step_sound(),
+            MobKind::Aether(aether) => aether.step_sound(),
             MobKind::Aquatic(aquatic) => aquatic.step_sound(),
             MobKind::Guardian(_) | MobKind::Bat(_) | MobKind::HappyGhast(_) => StepSound::Silent,
             MobKind::Golem(golem) => golem.step_sound(data),

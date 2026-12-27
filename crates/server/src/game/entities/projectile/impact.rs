@@ -55,6 +55,10 @@ pub enum Impact<T> {
     Voiced(&'static str, f32),
     Breath([f64; 3], Aabb),
     Land,
+    /// The Aether's hammer throws whom it hit, or all around where it fell.
+    Hammer(Option<T>),
+    /// The lightning a thrown knife calls down.
+    Lightning,
     Discard,
 }
 
@@ -225,7 +229,21 @@ pub fn impacts<T: Copy>(entity: &mut Entity, landing: &Landing<T>, owner_alive: 
             out.push(Impact::Land);
             out.push(Impact::SkullBlast);
         }
-        Throwable::FireworkRocket | Throwable::ShulkerBullet => {}
+        Throwable::HammerProjectile => {
+            let target = match hit {
+                HitResult::Entity(struck) => Some(struck.entity.target),
+                _ => None,
+            };
+            out.extend([Impact::Hammer(target), Impact::Land, Impact::Event(BREAK_EVENT)]);
+        }
+        Throwable::LightningKnife => out.extend([Impact::Land, Impact::Lightning, Impact::Event(BREAK_EVENT)]),
+        Throwable::FireworkRocket
+        | Throwable::ShulkerBullet
+        | Throwable::CloudCrystal
+        | Throwable::FireCrystal
+        | Throwable::IceCrystal
+        | Throwable::ThunderCrystal
+        | Throwable::ZephyrSnowball => {}
     }
     out.push(Impact::Discard);
     out

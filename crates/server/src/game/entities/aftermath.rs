@@ -400,6 +400,7 @@ impl Game {
                 Effect::Pull(target, delta) => self.pull_member(level, target, delta),
                 Effect::Tentacle(tentacle) => self.tentacle(level, id, tentacle),
                 Effect::Fnf(effect) => self.fnf_effect(level, id, *effect),
+                Effect::Aether(effect) => self.aether_effect(level, id, *effect),
                 Effect::HurtByPlayer(player, hurt) => self.hurt_by_player(player, &hurt, crate::game::commands::Target::Entity(level, id)),
                 Effect::Disk(placement) => self.place_disk(level, Member::Entity(id), &placement),
                 Effect::Enchanted(effect, enchantment_level, slot) => self.run_located_effect(level, Member::Entity(id), (effect, enchantment_level), slot),
@@ -449,6 +450,7 @@ impl Game {
             .or_else(|| self.hurt_knot(level, id, damage))
             .or_else(|| self.hurt_vehicle(level, id, damage, amount))
             .or_else(|| self.hurt_bullet(level, id))
+            .or_else(|| self.hurt_crystal(level, id, damage, amount))
             .or_else(|| self.entities[level].get(id).filter(|entity| matches!(entity.behavior, Behavior::Marker)).map(|_| false))
             .or_else(|| self.hurt_loose(level, id, damage, amount))
     }
@@ -488,6 +490,9 @@ impl Game {
             mob: mob::is_mob(entity),
             living: mob::state(entity).is_some(),
             aim: Some(entity.aim()),
+            punch: mob::punch(entity),
+            charged: true,
+            phoenix: false,
             worn_enchantments: mob::worn_value_enchantments(entity),
             loot_facts: None,
             throws: mob::throw_power(entity),

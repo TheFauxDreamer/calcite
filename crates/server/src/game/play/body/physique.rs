@@ -58,20 +58,36 @@ pub struct Bearing {
 
 impl Bearing {
     pub fn grip(&self) -> Grip {
-        Grip { climbing: None, flying: self.flying, spectator: self.spectator, fall_flying: self.fall_flying }
+        Grip { climbing: Climbing::ByBlock, flying: self.flying, spectator: self.spectator, fall_flying: self.fall_flying }
+    }
+}
+
+/// What `onClimbable` goes by.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Climbing {
+    /// The block it is in.
+    ByBlock,
+    Always(bool),
+    /// Any wall it runs into, as of the move before.
+    Walls,
+}
+
+impl From<Option<bool>> for Climbing {
+    fn from(climbs: Option<bool>) -> Climbing {
+        climbs.map_or(Climbing::ByBlock, Climbing::Always)
     }
 }
 
 #[derive(Clone, Copy)]
 pub struct Grip {
-    pub(super) climbing: Option<bool>,
+    pub(super) climbing: Climbing,
     pub(super) flying: bool,
     pub(super) spectator: bool,
     pub(super) fall_flying: bool,
 }
 
 impl Grip {
-    pub fn living(climbing: Option<bool>) -> Grip {
+    pub fn living(climbing: Climbing) -> Grip {
         Grip { climbing, flying: false, spectator: false, fall_flying: false }
     }
 }
@@ -114,7 +130,7 @@ pub struct Physique {
     pub(super) jumping: bool,
     pub(super) controlled: bool,
     pub(super) ladder_grip: bool,
-    pub(super) climbing: Option<bool>,
+    pub(super) climbing: Climbing,
     pub(super) immersion: Immersion,
     pub(super) afflicted: Afflicted,
     pub(super) no_physics: bool,
@@ -132,6 +148,10 @@ pub struct Physique {
     pub(super) stride: Option<f32>,
     pub(super) stands_on_lava: bool,
     pub(super) rail_bound: bool,
+    /// A mod mob's own `getFlyingSpeed`.
+    pub(super) air_speed: Option<f32>,
+    /// How a Phoenix set of The Aether's stretches rising and sinking in lava.
+    pub(super) lava_lift: Option<f32>,
     emission: EmissionRule,
 }
 
@@ -161,7 +181,7 @@ impl Physique {
             jumping: false,
             controlled: false,
             ladder_grip: data.shift_key_down(),
-            climbing: None,
+            climbing: Climbing::ByBlock,
             immersion,
             afflicted,
             no_physics: bearing.spectator,
@@ -179,6 +199,8 @@ impl Physique {
             stride: None,
             stands_on_lava: false,
             rail_bound: false,
+            air_speed: None,
+            lava_lift: None,
             emission: EmissionRule::Player,
         }
     }
@@ -208,7 +230,7 @@ impl Physique {
             jumping: false,
             controlled: false,
             ladder_grip: false,
-            climbing: None,
+            climbing: Climbing::ByBlock,
             immersion: Immersion::default(),
             afflicted: Afflicted::default(),
             no_physics: false,
@@ -226,6 +248,8 @@ impl Physique {
             stride: None,
             stands_on_lava: false,
             rail_bound: false,
+            air_speed: None,
+            lava_lift: None,
             emission: EmissionRule::Fixed(Emission::All),
         }
     }
@@ -262,7 +286,7 @@ impl Physique {
             jumping: false,
             controlled: false,
             ladder_grip: false,
-            climbing: None,
+            climbing: Climbing::ByBlock,
             immersion: Immersion::default(),
             afflicted: Afflicted::default(),
             no_physics,
@@ -280,6 +304,8 @@ impl Physique {
             stride: None,
             stands_on_lava: false,
             rail_bound: false,
+            air_speed: None,
+            lava_lift: None,
             emission: EmissionRule::Fixed(Emission::None),
         }
     }
@@ -294,6 +320,14 @@ impl Physique {
 
     pub fn levitating(&self) -> bool {
         self.afflicted.levitation.is_some()
+    }
+
+    pub fn flying_at(self, air_speed: Option<f32>) -> Physique {
+        Physique { air_speed, ..self }
+    }
+
+    pub fn lifted_in_lava(self, lava_lift: Option<f32>) -> Physique {
+        Physique { lava_lift, ..self }
     }
 
     pub fn stepless(self) -> Physique {
@@ -387,7 +421,7 @@ impl Physique {
         Physique { was_in_powder_snow, ..self }
     }
 
-    pub fn climbing_by_rule(self, climbing: Option<bool>) -> Physique {
+    pub fn climbing_by_rule(self, climbing: Climbing) -> Physique {
         Physique { climbing, ..self }
     }
 

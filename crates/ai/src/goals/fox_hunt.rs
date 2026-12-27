@@ -314,11 +314,21 @@ impl<C: FoxView> Goal<C> for FoxMeleeAttackGoal {
 pub struct FoxEatBerriesGoal {
     seek: MoveToBlock,
     ticks_waited: i32,
+    blue: bool,
 }
 
 impl FoxEatBerriesGoal {
+    /// The Aether's `FoxEatBerryBushGoal`.
+    pub fn blue(speed_modifier: f64, search_range: i32, vertical_search_range: i32) -> FoxEatBerriesGoal {
+        FoxEatBerriesGoal { blue: true, ..FoxEatBerriesGoal::new(speed_modifier, search_range, vertical_search_range) }
+    }
+
+    fn wanted<C: FoxView>(&self) -> fn(&C, [i32; 3]) -> bool {
+        if self.blue { C::ripe_blue_berries } else { C::ripe_berries }
+    }
+
     pub fn new(speed_modifier: f64, search_range: i32, vertical_search_range: i32) -> FoxEatBerriesGoal {
-        FoxEatBerriesGoal { seek: MoveToBlock::new(speed_modifier, search_range, vertical_search_range).accepting(BERRY_REACH), ticks_waited: 0 }
+        FoxEatBerriesGoal { seek: MoveToBlock::new(speed_modifier, search_range, vertical_search_range).accepting(BERRY_REACH), ticks_waited: 0, blue: false }
     }
 }
 
@@ -332,11 +342,11 @@ impl<C: FoxView> Goal<C> for FoxEatBerriesGoal {
     }
 
     fn can_use(&mut self, mob: &mut C) -> bool {
-        !mob.has(FOX_SLEEPING) && self.seek.can_use(mob, C::ripe_berries)
+        !mob.has(FOX_SLEEPING) && self.seek.can_use(mob, self.wanted::<C>())
     }
 
     fn can_continue_to_use(&mut self, mob: &mut C) -> bool {
-        self.seek.within_tries() && mob.ripe_berries(self.seek.block)
+        self.seek.within_tries() && self.wanted::<C>()(mob, self.seek.block)
     }
 
     fn start(&mut self, mob: &mut C) {
@@ -352,7 +362,11 @@ impl<C: FoxView> Goal<C> for FoxEatBerriesGoal {
     fn tick(&mut self, mob: &mut C) {
         if self.seek.reached_target {
             if self.ticks_waited >= BERRY_WAIT {
-                mob.pick_berries(self.seek.block);
+                if self.blue {
+                    mob.pick_blue_berries(self.seek.block);
+                } else {
+                    mob.pick_berries(self.seek.block);
+                }
             } else {
                 self.ticks_waited += 1;
             }

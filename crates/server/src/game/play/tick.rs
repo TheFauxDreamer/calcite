@@ -286,6 +286,7 @@ impl PlayListener {
         self.update_fall_flying(commands, shared, scores);
         let airborne = self.game_mode == SPECTATOR || self.vehicle.is_some();
         let before_travel = self.bounding_box(shared);
+        let lava_lift = self.swim_in_lava_with_phoenix_armor();
         let climbed_off = self.situated_loading(shared, commands, |movement, situation| {
             if airborne {
                 let context = movement.body.collision_context(&situation.physique);
@@ -293,7 +294,7 @@ impl PlayListener {
             }
             let (place, physique) = (&situation.place, &situation.physique);
             let climbed_off = movement.body.glide_ends_climbing(place, physique);
-            movement.body.travel(place, physique);
+            movement.body.travel(place, &physique.lifted_in_lava(lava_lift));
             climbed_off
         });
         if climbed_off {

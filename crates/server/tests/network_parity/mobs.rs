@@ -25,10 +25,16 @@ const AMBIENT_WATER: &str = ".ambient_water";
 const RANDOM_MOB_SOUNDS: [&str; 1] = ["minecraft:item.wolf_armor.damage"];
 const WOLF_AMBIENTS: [&str; 3] = [".pant", ".whine", ".growl"];
 const PARTICLE_TYPES: &str = "minecraft:particle_type";
+const DART_HIT: &str = "aether:entity.dart.hit";
 const SCATTERED_PARTICLES: [&str; 5] = ["minecraft:happy_villager", "minecraft:pause_mob_growth", "minecraft:reset_mob_growth", "minecraft:splash", "minecraft:bubble"];
 const MOB_VOICES: [&str; 27] = [AMBIENT, AMBIENT_LAND, AMBIENT_WATER, ".hurt_water", ".death_water", ".yes", ".no", ".trade", ".hurt", ".hurt_closed", ".hurt_land", ".death", ".death_land", ".eat", ".egg", ".pant", ".whine", ".growl", ".flop", ".angry", ".blow_up", ".blow_out", ".squirt", ".dash", ".dash_land", ".dash_ready", ".dash_ready_land"];
 const CUBE_MOBS: [&str; 4] = ["entity.slime", "entity.magma_cube", "entity.sulfur_cube", "entity.small_sulfur_cube"];
 const CUBE_VOICES: [&str; 9] = [".hurt", ".hurt_small", ".death", ".death_small", ".squish", ".squish_small", ".jump", ".jump_small", ".attack"];
+/// What else the Aether's mobs do at a pitch of their luck's.
+const AETHER_VOICES: [&str; 16] = [
+    ".flap", ".shoot", ".lift", ".attack", ".kill", ".interact", ".jump", ".squish", ".egg", ".explode", ".awaken", ".collide", ".move", ".activate", ".shoot_fire", ".shoot_ice",
+];
+const EVAPORATE: &str = "aether:block.water.evaporate";
 const CREAKING: &str = "entity.creaking";
 const CREAKING_VOICES: [&str; 8] = [".activate", ".deactivate", ".freeze", ".unfreeze", ".spawn", ".sway", ".twitch", ".attack"];
 const VOICED_MOBS: [&str; 72] = [
@@ -221,10 +227,19 @@ pub fn scattered_particles(packet: &[u8]) -> Option<String> {
     let particle = reader.varint().ok()?;
     let name = registry(PARTICLE_TYPES)?.name_of(usize::try_from(particle).ok()?)?;
     if !SCATTERED_PARTICLES.contains(&name) {
-        return None;
+        return flung_particle(name, &mut reader);
     }
     reader.bytes(2 + 3 * 8).ok()?;
     Some(format!("level_particles {name} position masked {}", super::normalize::hex(reader.rest())))
+}
+
+/// One particle that isn't to spread, sent off with a random push of its own (`AbstractCrystal`).
+fn flung_particle(name: &str, reader: &mut Reader<'_>) -> Option<String> {
+    let place = super::normalize::hex(reader.bytes(2 + 3 * 8).ok()?);
+    let push = reader.bytes(3 * 4).ok()?;
+    let rest = reader.rest();
+    let flung = push.iter().any(|byte| *byte != 0) && rest.starts_with(&[0, 0, 0, 0, 0, 0, 0, 1]);
+    flung.then(|| format!("level_particles {name} {place} push masked {}", super::normalize::hex(rest)))
 }
 
 pub fn ambient_mob_sound(packet: &[u8]) -> bool {
@@ -233,8 +248,12 @@ pub fn ambient_mob_sound(packet: &[u8]) -> bool {
 
 pub fn mob_voice(event: &str) -> bool {
     RANDOM_MOB_SOUNDS.contains(&event)
+        || event == EVAPORATE
+        || event == DART_HIT
+        || event.starts_with("aether:item.") && event.ends_with(".shoot")
         || CUBE_MOBS.iter().any(|mob| CUBE_VOICES.iter().any(|voice| event == format!("minecraft:{mob}{voice}")))
         || CREAKING_VOICES.iter().any(|voice| event == format!("minecraft:{CREAKING}{voice}"))
+        || event.starts_with("aether:entity.") && MOB_VOICES.iter().chain(&AETHER_VOICES).any(|voice| event.ends_with(voice))
         || VOICED_MOBS
         .iter()
         .any(|mob| MOB_VOICES.iter().any(|voice| event == format!("minecraft:{mob}{voice}")))

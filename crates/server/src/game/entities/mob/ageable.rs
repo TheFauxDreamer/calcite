@@ -77,6 +77,8 @@ pub struct Ageable {
     pub age_lock_particle_timer: i32,
     pub never_baby: bool,
     pub never_grows: bool,
+    /// The one step its age changes in, if it only takes whole ones (`Moa.setAge`).
+    pub age_step: Option<i32>,
 }
 
 impl Ageable {
@@ -93,6 +95,9 @@ impl Ageable {
     }
 
     pub fn set_age(&mut self, data: &mut SynchedData, age: i32) {
+        if self.age_step.is_some_and(|step| age % step != 0) {
+            return;
+        }
         let old = self.age;
         self.age = age;
         if old < 0 && age >= 0 || old >= 0 && age < 0 {

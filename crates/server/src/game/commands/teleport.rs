@@ -195,6 +195,8 @@ fn perform(
                 game.wake_up(id, true);
             }
             if game.player(id).is_some_and(|player| player.is_removed()) {
+                // Fabric's Aether hears of the trip before the game finds that the player is dead.
+                game.aether_before_travel(id, level);
                 return Ok(());
             }
             if game.player(id).is_some_and(|player| player.level_index() != level) {

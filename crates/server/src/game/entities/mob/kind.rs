@@ -58,6 +58,7 @@ impl MobKind {
             MobKind::Mooshroom(mooshroom) => Some(&mooshroom.animal),
             MobKind::Moobloom(moobloom) => Some(&moobloom.animal),
             MobKind::Fnf(fnf) => fnf.animal(),
+            MobKind::Aether(aether) => aether.animal(),
             MobKind::Sheep(sheep) => Some(&sheep.animal),
             MobKind::Chicken(chicken) => Some(&chicken.animal),
             MobKind::Rabbit(rabbit) => Some(&rabbit.animal),
@@ -82,6 +83,7 @@ impl MobKind {
     pub fn monster(&self) -> bool {
         match self {
             MobKind::Fnf(fnf) => fnf.monster(),
+            MobKind::Aether(aether) => aether.monster(),
             MobKind::Pig(_)
             | MobKind::Cow(_)
             | MobKind::Mooshroom(_)
@@ -142,6 +144,7 @@ impl MobKind {
             MobKind::Trader(trader) => Some(&trader.ageable),
             MobKind::Hostile(hostile) => hostile.ageable(),
             MobKind::Fnf(fnf) => fnf.ageable(),
+            MobKind::Aether(aether) => aether.animal().map(|animal| &animal.ageable),
             _ => self.animal().map(|animal| &animal.ageable),
         }
     }
@@ -153,6 +156,7 @@ impl MobKind {
             MobKind::Trader(trader) => Some(&mut trader.ageable),
             MobKind::Hostile(hostile) => hostile.ageable_mut(),
             MobKind::Fnf(fnf) => fnf.ageable_mut(),
+            MobKind::Aether(aether) => aether.animal_mut().map(|animal| &mut animal.ageable),
             _ => self.animal_mut().map(|animal| &mut animal.ageable),
         }
     }
@@ -173,6 +177,7 @@ impl MobKind {
             | MobKind::Fauna(_)
             | MobKind::HappyGhast(_) => super::fauna::ambient_interval(self),
             MobKind::Zombie(_) | MobKind::Hostile(_) | MobKind::Raider(_) | MobKind::Allay(_) => MOB_AMBIENT_INTERVAL,
+            MobKind::Aether(aether) => if aether.animal().is_some() { super::fauna::ambient_interval(self) } else { MOB_AMBIENT_INTERVAL },
             MobKind::Fnf(fnf) => if fnf.animal().is_some() { super::fauna::ambient_interval(self) } else { fnf.plain_ambient_interval().unwrap_or(MOB_AMBIENT_INTERVAL) },
             MobKind::Aquatic(_) => aquatic::AMBIENT_INTERVAL,
             MobKind::Guardian(_) => super::guardian::AMBIENT_INTERVAL,
@@ -191,6 +196,7 @@ impl MobKind {
             MobKind::Mooshroom(mooshroom) => Some(&mut mooshroom.animal),
             MobKind::Moobloom(moobloom) => Some(&mut moobloom.animal),
             MobKind::Fnf(fnf) => fnf.animal_mut(),
+            MobKind::Aether(aether) => aether.animal_mut(),
             MobKind::Sheep(sheep) => Some(&mut sheep.animal),
             MobKind::Chicken(chicken) => Some(&mut chicken.animal),
             MobKind::Rabbit(rabbit) => Some(&mut rabbit.animal),
@@ -217,6 +223,7 @@ impl MobKind {
             MobKind::Mooshroom(_)
             | MobKind::Moobloom(_)
             | MobKind::Fnf(_)
+            | MobKind::Aether(_)
             | MobKind::Sheep(_)
             | MobKind::Rabbit(_)
             | MobKind::Armadillo(_)

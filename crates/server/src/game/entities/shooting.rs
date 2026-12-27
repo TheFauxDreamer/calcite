@@ -41,6 +41,10 @@ const KNOCKBACK_SCALE: f64 = 0.6;
 const KNOCKBACK_LIFT: f64 = 0.1;
 const ARROW_HIT_PLAYER: u8 = 6;
 const GLOWING: &str = "minecraft:glowing";
+const INEBRIATION: &str = "aether:inebriation";
+const POISON_DART_TICKS: i32 = 200;
+const POISON_NEEDLE_TICKS: i32 = 500;
+const DART_SHIELD_WEAR: f32 = 3.0;
 
 pub struct ArrowStrike {
     pub hits: Vec<(Strike<Member>, [f64; 3])>,
@@ -102,8 +106,9 @@ pub fn tick(entity: &mut Entity, store: &Entities, (world, index): (&mut World, 
         }
         arrow::tick(entity, &airspace, party.as_ref(), &pierced, &mut effects)
     };
-    if let Some(strike) = strikes(flight, entity, (world, index), &mut effects) {
-        effects.push(Effect::ArrowStrike(Box::new(strike)));
+    match strikes(flight, entity, (world, index), &mut effects) {
+        Some(strike) => effects.push(Effect::ArrowStrike(Box::new(strike))),
+        None => arrow::finish_dart(entity, &mut effects),
     }
     effects.extend(arrow::wear_off_potion(entity));
     effects
@@ -127,6 +132,10 @@ fn arrow_damage(entity: &Entity, base: f64) -> i32 {
     calcite_java::mth::ceil_double((speed * base).java_clamp(0.0, MAX_DAMAGE))
 }
 
+fn inebriation(ticks: i32, visible: bool) -> Vec<EffectInstance> {
+    effect_id(INEBRIATION).map(|effect| vec![EffectInstance::new(effect, ticks, 0, false, visible)]).unwrap_or_default()
+}
+
 fn hurt_effects(entity: &Entity) -> Vec<EffectInstance> {
     let state = arrow::state_of(entity);
     match state.kind {
@@ -138,15 +147,21 @@ fn hurt_effects(entity: &Entity) -> Vec<EffectInstance> {
             };
             super::projectile::brew(Some(contents)).effects.into_iter().map(|effect| effect.with_scaled_duration(scale)).collect()
         }
-        ArrowKind::Trident => Vec::new(),
+        ArrowKind::PoisonDart => inebriation(POISON_DART_TICKS, true),
+        ArrowKind::PoisonNeedle => inebriation(POISON_NEEDLE_TICKS, false),
+        ArrowKind::Trident | ArrowKind::GoldenDart | ArrowKind::EnchantedDart => Vec::new(),
     }
 }
 
 impl Game {
     pub(in crate::game) fn strike_with_arrow(&mut self, level: usize, id: i32, mut strike: ArrowStrike) {
+        let dart = self.entities[level].get(id).is_some_and(|entity| arrow::state_of(entity).kind.dart());
         loop {
             let mut bounced = false;
             for (hit, location) in &strike.hits {
+                if hit.repels.is_none() {
+                    self.phoenix_ignites(level, id, hit.target, hit.kind);
+                }
                 let deflection = self.entities[level].get_mut(id).and_then(|entity| deflected(entity, hit).map(|effects| (entity.body.position, effects)));
                 if let Some((position, effects)) = deflection {
                     self.apply_entity_effects(level, id, position, effects);
@@ -158,12 +173,17 @@ impl Game {
                     let owner = self.entities[level].get(id).and_then(|entity| arrow::state_of(entity).owner);
                     self.redirect_projectile(level, target, owner);
                 }
+                let spent = self.entities[level].get(id).filter(|entity| arrow::state_of(entity).phoenix.is_some()).map(|entity| entity.body.position);
                 self.strike_one(level, id, hit);
                 if let Some(source) = source {
                     let landed = self.with_online_player(GameContext::of(Some(source), None));
                     self.shared.world.levels[level].game_event(GameEvent::named(PROJECTILE_LAND), *location, landed);
                 }
+                self.dart_wears_shield(dart, hit.target);
                 if self.entities[level].get(id).is_none_or(|entity| entity.removed) {
+                    if let Some(position) = spent {
+                        self.phoenix_burns(level, id, position, arrow::FLAMES);
+                    }
                     return;
                 }
             }
@@ -178,6 +198,7 @@ impl Game {
             } else {
                 let mut effects = Vec::new();
                 finish_tick(&mut entity, &self.shared.world.levels[level], &mut effects);
+                arrow::finish_dart(&mut entity, &mut effects);
                 (None, effects)
             };
             let position = entity.body.position;
@@ -190,6 +211,13 @@ impl Game {
         }
     }
 
+    /// `AbstractDart.onHit`: a dart wears the shield it hits, whatever became of the player behind it.
+    fn dart_wears_shield(&mut self, dart: bool, target: Member) {
+        if let (true, Member::Player(connection)) = (dart, target) {
+            self.player_suffers(connection, |player, arena| player.wear_shield(DART_SHIELD_WEAR, arena));
+        }
+    }
+
     fn strike_one(&mut self, level: usize, id: i32, strike: &Strike<Member>) {
         let Some(entity) = self.entities[level].get(id) else {
             return;
@@ -198,17 +226,19 @@ impl Game {
             self.strike_with_trident(level, id, strike);
             return;
         }
-        let pierce = arrow::pierce_level(&entity.data);
+        let dart = arrow::state_of(entity).kind.dart();
+        let pierce = if dart { 0 } else { arrow::pierce_level(&entity.data) };
         let burning = entity.fire_ticks > 0;
         let owner = arrow::state_of(entity).owner;
         let silent = entity.data.boolean(SILENT);
         let motion = [entity.body.delta[0], entity.body.delta[2]];
         let full_motion = entity.body.delta;
+        let phoenix = arrow::state_of(entity).phoenix.is_some();
         let (weapon, base_damage) = (arrow::state_of(entity).weapon.clone(), arrow::state_of(entity).base_damage);
         let effects = hurt_effects(entity);
         let direct = Source::of(entity);
         let mut source = DamageSource::of(ARROW.get());
-        source.direct = Some(Culprit { pierces: pierce > 0, ..self.source_culprit(&direct) });
+        source.direct = Some(Culprit { pierces: pierce > 0, phoenix, ..self.source_culprit(&direct) });
         source.causing = owner.and_then(|owner| self.culprit_of(level, owner)).or_else(|| source.direct.clone());
         source.projectile_motion = Some(motion);
         source.burning_arrow = burning.then_some(full_motion);
@@ -242,14 +272,17 @@ impl Game {
             self.ignite_member(level, strike.target, FIRE_SECONDS * TICKS_PER_SECOND);
         }
         if self.hurt_member(level, strike.target, &source, damage as f32) {
-            let effect_source = self.effect_source(level, id, owner);
+            let effect_source = (!dart).then(|| self.effect_source(level, id, owner));
             let fired = weapon.as_ref().map(|weapon| Weapon::Fired(weapon, id));
-            self.after_arrow_hurt(level, strike.target, (pierce == 0, motion), (effects, effect_source), (&source, fired));
+            self.after_arrow_hurt(level, strike.target, (pierce == 0 && !dart, motion), (effects, effect_source), (&source, fired));
             self.signal_arrow_hit(level, strike.target, owner, silent);
             let weapon = self.entities[level].get(id).and_then(|entity| arrow::state_of(entity).weapon.clone());
-            self.award_arrow_kills(level, id, strike.target, (owner, weapon.as_ref()));
+            if !dart {
+                self.award_arrow_kills(level, id, strike.target, (owner, weapon.as_ref()));
+            }
             if let Some(entity) = self.entities[level].get_mut(id) {
-                let sound = arrow::state_of(entity).hit_sound.clone();
+                arrow::restore_gravity(entity);
+                let sound = if dart { arrow::DART_HIT.to_owned() } else { arrow::state_of(entity).hit_sound.clone() };
                 let mut sounds = Vec::new();
                 hit_sound(entity, &sound, &mut sounds);
                 if pierce == 0 {
@@ -260,11 +293,14 @@ impl Game {
             }
             return;
         }
-        if !self.receives_side_effects(level, strike.target, false) {
+        if !dart && !self.receives_side_effects(level, strike.target, false) {
             return;
         }
         self.set_member_fire(level, strike.target, fire_before);
         self.bounce_arrow(level, id);
+        if let Some(entity) = self.entities[level].get_mut(id) {
+            arrow::restore_gravity(entity);
+        }
     }
 
     fn after_arrow_hurt(
@@ -272,7 +308,7 @@ impl Game {
         level: usize,
         target: Member,
         (counts, motion): (bool, [f64; 2]),
-        (effects, effect_source): (Vec<EffectInstance>, Target),
+        (effects, effect_source): (Vec<EffectInstance>, Option<Target>),
         (source, weapon): (&DamageSource, Option<Weapon>),
     ) {
         match target {
@@ -298,7 +334,7 @@ impl Game {
         self.knock_back_by_arrow(level, target, motion, (source, stack));
         self.post_attack_with_item(level, target, source, weapon, false);
         for effect in effects {
-            self.add_member_effect(level, target, effect, Some(effect_source));
+            self.add_member_effect(level, target, effect, effect_source);
         }
     }
 

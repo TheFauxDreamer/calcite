@@ -122,7 +122,7 @@ fn cores() -> usize {
 
 fn host_pairs() -> usize {
     let by_memory = memory_kib(TOTAL_MEMORY).map_or(1, |kib| (kib / PAIR_MEMORY_KIB) as usize);
-    by_memory.min(cores() / CORES_PER_PAIR).max(1)
+    count(PAIRS_VARIABLE, by_memory.min(cores() / CORES_PER_PAIR).max(1))
 }
 
 fn host_permit(held: usize) -> File {

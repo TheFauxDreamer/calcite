@@ -16,6 +16,7 @@ use crate::game::sounds::sound_id;
 use crate::game::play::body::Place;
 use crate::world::World;
 
+const UNHOOKABLE: &str = "aether:unhookable";
 const MAX_LIFE: i32 = 1200;
 const MAX_OUT_OF_WATER: i32 = 10;
 const MAX_OWNER_DISTANCE_SQR: f64 = 1024.0;
@@ -165,6 +166,7 @@ fn check_collision(entity: &mut Entity, store: &Entities, level: &crate::world::
     let hit: Hit<Member> =
         projectile::hit_on_move(&airspace, (entity.body.position, entity.body.delta), &area, projectile::margin(entity.tick_count), &context, can_hit);
     match &hit {
+        HitResult::Entity(struck) if calcite_data::tagged("minecraft:entity_type", UNHOOKABLE, struck.entity.kind as u32) => Vec::new(),
         HitResult::Entity(struck) => {
             if let Some(deflection) = projectile::deflected(entity, &struck.entity) {
                 return deflection;

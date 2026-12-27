@@ -218,7 +218,7 @@ fn place_in_chunk<L: TemplateLevel>(start: &mut StructureStart, placing: &mut Pl
     match structures()[start.structure].kind {
         StructureKind::DesertPyramid => desert_pyramid::after_place(&start.pieces, placing),
         StructureKind::WoodlandMansion => mansion::after_place(&start.pieces, placing),
-        StructureKind::Aether(ref structure) => aether::after_place(structure, &start.pieces, placing),
+        StructureKind::Aether(ref structure) => aether::after_place(structure, (&start.pieces, start.bounding_box()), placing),
         _ => {}
     }
 }

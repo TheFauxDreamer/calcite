@@ -3,6 +3,8 @@ use crate::generated::{ATTRIBUTE_SUPPLIERS, ATTRIBUTES};
 
 pub struct AttributeDefinition {
     pub name: &'static str,
+    /// The translation key of its name.
+    pub description: &'static str,
     pub default: f64,
     pub min: f64,
     pub max: f64,

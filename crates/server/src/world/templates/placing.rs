@@ -111,6 +111,10 @@ impl TemplateLevel for Growing<'_> {
         self.bystanders().join(entity)
     }
 
+    fn bound_queens(&mut self, area: [[f64; 3]; 2], dungeon: [[f64; 3]; 2]) {
+        self.bystanders().bound_queens(area, dungeon);
+    }
+
     fn with_level_random<T>(&mut self, random: &mut LegacyRandom, draw: impl FnOnce(&mut AnyRandom) -> T) -> T {
         self.with_shared_random(random, |shared| {
             let mut wrapped = AnyRandom::Legacy(mem::replace(shared, LegacyRandom::new(0)));

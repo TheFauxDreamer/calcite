@@ -23,6 +23,10 @@ impl PlayListener {
         self.movement.body.colliders = colliders;
     }
 
+    pub fn on_ground_or_in_fluid(&self) -> bool {
+        self.movement.body.on_ground || self.in_water() || self.in_lava()
+    }
+
     pub fn push(&mut self, impulse: [f64; 3]) {
         self.movement.body.push(impulse);
     }

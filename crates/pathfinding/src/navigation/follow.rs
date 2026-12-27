@@ -111,6 +111,9 @@ impl PathNavigation {
     }
 
     pub(super) fn can_update_path(&self, mob: &impl NavigationMob) -> bool {
+        if self.kind == NavigationKind::Fall {
+            return true;
+        }
         match self.kind.base() {
             NavigationKind::Ground | NavigationKind::WallClimber => {
                 mob.path_body().on_ground || mob.is_in_liquid() || mob.is_passenger()
@@ -147,7 +150,15 @@ impl PathNavigation {
         let y_distance = (mob_y - f64::from(node_y)).abs();
         let z_distance = (mob_z - (f64::from(node_z) + 0.5)).abs();
         let waypoint = f64::from(self.max_distance_to_waypoint);
-        let close = x_distance < waypoint && z_distance < waypoint && y_distance < f64::from(self.max_vertical_distance_to_waypoint());
+        let close = if self.kind == NavigationKind::Fall {
+            // Its nodes' middles are off by the mob's width (`(bbWidth + 1) / 2`), and the drop counts for the height.
+            let middle = f64::from(body.width + 1.0) / 2.0;
+            let x_distance = (mob_x - (f64::from(node_x) + middle)).abs();
+            let z_distance = (mob_z - (f64::from(node_z) + middle)).abs();
+            x_distance <= waypoint && z_distance <= waypoint && y_distance < f64::from(body.max_fall_distance as f32)
+        } else {
+            x_distance < waypoint && z_distance < waypoint && y_distance < f64::from(self.max_vertical_distance_to_waypoint())
+        };
         if close || self.can_cut_corner(path.next_node().path_type) && self.should_target_next_node(level, mob, position) {
             self.advance_path(level, mob);
         }

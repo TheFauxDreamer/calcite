@@ -1,5 +1,5 @@
 use calcite_data::game_rule_ids::BLOCK_DROPS;
-use calcite_data::{AfterBreakRule, ExperienceRange, entity_type_id};
+use calcite_data::{AfterBreakRule, BlockState, ExperienceRange, entity_type_id};
 use calcite_items::{ItemStack, Patch};
 use calcite_random::RandomSource;
 
@@ -13,6 +13,9 @@ use crate::world::Level;
 use crate::world::blocks::Pos;
 use crate::world::drops::{ItemDrop, LootBreaker, Motion, center, sample_experience, spawner_experience};
 
+const GOLDEN_OAK_LOGS: &str = "aether:golden_oak_logs";
+const GOLDEN_AMBER_HARVESTERS: &str = "aether:golden_amber_harvesters";
+const STRIP_GOLDEN_OAK: &str = "aether:stripping/strip_golden_oak";
 const ITEM_ENTITY: &str = "minecraft:item";
 const SILVERFISH: &str = "minecraft:silverfish";
 const PREVENTS_INFESTED_SPAWNS: &str = "minecraft:prevents_infested_spawns";
@@ -48,6 +51,18 @@ pub fn interact_drops(shared: &mut Shared, level: usize, drop: &InteractDrop) ->
         entities.extend(item_entity(shared, position, delta, stack, PICKUP_DELAY));
     }
     entities
+}
+
+/// `ToolHooks.stripGoldenOak`: the amber that some of The Aether's tools get out of a golden oak log.
+pub fn golden_oak_drops(shared: &mut Shared, level: usize, (state, pos): (BlockState, Pos), tool: &ItemStack, clicked: [f64; 3]) -> Vec<Entity> {
+    if !state.is_in_tag(GOLDEN_OAK_LOGS) || !calcite_data::tagged("minecraft:item", GOLDEN_AMBER_HARVESTERS, tool.item) {
+        return Vec::new();
+    }
+    let Some(table) = calcite_loot::loot_table(STRIP_GOLDEN_OAK) else {
+        return Vec::new();
+    };
+    let drop = InteractDrop { table, state, pos, face: None, tool: tool.clone(), user: calcite_loot::EntityParams::default() };
+    interact_loot(shared, level, &drop).into_iter().filter_map(|stack| item_entity(shared, clicked, None, stack, PICKUP_DELAY)).collect()
 }
 
 pub fn item_entity(shared: &Shared, position: [f64; 3], delta: Option<[f64; 3]>, stack: ItemStack, pickup_delay: i32) -> Option<Entity> {
@@ -119,6 +134,7 @@ impl Game {
             Motion::Thrown(delta) => (Some(delta), 0),
             Motion::Popped if !self.shared.world.rules.boolean(BLOCK_DROPS) => return,
             Motion::Popped | Motion::Dropped => (None, PICKUP_DELAY),
+            Motion::Loose => (None, 0),
         };
         if stack.is_empty() {
             return;

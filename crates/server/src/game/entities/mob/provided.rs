@@ -19,6 +19,11 @@ fn enchant_by_cost(stack: &mut ItemStack, random: &mut impl RandomSource, cost: 
     }
 }
 
+/// `EnchantmentHelper.enchantItem` with what a tag allows.
+pub fn enchant_from_tag(stack: &mut ItemStack, random: &mut impl RandomSource, cost: i32, tag: &str) {
+    enchant_by_cost(stack, random, cost, &EnchantmentSet::Tag(tag.into()));
+}
+
 pub fn enchant_from_provider(stack: &mut ItemStack, provider: &str, random: &mut impl RandomSource, special: f32) {
     match enchantment_provider(provider) {
         Some(EnchantmentProvider::Single { enchantment: Some(enchantment), level }) => {

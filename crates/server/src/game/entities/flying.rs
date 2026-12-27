@@ -15,6 +15,7 @@ use super::tick::{Effect, Heard};
 use calcite_items::ItemStack;
 use crate::game::enchanted_hits::Weapon;
 use crate::game::play::body::Footstep;
+use super::mob::aether::AetherEffect;
 use super::mob::sound_id;
 use super::projectile_land;
 use super::Entities;
@@ -58,7 +59,7 @@ pub struct Flight {
 }
 
 pub fn portals_after_move(entity: &Entity) -> bool {
-    matches!(&entity.behavior, Behavior::Projectile(state) if state.rocket.is_none() && state.bullet.is_none() && state.throwable != projectile::Throwable::LlamaSpit)
+    matches!(&entity.behavior, Behavior::Projectile(state) if state.rocket.is_none() && state.bullet.is_none() && state.throwable != projectile::Throwable::LlamaSpit && !state.throwable.crystal() && state.throwable != projectile::Throwable::ZephyrSnowball)
 }
 
 pub fn fly(entity: &mut Entity, store: &Entities, (world, level): (&World, usize), players: &[PlayerMark]) -> Flight {
@@ -82,6 +83,15 @@ pub fn fly(entity: &mut Entity, store: &Entities, (world, level): (&World, usize
         projectile::rocket::tick(entity, &airspace, (party.as_ref(), carrier), (world, level), &mut effects);
         return Flight { effects, landing: None, bullet: None };
     }
+    let throwable = state_throwable(entity);
+    if throwable.crystal() || throwable == projectile::Throwable::ZephyrSnowball {
+        let sky = projectile::aether::Sky { airspace: &airspace, store, players, world: (world, level) };
+        match throwable.crystal() {
+            true => projectile::aether::tick_crystal(entity, &sky, party.as_ref(), &mut effects),
+            false => projectile::aether::tick_snowball(entity, &sky, party.as_ref(), &mut effects),
+        }
+        return Flight { effects, landing: None, bullet: None };
+    }
     let (landing, discard) = if spit {
         let spat = projectile::tick_spit(entity, &airspace, party.as_ref(), &mut effects);
         (spat.landing, spat.discard)
@@ -91,7 +101,17 @@ pub fn fly(entity: &mut Entity, store: &Entities, (world, level): (&World, usize
     if landing.is_none() && discard {
         effects.push(Effect::Discard);
     }
+    if throwable == projectile::Throwable::HammerProjectile {
+        projectile::aether::tick_hammer(entity, &mut effects);
+    }
     Flight { effects, landing: landing.map(|landing| (landing, discard)), bullet: None }
+}
+
+fn state_throwable(entity: &Entity) -> projectile::Throwable {
+    match &entity.behavior {
+        Behavior::Projectile(state) => state.throwable,
+        _ => unreachable!("only projectiles fly"),
+    }
 }
 
 pub fn bullet_land(entity: &mut Entity, store: &Entities, (world, level): (&World, usize), players: &[PlayerMark], hit: projectile::Hit<Member>) -> Vec<Effect> {
@@ -169,6 +189,8 @@ pub fn land(entity: &mut Entity, store: &Entities, (world, level): (&World, usiz
             Impact::Burst(center) => Effect::Explode(Box::new(wind_burst(entity, center, owner))),
             Impact::Breath(at, reach) => Effect::Breath(Box::new(Breath { at, reach, owner })),
             Impact::Land => landed.take().expect("a projectile lands once"),
+            Impact::Hammer(target) => Effect::Aether(Box::new(AetherEffect::HammerLands(target))),
+            Impact::Lightning => Effect::Aether(Box::new(AetherEffect::ShotCallsLightning { at: entity.body.position, owner })),
             Impact::Discard => Effect::Discard,
         });
     }

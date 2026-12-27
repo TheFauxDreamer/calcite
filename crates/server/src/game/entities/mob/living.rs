@@ -48,6 +48,8 @@ pub struct Living {
     pub kept: Compound,
     pub using: Option<super::using::ItemUse>,
     pub old_position: [f64; 3],
+    /// Whether an aerbunny puffed itself up for a hop in the air.
+    pub puffed: bool,
 }
 
 impl Living {
@@ -65,6 +67,7 @@ impl Living {
             y_rot_o: 0.0,
             y_head_rot_o: 0.0,
             old_position: [0.0; 3],
+            puffed: false,
             xxa: 0.0,
             yya: 0.0,
             zza: 0.0,

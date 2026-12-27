@@ -164,13 +164,17 @@ fn maybe_alert_others(ctx: &mut MobCtx<'_>) {
     alarm_of(ctx).ticks_until_next_alert = next;
 }
 
+/// Where the others are that one of them rouses.
+pub fn alert_area([x, y, z]: [f64; 3], within: f64) -> Aabb {
+    Aabb::new([x - within, y - ALERT_RANGE_Y, z - within], [x + 1.0 + within, y + 1.0 + ALERT_RANGE_Y, z + 1.0 + within])
+}
+
 fn alert_others(ctx: &mut MobCtx<'_>) {
     let Some(target) = valid_target(ctx, ctx.target) else {
         return;
     };
     let within = ctx.follow_range();
-    let [x, y, z] = ctx.me.body.position;
-    let area = Aabb::new([x - within, y - ALERT_RANGE_Y, z - within], [x + 1.0 + within, y + 1.0 + ALERT_RANGE_Y, z + 1.0 + within]);
+    let area = alert_area(ctx.me.body.position, within);
     let mobs = ctx
         .store
         .search(&area)

@@ -29,7 +29,7 @@ use super::raw::{Flags, Recording, Taken};
 use super::stepping::Stepping;
 use super::tape::records;
 use super::waits::{JOIN, LOGIN_LIMIT, RESPONSE, STEP};
-use super::window::{Wait, Window, never_came, never_stepped, sent_after_close};
+use super::window::{Wait, Window, never_came, never_stepped, SENT_AFTER_CLOSE, sent_after_close};
 
 pub use comparison::{compare, compare_transcripts};
 pub use dispatch::play_packet;
@@ -101,17 +101,24 @@ pub struct Transcript {
     pub pulsing_kinds: Vec<i32>,
     pub attributes_last: bool,
     pub unsettled_end_light: bool,
+    /// Leaves out what has been shown since this many packets, a sound whatever its pitch: for what a server goes on
+    /// sending on its ticks, so that the step ends all the same.
+    pub drop_repeats: Option<usize>,
     dimension: String,
     pub stepping: Stepping,
     pub time_syncs: u64,
     /// Payload channels on which a payload the same as the last one is left out: mods that resend on a wall clock.
     pub folded_payloads: Vec<&'static str>,
+    /// The lines of the settings Forge Config API Port last sent, sorted: it sends a file's sections in any order.
+    settings: Vec<Vec<u8>>,
     last_payloads: Vec<(String, Vec<u8>)>,
     /// Shows custom payloads a mod's way, its UUIDs by their order of appearance in `aliases`; `None` from it shows
     /// the bytes. Payloads seen while it is set are kept in `captured_payloads`.
     pub payload_view: Option<PayloadView>,
     pub aliases: Vec<u128>,
     pub captured_payloads: Vec<(String, Vec<u8>)>,
+    /// The player's entity id on this server, from the login packet.
+    pub own_id: i32,
 }
 
 pub type PayloadView = fn(&mut Vec<u128>, &str, &[u8]) -> Option<String>;
@@ -157,6 +164,17 @@ impl Transcript {
         let (payloads, rest): (Vec<String>, Vec<String>) = self.packets.drain(start..).partition(|entry| prefixes.iter().any(|prefix| entry.starts_with(prefix.as_str())));
         self.packets.extend(rest);
         self.packets.extend(payloads);
+    }
+
+    /// Whether a settings payload, given from its channel on, says what the last one said. Forge Config API Port writes a
+    /// new settings file as the server starts, and tells whoever is in by the time its file watcher notices.
+    pub fn repeats_settings(&mut self, mut payload: Reader) -> bool {
+        if !payload.utf(32767).is_ok_and(|channel| channel == SETTINGS_CHANNEL) {
+            return false;
+        }
+        let mut lines: Vec<Vec<u8>> = payload.rest().split(|&byte| byte == b'\n').map(<[u8]>::to_vec).collect();
+        lines.sort();
+        std::mem::replace(&mut self.settings, lines) == self.settings
     }
 
     /// Whether a clientbound custom payload, given whole, repeats the last one on a channel whose repeats are folded.
@@ -228,6 +246,7 @@ impl Transcript {
             exact_pitches: self.exact_pitches,
             exact_items: self.exact_items,
             unsettled_end_light: self.unsettled_end_light,
+            drop_repeats: self.drop_repeats,
         }
     }
 
@@ -262,6 +281,7 @@ impl Transcript {
         self.exact_pitches = flags.exact_pitches;
         self.exact_items = flags.exact_items;
         self.unsettled_end_light = flags.unsettled_end_light;
+        self.drop_repeats = flags.drop_repeats;
     }
 
     pub fn note(&mut self, note: String) {
@@ -319,6 +339,25 @@ impl Transcript {
 
     fn current_step(&self) -> Option<usize> {
         self.packets.iter().rposition(|entry| entry.starts_with("step "))
+    }
+
+    /// From here on, leaves out what is shown again.
+    pub fn begin_dropping_repeats(&mut self) {
+        self.drop_repeats = Some(self.packets.len());
+    }
+
+    /// Whether this was shown since repeats are left out, a sound whatever its pitch.
+    fn shown_before(&self, shown: &str) -> bool {
+        const PITCH_AND_SEED: usize = "3f800000 seed masked".len();
+        let told = |entry: &str| match entry.strip_prefix("sound_entity ") {
+            Some(sound) => sound[..sound.len().saturating_sub(PITCH_AND_SEED)].to_owned(),
+            None => entry.to_owned(),
+        };
+        let Some(start) = self.drop_repeats else {
+            return false;
+        };
+        let shown = told(shown);
+        self.packets.iter().skip(start).any(|entry| told(entry) == shown)
     }
 
     fn unsettled_light(&self, position: (i32, i32)) -> bool {
@@ -462,9 +501,9 @@ impl Session {
 
     pub fn send_now(&mut self, packets: &[Vec<u8>]) -> bool {
         if !self.open {
-            let failure = sent_after_close();
-            if !packets.is_empty() && !self.transcript.packets.contains(&failure) {
-                self.transcript.note(failure);
+            if !packets.is_empty() && !self.transcript.packets.iter().any(|entry| entry.starts_with(SENT_AFTER_CLOSE)) {
+                let steps: Vec<&str> = self.transcript.packets.iter().rev().filter_map(|entry| entry.strip_prefix("step ")).take(2).collect();
+                self.transcript.note(sent_after_close(&steps));
             }
             return false;
         }
@@ -623,7 +662,7 @@ fn timing(session: &str, label: &str, last: Duration, gap: Duration) {
 }
 
 /// The configuration channels a Fabric client with Fabric API registers, so the server runs every task it would.
-const FABRIC_CLIENT_CHANNELS: [&str; 7] = [
+const FABRIC_CLIENT_CHANNELS: [&str; 8] = [
     "fabric:registry/sync",
     "c:version",
     "c:register",
@@ -631,9 +670,11 @@ const FABRIC_CLIENT_CHANNELS: [&str; 7] = [
     "fabric:mod_protocol/request/v1",
     "fabric:accepted_attachments_v1",
     "fabric:extended_block_particle_option_sync",
+    SETTINGS_CHANNEL,
 ];
+const SETTINGS_CHANNEL: &str = "forgeconfigapiport:config_file";
 /// Play channels it registers through `c:register`.
-const FABRIC_CLIENT_PLAY_CHANNELS: [&str; 2] = ["fabric:attachment_sync_v1", "fabric:recipe_sync"];
+const FABRIC_CLIENT_PLAY_CHANNELS: [&str; 3] = ["fabric:attachment_sync_v1", "fabric:recipe_sync", SETTINGS_CHANNEL];
 /// The recipe serializers the Aether's client asks for, once the server says it takes the channel.
 const SERIALIZERS_CHANNEL: &str = "fabric:recipe_sync/supported_serializers";
 const SYNCED_SERIALIZERS: [&str; 7] = [
@@ -956,6 +997,7 @@ fn join_with((address, services): Target, name: &str, mut transcript: Transcript
                     // Fabric's registry sync, from the modpack's Fabric server or a modpack build: answered as a Fabric
                     // client with the same mods answers it. Vanilla never sends these.
                     configuration_out::CUSTOM_PAYLOAD => {
+                        transcript.repeats_settings(Reader::new(&packet[1..]));
                         if let Some((channel, data)) = fabric_answer(&reader.utf(32767).expect("channel")) {
                             client.send(&configuration_payload(channel, &data)).expect("Fabric's configuration answered");
                         }
@@ -989,7 +1031,12 @@ fn join_with((address, services): Target, name: &str, mut transcript: Transcript
                 }
             }
             State::Play => {
-                logged_in |= id == play_out::LOGIN;
+                if id == play_out::LOGIN {
+                    logged_in = true;
+                    let mut login = Reader::new(&packet);
+                    login.varint().expect("packet id");
+                    transcript.own_id = login.i32().expect("entity id");
+                }
                 if play_packet(&mut client, id, &packet, reader, &mut transcript) {
                     gap = gap.max(meaningful.elapsed());
                     meaningful = Instant::now();

@@ -63,6 +63,12 @@ fn turned_into(name: &str, state: BlockState) -> BlockState {
     value(state, DOUBLE_DROPS).map_or(next, |double| with(next, DOUBLE_DROPS, double))
 }
 
+/// The block a sheepuff eats, as its broken look, and what it leaves.
+pub fn grazed(state: BlockState) -> Option<(BlockState, BlockState)> {
+    let grass = state.block();
+    (grass.name() == "aether:aether_grass_block").then(|| (grass.default_state(), turned_into("aether:aether_dirt", state)))
+}
+
 fn no_tool() -> ItemStack {
     ItemStack::new(NO_ITEM, 0, Patch::default())
 }
@@ -190,11 +196,16 @@ impl Level {
         let mut smoke = Vec::new();
         for pos in doorways {
             for _ in 0..REMOVAL_PUFFS {
-                let position = pos.map(|axis| f64::from(axis) + 0.5 + f64::from(self.random.next_float() - self.random.next_float()) * PUFF_SPREAD);
+                let position = self.removal_puff(pos);
                 smoke.push(Effect::Particle(ParticleEffect { kind: calcite_data::particle_id("minecraft:poof"), position, spread: [0.0; 3], speed: 0.0, count: 1 }));
             }
         }
         smoke
+    }
+
+    /// Where a puff of `EntityUtil.spawnRemovalParticles` goes up.
+    pub fn removal_puff(&mut self, pos: Pos) -> [f64; 3] {
+        pos.map(|axis| f64::from(axis) + 0.5 + f64::from(self.random.next_float() - self.random.next_float()) * PUFF_SPREAD)
     }
 
     pub fn treasure(&self, pos: Pos) -> Option<&Treasure> {

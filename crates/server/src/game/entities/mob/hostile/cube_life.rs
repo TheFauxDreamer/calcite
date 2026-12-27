@@ -41,11 +41,14 @@ fn cube(entity: &Entity) -> Option<&Cube> {
 }
 
 pub fn cube_size(mob: &MobState) -> Option<i32> {
+    if let MobKind::Aether(aether) = &mob.kind {
+        return aether.cube_size();
+    }
     cube_of(mob).map(Cube::size)
 }
 
 pub fn is_cube(entity: &Entity) -> bool {
-    cube(entity).is_some()
+    cube(entity).is_some() || super::super::aether::cube::is_cube(entity)
 }
 
 pub fn set_size(entity: &mut Entity, size: i32, update_health: bool, effects: &mut Vec<Effect>) {
@@ -81,6 +84,9 @@ pub fn set_size(entity: &mut Entity, size: i32, update_health: bool, effects: &m
 }
 
 pub fn seat(entity: &Entity) -> Option<[f64; 3]> {
+    if let Some(seat) = super::super::aether::cube::seat(entity) {
+        return Some(seat);
+    }
     let mob = super::super::state(entity)?;
     let age_scale = if mob.baby() { BABY_SCALE } else { 1.0 };
     let sink = SEAT_SINK_PER_SIZE * f64::from(cube_size(mob)?) * f64::from(mob.scale() * age_scale);
@@ -100,7 +106,7 @@ pub fn after_merge(entity: &mut Entity, (size, was_baby): (i32, bool), effects: 
 }
 
 pub fn finalize_cube(entity: &mut Entity, spawn: &Circumstances, random: &mut impl RandomSource) -> bool {
-    if !is_cube(entity) || super::is_sulfur_cube(entity) {
+    if cube(entity).is_none() || super::is_sulfur_cube(entity) {
         return false;
     }
     finalize_mob(entity, random);
@@ -120,6 +126,9 @@ pub fn size_sulfur_spawn(entity: &mut Entity) {
 }
 
 pub fn land(entity: &mut Entity, effects: &mut Vec<Effect>) {
+    if super::super::aether::cube::land(entity, effects) {
+        return;
+    }
     let on_ground = entity.body.on_ground;
     let width = entity.size().width;
     let silent = entity.data.boolean(SILENT);
@@ -152,7 +161,7 @@ pub fn land(entity: &mut Entity, effects: &mut Vec<Effect>) {
 
 pub fn jump_from_ground(entity: &mut Entity, place: &Place, physique: &Physique) -> bool {
     let Some(cube) = cube(entity) else {
-        return false;
+        return super::super::aether::cube::jump_from_ground(entity, place, physique);
     };
     let power = cube.ground_jump(entity.body.jump_power(place, physique, 1.0));
     entity.body.delta[Y] = f64::from(power);
@@ -194,7 +203,7 @@ pub struct Split {
 }
 
 pub fn split(entity: &mut Entity) -> Option<Split> {
-    if !is_cube(entity) || !super::super::hurt::dead_or_dying(entity) {
+    if cube(entity).is_none() || !super::super::hurt::dead_or_dying(entity) {
         return None;
     }
     let size = entity.data.int(SIZE);

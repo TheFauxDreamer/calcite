@@ -13,20 +13,22 @@ use super::sight::Signal;
 use super::vitals;
 use crate::game::send;
 use crate::modded::aether::config::config;
-use crate::modded::aether::player::{ATTACHMENTS, AetherPlayer, DART_KEYS, GLOVES, SLOTS, Synced, payload, punch_damage, slot_accepts, sync_packet};
+use crate::modded::aether::player::{ATTACHMENTS, AetherPlayer, DART_KEYS, ENCHANTED, GLOVES, GOLDEN, POISON, SLOTS, Synced, payload, punch_damage, slot_accepts, sync_packet};
 
 const LIFE_SHARD_HEALTH: &str = "aether:life_shard_max_health";
-const PUNCH_DAMAGE: &str = "aether:base_punch_damage";
-const CAPE_STEP_HEIGHT: &str = "aether:agility_cape_step_height";
-const CAPE_STEP: f64 = 0.5;
-const ADD_VALUE: u8 = 0;
+pub(in crate::game) const PUNCH_DAMAGE: &str = "aether:base_punch_damage";
+pub(in crate::game) const CAPE_STEP_HEIGHT: &str = "aether:agility_cape_step_height";
+pub(in crate::game) const CAPE_STEP: f64 = 0.5;
+pub(in crate::game) const ADD_VALUE: u8 = 0;
 const INVISIBILITY_CHANNEL: &str = "aether:set_invisibility_status";
-const BUBBLE_AIR: i32 = 30;
-const REGENERATION_INTERVAL: i32 = 50;
-const SLOW_FALL_FROM: f64 = -0.06;
-const SLOW_FALL: f64 = 0.6;
-const LEAST_GRAVITY: f64 = 0.0075;
-const FALL_FORGOTTEN_ABOVE: f64 = -0.5;
+pub(in crate::game) const BUBBLE_AIR: i32 = 30;
+pub(in crate::game) const REGENERATION_INTERVAL: i32 = 50;
+pub(in crate::game) const SLOW_FALL_FROM: f64 = -0.06;
+pub(in crate::game) const SLOW_FALL: f64 = 0.6;
+pub(in crate::game) const LEAST_GRAVITY: f64 = 0.0075;
+pub(in crate::game) const FALL_FORGOTTEN_ABOVE: f64 = -0.5;
+const AERBUNNY_LIFTS_ABOVE: f64 = 0.02;
+const AERBUNNY_LIFT: f64 = 0.05;
 const DART_TICKS: i32 = 20;
 const DART_LIMIT: i32 = 30;
 
@@ -50,6 +52,11 @@ impl PlayListener {
 
     pub(in crate::game) fn aether(&self) -> Option<&AetherPlayer> {
         self.aether.as_deref()
+    }
+
+    /// `EquipmentUtil.hasSwetPacifyingAccessory`.
+    pub(in crate::game) fn pacifies_swets(&self) -> bool {
+        self.aether().is_some_and(|aether| aether.accessories.wears_tagged("aether:pacifies_swets"))
     }
 
     pub(in crate::game) fn aether_mut(&mut self) -> Option<&mut AetherPlayer> {
@@ -86,6 +93,7 @@ impl PlayListener {
 
     /// `AetherPlayerAttachment.onUpdate`, after the player ticked as an entity.
     pub(in crate::game) fn tick_aether(&mut self, others: usize, arena: &mut Arena) {
+        self.tick_aether_armor(arena);
         self.forgive_aether_fall();
         let Some(aether) = &mut self.aether else {
             return;
@@ -115,6 +123,28 @@ impl PlayListener {
     fn heal_by(&mut self, amount: f32) {
         let most = self.max_health();
         vitals::heal(&mut self.entity_data, amount, most);
+    }
+
+    /// `stickDart`: a dart that hurt a player stays in them for a while.
+    pub(super) fn dart_sticks(&mut self, kind: usize) {
+        if self.aether.is_none() {
+            return;
+        }
+        let dart = match calcite_data::registry("minecraft:entity_type").and_then(|kinds| kinds.name_of(kind)) {
+            Some("aether:golden_dart") => GOLDEN,
+            Some("aether:poison_dart" | "aether:poison_needle") => POISON,
+            Some("aether:enchanted_dart") => ENCHANTED,
+            _ => return,
+        };
+        self.signal(Signal::AetherDart(dart));
+    }
+
+    pub(in crate::game) fn stick_dart(&mut self, dart: usize, arena: &Arena) {
+        let Some(aether) = &self.aether else {
+            return;
+        };
+        let count = aether.darts[dart] + 1;
+        self.set_aether_synced(DART_KEYS[dart], Synced::Int(count), arena);
     }
 
     /// `handleRemoveDarts`: the darts stuck in a player fall out one at a time, sooner the more there are.
@@ -313,7 +343,7 @@ impl PlayListener {
     fn fall_slowly(&mut self) {
         let in_fluid = self.movement.wetness.contact.is_in_any();
         let still = self.entity_data.fall_flying() || in_fluid || self.entity_data.shift_key_down();
-        let gravity = self.attributes.value(GRAVITY);
+        let gravity = self.gravity();
         let body = &mut self.movement.body;
         if body.delta[1] <= SLOW_FALL_FROM && !body.on_ground && !still && gravity > LEAST_GRAVITY {
             body.delta[1] *= SLOW_FALL;
@@ -345,6 +375,15 @@ impl PlayListener {
         broke
     }
 
+    /// One of a stack into the first empty accessory slot that takes it, for a dispenser.
+    pub(in crate::game) fn equip_accessory(&mut self, stack: &mut ItemStack) -> Option<ItemStack> {
+        let worn = &self.aether()?.accessories;
+        let slot = (0..SLOTS).find(|&slot| worn.items[slot].is_none() && slot_accepts(slot, stack))?;
+        let equipped = stack.split(1);
+        self.aether_mut()?.accessories.items[slot] = Some(equipped.clone());
+        Some(equipped)
+    }
+
     /// Whether the player may put a stack into an accessory slot.
     pub(in crate::game) fn may_wear(&self, slot: usize, stack: &ItemStack) -> bool {
         self.aether.is_some() && slot_accepts(slot, stack)
@@ -364,7 +403,7 @@ impl PlayListener {
 }
 
 /// An Aether item's name without its namespace.
-fn accessory_name(item: u32) -> Option<&'static str> {
+pub(in crate::game) fn accessory_name(item: u32) -> Option<&'static str> {
     calcite_data::registry("minecraft:item")?.name_of(item as usize)?.strip_prefix("aether:")
 }
 
@@ -384,6 +423,31 @@ impl PlayListener {
 
     pub(in crate::game) fn own_motion(&self) -> [f64; 3] {
         self.movement.body.delta
+    }
+
+    pub(in crate::game) fn is_crouched(&self) -> bool {
+        self.entity_data.pose() == super::Pose::Crouching
+    }
+
+    pub(in crate::game) fn eyes_in_water(&self) -> bool {
+        self.movement.wetness.contact.eyes_in(calcite_data::FluidType::is_water)
+    }
+
+    /// What an aerbunny does for the player it rides (`Aerbunny.handlePlayerInput`). Whether the player glides, which
+    /// it doesn't stay for.
+    pub(in crate::game) fn lifted_by_aerbunny(&mut self) -> bool {
+        let gliding = self.entity_data.fall_flying();
+        if !self.movement.body.on_ground && !gliding {
+            self.attributes.ensure(GRAVITY);
+        }
+        let floats = !self.abilities.flying() && !self.movement.wetness.contact.is_in_any() && self.attributes.value(GRAVITY) > AERBUNNY_LIFTS_ABOVE;
+        let body = &mut self.movement.body;
+        body.reset_fall();
+        if !body.on_ground && !gliding && floats {
+            body.delta[1] += AERBUNNY_LIFT;
+        }
+        self.movement.reset_flying_ticks();
+        gliding
     }
 
     /// `DimensionHooks.travelling`: nobody is kicked for flying while someone falls out of the Aether.

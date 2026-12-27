@@ -17,6 +17,8 @@ pub struct Anger {
     pub target: Option<u128>,
     pub end: i64,
     pub unsettled: Option<Unsettled>,
+    /// Whether the mob stays angry until something calms it.
+    pub endless: bool,
 }
 
 pub struct Unsettled {

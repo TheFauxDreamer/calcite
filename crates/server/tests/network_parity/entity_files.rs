@@ -103,8 +103,13 @@ fn take_thrown(chunk: &mut Compound, thrown: &mut Vec<String>) -> bool {
     !had_entities || !entities.is_empty()
 }
 
+/// The Aether's bosses draw their names from a random of their own.
+const NAMED_BY_LUCK: [&str; 3] = ["aether:slider", "aether:valkyrie_queen", "aether:sun_spirit"];
+const BOSS_NAMES: [&str; 2] = ["CustomName", "BossName"];
+
 fn mask_random(compound: &mut Compound) {
     let thrown = compound.string("id").is_some_and(|id| THROWN.contains(&id));
+    let boss = compound.string("id").is_some_and(|id| NAMED_BY_LUCK.contains(&id));
     let finalized = compound.get(ATTRIBUTES).is_some_and(|attributes| format!("{attributes:?}").contains(RANDOM_SPAWN_BONUS));
     if compound.string("id") == Some(RANDOM_SPAWN_BONUS) {
         compound.insert(AMOUNT.to_owned(), Tag::String(MASKED.to_owned()));
@@ -118,6 +123,7 @@ fn mask_random(compound: &mut Compound) {
             _ if TIMED.contains(&key.as_str()) || UNSEEDED.contains(&key.as_str()) || finalized && SPAWN_RANDOM.contains(&key.as_str()) => *value = Tag::String(MASKED.to_owned()),
             Tag::Int(total) if key == BOOST_TIME_TOTAL && *total != 0 => *value = Tag::String(MASKED.to_owned()),
             _ if thrown && THROWN_RANDOM.contains(&key.as_str()) => *value = Tag::String(MASKED.to_owned()),
+            _ if boss && BOSS_NAMES.contains(&key.as_str()) => *value = Tag::String(MASKED.to_owned()),
             _ if key == BRAIN => mask_memories(value, finalized),
             Tag::Compound(inner) => mask_random(inner),
             Tag::List(items) => {

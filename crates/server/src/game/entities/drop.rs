@@ -97,7 +97,7 @@ impl Game {
     }
 }
 
-fn dropped_item(player: &mut PlayListener, shared: &Shared, stack: ItemStack, dropped: Dropped) -> Option<Entity> {
+pub fn dropped_item(player: &mut PlayListener, shared: &Shared, stack: ItemStack, dropped: Dropped) -> Option<Entity> {
     if stack.is_empty() {
         return None;
     }

@@ -70,6 +70,9 @@ impl PlayListener {
                 Some((Behavior::Mob(_), false)) if reach.entities.get(id).is_some_and(crate::game::entities::mob::sulfur_swallowed) => {
                     self.signal(super::sight::Signal::SulfurPush(id, self.movement.body.position));
                 }
+                Some((Behavior::Mob(_), false)) if reach.entities.get(id).is_some_and(crate::game::entities::mob::aether::sentry::is_sentry) => {
+                    self.signal(super::sight::Signal::SentryTouch(id, self.movement.body.position));
+                }
                 Some((Behavior::Mob(_), false)) if reach.entities.get(id).is_some_and(crate::game::entities::mob::cube_deals_damage) => {
                     self.signal(super::sight::Signal::CubeTouch(id, self.movement.body.position));
                 }

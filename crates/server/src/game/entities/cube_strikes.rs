@@ -78,7 +78,7 @@ impl Game {
         Aabb::new([own.min[0].min(mount.min[0]), own.min[1], own.min[2].min(mount.min[2])], [own.max[0].max(mount.max[0]), own.max[1], own.max[2].max(mount.max[2])])
     }
 
-    fn cube_sees(&self, level: usize, id: i32, seen: Target) -> bool {
+    pub(in crate::game) fn cube_sees(&self, level: usize, id: i32, seen: Target) -> bool {
         let Some(entity) = self.entities[level].get(id) else {
             return false;
         };

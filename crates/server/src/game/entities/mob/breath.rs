@@ -93,9 +93,16 @@ pub fn breathe(entity: &mut Entity, place: &Place, effects: &mut Vec<Effect>) {
 }
 
 
+/// `Entity.isInWall`, for a mob awake.
+pub fn stuck_in_wall(entity: &Entity, world: &crate::world::World, level: usize) -> bool {
+    let size = entity.size();
+    let [x, y, z] = entity.body.position;
+    !entity.no_physics && remembered_in_wall(world, level, [x, y + f64::from(size.eye_height), z], size.width, &mut entity.body.wall_memo.clone())
+}
+
 pub fn suffocate(entity: &mut Entity, place: &Place, effects: &mut Vec<Effect>) {
     let alive = !entity.removed && health(&entity.data) > 0.0;
-    if !alive || entity.no_physics {
+    if !alive || entity.no_physics || super::aether::never_in_wall(entity) {
         return;
     }
     let size = entity.size();

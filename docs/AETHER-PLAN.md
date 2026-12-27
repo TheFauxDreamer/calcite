@@ -163,3 +163,44 @@ PARITY_ONLY=aether-<group> CALCITE_MODPACK=$PWD/.modpacks/aether CARGO_TARGET_DI
   - A server with Paul's 20 mods plus The Aether starts, and Chunky with C2ME generates 2,601 Aether chunks without errors.
   - Left in milestone 4: a full dungeon run by a player for each dungeon, and a comparison against 1.5.11 on 1.21.1.
     The JEI, REI and Jade plugins stay out of the first version, as planned.
+- 2026-12-27, a comparison of the ported jar against the 1.21.1 source, and bugs that writing Part B turned up. All are
+  fixed in `aether-fabric` and `nitrogen-fabric`, so players need the rebuilt jar:
+  - Mounts couldn't be saddled, and riders could sneak off a mount in mid-air.
+  - Shields never blocked the Aether's projectiles, and thrown projectiles ignored the Shield of Repulsion.
+  - No Aether sword's effect worked for players: the attack charge was reset before the hit.
+  - Golden oak gave no golden amber when stripped.
+  - Mobs never dropped the gloves and pendants they wore, or gave experience for them. Golden gloves didn't calm piglins.
+    The Valkyrie Cape and Golden Feather sank in powder snow.
+  - `use_default_accessories_menu` crashed the game.
+  - Remedy didn't cure or keep off an Inebriation that came from a command or a save, and players' own screens never
+    staggered.
+  - After a respawn Fabric's attachment copy overwrote the reset of the player's Aether data, so the client wasn't told
+    again and Remedy's bar stayed.
+  - Also put right: equipping by use, health on logging out, the packet after `/tp` to another dimension, fuel order, the
+    join event when spawning in the Aether, Aerbunnies riding players.
+
+### Part B
+
+- Milestone 1 (blocks, items, menus) and 2 (the dimension) are committed. Generated chunks match Fabric's in 356 of 361;
+  the other five differ by 124 blocks in all, which is accepted.
+- Milestones 4 to 8 are written: every mob and boss, mounts, projectiles, weapons, armor and tools, accessories on players,
+  mobs and armor stands, the effects, the Sun Altar, what the cold biomes forbid, dispensers and cauldrons.
+- Groups: `aether-blocks`, `-items`, `-world`, `-start`, `-structures`, `-winged`, `-sheepuff`, `-aerbunny`, `-moa`,
+  `-aerwhale`, `-weapons`, `-monsters`, `-valkyrie`, `-slider`, `-queen`, `-sun-spirit`, `-gear`, `-worn`.
+- Left out on purpose: Patreon perks (Moa skins, halos and the developer glow), which need the Aether Team's servers.
+- The portal test failures seen on this branch were save timing in the test, fixed by `mod-api`'s 50c94cf (cherry-picked).
+- Found while comparing with the Fabric server:
+  - Fabric API gives block particles the position of their block, so Calcite does the same in a modpack build.
+  - The config's "Add Temporary Freezing automatically" and "Add Ruined Portals automatically" switches now decide whether
+    those data packs are added.
+  - A mob riding a player is saved at the player's x and z, as vanilla saves any rider at its vehicle's.
+  - Walking through powder snow made no step sounds in Calcite. This was a bug in its vanilla behaviour; it is fixed on
+    this branch only.
+  - `aether-server.toml`'s settings go to joining clients. Without them the real client crashed on entering the Aether.
+  - A sapling whose tree no loaded pack has doesn't grow. It crashed the server before.
+  - Accessories leave a dying player as if thrown from the hand, with a swing and a `minecraft:drop` statistic each.
+  - The Valkyrie Queen didn't know the bounds of her whole dungeon, only of her own room.
+  - `/place structure` draws from an unseeded random, so its chests, mimics and island plants can't be compared. The group
+    also compares the dungeons nearest the middle of the seeded Aether, block by block.
+- Known difference: ice accessories also spare their wearer from `/damage … minecraft:hot_floor`. On Fabric they only
+  spare them from a real magma block.

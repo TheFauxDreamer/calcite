@@ -65,7 +65,9 @@ pub fn finalize(entity: &mut Entity, spawn: &Circumstances, random: &mut impl Ra
         }
     }
     let delay = sample_with(random, TIME_BETWEEN_HUNTS);
-    let mob = mob_mut(&mut entity.behavior);
+    let kind = entity.kind;
+    let Entity { random: own, behavior, .. } = &mut *entity;
+    let mob = mob_mut(behavior);
     remember(mob, HUNTED_RECENTLY, i64::from(delay));
     if !piglin_of(mob).baby {
         for (slot, name) in ARMOR {
@@ -74,6 +76,7 @@ pub fn finalize(entity: &mut Entity, spawn: &Circumstances, random: &mut impl Ra
             }
         }
     }
+    super::super::aether::worn::populate(mob, kind, own, &spawn.hazard);
     enchant_spawned_equipment(mob, random, &spawn.hazard);
     finalize_mob(entity, random);
 }

@@ -98,6 +98,9 @@ pub fn register_goals(mob: &mut MobState, random: &mut impl RandomSource) {
     goals.add_goal(11, Box::new(FoxSearchForItemsGoal));
     goals.add_goal(12, Box::new(FoxLookAtPlayerGoal::new(LOOK_DISTANCE)));
     goals.add_goal(13, Box::new(PerchAndSearchGoal::default()));
+    if crate::modded::aether::present() {
+        goals.add_goal(10, Box::new(FoxEatBerriesGoal::blue(BERRY_SPEED, BERRY_RANGE, BERRY_VERTICAL_RANGE)));
+    }
     let built_range = mob.living.attributes.value(FOLLOW_RANGE);
     mob.selectors.targets.add_goal(3, Box::new(DefendTrustedTargetGoal::new(built_range)));
     mob.can_pick_up_loot = true;

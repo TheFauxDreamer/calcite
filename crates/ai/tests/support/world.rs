@@ -81,6 +81,7 @@ impl Player {
             walks_on_powder_snow: false,
             fall_distance: 0.0,
             drives_forward: false,
+            pacifies_swets: false,
         }
     }
 }

@@ -1,3 +1,4 @@
+pub mod aether;
 mod block_impact;
 pub mod bullet;
 pub mod can_break;
@@ -32,7 +33,7 @@ use super::tick::Effect;
 use crate::physics::{Aabb, Dimensions};
 
 pub use block_impact::{BlockImpact, block_impact};
-pub use deflection::{NewOwner, WIND_CHARGE_NO_DEFLECT_TICKS, aim_deflect, deflect_back, deflected, redirectable, redirected_entity, set_owner};
+pub use deflection::{NewOwner, WIND_CHARGE_NO_DEFLECT_TICKS, aim_deflect, deflect_back, deflected, redirectable, redirected_entity, repelled, set_owner};
 pub use flight::{Airspace, Candidate, Hit, Party, PathHit, Spread, Struck, aim, clip_including_border, heading, hit_on_move, hits_on_path, left_party, nearest_hit, margin, movement_to_shoot, normalize, turned, with_source_movement};
 pub use hatch::{Hatch, hatchlings};
 pub use impact::{Impact, impacts};
@@ -80,9 +81,16 @@ pub enum Throwable {
     LlamaSpit,
     WitherSkull,
     ShulkerBullet,
+    CloudCrystal,
+    FireCrystal,
+    IceCrystal,
+    ThunderCrystal,
+    ZephyrSnowball,
+    HammerProjectile,
+    LightningKnife,
 }
 
-const THROWABLES: [(Throwable, &str); 16] = [
+const THROWABLES: [(Throwable, &str); 23] = [
     (Throwable::Snowball, "minecraft:snowball"),
     (Throwable::IceBall, "minecraft:ice_ball"),
     (Throwable::Egg, "minecraft:egg"),
@@ -99,6 +107,13 @@ const THROWABLES: [(Throwable, &str); 16] = [
     (Throwable::LlamaSpit, "minecraft:llama_spit"),
     (Throwable::WitherSkull, "minecraft:wither_skull"),
     (Throwable::ShulkerBullet, "minecraft:shulker_bullet"),
+    (Throwable::CloudCrystal, "aether:cloud_crystal"),
+    (Throwable::FireCrystal, "aether:fire_crystal"),
+    (Throwable::IceCrystal, "aether:ice_crystal"),
+    (Throwable::ThunderCrystal, "aether:thunder_crystal"),
+    (Throwable::ZephyrSnowball, "aether:zephyr_snowball"),
+    (Throwable::HammerProjectile, "aether:hammer_projectile"),
+    (Throwable::LightningKnife, "aether:lightning_knife"),
 ];
 
 impl Throwable {
@@ -106,7 +121,6 @@ impl Throwable {
         THROWABLES.iter().find(|(_, candidate)| *candidate == name).map(|(throwable, _)| *throwable)
     }
 
-    #[cfg(test)]
     pub fn name(self) -> &'static str {
         THROWABLES.iter().find(|(throwable, _)| *throwable == self).map_or("", |(_, name)| name)
     }
@@ -121,19 +135,25 @@ impl Throwable {
             | Throwable::SmallFireball
             | Throwable::LargeFireball
             | Throwable::DragonFireball
-            | Throwable::WitherSkull => 0.0,
-            Throwable::Snowball | Throwable::IceBall | Throwable::Egg | Throwable::EnderPearl => GRAVITY,
+            | Throwable::WitherSkull
+            | Throwable::CloudCrystal
+            | Throwable::FireCrystal
+            | Throwable::IceCrystal
+            | Throwable::ThunderCrystal
+            | Throwable::ZephyrSnowball
+            | Throwable::HammerProjectile => 0.0,
+            Throwable::Snowball | Throwable::IceBall | Throwable::Egg | Throwable::EnderPearl | Throwable::LightningKnife => GRAVITY,
             Throwable::LlamaSpit => spit::GRAVITY,
             Throwable::ShulkerBullet => bullet::GRAVITY,
         }
     }
 
     pub fn accelerates(self) -> bool {
-        self.wind_charge() || matches!(self, Throwable::SmallFireball | Throwable::LargeFireball | Throwable::DragonFireball | Throwable::WitherSkull)
+        self.wind_charge() || matches!(self, Throwable::SmallFireball | Throwable::LargeFireball | Throwable::DragonFireball | Throwable::WitherSkull | Throwable::ZephyrSnowball)
     }
 
     pub fn thrown(self) -> bool {
-        matches!(self, Throwable::Snowball | Throwable::IceBall | Throwable::Egg | Throwable::EnderPearl | Throwable::ExperienceBottle | Throwable::SplashPotion | Throwable::LingeringPotion)
+        matches!(self, Throwable::Snowball | Throwable::IceBall | Throwable::Egg | Throwable::EnderPearl | Throwable::ExperienceBottle | Throwable::SplashPotion | Throwable::LingeringPotion | Throwable::HammerProjectile | Throwable::LightningKnife)
     }
 
     pub fn ball(self) -> bool {
@@ -149,7 +169,7 @@ impl Throwable {
     }
 
     pub fn never_burns(self) -> bool {
-        matches!(self, Throwable::WitherSkull | Throwable::ShulkerBullet)
+        self.crystal() || matches!(self, Throwable::WitherSkull | Throwable::ShulkerBullet)
     }
 
     pub fn fireball(self) -> bool {
@@ -157,7 +177,8 @@ impl Throwable {
     }
 
     fn holds_item(self) -> bool {
-        !matches!(self, Throwable::LlamaSpit | Throwable::ShulkerBullet) && (!self.accelerates() || self.fireball())
+        let bare = self.crystal() || matches!(self, Throwable::LlamaSpit | Throwable::ShulkerBullet | Throwable::HammerProjectile);
+        !bare && (!self.accelerates() || self.fireball() || self == Throwable::ZephyrSnowball)
     }
 
     fn inertia(self, in_water: bool, dangerous: bool) -> f64 {
@@ -206,6 +227,8 @@ pub struct ProjectileState {
     pub last_deflected_by: Option<Member>,
     /// A wildfire's shield debris, which only this server knows: saved, it is a plain small fireball.
     pub fnf_debris: bool,
+    /// What most of The Aether's projectiles keep.
+    pub aether: Option<Box<aether::Shot>>,
 }
 
 impl ProjectileState {
@@ -228,6 +251,7 @@ impl ProjectileState {
             bullet: (throwable == Throwable::ShulkerBullet).then(bullet::Bullet::default),
             last_deflected_by: None,
             fnf_debris: false,
+            aether: throwable.keeps_shot().then(Box::default),
         };
         Some((state, data))
     }
@@ -259,12 +283,18 @@ impl ProjectileState {
             bullet.load(input);
             return;
         }
+        if let Some(own) = &mut self.aether {
+            own.load(self.throwable, input);
+            if self.item.is_none() {
+                return;
+            }
+        }
         if self.throwable.accelerates() {
             self.acceleration = input.double_or(ACCELERATION, LOADED_ACCELERATION);
             if self.throwable == Throwable::WitherSkull {
                 data.set(DANGEROUS, EntityValue::Bool(input.boolean_or(DANGEROUS_TAG, false)));
             }
-            if !self.throwable.fireball() {
+            if !self.throwable.fireball() && self.throwable != Throwable::ZephyrSnowball {
                 return;
             }
         }
@@ -310,6 +340,9 @@ impl ProjectileState {
         }
         if let Some(item) = &self.item {
             put("Item", item.encode());
+        }
+        if let Some(own) = &self.aether {
+            own.save(self.throwable, put);
         }
     }
 }

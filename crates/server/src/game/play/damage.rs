@@ -1,4 +1,4 @@
-use calcite_data::attribute_ids::{ARMOR, ARMOR_TOUGHNESS, KNOCKBACK_RESISTANCE, MAX_HEALTH};
+use calcite_data::attribute_ids::{ARMOR, ARMOR_TOUGHNESS, ATTACK_DAMAGE, KNOCKBACK_RESISTANCE, MAX_HEALTH};
 use crate::game::entities::ENTITY_DAMAGE;
 use calcite_data::damage_tags::{
     BYPASSES_ARMOR, BYPASSES_COOLDOWN, BYPASSES_EFFECTS, BYPASSES_INVULNERABILITY,
@@ -105,6 +105,9 @@ impl PlayListener {
             player: true,
             may_build: self.abilities.may_build(),
             weapon: self.inventory.item_by_slot(EquipmentSlot::MainHand).filter(|stack| !stack.is_empty()).cloned(),
+            punch: Some(self.attributes.base(ATTACK_DAMAGE)),
+            charged: self.recharged(),
+            phoenix: false,
             worn_enchantments: crate::game::enchanted::worn_value_enchantments(|slot| self.inventory.item_by_slot(slot)),
             loot_facts: None,
             drop_random: None,
@@ -154,6 +157,12 @@ impl PlayListener {
         if let Some(attacker) = &source.causing
             && !self.may_be_harmed_by(attacker, arena)
         {
+            return false;
+        }
+        if let Some(attacker) = source.player_cause().filter(|_| crate::modded::aether::present()) {
+            self.signal(Signal::AetherAttack(attacker));
+        }
+        if crate::modded::aether::damage::spares(|slot| self.inventory.item_by_slot(slot), self.aether().map(|aether| &aether.accessories), source) {
             return false;
         }
         self.try_fnf_totems(source, arena);
@@ -251,6 +260,12 @@ impl PlayListener {
         if let Some(player) = source.player_cause() {
             self.signal(Signal::HurtByPlayer(player, Box::new(facts)));
         }
+        if let Some(direct) = source.direct.as_ref().filter(|_| !self.dead_or_dying()) {
+            self.dart_sticks(direct.kind);
+            if let Some(ticks) = crate::modded::aether::damage::sets_alight(source) {
+                self.ignite_for_ticks(ticks);
+            }
+        }
         !blocking || damage > 0.0
     }
 
@@ -279,6 +294,7 @@ impl PlayListener {
             damage = damage_after_armor(damage, (armor, toughness), (weapon, |enchantments: &[(u32, i32)], fraction| self.struck_value((source, &*arena), (enchantments, ARMOR_EFFECTIVENESS), fraction)));
         }
         damage = self.after_magic_absorb(source, damage, arena);
+        damage = crate::modded::aether::damage::weighed(calcite_data::entity_type_id(PLAYER_TYPE).expect("vanilla has players"), |slot| self.inventory.item_by_slot(slot), source, damage);
         let original = damage;
         let absorption = self.entity_data.absorption();
         damage = (damage - absorption).max(0.0);

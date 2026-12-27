@@ -70,6 +70,9 @@ impl PlayListener {
             self.award_stat(Custom::FallOneCm, java_round(impact.distance * STAT_SCALE), arena.commands, arena.scores);
         }
         let distance = self.distance_past_impulse(impact.distance);
+        if self.gear_breaks_fall() {
+            return false;
+        }
         let safe = self.attributes.value(SAFE_FALL_DISTANCE);
         let damage = fall_damage(distance, impact.modifier, safe, self.attributes.value(FALL_DAMAGE_MULTIPLIER));
         if damage <= 0 {

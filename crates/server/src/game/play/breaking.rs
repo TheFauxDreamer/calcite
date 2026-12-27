@@ -20,6 +20,8 @@ const ITEMS: &str = "minecraft:item";
 const MINED: &str = "minecraft:mined";
 const SHEARS: &str = "minecraft:shears";
 const DEBUG_STICK: &str = "minecraft:debug_stick";
+/// `CloudStaffItem.canDestroyBlock`: a creative player breaks nothing with it.
+const CLOUD_STAFF: &str = "aether:cloud_staff";
 const FIRE: &str = "minecraft:fire";
 const GUARDED_BY_PIGLINS: &str = "minecraft:guarded_by_piglins";
 const MINING_EXHAUSTION: f32 = 0.005;
@@ -81,7 +83,7 @@ impl PlayListener {
                 self.inventory.set_item_by_slot(EquipmentSlot::MainHand, Some(stick));
                 return false;
             }
-            if Tool::of(&stack).is_some_and(|tool| !tool.breaks_in_creative) && instabuild {
+            if (Tool::of(&stack).is_some_and(|tool| !tool.breaks_in_creative) || item_name(stack.item) == CLOUD_STAFF) && instabuild {
                 return false;
             }
         }
@@ -126,6 +128,7 @@ impl PlayListener {
         let changed = level.set_block(pos, replacement, UPDATE_ALL);
         if changed {
             crate::game::mods::block_broken(self.uuid(), self.level, pos, state);
+            self.broke_with_aether_gear(state, pos);
         }
         if changed && state.block().destroy_rule() == DestroyRule::MovingPiston {
             level.remove_extended_base(adjusted, pos);

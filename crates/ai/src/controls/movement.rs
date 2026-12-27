@@ -34,6 +34,14 @@ pub enum MoveStyle {
     Phantom { speed: f32 },
     Drowned(DrownedSteering),
     Cube(CubeSteering),
+    /// The Aether's `FallingMoveControl`: after a jump it heads on for where it wants to be while it falls.
+    Falling,
+    /// The Aether's `AerbunnyMoveControl`: it gets along by hopping, off the ground and off the air.
+    Bounding,
+    /// The Aether's `ValkyrieMoveControl`: it keeps heading on while it is in the air.
+    Advancing,
+    /// The Aether's `BlankMoveControl`, of mobs that move themselves.
+    Blank,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -170,7 +178,24 @@ impl MoveControl {
             MoveStyle::Turtle(steering) => self.tick_turtle(mob, &steering, navigating),
             MoveStyle::Drowned(steering) => self.tick_drowned(mob, jump, steering, navigating),
             MoveStyle::Walking | MoveStyle::Hopping { .. } | MoveStyle::Guardian { .. } => self.tick_walking(mob, jump),
-            MoveStyle::Ghast { .. } | MoveStyle::Cube(_) | MoveStyle::Vex | MoveStyle::Phantom { .. } => {}
+            MoveStyle::Ghast { .. } | MoveStyle::Cube(_) | MoveStyle::Vex | MoveStyle::Phantom { .. } | MoveStyle::Blank => {}
+            MoveStyle::Falling => self.tick_falling(mob, jump),
+            MoveStyle::Advancing => {
+                if self.operation == Operation::Jumping {
+                    self.operation = Operation::MoveTo;
+                }
+                self.tick_walking(mob, jump);
+            }
+            MoveStyle::Bounding => {
+                self.tick_walking(mob, jump);
+                if mob.zza() != 0.0 {
+                    if mob.on_ground() {
+                        jump.jump();
+                    } else {
+                        mob.bound();
+                    }
+                }
+            }
         }
     }
 
@@ -186,6 +211,14 @@ impl MoveControl {
             }
             Operation::Wait => mob.set_zza(0.0),
         }
+    }
+
+    fn tick_falling(&mut self, mob: &mut (impl Controlled + ?Sized), jump: &mut JumpControl) {
+        if self.operation != Operation::Jumping {
+            return self.tick_walking(mob, jump);
+        }
+        mob.set_speed((self.speed_modifier * mob.movement_speed()) as f32);
+        self.operation = if mob.on_ground() { Operation::Wait } else { Operation::MoveTo };
     }
 
     fn tick_strafe(&mut self, mob: &mut (impl Controlled + ?Sized)) {

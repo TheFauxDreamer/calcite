@@ -19,6 +19,11 @@ const SPIT_PICKUP_DELAY: i32 = 40;
 const SWEET_BERRY_BUSH: &str = "minecraft:sweet_berry_bush";
 const SWEET_BERRIES: &str = "minecraft:sweet_berries";
 const BUSH_PICK: &str = "minecraft:block.sweet_berry_bush.pick_berries";
+const BERRY_BUSH: &str = "aether:berry_bush";
+const BERRY_BUSH_STEM: &str = "aether:berry_bush_stem";
+const BLUE_BERRY: &str = "aether:blue_berry";
+const ENCHANTED_GRASS: &str = "aether:enchanted_grass";
+const EXTRA_BLUE_BERRIES: i32 = 3;
 const AGE: &str = "age";
 const PICKED_AGE: &str = "1";
 const MAX_AGE: i32 = 3;
@@ -63,6 +68,39 @@ impl Game {
         } else if is_true(state, BERRIES) {
             use_cave_vines(&mut self.shared.world.levels[level], state, block, Some(source));
         }
+        self.send_level_events(level);
+    }
+
+    /// `FoxEatBerryBushGoal.pickBlueBerries`.
+    pub(in crate::game) fn fox_picks_blue_berries(&mut self, level: usize, id: i32, block: [i32; 3]) {
+        let (Some(berry), Some(stem)) = (calcite_data::entry_id("minecraft:item", BLUE_BERRY), calcite_data::Block::from_name(BERRY_BUSH_STEM)) else {
+            return;
+        };
+        let place = &mut self.shared.world.levels[level];
+        if !self.shared.world.rules.boolean(calcite_data::game_rule_ids::MOB_GRIEFING) || place.block(block).block().name() != BERRY_BUSH {
+            return;
+        }
+        let [x, y, z] = block;
+        let enchanted = place.block([x, y - 1, z]).is_in_tag(ENCHANTED_GRASS);
+        let mut count = 1 + place.random.next_int_bounded(EXTRA_BLUE_BERRIES) + i32::from(enchanted);
+        let Some(entity) = self.entities[level].get(id) else {
+            return;
+        };
+        let (silent, position) = (entity.data.boolean(SILENT), entity.body.position);
+        let empty = mob::state(entity).and_then(|mob| mob.equipment.get(EquipmentSlot::MainHand)).is_none_or(ItemStack::is_empty);
+        let berries = |count| ItemStack::new(berry, count, calcite_items::Patch::default());
+        if empty {
+            self.wield(level, id, EquipmentSlot::MainHand, Some(berries(1)));
+            count -= 1;
+        }
+        if count > 0 {
+            self.shared.world.levels[level].pop_resource(block, berries(count));
+        }
+        if !silent {
+            let step = Footstep { sound: sound_id(BUSH_PICK).into(), volume: 1.0, pitch: 1.0, position };
+            self.play_footstep(level, &step, NEUTRAL, None);
+        }
+        self.shared.world.levels[level].set_block(block, stem.default_state(), UPDATE_CLIENTS);
         self.send_level_events(level);
     }
 

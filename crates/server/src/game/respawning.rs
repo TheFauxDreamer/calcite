@@ -104,6 +104,7 @@ impl Game {
             self.set_game_mode(id, SPECTATOR);
         }
         // Fabric's AFTER_RESPAWN, at the very end.
+        self.sync_aether_time(id);
         self.send_own_accessories(id);
     }
 }

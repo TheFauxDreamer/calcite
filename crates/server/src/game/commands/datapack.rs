@@ -281,7 +281,7 @@ fn pack_section(description: &Tag) -> Json {
     ])
 }
 
-fn component_json(tag: &Tag) -> Json {
+pub(in crate::game) fn component_json(tag: &Tag) -> Json {
     match tag {
         Tag::Byte(value) => Json::Bool(*value != 0),
         Tag::Short(value) => Json::Int(i64::from(*value)),

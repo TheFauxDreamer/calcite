@@ -1,6 +1,6 @@
 use std::sync::LazyLock;
 
-use calcite_data::{BlockState, GameEvent};
+use calcite_data::{Block, BlockState, GameEvent};
 
 use super::physique::Physique;
 use super::{Body, Motion, Place, Y};
@@ -18,6 +18,7 @@ const SWIM: &str = "minecraft:swim";
 const FLAP: &str = "minecraft:flap";
 const CHIME_DECAY: f64 = 0.997;
 const CHIME_GAIN: f32 = 0.07;
+static POWDER_SNOW: LazyLock<Option<Block>> = LazyLock::new(|| Block::from_name("minecraft:powder_snow"));
 const CHIME_REST: i32 = 20;
 const CHIME_PITCH: f32 = 0.5;
 const CHIME_VOLUME: f32 = 0.1;
@@ -33,6 +34,11 @@ pub enum Emission {
     None,
     Events,
     All,
+}
+
+/// `Entity.isStateClimbable`.
+fn step_climbable(state: BlockState) -> bool {
+    state.is_climbable() || Some(state.block()) == *POWDER_SNOW
 }
 
 impl Emission {
@@ -109,7 +115,7 @@ impl Body {
         let horizontal = ((x * x + z * z).sqrt() * scale) as f32;
         let supporting_pos = self.on_pos();
         let supporting = place.block(supporting_pos);
-        self.stride.move_dist += if supporting.is_climbable() {
+        self.stride.move_dist += if step_climbable(supporting) {
             moved
         } else {
             horizontal
@@ -169,7 +175,7 @@ impl Body {
             return false;
         }
         let stepping = (self.on_ground
-            || state.is_climbable()
+            || step_climbable(state)
             || physique.crouching && movement[Y] == 0.0
             || physique.on_rails)
             && !physique.swimming;

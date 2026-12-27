@@ -241,7 +241,7 @@ pub fn tear_down(entity: &mut Entity) -> Vec<Effect> {
 
 fn crumble(state: calcite_data::BlockState, center: [f64; 3], spread: [f32; 3], count: i32) -> Effect {
     let particle = calcite_data::particle_id(CRUMBLE_PARTICLE);
-    let packet = play::block_particles(&BlockParticles { particle, state: i32::from(state.id()), position: center, spread, speed: 0.0, count });
+    let packet = play::block_particles(&BlockParticles { particle, state: i32::from(state.id()), block: None, position: center, spread, speed: 0.0, count });
     Effect::Nearby(packet, center)
 }
 

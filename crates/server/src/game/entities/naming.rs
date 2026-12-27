@@ -69,6 +69,7 @@ impl Entity {
         self.data.set(CUSTOM_NAME, EntityValue::Name(name.as_ref().map(component::encode)));
         self.custom_name = name;
         self.name_settled = false;
+        super::mob::aether::boss::named(self);
     }
 
     pub fn apply_entity_data(&mut self, stack: &calcite_items::ItemStack, by_operator: bool) {

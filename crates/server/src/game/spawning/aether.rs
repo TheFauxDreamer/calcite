@@ -74,7 +74,12 @@ pub fn whirlwind<S: SpawnSpace>(context: &mut RuleContext<S>, kind: usize, pos: 
     mob_rule(level, is_spawner(context.reason), kind, pos) && level.raw_brightness_at(pos, 0) > WHIRLWIND_MIN_BRIGHTNESS && !context.peaceful
 }
 
-/// `Swet.checkSwetSpawnRules`. The armor stand in a Swet Cape waits for the accessories: see `docs/AETHER-PLAN.md`.
+/// Whether a kind of mob keeps away from armor stands in Swet Capes.
+pub fn is_swet(kind: usize) -> bool {
+    matches!(calcite_data::entity_types()[kind].name, "aether:blue_swet" | "aether:golden_swet")
+}
+
+/// `Swet.checkSwetSpawnRules`. The spawner itself looks for armor stands in a Swet Cape.
 pub fn swet<S: SpawnSpace>(context: &mut RuleContext<S>, pos: [i32; 3]) -> bool {
     let level = &*context.level;
     in_block_tag(SWET_SPAWNABLE_ON, level.block(below(pos)))

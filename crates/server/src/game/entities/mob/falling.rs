@@ -82,6 +82,9 @@ pub fn cause_fall_damage(entity: &mut Entity, fallen: &Impact, place: &Place, ef
         let step = Footstep { sound: sound_id(super::hostile::BREEZE_LAND_SOUND).into(), volume: FALL_VOLUME, pitch: FALL_PITCH, position: entity.body.position };
         effects.push(Effect::Sound(step, source));
     }
+    if state(entity).is_some_and(|mob| crate::game::play::aether_gear::breaks_falls(|slot| mob.equipment.get(slot), super::aether::worn::accessories(mob))) {
+        return false;
+    }
     let impact = &Impact { distance: distance_past_impulse(entity, fallen.distance), ..*fallen };
     if in_entity_tag(entity.kind, FALL_DAMAGE_IMMUNE) {
         return false;
@@ -97,6 +100,7 @@ pub fn cause_fall_damage(entity: &mut Entity, fallen: &Impact, place: &Place, ef
         _ => 0,
     };
     let damage = fall_damage(impact.distance, impact.modifier, attributes.value(SAFE_FALL_DISTANCE), attributes.value(FALL_DAMAGE_MULTIPLIER)) - reduction;
+    let damage = if super::aether::lands_softly(entity) { 0 } else { damage };
     if damage > 0 {
         mob_mut(&mut entity.behavior).living.reset_impulse();
         play_fall_sounds(entity, damage, place, effects);
@@ -130,6 +134,9 @@ pub fn play_block_fall_sound(entity: &Entity, place: &Place, effects: &mut Vec<E
 }
 
 pub fn fall_damage_of(entity: &mut Entity, impact: &Impact) -> i32 {
+    if super::aether::lands_softly(entity) {
+        return 0;
+    }
     let attributes = &mob_mut(&mut entity.behavior).living.attributes;
     fall_damage(impact.distance, impact.modifier, attributes.value(SAFE_FALL_DISTANCE), attributes.value(FALL_DAMAGE_MULTIPLIER))
 }

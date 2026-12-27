@@ -241,6 +241,7 @@ impl Game {
         }
         if self.player_mut(id).is_some_and(PlayListener::remove_body) {
             self.stop_removed_player_riding(id);
+            self.set_down_riders(id);
             self.remove_dead(id);
         }
     }

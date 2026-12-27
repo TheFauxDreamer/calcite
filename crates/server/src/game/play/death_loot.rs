@@ -15,7 +15,7 @@ use super::join::chunk_of;
 use super::sight::Signal;
 use crate::game::enchanted::{MOB_EXPERIENCE, mob_experience};
 use crate::game::enchanted_conditions::entity_holds;
-use crate::game::entities::{Behavior, ENTITY_DIE, Entity, create_entity, shot_owner_id};
+use crate::game::entities::{Behavior, Dropped, ENTITY_DIE, Entity, create_entity, dropped_item, shot_owner_id};
 use crate::game::send;
 use crate::game::tracking::entity_pairing;
 use crate::messages::Command;
@@ -96,8 +96,7 @@ impl PlayListener {
         if !keep {
             for stack in self.take_accessories() {
                 if !stack.has_enchantment_effect(PREVENT_EQUIPMENT_DROP) {
-                    let drop = self.scattered_drop(stack, arena);
-                    self.spawn_dropped(drop, arena.commands);
+                    self.throw_accessory(stack, arena);
                 }
             }
             self.inventory.destroy_vanishing();
@@ -113,6 +112,18 @@ impl PlayListener {
             let position = self.movement.body.position;
             self.signal(Signal::DeathOrbs(Box::new(DeathOrbs { position, amount, packets })));
         }
+    }
+
+    /// A worn accessory leaves the dying player as if thrown from the hand, unlike the rest of the inventory.
+    fn throw_accessory(&mut self, stack: ItemStack, arena: &mut Arena) {
+        let (item, count) = (stack.item, stack.count);
+        let Some(drop) = self.prepare_drop(stack, true, false, arena.commands) else {
+            return;
+        };
+        if let Some(entity) = dropped_item(self, arena.shared, drop.stack, Dropped::Thrown { delta: drop.delta, from_hand: true }) {
+            self.spawn_dropped(entity, arena.commands);
+        }
+        self.award_drop(item, count, arena.commands, arena.scores);
     }
 
     fn scattered_drop(&mut self, stack: ItemStack, arena: &Arena) -> Entity {

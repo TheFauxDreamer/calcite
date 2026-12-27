@@ -55,6 +55,8 @@ pub enum Motion {
     Popped,
     Dropped,
     Thrown([f64; 3]),
+    /// Made with `new ItemEntity`, and picked up at once.
+    Loose,
 }
 
 pub struct ItemDrop {

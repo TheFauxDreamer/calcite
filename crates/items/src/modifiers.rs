@@ -1,3 +1,4 @@
+use calcite_data::attribute_ids::ATTACK_DAMAGE;
 use calcite_data::enchantment_attributes;
 
 use crate::stack::{EquipmentSlot, ItemStack};
@@ -8,6 +9,7 @@ const ENCHANTMENTS: &str = "minecraft:enchantments";
 const MAX_DAMAGE: &str = "minecraft:max_damage";
 const DAMAGE: &str = "minecraft:damage";
 const UNBREAKABLE: &str = "minecraft:unbreakable";
+const ZANITE_DAMAGE: &str = "aether:zanite_weapon_attack_damage";
 const ADD_VALUE: u8 = 0;
 const ADD_MULTIPLIED_BASE: u8 = 1;
 
@@ -93,8 +95,19 @@ impl ItemStack {
             .collect()
     }
 
+    /// The Aether's `ZaniteWeapon.increaseDamage`: its sword hits harder the more it is worn.
+    fn zanite_damage(&self, slot: EquipmentSlot, others: &[Modifier]) -> Option<Modifier> {
+        if slot != EquipmentSlot::MainHand || !is_zanite_sword(self.item) {
+            return None;
+        }
+        let base: f64 = others.iter().filter(|modifier| modifier.attribute == ATTACK_DAMAGE && modifier.id != ZANITE_DAMAGE).map(|modifier| modifier.amount).sum();
+        let boosted = base * (2.0 * f64::from(self.damage_value()) / f64::from(self.max_damage()) + 0.5) - base;
+        Some(Modifier { attribute: ATTACK_DAMAGE, id: ZANITE_DAMAGE.to_owned(), amount: (boosted.max(0.0) + 0.5).floor(), operation: ADD_VALUE })
+    }
+
     pub fn modifiers(&self, slot: EquipmentSlot) -> Vec<Modifier> {
         let mut found = self.component_modifiers(slot);
+        found.extend(self.zanite_damage(slot, &found));
         if let Some(Value::Map(enchantments)) = self.component(ENCHANTMENTS) {
             for (enchantment, level) in enchantments {
                 let (Value::Reference(enchantment), Value::Int(level)) = (enchantment, level) else {
@@ -120,6 +133,11 @@ impl ItemStack {
         }
         found
     }
+}
+
+fn is_zanite_sword(item: u32) -> bool {
+    static SWORD: std::sync::LazyLock<Option<u32>> = std::sync::LazyLock::new(|| calcite_data::entry_id("minecraft:item", "aether:zanite_sword"));
+    *SWORD == Some(item)
 }
 
 fn group_matches(group: u16, slot: EquipmentSlot) -> bool {

@@ -53,6 +53,7 @@ impl Game {
                 let pulse_before = crate::game::play::player_pulse();
                 let joined_before = self.joined.len();
                 self.tick_listed_player(level, connection);
+                self.tick_borne(level, id, &mut sighted);
                 if sighted.valid {
                     let stirred = crate::game::play::player_pulse() != pulse_before || self.joined.len() != joined_before;
                     if stirred || !self.player(connection).is_some_and(|player| player.level_index() == level) {
@@ -238,12 +239,24 @@ impl Game {
         true
     }
 
+    /// What rides a player has its turn after the player's, unless the player's own vehicle has yet to have its.
+    fn tick_borne(&mut self, level: usize, player: i32, sighting: &mut Sighting) {
+        if self.entities[level].borne_by(player).is_empty() {
+            return;
+        }
+        self.tick_passengers(level, player, sighting);
+    }
+
     fn tick_passengers(&mut self, level: usize, vehicle: i32, sighting: &mut Sighting) {
-        let passengers = self.entities[level].get(vehicle).map(|entity| entity.passengers.clone()).unwrap_or_default();
+        let passengers = match self.entities[level].borne_by(vehicle) {
+            [] => self.entities[level].get(vehicle).map(|entity| entity.passengers.clone()).unwrap_or_default(),
+            borne => borne.to_vec(),
+        };
         for id in passengers {
             if let Some(connection) = self.entities[level].player_connection(id) {
                 self.tick_riding_player(level, vehicle, connection);
                 sighting.valid = false;
+                self.tick_borne(level, id, sighting);
                 continue;
             }
             let rides = self.entities[level]
@@ -257,11 +270,15 @@ impl Game {
                 continue;
             }
             self.profile_entity(level, id, "tickPassenger");
+            self.begin_borne_tick(level, id, vehicle);
             self.tick_one(level, id, sighting, true);
+            self.end_borne_tick(level, id, vehicle);
             self.profiler.pop();
             let game_time = self.shared.world.levels[level].game_time();
             let seat = self.entities[level].get(id).map(|entity| entity.body.position);
-            self.entities[level].position_rider(vehicle, id, game_time);
+            if !self.seat_on_player(level, id, vehicle) {
+                self.entities[level].position_rider(vehicle, id, game_time);
+            }
             if let Some(rider) = self.entities[level].unmoved_mut(id)
                 && matches!(rider.behavior, Behavior::Mob(_))
             {
@@ -289,6 +306,7 @@ impl Game {
         self.restore_leash(level, id);
         self.begin_boat_tick(level, id);
         self.begin_parachute_tick(level, id);
+        self.begin_mount_tick(level, id);
         let colliders = if self.entities[level].collidables() { self.entity_colliders(level, id) } else { Vec::new() };
         let own_texts = match self.entities[level].get(id) {
             Some(entity) if mob::sheds_soon(entity) => self.own_texts(crate::game::commands::Target::Entity(level, id)),
@@ -453,6 +471,7 @@ impl Game {
             walks_on_powder_snow: collider.walks_on_powder_snow,
             fall_distance: player.fall_distance(),
             drives_forward: player.drives_forward(),
+            pacifies_swets: player.pacifies_swets(),
         }
     }
 
@@ -475,6 +494,7 @@ impl Game {
                 carrier: player.rocket_carrier(connection),
                 team: self.mark_team(player),
                 vehicle: player.vehicle(),
+                repels: player.repels_projectiles(),
             })
             .collect()
     }

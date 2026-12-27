@@ -112,6 +112,8 @@ pub struct MobCtx<'a> {
     pub bee: Option<&'a mut calcite_ai::BeeMind>,
     /// The state of a Friends & Foes mob beyond its animal, for its brain.
     pub fnf: super::friendsandfoes::FnfParts<'a>,
+    /// One of the Aether's mobs that isn't an animal.
+    pub aether: Option<&'a mut super::aether::Aether>,
     pub feline: Option<&'a mut super::fauna::Feline>,
     pub fox_crouch: Option<&'a mut f32>,
     pub bear_warning: Option<&'a mut i32>,
@@ -338,7 +340,7 @@ impl<'a> MobView for MobCtx<'a> {
     }
 
     fn line_of_sight(&self, target: &Glimpse) -> bool {
-        if self.ravager_dazed() {
+        if self.ravager_dazed() || !super::aether::within_sight(self, target) {
             return false;
         }
         let [x, _, z] = self.me.body.position;
@@ -409,6 +411,7 @@ impl<'a> MobView for MobCtx<'a> {
         super::nether::custom_server_ai_step(self);
         self.enderman_custom_server_ai_step();
         self.wither_custom_server_ai_step();
+        super::aether::custom_server_ai_step(self);
         if self.bee.is_some() {
             return super::fauna::bee_custom_server_ai_step(self);
         }
@@ -470,6 +473,10 @@ impl<'a> MobView for MobCtx<'a> {
     fn outside_build_height(&self, y: i32) -> bool {
         let (min, max) = self.level_bounds();
         y < min || y > max
+    }
+
+    fn max_fall_distance(&self) -> i32 {
+        super::navigation::max_fall_distance(&self.fall())
     }
 
     fn max_y(&self) -> i32 {
@@ -577,6 +584,7 @@ impl MobCtx<'_> {
             calcite_ai::cube_steer(self);
             calcite_ai::vex_flight(self);
             calcite_ai::phantom_flight(self);
+            super::aether::steer(self);
             super::equine::camel_controls(self);
             calcite_ai::tick_controls(self, navigating);
         }
@@ -642,6 +650,7 @@ impl MobCtx<'_> {
             health: super::living::health(self.data),
             max_health: self.me.living.max_health(),
             difficulty: self.me.world.difficulty,
+            own: self.aether_fall_distance(),
         }
     }
 

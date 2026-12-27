@@ -49,6 +49,9 @@ pub const INVENTORY_MENU: i32 = 0;
 const STATE_MASK: i32 = 32767;
 const NO_PLAYLIST_POSITION: i32 = -1;
 const COUNTER_WRAP: i32 = 100;
+const HOTBAR_SIZE: usize = 9;
+/// Where the inventory has its armor, from the boots up, with the other hand after it.
+const ARMOR_SLOTS: (usize, usize) = (36, 40);
 
 pub struct Menus {
     drop_spam: Throttler,
@@ -367,6 +370,31 @@ impl PlayListener {
             level,
             worn: worn(&self.aether),
         }
+    }
+
+    /// Takes so many of what passes from what the inventory menu shows, slot by slot, if the inventory has them.
+    pub fn pays(&mut self, test: impl Fn(&ItemStack) -> bool, amount: i32, commands: &Outbox, shared: &Shared) -> bool {
+        if self.inventory.clear_or_count(&test, true, 0) < amount {
+            return false;
+        }
+        let mut owed = amount;
+        for slot in 0..self.menus.inventory.contents.craft.len() {
+            let stack = self.menus.inventory.contents.craft[slot].as_mut();
+            let paid = clear_or_count_stack(stack, &test, false, owed);
+            owed -= paid;
+            if paid > 0 {
+                self.menus.inventory.contents.craft[slot] = present(self.menus.inventory.contents.craft[slot].take());
+                self.crafting_changed(commands, shared);
+            }
+        }
+        for slot in (ARMOR_SLOTS.0..ARMOR_SLOTS.1).rev().chain(HOTBAR_SIZE..ARMOR_SLOTS.0).chain(0..HOTBAR_SIZE).chain([ARMOR_SLOTS.1]) {
+            let paid = clear_or_count_stack(self.inventory.get_mut(slot), &test, false, owed);
+            owed -= paid;
+            if paid > 0 && self.inventory.get(slot).is_some_and(ItemStack::is_empty) {
+                self.inventory.set(slot, None);
+            }
+        }
+        true
     }
 
     pub fn clear_items(

@@ -1,15 +1,20 @@
 use calcite_data::packets::play::clientbound;
 
+use super::interaction::pack_position;
 use crate::write_varint;
 use crate::writer::PacketWriter;
 
 const DEFAULT_RANDOMIZATION: i32 = 0;
 const ALTERNATIVE_RANDOMIZATION: i32 = 1;
+/// `ExtendedBlockParticleOptionStreamCodec.PACKET_MARKER`.
+const EXTENDED_MARKER: i32 = -1;
 const ALTERNATIVE_WITH_SPEED_RANDOMIZATION: i32 = 2;
 
 pub struct BlockParticles {
     pub particle: i32,
     pub state: i32,
+    /// The block Fabric API tells its clients the particles come from, so they take on its tint.
+    pub block: Option<[i32; 3]>,
     pub position: [f64; 3],
     pub spread: [f32; 3],
     pub speed: f32,
@@ -29,7 +34,13 @@ pub struct Particles<'a> {
 pub fn block_particles(particles: &BlockParticles) -> Vec<u8> {
     let mut particle = Vec::new();
     write_varint(&mut particle, particles.particle);
+    if particles.block.is_some() {
+        write_varint(&mut particle, EXTENDED_MARKER);
+    }
     write_varint(&mut particle, particles.state);
+    if let Some(block) = particles.block {
+        particle.extend_from_slice(&pack_position(block).to_be_bytes());
+    }
     level_particles(&Particles {
         particle: &particle,
         override_limiter: false,

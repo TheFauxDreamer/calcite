@@ -8,6 +8,7 @@ use super::hurt::{Place, hurt, in_entity_tag};
 use super::living::{health, set_health};
 use super::{MobKind, mob_mut};
 use super::tick::refresh_attributes;
+use crate::modded::aether::effects as aether_effects;
 use crate::game::effect_rules::{
     EffectLook, UPDATE_INTERVAL, add_modifiers, effect_look, harm_amount, heal_amount, heals, instant_harm_amount, instant_heal_amount, remove_modifiers,
     should_apply, started_absorption, tick_time,
@@ -48,7 +49,7 @@ fn to_riders(packet: Vec<u8>) -> Effect {
 }
 
 pub fn add_effect(entity: &mut Entity, instance: EffectInstance, effects: &mut Vec<Effect>) -> bool {
-    if super::hostile::is_wither(entity) || super::dragon::is_dragon(entity) || !can_be_affected(entity.kind, instance.effect) {
+    if super::hostile::is_wither(entity) || super::dragon::is_dragon(entity) || !can_be_affected(entity.kind, instance.effect) || super::aether::unaffected(entity, instance.effect) {
         return false;
     }
     let id = entity.id;
@@ -162,7 +163,7 @@ fn tick_effect(entity: &mut Entity, instance: EffectInstance, place: &Place, eff
     }
     let definition = &mob_effects()[instance.effect];
     let tick_count = tick_time(&instance, entity.tick_count);
-    if should_apply(definition, tick_count, instance.amplifier) && !apply_effect_tick(entity, definition.kind, instance.amplifier, place, effects) {
+    if should_apply(definition, tick_count, instance.amplifier) && !apply_effect_tick(entity, definition.kind, (instance.amplifier, tick_count), place, effects) {
         return false;
     }
     let living = &mut mob_mut(&mut entity.behavior).living;
@@ -189,12 +190,12 @@ pub fn apply_instant_effect(entity: &mut Entity, effect: usize, (amplifier, scal
             hurt(entity, source, instant_harm_amount(amplifier, scale), place, effects);
         }
         _ => {
-            apply_effect_tick(entity, kind, amplifier, place, effects);
+            apply_effect_tick(entity, kind, (amplifier, 0), place, effects);
         }
     }
 }
 
-fn apply_effect_tick(entity: &mut Entity, kind: EffectKind, amplifier: i32, place: &Place, effects: &mut Vec<Effect>) -> bool {
+fn apply_effect_tick(entity: &mut Entity, kind: EffectKind, (amplifier, tick_count): (i32, i32), place: &Place, effects: &mut Vec<Effect>) -> bool {
     match kind {
         EffectKind::Regeneration => {
             if health(&entity.data) < mob_mut(&mut entity.behavior).living.max_health() {
@@ -217,6 +218,26 @@ fn apply_effect_tick(entity: &mut Entity, kind: EffectKind, amplifier: i32, plac
             }
         }
         EffectKind::Absorption => return mob_mut(&mut entity.behavior).living.absorption > 0.0,
+        EffectKind::Inebriation => {
+            if let Some(damage) = aether_effects::DAMAGE.filter(|_| aether_effects::hurts(tick_count)) {
+                hurt(entity, &DamageSource::of(damage), 1.0, place, effects);
+            }
+            let (push, turn) = aether_effects::distraction(&place.world.levels[place.level]);
+            let height = entity.size().height;
+            let body = &mut entity.body;
+            body.delta[0] += push;
+            body.delta[2] += push;
+            body.rotation = aether_effects::turned(body.rotation, turn);
+            if let Some((dye, at)) = aether_effects::dye(body.position, height) {
+                effects.push(Effect::ItemParticles(Box::new(calcite_items::ItemStack::new(dye, 1, calcite_items::Patch::default())), at, [0.0; 3], 0.0));
+            }
+        }
+        EffectKind::Remedy => {
+            let removed = aether_effects::inebriation().and_then(|effect| mob_mut(&mut entity.behavior).living.effects.remove(effect));
+            if let Some(removed) = removed {
+                on_effects_removed(entity, &[removed], effects);
+            }
+        }
         EffectKind::Freezing if entity.can_freeze() => {
             let frozen = entity.data.int(TICKS_FROZEN);
             entity.data.set(TICKS_FROZEN, EntityValue::Int(frozen_for(frozen, EFFECT_FREEZE_TICKS)));

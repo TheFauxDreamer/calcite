@@ -159,7 +159,10 @@ impl Game {
         let player = self.player_mut(origin)?;
         let strength = player.attack_strength_scale();
         let wind = WindUp { strength, full_strength: player.full_strength(), magic_boost: strength * (enchanted_damage - base_damage), unboosted: base_damage * player.base_damage_scale() };
-        player.on_attack();
+        // With Nitrogen the charge is kept until the hit is over, for what the hit runs to read.
+        if !crate::modded::aether::present() {
+            player.on_attack();
+        }
         Some(wind)
     }
 
@@ -236,17 +239,24 @@ impl Game {
         let Some(wind) = self.wind_up(origin, victim, (weapon, base_damage), &source) else {
             return;
         };
+        self.deliver_attack(origin, (level, target, victim, living), (weapon, slot), (&source, smash), &wind);
+        if let Some(player) = self.player_mut(origin).filter(|_| crate::modded::aether::present()) {
+            player.on_attack();
+        }
+    }
+
+    fn deliver_attack(&mut self, origin: ConnectionId, (level, target, victim, living): (usize, i32, Member, bool), (weapon, slot): (&ItemStack, EquipmentSlot), (source, smash): (&DamageSource, bool), wind: &WindUp) {
         if self.deflect_by_attack(origin, target) {
             if let Some(position) = self.player(origin).map(|player| player.position()) {
                 self.attack_sound(level, position, NO_DAMAGE_SOUND);
             }
             return;
         }
-        let Some(swing) = self.player_swing(origin, (victim, living), weapon, (&source, smash), &wind) else {
+        let Some(swing) = self.player_swing(origin, (victim, living), weapon, (source, smash), wind) else {
             return;
         };
         if swing.damaging {
-            self.land_swing(origin, (level, target, victim, living), (weapon, slot), (&source, &swing));
+            self.land_swing(origin, (level, target, victim, living), (weapon, slot), (source, &swing));
         }
         self.post_piercing_attack(level, Member::Player(origin));
     }
@@ -290,6 +300,9 @@ impl Game {
         self.attack_visuals(origin, target, swing);
         if let Some(player) = self.player_mut(origin) {
             player.remember_hurt_mob(living.then_some(target));
+            if living {
+                player.wear_gloves();
+            }
         }
         let wears = self.hurts_living(level, target, living);
         self.item_attack_interaction(origin, (level, victim, wears), (weapon, slot), (source, true));
@@ -307,6 +320,7 @@ impl Game {
             }
             return Some(blow);
         }
+        let crystal = self.hurt_crystal(level, target, source, damage);
         let mut entity = self.take_related(level, target)?;
         let controlled = self.controlled(level, &entity);
         let living_health = |entity: &super::entities::Entity| if living { health(&entity.data) } else { 0.0 };
@@ -319,7 +333,7 @@ impl Game {
                 effects.extend(bullets::hurt(&entity));
                 true
             }
-            _ => entity.hurt_object(source, damage),
+            _ => crystal.unwrap_or_else(|| entity.hurt_object(source, damage)),
         };
         let blast = if hurt { crystal_blast(&entity, source) } else { None };
         let removed = entity.removed && !matches!(entity.behavior, Behavior::Mob(_) | Behavior::Boat(_) | Behavior::Minecart(_));
@@ -373,6 +387,9 @@ impl Game {
             && let Some(smasher) = self.player_smasher(origin)
         {
             self.mace_smash(level, &smasher, victim);
+        }
+        if living {
+            self.aether_weapon_hits(level, victim, Member::Player(origin), weapon);
         }
         let wear = if living { self.with_scores(origin, |player, commands, scores| player.hurt_enemy(weapon, commands, scores)).flatten() } else { None };
         if apply_to_target {

@@ -26,6 +26,8 @@ pub struct LightningState {
     flashes: i32,
     pub visual_only: bool,
     pub cause: Option<u128>,
+    /// Who called it with one of The Aether's weapons, by entity id (`LightningTrackerAttachment`).
+    pub caller: Option<i32>,
     pub blocks_set_on_fire: i32,
     pub hit: Vec<Member>,
 }
@@ -38,7 +40,7 @@ pub struct ThunderHit {
 
 impl LightningState {
     pub fn new() -> (LightningState, SynchedData) {
-        (LightningState { life: START_LIFE, flashes: 0, visual_only: false, cause: None, blocks_set_on_fire: 0, hit: Vec::new() }, SynchedData::base())
+        (LightningState { life: START_LIFE, flashes: 0, visual_only: false, cause: None, caller: None, blocks_set_on_fire: 0, hit: Vec::new() }, SynchedData::base())
     }
 
     pub fn construct(&mut self, random: &mut LegacyRandom) {

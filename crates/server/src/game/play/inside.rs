@@ -161,7 +161,8 @@ impl PlayListener {
             creative: self.game_mode == CREATIVE,
             kind: Some(*PLAYER),
             descending: self.entity_data.shift_key_down(),
-            walks_on_powder_snow: self.inventory.item_by_slot(EquipmentSlot::Feet).is_some_and(|stack| Some(stack.item) == entry_id(ITEMS, LEATHER_BOOTS)),
+            walks_on_powder_snow: self.inventory.item_by_slot(EquipmentSlot::Feet).is_some_and(|stack| Some(stack.item) == entry_id(ITEMS, LEATHER_BOOTS))
+                || self.aether().is_some_and(|aether| crate::game::entities::mob::aether::worn::holds_on_powder_snow(&aether.accessories)),
             held_item: self.inventory.item_by_slot(EquipmentSlot::MainHand).map(|stack| stack.item),
             ..Collider::default()
         }

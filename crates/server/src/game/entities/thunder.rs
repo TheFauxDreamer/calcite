@@ -12,6 +12,7 @@ use crate::game::play::DamageSource;
 use crate::messages::ConnectionId;
 use crate::physics::Aabb;
 
+const DUNGEON_KEYS: &str = "aether:dungeon_keys";
 const DAMAGE: f32 = 5.0;
 const PEACEFUL: u8 = 0;
 const PLAYER: &str = "minecraft:player";
@@ -37,6 +38,11 @@ fn burn(entity: &mut Entity) {
 }
 
 impl Game {
+    /// `lightningHitKeys` and `thunderCrystalHitItems`: items that no lightning of The Aether's harms.
+    fn spared_item(&self, level: usize, id: i32, all: bool) -> bool {
+        matches!(self.entities[level].get(id).map(|entity| &entity.behavior), Some(super::Behavior::Item(item)) if all || calcite_data::tagged("minecraft:item", DUNGEON_KEYS, item.stack.item))
+    }
+
     pub(in crate::game) fn thunder_hit(&mut self, level: usize, bolt: i32, hit: &ThunderHit) {
         let members: Vec<Member> = self.entities[level].members_near(&hit.area).into_iter().filter(|member| *member != Member::Entity(bolt)).collect();
         let parts = self.parts_near(level, bolt, &hit.area);
@@ -49,7 +55,16 @@ impl Game {
         if let Some(entity) = self.entities[level].get_mut(bolt) {
             super::lightning::record_hits(entity, &struck);
         }
+        let spared = self.spared_by_lightning(level, bolt);
+        let spares_items = self.queen_called(level, bolt);
         for member in members {
+            let id = match member {
+                Member::Player(connection) => self.player(connection).map(|player| player.entity_id()),
+                Member::Entity(id) => Some(id),
+            };
+            if id.is_some_and(|id| spared.contains(&id)) || matches!(member, Member::Entity(id) if self.spared_item(level, id, spares_items)) {
+                continue;
+            }
             match member {
                 Member::Player(connection) => self.strike_player(level, connection, hit),
                 Member::Entity(id) => self.strike_entity(level, (id, bolt), hit),

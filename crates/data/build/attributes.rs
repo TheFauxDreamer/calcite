@@ -33,8 +33,9 @@ pub fn generate(out_dir: &Path, out: &mut String) {
         write!(ids, "pub const {constant}: usize = {id};").expect("writing to a string");
         write!(
             table,
-            "AttributeDefinition {{ name: {:?}, default: {}, min: {}, max: {}, syncable: {} }},",
+            "AttributeDefinition {{ name: {:?}, description: {:?}, default: {}, min: {}, max: {}, syncable: {} }},",
             name,
+            entry["description"].as_str().expect("descriptions are text"),
             bits(entry, "default"),
             bits(entry, "min"),
             bits(entry, "max"),

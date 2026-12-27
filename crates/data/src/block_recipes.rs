@@ -60,6 +60,20 @@ pub enum ConversionKind {
     Placement,
 }
 
+impl ConversionKind {
+    /// The kind behind an id of the recipe type registry.
+    pub fn of(recipe_type: u32) -> Option<ConversionKind> {
+        Some(match crate::registry("minecraft:recipe_type")?.name_of(recipe_type as usize)? {
+            "aether:ambrosium_enchanting" => ConversionKind::Ambrosium,
+            "aether:swet_ball_conversion" => ConversionKind::SwetBall,
+            "aether:icestone_freezable" => ConversionKind::Icestone,
+            "aether:accessory_freezable" => ConversionKind::Accessory,
+            "aether:placement_conversion" => ConversionKind::Placement,
+            _ => return None,
+        })
+    }
+}
+
 pub struct BlockConversion {
     pub recipe: u16,
     pub kind: ConversionKind,

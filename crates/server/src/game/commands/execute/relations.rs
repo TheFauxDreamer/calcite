@@ -70,10 +70,16 @@ fn vehicle(game: &mut Game, context: &Ctx) -> Result<Sources, CommandError> {
 }
 
 fn passengers(game: &mut Game, context: &Ctx) -> Result<Sources, CommandError> {
-    Ok(related(game, context, of_entity(|game, level, id| {
-        let riders = game.entities[level].get(id).map(|entity| entity.passengers.clone()).unwrap_or_default();
+    Ok(related(game, context, |game, target| {
+        let (level, riders) = match target {
+            Target::Entity(level, id) => (level, game.entities[level].get(id).map(|entity| entity.passengers.clone()).unwrap_or_default()),
+            Target::Player(id) => match game.player(id) {
+                Some(player) => (player.level_index(), game.entities[player.level_index()].borne_by(player.entity_id()).to_vec()),
+                None => return Vec::new(),
+            },
+        };
         riders.into_iter().flat_map(|rider| member(game, level, rider)).collect()
-    })))
+    }))
 }
 
 fn controller(game: &mut Game, context: &Ctx) -> Result<Sources, CommandError> {

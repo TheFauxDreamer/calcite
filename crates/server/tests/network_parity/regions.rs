@@ -11,6 +11,12 @@ const DIMENSIONS: &str = "dimensions";
 const REGION_CHUNKS: i32 = 32;
 const MASKED: [&str; 2] = ["LastUpdate", "InhabitedTime"];
 const SHOWN: usize = 3;
+const FULL: &str = "minecraft:full";
+/// How many blocks of a generated chunk the order its neighbours were decorated in may change.
+/// Loading the same chunks in the opposite order changed 259 in one of Calcite's own.
+const DECORATION_DIFFERENCES: usize = 512;
+/// The block entity of a flower, which goes where decoration puts the flower.
+const DECORATIONS: &str = "aether:flower";
 const EXACT_STATUSES: [&str; 6] = [
     "minecraft:structure_starts",
     "minecraft:structure_references",
@@ -31,7 +37,7 @@ pub enum View {
     Decorated,
 }
 
-pub fn compare(vanilla: &Path, ours: &Path, view: View, unlit: Option<fn(&str, i32, i32) -> bool>, generated: Option<&str>) -> Vec<String> {
+pub fn compare(vanilla: &Path, ours: &Path, view: View, unlit: Option<fn(&str, i32, i32) -> bool>, (generated, lucky): (Option<&str>, Option<fn(&str, i32, i32) -> bool>)) -> Vec<String> {
     let mut failures = Vec::new();
     for dimension in dimension_folders(&[vanilla, ours]) {
         let dimension = dimension.as_str();
@@ -44,19 +50,38 @@ pub fn compare(vanilla: &Path, ours: &Path, view: View, unlit: Option<fn(&str, i
         let mut our_storage = ChunkStorage::new(our_dir);
         let mut differing = Vec::new();
         let mut structures = [0; 2];
+        let mut decorated = [0; 3];
         for (region_x, region_z) in regions {
             for local in 0..REGION_CHUNKS * REGION_CHUNKS {
                 let x = region_x * REGION_CHUNKS + local % REGION_CHUNKS;
                 let z = region_z * REGION_CHUNKS + local / REGION_CHUNKS;
                 let lightless = unlit.is_some_and(|unlit| unlit(dimension, x, z));
+                let (vanilla_chunk, our_chunk) = (vanilla_storage.read(x, z), our_storage.read(x, z));
+                if generated == Some(dimension)
+                    && let (Ok(Some(left)), Ok(Some(right))) = (&vanilla_chunk, &our_chunk)
+                    && [left, right].iter().all(|chunk| chunk.string("status") == Some(FULL))
+                {
+                    let count = count_block_differences(left, right);
+                    decorated = [decorated[0] + 1, decorated[1] + usize::from(count > 0), decorated[2] + count];
+                    if count > DECORATION_DIFFERENCES {
+                        failures.push(format!("{dimension} chunk {x},{z}: {count} blocks differ"));
+                        failures.extend(block_differences([x, z], left, right));
+                    }
+                    let [vanilla_kept, ours_kept] = [left, right].map(block_entities);
+                    if vanilla_kept != ours_kept {
+                        failures.push(format!("{dimension} chunk {x},{z}: block entities differ:\n  vanilla {vanilla_kept:?}\n  ours    {ours_kept:?}"));
+                    }
+                }
+                let lucky = lucky.is_some_and(|lucky| lucky(dimension, x, z));
                 let seen = |read| {
                     let chunk = normalized(read);
+                    let chunk = if lucky { chunk.map(|chunk| chunk.map(|chunk| without_light(generated_view(chunk, View::Generated)))) } else { chunk };
                     let chunk = if noise { chunk.map(|chunk| chunk.map(|chunk| generated_view(chunk, view))) } else { chunk };
                     let chunk = if generated == Some(dimension) { chunk.map(|chunk| chunk.map(without_early_heightmaps)) } else { chunk };
                     if lightless { chunk.map(|chunk| chunk.map(without_light)) } else { chunk }
                 };
-                let left = seen(vanilla_storage.read(x, z));
-                let right = seen(our_storage.read(x, z));
+                let left = seen(vanilla_chunk);
+                let right = seen(our_chunk);
                 if let Ok(Some(chunk)) = &left {
                     count_structures(chunk, &mut structures);
                 }
@@ -69,6 +94,9 @@ pub fn compare(vanilla: &Path, ours: &Path, view: View, unlit: Option<fn(&str, i
         }
         if noise && structures != [0; 2] {
             println!("{dimension}: {} structure starts and {} chunks with references compared", structures[0], structures[1]);
+        }
+        if decorated[0] > 0 {
+            println!("{dimension}: {} full chunks compared, {} of them differ in {} blocks", decorated[0], decorated[1], decorated[2]);
         }
         if differing.is_empty() {
             continue;
@@ -311,6 +339,25 @@ fn is_dark_layer_below_world(section: &Tag, below_world: Option<i32>) -> bool {
 
 const SHOWN_BLOCKS: usize = 12;
 const SECTION_BLOCKS: usize = 4096;
+
+/// The block entities of a chunk in the order of their places.
+fn block_entities(chunk: &Compound) -> Vec<String> {
+    let mut entities: Vec<String> = chunk.list("block_entities").into_iter().flatten().filter(|entity| !matches!(entity, Tag::Compound(entity) if entity.string("id") == Some(DECORATIONS))).map(Tag::to_string).collect();
+    entities.sort_unstable();
+    entities
+}
+
+fn count_block_differences(left: &Compound, right: &Compound) -> usize {
+    let (Some(left), Some(right)) = (left.list("sections"), right.list("sections")) else {
+        return 0;
+    };
+    let blocks = |section: &Tag| Some((section_y(section)?, section_blocks(section)?));
+    let others: Vec<_> = right.iter().filter_map(blocks).collect();
+    left.iter()
+        .filter_map(blocks)
+        .filter_map(|(y, vanilla)| others.iter().find(|(other, _)| *other == y).map(|(_, ours)| vanilla.iter().zip(ours).filter(|(vanilla, ours)| vanilla != ours).count()))
+        .sum()
+}
 
 fn block_differences([x, z]: [i32; 2], left: &Compound, right: &Compound) -> Vec<String> {
     let (Some(left), Some(right)) = (left.list("sections"), right.list("sections")) else {

@@ -48,6 +48,7 @@ impl MobState {
         }
         self.combat.save(tick_count, put);
         self.equipment.save(put);
+        super::aether::worn::save(self, put);
         if let Some(effects) = living.effects.save() {
             put("active_effects", effects);
         }
@@ -79,6 +80,7 @@ impl MobState {
             MobKind::Mooshroom(mooshroom) => mooshroom.save(data, put),
             MobKind::Moobloom(moobloom) => moobloom.save(data, put),
             MobKind::Fnf(fnf) => fnf.save(data, self.living.y_body_rot, put),
+            MobKind::Aether(aether) => aether.save(data, put),
             MobKind::Sheep(_) => super::sheep::save(data, put),
             MobKind::Chicken(chicken) => chicken.save(put),
             MobKind::Rabbit(rabbit) => rabbit.save(data, put),
@@ -117,6 +119,7 @@ impl MobState {
             hostile.load_size(tag, data, &mut self.living.attributes);
         }
         self.living.attributes.overlay(&saved);
+        super::aether::worn::load(self, tag);
         let living = &mut self.living;
         living.absorption = tag.float("AbsorptionAmount").unwrap_or(0.0).max(0.0);
         living.effects = Effects::load(tag.get("active_effects"));
@@ -188,6 +191,7 @@ impl MobState {
             MobKind::Mooshroom(mooshroom) => mooshroom.load(tag, data),
             MobKind::Moobloom(moobloom) => moobloom.load(tag, data),
             MobKind::Fnf(fnf) => fnf.load(tag, data, position, &mut self.living),
+            MobKind::Aether(_) => super::aether::load(self, tag, data, random),
             MobKind::Sheep(_) => super::sheep::load(tag, data),
             MobKind::Chicken(chicken) => chicken.load(tag),
             MobKind::Rabbit(rabbit) => rabbit.load(tag, data),

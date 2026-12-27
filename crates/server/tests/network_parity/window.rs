@@ -100,8 +100,12 @@ pub fn missed_sync(label: &str) -> String {
     format!("{HARNESS_FAILURE}step {label:?} missed the time sync it was timed to")
 }
 
-pub fn sent_after_close() -> String {
-    format!("{HARNESS_FAILURE}the scene went on sending after its connection closed, so the steps after that never ran")
+pub const SENT_AFTER_CLOSE: &str = "harness failure: the scene went on sending after its connection closed";
+
+/// `last` holds the step that couldn't be sent, then the one before it, in which the connection closed.
+pub fn sent_after_close(last: &[&str]) -> String {
+    let during = last.last().copied().unwrap_or_default();
+    format!("{SENT_AFTER_CLOSE} during {during:?}, so the steps after that never ran")
 }
 
 pub fn harness_failures(name: &str, side: &str, packets: &[String]) -> Vec<String> {

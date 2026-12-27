@@ -3,6 +3,9 @@ mod fnf_totems;
 mod problems;
 pub(crate) mod value_input;
 mod aether_players;
+mod aerbunnies;
+mod aether_shots;
+mod cloud_minions;
 mod aether_travel;
 mod attacking;
 mod limbs;
@@ -126,6 +129,7 @@ mod hopper_carts;
 mod host;
 mod minecart_placing;
 mod minecarts;
+mod moas;
 mod mounting;
 mod ghast_riders;
 mod overload;
@@ -219,7 +223,7 @@ pub fn generation_hooks() -> crate::world::GenerationHooks {
 pub use spawning::check as check_spawning;
 pub use functions::WORKER_THREAD;
 pub(crate) use problems::Problems;
-pub(crate) use play::Effects;
+pub(crate) use play::{Culprit, DamageSource, Effects};
 pub use packs::{LOAD_FAILED, LoadedResources, PACKS, Packs, Resources, StartupPacks, failure_with, load_startup_registries, load_startup_resources, select_startup_packs};
 pub use player_files::create_player_folder;
 pub use gametest::{HeadlessRun, Reporter};
@@ -467,6 +471,7 @@ impl Game {
             self.mods_tick_start();
             self.tick();
             self.tick_aether_time();
+            self.tell_aether_settings();
             self.mods_tick_end();
             self.mods_ender_chests_changed();
             self.tick_headless();
@@ -546,6 +551,8 @@ impl Game {
             &mut self.shared,
         );
         drop(others);
+        // Fabric API's onClientReady comes before the others hear of the player: what its listeners tell them is first.
+        let debuffed = self.aether_announced(placed.player.profile.id);
         self.send_system_message(&placed.joined);
         for other in &in_game {
             send(&self.peers[other].commands, placed.own_info.clone());
@@ -556,7 +563,7 @@ impl Game {
             self.joined.push(id);
         }
         // Fabric API's onClientReady, between the difficulty and the rest of placeNewPlayer.
-        self.aether_joined(id);
+        self.aether_joined(id, debuffed);
         self.mods_joined(id);
         log::info(&format!("System chat: {}", calcite_protocol::plain_text(&placed.joined)));
         for command in late.take() {

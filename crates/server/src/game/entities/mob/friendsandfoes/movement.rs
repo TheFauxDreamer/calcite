@@ -64,7 +64,7 @@ impl MobCtx<'_> {
     }
 
     /// `level().noCollision(mob, getBoundingBox().move(shift))`.
-    pub(super) fn no_collision_moved(&self, shift: [f64; 3]) -> bool {
+    pub(in super::super) fn no_collision_moved(&self, shift: [f64; 3]) -> bool {
         let [x, y, z] = self.me.body.position;
         let size = self.me.size;
         let area = crate::physics::Aabb::of_body([x + shift[0], y + shift[1], z + shift[2]], size.width, size.height);

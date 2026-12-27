@@ -52,7 +52,8 @@ pub struct MobKill {
 
 pub fn death_table(entity: &Entity) -> Option<String> {
     let kept = super::state(entity).and_then(|mob| mob.living.kept.string(LOOT_TABLE));
-    kept.or(entity.definition().loot_table).map(str::to_owned)
+    let own = if kept.is_none() { super::aether::death_table(entity) } else { None };
+    own.or_else(|| kept.or(entity.definition().loot_table).map(str::to_owned))
 }
 
 pub fn loot_facts(entity: &Entity, level: &Level) -> EntityFacts {
@@ -100,6 +101,7 @@ fn class_name(kind: &MobKind) -> &'static str {
         MobKind::Mooshroom(_) => "MushroomCow",
         MobKind::Moobloom(_) => "MoobloomEntity",
         MobKind::Fnf(fnf) => fnf.class_name(),
+        MobKind::Aether(aether) => aether.class_name(),
         MobKind::Sheep(_) => "Sheep",
         MobKind::Chicken(_) => "Chicken",
         MobKind::Rabbit(_) => "Rabbit",
@@ -133,11 +135,16 @@ fn base_experience(mob: &MobState, random: &mut impl RandomSource) -> i32 {
         MobKind::Chicken(chicken) if chicken.jockey => super::chicken::JOCKEY_EXPERIENCE,
         MobKind::Fnf(fnf) if fnf.is_barnacle() => equipment_experience(mob, super::friendsandfoes::barnacle::EXPERIENCE, random),
         MobKind::Fnf(fnf) if fnf.wildfire().is_some() => equipment_experience(mob, super::friendsandfoes::wildfire::EXPERIENCE, random),
+        MobKind::Aether(aether) if let Some(reward) = aether.experience() => match reward {
+            0 => 0,
+            reward => equipment_experience(mob, reward, random),
+        },
         MobKind::Pig(_)
         | MobKind::Cow(_)
         | MobKind::Mooshroom(_)
         | MobKind::Moobloom(_)
         | MobKind::Fnf(_)
+        | MobKind::Aether(_)
         | MobKind::Sheep(_)
         | MobKind::Chicken(_)
         | MobKind::Rabbit(_)
@@ -195,6 +202,7 @@ pub fn die(entity: &mut Entity, source: &DamageSource, place: &Place, effects: &
     }
     super::sniffer::died(entity, &place.world.levels[place.level]);
     super::fauna::died(entity, place, effects);
+    super::aether::died(entity, source, place, effects);
     if entity.removed || mob_mut(&mut entity.behavior).combat.dead {
         return;
     }
@@ -338,8 +346,10 @@ fn drop_all_death_loot(entity: &mut Entity, source: &DamageSource, place: &Place
     if killed_by_player && experience_drops && drops_experience && !consumed {
         let position = entity.body.position;
         let amount = experience_reward(entity, living_killer(source), place);
+        let amount = super::aether::worn::experience(entity, amount);
         effects.push(Effect::Experience((position, [0.0; 3]), amount));
     }
+    super::aether::worn::drop_on_death(entity, effects);
 }
 
 pub fn tick_death(entity: &mut Entity, place: &Place, effects: &mut Vec<Effect>) {

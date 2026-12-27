@@ -76,8 +76,12 @@ impl PlayListener {
         UseResult::CONSUME
     }
 
-    /// `finishUsingItem` of the items that heal. Whether this was one.
+    /// `finishUsingItem` of the items that heal, and of the dart shooters. Whether this was one.
     pub(super) fn finish_aether_item(&mut self, stack: &mut ItemStack, context: &mut UseContext) -> bool {
+        if item_interaction(stack.item).use_rule == ItemUseRule::AetherDartShooter {
+            self.shoot_dart(stack, context);
+            return true;
+        }
         let most = self.attributes.value(MAX_HEALTH) as f32;
         let health = match item_interaction(stack.item).use_rule {
             ItemUseRule::AetherAmbrosium if config().edible_ambrosium => AMBROSIUM_HEALTH,

@@ -1,6 +1,6 @@
 use std::sync::LazyLock;
 
-use calcite_data::{BlockState, CauldronCleaning, CauldronKind, Direction, item_interaction, registry};
+use calcite_data::{BlockState, CauldronCleaning, CauldronKind, Direction, emptied_bucket, entry_id, item_interaction, registry};
 use calcite_items::{ItemStack, Patch, Value};
 
 use super::super::Level;
@@ -66,6 +66,26 @@ static WATER: LazyLock<u32> = LazyLock::new(|| {
         .expect("vanilla has the water potion")
 });
 
+/// What `AetherCauldronInteractions` uses.
+struct AetherItems {
+    bucket: u32,
+    water_bucket: u32,
+    powder_snow_bucket: u32,
+    dyed_capes: [u32; 3],
+    white_cape: u32,
+}
+
+static AETHER_ITEMS: LazyLock<Option<AetherItems>> = LazyLock::new(|| {
+    let item = |name: &str| entry_id("minecraft:item", &format!("aether:{name}"));
+    Some(AetherItems {
+        bucket: item("skyroot_bucket")?,
+        water_bucket: item("skyroot_water_bucket")?,
+        powder_snow_bucket: item("skyroot_powder_snow_bucket")?,
+        dyed_capes: [item("red_cape")?, item("blue_cape")?, item("yellow_cape")?],
+        white_cape: item("white_cape")?,
+    })
+});
+
 fn sound(name: &'static str) -> u32 {
     sound_event(name)
 }
@@ -118,6 +138,9 @@ fn match_item(level: &mut Level, state: BlockState, pos: Pos, stack: &ItemStack,
             empty_bucket(level, pos, stack, with_level(CAULDRONS.powder_snow, FULL), "minecraft:item.bucket.empty_powder_snow")
         });
     }
+    if let Some(used) = AETHER_ITEMS.as_ref().and_then(|items| match_aether_item(level, state, pos, stack, items)) {
+        return used;
+    }
     match kind {
         CauldronKind::Empty if item == items.potion => pour_into_empty(level, pos, stack),
         CauldronKind::Water if item == items.bucket => fill_bucket(level, state, pos, stack, items.water_bucket, "minecraft:item.bucket.fill"),
@@ -138,6 +161,29 @@ fn match_item(level: &mut Level, state: BlockState, pos: Pos, stack: &ItemStack,
     }
 }
 
+/// `AetherCauldronInteractions`: Skyroot buckets, and colored capes that wash white.
+fn match_aether_item(level: &mut Level, state: BlockState, pos: Pos, stack: &ItemStack, items: &AetherItems) -> Option<BlockUse> {
+    let kind = state.block().cauldron();
+    let filled_with = match kind {
+        CauldronKind::Water => items.water_bucket,
+        CauldronKind::PowderSnow => items.powder_snow_bucket,
+        _ => items.bucket,
+    };
+    match stack.item {
+        item if item == items.water_bucket => Some(empty_bucket(level, pos, stack, with_level(CAULDRONS.water, FULL), "minecraft:item.bucket.empty")),
+        item if item == items.powder_snow_bucket => {
+            Some(empty_bucket(level, pos, stack, with_level(CAULDRONS.powder_snow, FULL), "minecraft:item.bucket.empty_powder_snow"))
+        }
+        item if item == items.bucket && filled_with != items.bucket => Some(fill_bucket(level, state, pos, stack, filled_with, "minecraft:item.bucket.fill")),
+        item if items.dyed_capes.contains(&item) && kind == CauldronKind::Water => {
+            level.lower_fill_level(state, pos);
+            let washed = ItemStack::new(items.white_cape, 1, Patch::default());
+            Some(BlockUse::Used(Outcome { stat: Some(CLEAN_ARMOR), reshapes: Some(washed), ..Outcome::default() }))
+        }
+        _ => None,
+    }
+}
+
 fn under_water_or(level: &mut Level, pos: Pos, empty: impl FnOnce(&mut Level) -> BlockUse) -> BlockUse {
     if level.block(Direction::Up.relative(pos)).fluid().is_water() { BlockUse::Consumed } else { empty(level) }
 }
@@ -152,7 +198,7 @@ fn filled(stack: &ItemStack, stat: &'static str, filled: ItemStack) -> Outcome {
 }
 
 fn empty_bucket(level: &mut Level, pos: Pos, stack: &ItemStack, placed: BlockState, event: &'static str) -> BlockUse {
-    let bucket = ItemStack::new(ITEMS.bucket, 1, Patch::default());
+    let bucket = ItemStack::new(emptied_bucket(stack.item), 1, Patch::default());
     level.set_block(pos, placed, UPDATE_ALL);
     level.play_sound(sound(event), pos, 1.0, 1.0);
     level.block_game_event(FLUID_PLACE, pos, Context::default());

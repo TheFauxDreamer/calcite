@@ -24,6 +24,8 @@ const BORDER_INSET: f64 = 1.0e-5_f32 as f64;
 pub struct Struck<T> {
     pub target: T,
     pub kind: usize,
+    /// Who it is, if it wears a Shield of Repulsion that turns projectiles away now.
+    pub repels: Option<u128>,
 }
 
 pub struct Candidate<T> {

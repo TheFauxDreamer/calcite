@@ -28,7 +28,7 @@ use crate::world::World;
 pub use moving::view_vector;
 pub(in crate::game) use moving::input_vector;
 pub use collider::Collider;
-pub use physique::{Afflicted, Bearing, Grip, Immersion, Physique, StepSound};
+pub use physique::{Afflicted, Bearing, Climbing, Grip, Immersion, Physique, StepSound};
 pub use bouncing::bounce_sound;
 pub use steps::{Footstep, WingBeat};
 pub use wading::{Pushing, Wading};

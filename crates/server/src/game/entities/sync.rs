@@ -5,6 +5,10 @@ use calcite_java::mth::pack_degrees;
 use calcite_protocol::play::CartStep;
 
 impl Subject for Entity {
+    fn spawn_data(&self) -> Option<Vec<u8>> {
+        super::mob::aether::boss::spawn_data(self)
+    }
+
     fn position(&self) -> [f64; 3] {
         self.body.position
     }

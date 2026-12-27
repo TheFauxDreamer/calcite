@@ -9,8 +9,9 @@ use calcite_items::{ItemStack, PotionContents};
 use calcite_nbt::Tag;
 use calcite_protocol::play::{self, EntityValue};
 
-use super::data::{SynchedData, default_stack};
+use super::data::{NO_GRAVITY, SynchedData, default_stack};
 use super::entity::{Behavior, Entity};
+use super::item::ATTACHMENTS;
 use super::members::Member;
 use super::projectile::can_break;
 use super::load_codecs::{identifier_of, uuid};
@@ -20,9 +21,10 @@ use crate::game::value_input::Input;
 use calcite_codec::DataResult;
 use crate::game::entities::projectile::brew;
 
-pub use flight::{Flight, GRAVITY, fall_if_loose, finish_tick, hit_block, hit_sound, step, tick};
+pub use flight::{FLAMES, Flight, GRAVITY, fall_if_loose, finish_tick, hit_block, hit_sound, step, tick};
 pub use trident::{Anchor, loyalty, returns, settle_loyalty};
 
+const PHOENIX_ARROW: &str = "aether:phoenix_arrow";
 const FLAGS: u8 = ABSTRACT_ARROW_ID_FLAGS;
 const IN_GROUND: u8 = ABSTRACT_ARROW_IN_GROUND;
 const PIERCE_LEVEL: u8 = ABSTRACT_ARROW_PIERCE_LEVEL;
@@ -35,6 +37,8 @@ const NO_COLOR: i32 = -1;
 const POTION_WEAR_OFF_TICKS: i32 = 600;
 const POTION_WORE_OFF_EVENT: u8 = 0;
 pub const ARROW_HIT: &str = "minecraft:entity.arrow.hit";
+pub const DART_HIT: &str = "aether:entity.dart.hit";
+const DART_TICKS: i32 = 500;
 const WATER_INERTIA: f32 = 0.6;
 const TRIDENT_WATER_INERTIA: f32 = 0.99;
 
@@ -47,21 +51,33 @@ pub enum ArrowKind {
     Arrow,
     Spectral,
     Trident,
+    /// The Aether's darts.
+    GoldenDart,
+    PoisonDart,
+    EnchantedDart,
+    PoisonNeedle,
 }
 
-const ARROWS: [(ArrowKind, &str, &str, &str); 3] = [
+const ARROWS: [(ArrowKind, &str, &str, &str); 7] = [
     (ArrowKind::Arrow, "minecraft:arrow", "minecraft:arrow", ARROW_HIT),
     (ArrowKind::Spectral, "minecraft:spectral_arrow", "minecraft:spectral_arrow", ARROW_HIT),
     (ArrowKind::Trident, "minecraft:trident", "minecraft:trident", "minecraft:item.trident.hit_ground"),
+    (ArrowKind::GoldenDart, "aether:golden_dart", "aether:golden_dart", DART_HIT),
+    (ArrowKind::PoisonDart, "aether:poison_dart", "aether:poison_dart", DART_HIT),
+    (ArrowKind::EnchantedDart, "aether:enchanted_dart", "aether:enchanted_dart", DART_HIT),
+    (ArrowKind::PoisonNeedle, "aether:poison_needle", "minecraft:arrow", DART_HIT),
 ];
-const ARROW_ITEMS: [(&str, ArrowKind); 3] = [
+const ARROW_ITEMS: [(&str, ArrowKind); 6] = [
     ("minecraft:arrow", ArrowKind::Arrow),
     ("minecraft:tipped_arrow", ArrowKind::Arrow),
     ("minecraft:spectral_arrow", ArrowKind::Spectral),
+    ("aether:golden_dart", ArrowKind::GoldenDart),
+    ("aether:poison_dart", ArrowKind::PoisonDart),
+    ("aether:enchanted_dart", ArrowKind::EnchantedDart),
 ];
 static ARROW_ITEM_IDS: LazyLock<Vec<(u32, ArrowKind)>> = LazyLock::new(|| {
     let items = registry("minecraft:item").expect("vanilla has items");
-    ARROW_ITEMS.iter().map(|(name, kind)| (items.id_of(name).expect("vanilla has this arrow item") as u32, *kind)).collect()
+    ARROW_ITEMS.iter().filter_map(|(name, kind)| Some((items.id_of(name)? as u32, *kind))).collect()
 });
 
 impl ArrowKind {
@@ -86,6 +102,19 @@ impl ArrowKind {
     fn default_hit_sound(self) -> String {
         let (_, _, _, sound) = ARROWS.iter().find(|(kind, _, _, _)| *kind == self).expect("every arrow kind is listed");
         (*sound).to_owned()
+    }
+
+    pub fn dart(self) -> bool {
+        matches!(self, ArrowKind::GoldenDart | ArrowKind::PoisonDart | ArrowKind::EnchantedDart | ArrowKind::PoisonNeedle)
+    }
+
+    fn base_damage(self) -> f64 {
+        match self {
+            ArrowKind::GoldenDart => 0.5,
+            ArrowKind::PoisonDart | ArrowKind::PoisonNeedle => 0.25,
+            ArrowKind::EnchantedDart => 1.5,
+            _ => DEFAULT_DAMAGE,
+        }
     }
 
     pub fn water_inertia(self) -> f32 {
@@ -141,6 +170,10 @@ pub struct ArrowState {
     pub return_ticks: i32,
     pub can_break: Option<calcite_items::Value>,
     pub loyalty_unsettled: bool,
+    /// How long a dart has been about.
+    pub ticks_in_air: i32,
+    /// For how many seconds what it hits burns, if a Phoenix Bow shot it (`PhoenixArrowAttachment`).
+    pub phoenix: Option<i32>,
 }
 
 impl ArrowState {
@@ -157,7 +190,7 @@ impl ArrowState {
             pickup: Pickup::Disallowed,
             shake: 0,
             life: 0,
-            base_damage: DEFAULT_DAMAGE,
+            base_damage: kind.base_damage(),
             hit_sound: kind.default_hit_sound(),
             item: kind.default_item(),
             weapon: None,
@@ -169,6 +202,8 @@ impl ArrowState {
             return_ticks: 0,
             can_break: None,
             loyalty_unsettled: false,
+            ticks_in_air: 0,
+            phoenix: None,
         };
         Some((state, data))
     }
@@ -226,10 +261,15 @@ impl ArrowState {
         let item = input.read("item", ItemStack::decode_reported).unwrap_or_else(|| self.kind.default_item());
         self.set_item(data, &item);
         self.weapon = input.read("weapon", ItemStack::decode_reported);
+        self.phoenix = match input.tag.get(ATTACHMENTS) {
+            Some(Tag::Compound(attachments)) => attachments.get(PHOENIX_ARROW).and_then(phoenix_time),
+            _ => None,
+        };
         match self.kind {
             ArrowKind::Spectral => self.glowing_duration = input.int_or("Duration", SPECTRAL_DURATION),
             ArrowKind::Trident => self.dealt_damage = input.boolean_or("DealtDamage", false),
             ArrowKind::Arrow => {}
+            _ => self.ticks_in_air = input.int_or("TicksInAir", self.ticks_in_air),
         }
     }
 
@@ -263,6 +303,44 @@ impl ArrowState {
         if self.kind == ArrowKind::Trident {
             put("DealtDamage", Tag::Byte(i8::from(self.dealt_damage)));
         }
+        if let Some(time) = self.phoenix {
+            let phoenix = [("is_phoenix_arrow".to_owned(), Tag::Byte(1)), ("fire_time".to_owned(), Tag::Int(time))].into_iter().collect();
+            put(ATTACHMENTS, Tag::Compound([(PHOENIX_ARROW.to_owned(), Tag::Compound(phoenix))].into_iter().collect()));
+        }
+        if self.kind.dart() {
+            put("TicksInAir", Tag::Int(self.ticks_in_air));
+        }
+    }
+}
+
+fn phoenix_time(attachment: &Tag) -> Option<i32> {
+    let Tag::Compound(phoenix) = attachment else {
+        return None;
+    };
+    (crate::modded::aether::present() && phoenix.boolean("is_phoenix_arrow") == Some(true)).then(|| phoenix.int("fire_time").unwrap_or(0))
+}
+
+/// A dart flies straight until it hits something.
+pub fn restore_gravity(entity: &mut Entity) {
+    if state_of(entity).kind.dart() {
+        entity.data.set(NO_GRAVITY, EntityValue::Bool(false));
+    }
+}
+
+/// `AbstractDart.tick` after an arrow's.
+pub fn finish_dart(entity: &mut Entity, effects: &mut Vec<Effect>) {
+    if entity.removed || !state_of(entity).kind.dart() {
+        return;
+    }
+    if !entity.body.on_ground {
+        state(entity).ticks_in_air += 1;
+    }
+    if state_of(entity).ticks_in_air > DART_TICKS {
+        entity.removed = true;
+        effects.push(Effect::Discard);
+    }
+    if entity.in_water() || entity.in_lava() {
+        restore_gravity(entity);
     }
 }
 

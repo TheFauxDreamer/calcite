@@ -161,6 +161,11 @@ impl Stats {
         self.counter.get(key)
     }
 
+    pub fn named(&self, kind: &str, value: &str) -> i32 {
+        let key = stat_types().id_of(kind).and_then(|kind| Some(StatKey { kind, value: stat_values(kind).id_of(value)? }));
+        key.map_or(0, |key| self.counter.get(key))
+    }
+
     pub fn custom(&self, stat: Custom) -> i32 {
         self.counter.get(CUSTOM_KEYS[stat as usize])
     }

@@ -339,7 +339,12 @@ pub enum ItemUseRule {
     AetherGummySwet,
     AetherLifeShard,
     AetherParachute,
+    AetherMoaEgg,
     AetherLoreBook,
+    AetherCloudStaff,
+    AetherDartShooter,
+    AetherHammer,
+    AetherLightningKnife,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -379,12 +384,13 @@ pub enum ItemUseOnRule {
     AetherGravititeTool,
     AetherPortalFrame,
     AetherSliderSpawnEgg,
+    AetherMoaEgg,
 }
 
 impl ItemUseOnRule {
     /// Whether the item is a spawn egg, whose use counts once the mob is there.
     pub fn spawns(self) -> bool {
-        matches!(self, ItemUseOnRule::SpawnEgg | ItemUseOnRule::AetherSliderSpawnEgg)
+        matches!(self, ItemUseOnRule::SpawnEgg | ItemUseOnRule::AetherSliderSpawnEgg | ItemUseOnRule::AetherMoaEgg)
     }
 }
 

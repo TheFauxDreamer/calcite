@@ -15,6 +15,7 @@ const ARROW_TAG: &str = "minecraft:arrows";
 const ARROW: &str = "minecraft:arrow";
 const FIREWORK_ROCKET: &str = "minecraft:firework_rocket";
 const INTANGIBLE: &str = "minecraft:intangible_projectile";
+const INFINITY: &str = "minecraft:infinity";
 const HAND_DROP: f32 = 0.1;
 
 static ROCKET: LazyLock<u32> = LazyLock::new(|| calcite_data::registry(ITEMS).and_then(|items| items.id_of(FIREWORK_ROCKET)).expect("vanilla has rockets") as u32);
@@ -23,6 +24,8 @@ static ROCKET: LazyLock<u32> = LazyLock::new(|| calcite_data::registry(ITEMS).an
 pub enum Held {
     Arrows,
     ArrowsOrRockets,
+    /// The one item a shooter of The Aether's takes.
+    Only(u32),
 }
 
 pub enum AmmoSlot {
@@ -39,21 +42,29 @@ pub fn is_rocket(stack: &ItemStack) -> bool {
     !stack.is_empty() && stack.item == *ROCKET
 }
 
+/// Whether a weapon has Infinity, for the items of The Aether's that ask themselves.
+pub fn infinite(weapon: &ItemStack) -> bool {
+    calcite_data::entry_id("minecraft:enchantment", INFINITY).is_some_and(|infinity| weapon.enchantment_level(infinity) > 0)
+}
+
 impl Held {
     fn accepts(self, stack: &ItemStack) -> bool {
-        is_arrow(stack) || (self == Held::ArrowsOrRockets && is_rocket(stack))
+        match self {
+            Held::Only(item) => !stack.is_empty() && stack.item == item,
+            _ => is_arrow(stack) || (self == Held::ArrowsOrRockets && is_rocket(stack)),
+        }
     }
 }
 
 impl PlayListener {
-    pub(super) fn find_ammo(&self, held: Held) -> Option<(AmmoSlot, ItemStack)> {
+    pub(in crate::game::play) fn find_ammo(&self, held: Held) -> Option<(AmmoSlot, ItemStack)> {
         for hand in [EquipmentSlot::OffHand, EquipmentSlot::MainHand] {
             if let Some(stack) = self.inventory.item_by_slot(hand).filter(|stack| held.accepts(stack)) {
                 return Some((AmmoSlot::Hand(hand), stack.clone()));
             }
         }
         for slot in 0..self.inventory.size() {
-            if let Some(stack) = self.inventory.get(slot).filter(|stack| is_arrow(stack)) {
+            if let Some(stack) = self.inventory.get(slot).filter(|stack| if let Held::Only(_) = held { held.accepts(stack) } else { is_arrow(stack) }) {
                 return Some((AmmoSlot::Container(slot), stack.clone()));
             }
         }
@@ -89,12 +100,12 @@ impl PlayListener {
         weapon_value(weapon, kind, &entity_scene(player_kind()), &mut filter, value)
     }
 
-    pub(super) fn draw(&mut self, weapon: &ItemStack, slot: AmmoSlot, ammo: ItemStack, shared: &Shared) -> Vec<ItemStack> {
+    pub(in crate::game::play) fn draw(&mut self, weapon: &ItemStack, slot: AmmoSlot, ammo: ItemStack, shared: &Shared) -> Vec<ItemStack> {
         let count = (self.wielder_value(weapon, "minecraft:projectile_count", shared, 1.0) as i32).max(0);
         let place = &shared.world.levels[self.level];
         let mut drawn = Vec::new();
         for index in 0..count {
-            let free = index > 0 || self.has_infinite_materials();
+            let free = index > 0 || self.has_infinite_materials() || ArrowKind::of_item(ammo.item).is_some_and(ArrowKind::dart) && infinite(weapon);
             let used = if free { 0 } else { weapon_value(weapon, "minecraft:ammo_use", &item_scene(ammo.item), &mut tool_checks(place, &ammo), 1.0) as i32 };
             if used > ammo.count {
                 continue;
@@ -115,6 +126,14 @@ impl PlayListener {
 
     pub(super) fn create_arrow(&self, weapon: &ItemStack, projectile: &ItemStack, crit: bool, shared: &Shared) -> Option<Entity> {
         let kind = ArrowKind::of_item(projectile.item).unwrap_or(ArrowKind::Arrow);
+        let mut entity = self.create_arrow_of(kind, weapon, projectile, shared)?;
+        if crit {
+            set_crit(&mut entity.data, true);
+        }
+        Some(entity)
+    }
+
+    pub(in crate::game::play) fn create_arrow_of(&self, kind: ArrowKind, weapon: &ItemStack, projectile: &ItemStack, shared: &Shared) -> Option<Entity> {
         let mut entity = create_entity(kind.entity(), shared.next_entity_id())?;
         let [x, y, z] = self.movement.body.position;
         entity.body.position = [x, y + self.eye_height(shared) - f64::from(HAND_DROP), z];
@@ -132,9 +151,6 @@ impl PlayListener {
         }
         if pierce > 0 {
             set_pierce_level(&mut entity.data, pierce as u8);
-        }
-        if crit {
-            set_crit(&mut entity.data, true);
         }
         Some(entity)
     }

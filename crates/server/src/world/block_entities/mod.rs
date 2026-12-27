@@ -620,13 +620,19 @@ impl BlockEntity {
             Data::TrialSpawner(ref spawner) => spawner.update_tag(interaction::value(self.state, TRIAL_SPAWNER_STATE) == Some(ACTIVE)).into_java_order(),
             Data::Brushable(ref brushable) => brushable.update_tag().into_java_order(),
             Data::Banner(_) => self.save_without_metadata(),
+            Data::Named(_) if self.is_sun_altar() => self.save_without_metadata(),
             Data::Container(Container { treasure: Some(_), .. }) => self.save_without_metadata(),
             _ => Compound::new(),
         }
     }
 
+    /// Which tells its players what it is called, as an enchanting table doesn't.
+    fn is_sun_altar(&self) -> bool {
+        type_name(self.kind) == "aether:sun_altar"
+    }
+
     pub fn has_update_packet(&self) -> bool {
-        matches!(
+        self.is_sun_altar() || matches!(
             self.data,
             Data::Sign(_)
                 | Data::Container(Container { treasure: Some(_), .. })

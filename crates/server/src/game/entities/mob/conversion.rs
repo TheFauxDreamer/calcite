@@ -29,6 +29,8 @@ pub enum Shorn {
     Atop(f64),
     Dropped(f64),
     Lifted,
+    /// The stack in the tool's place, lifted: a mob that is shorn without a table.
+    Given,
 }
 
 pub fn convert(from: &mut Entity, to: &mut Entity, keep: bool) -> Vec<Effect> {
@@ -75,6 +77,7 @@ pub fn convert_common(from: &Entity, to: &mut Entity) -> Vec<Effect> {
         return Vec::new();
     };
     new.living.absorption = old.living.absorption;
+    super::aether::worn::converted(old, new);
     if let (Some(was), Some(ageable)) = (ageable_mob(&old.kind), ageable_mob_mut(&mut new.kind)) {
         if was.age < 0 {
             ageable.set_age(&mut to.data, BABY_AGE);

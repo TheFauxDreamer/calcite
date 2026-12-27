@@ -232,9 +232,13 @@ impl CombatView for MobCtx<'_> {
     }
 
     fn mod_combatants(&self, prey: &'static str, inflate: f64) -> Vec<Combatant> {
+        if prey == super::aether::swet::SWET_PREY {
+            return super::aether::swet::prey(self.store, self.players);
+        }
         let area = self.nearby_box([inflate; 3]);
         super::friendsandfoes::mod_prey(self.store, prey, &area)
             .into_iter()
+            .chain(super::aether::mod_prey(self.store, prey, &area))
             .filter_map(|id| self.store.get(id))
             .filter_map(|entity| mob_combatant(entity, Some(self.kind)))
             .collect()
@@ -335,6 +339,7 @@ impl CombatView for MobCtx<'_> {
         }
         let attack = self.melee_attack(target);
         self.strike(Effect::Attack(Box::new(attack)));
+        super::aether::hurt_target(self, target);
     }
 
     fn bite(&mut self, target: i32) {
@@ -385,7 +390,7 @@ impl CombatView for MobCtx<'_> {
     }
 
     fn attack_rule(&self, target: &Combatant) -> Option<bool> {
-        self.warden_attack_rule(target)
+        self.warden_attack_rule(target).or_else(|| matches!(self.aether.as_deref(), Some(super::aether::Aether::Slider(_))).then_some(target.seen_as_enemy))
     }
 
     fn refuses_attacks(&self) -> bool {

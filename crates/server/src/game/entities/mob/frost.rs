@@ -19,7 +19,7 @@ pub fn tick_freezing(entity: &mut Entity, place: &HurtPlace, effects: &mut Vec<E
         entity.data.set(TICKS_FROZEN, EntityValue::Int(frozen));
     }
     update_slowdown(&mut mob_mut(&mut entity.behavior).living.attributes, frozen);
-    if let Some(amount) = damage(i64::from(entity.tick_count), frozen, &chill, || entity.can_freeze()) {
+    if let Some(amount) = damage(i64::from(entity.tick_count), frozen, &chill, || entity.can_freeze() && !super::aether::never_frozen(entity)) {
         hurt(entity, &DamageSource::of(FREEZE.get()), amount, place, effects);
     }
 }

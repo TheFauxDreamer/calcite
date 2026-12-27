@@ -57,7 +57,7 @@ fn steered<C: MobView>(mob: &mut C) -> bool {
     matches!(mob.controls().movement.style, MoveStyle::Cube(_))
 }
 
-fn look_at<C: MobView>(mob: &mut C, target: &Glimpse) {
+pub fn look_at_target<C: MobView>(mob: &mut C, target: &Glimpse) {
     let body = mob.parts().0;
     let [y_rot, x_rot] = look_at_rotation(body.position(), body.eye_y(), target, [body.y_rot(), body.x_rot()], LOOK_SPEED);
     body.set_x_rot(x_rot);
@@ -65,7 +65,7 @@ fn look_at<C: MobView>(mob: &mut C, target: &Glimpse) {
 }
 
 pub(crate) fn hop_towards<C: MobView>(mob: &mut C, target: &Glimpse) {
-    look_at(mob, target);
+    look_at_target(mob, target);
     let y_rot = mob.body().y_rot();
     set_direction(mob, y_rot, true);
 }
@@ -198,7 +198,7 @@ impl<C: CubeView> Goal<C> for CubeAttackGoal {
 
     fn tick(&mut self, mob: &mut C) {
         if let Some(target) = mob.target().and_then(|id| mob.glimpse(id)) {
-            look_at(mob, &target);
+            look_at_target(mob, &target);
         }
         let y_rot = mob.body().y_rot();
         let aggressive = mob.cube_deals_damage();

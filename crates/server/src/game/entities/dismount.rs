@@ -61,6 +61,9 @@ fn free_position<P>(world: &World, level: usize, vehicle: Option<&Entity>, rider
 }
 
 fn location_for_passenger<P: Copy>(world: &World, level: usize, vehicle: &Entity, rider: &Alighting<P>) -> Dismounted<P> {
+    if super::mob::aether::swet::drops_rider(vehicle) {
+        return Dismounted { position: vehicle.body.position, pose: None };
+    }
     if super::mob::equine::equine(vehicle).is_some() {
         return steed_location(world, level, vehicle, rider);
     }

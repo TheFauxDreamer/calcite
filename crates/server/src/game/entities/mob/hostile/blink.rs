@@ -82,6 +82,24 @@ impl Blink<'_> {
         }
     }
 
+    /// `randomTeleport` of a mob that shows nothing of it and minds no ground.
+    pub fn random_teleport(&mut self, target: [f64; 3], effects: &mut Vec<Effect>) -> bool {
+        let destination = Destination { world: self.world, level: self.level, size: self.size, hard: Hard::of(self.entities) };
+        let landing = find_landing(&destination, target, |_| false);
+        if let Some(landing) = landing {
+            self.land(landing, effects);
+        }
+        landing.is_some()
+    }
+
+    fn land(&mut self, landing: [f64; 3], effects: &mut Vec<Effect>) {
+        let rotation = self.body.rotation;
+        self.body.snap_to(landing, rotation);
+        self.living.old_position = landing;
+        effects.push(Effect::TeleportRiders);
+        self.navigation.path.stop();
+    }
+
     fn teleport_to(&mut self, target: [f64; 3], effects: &mut Vec<Effect>) -> bool {
         if self.passenger {
             return false;
@@ -95,12 +113,8 @@ impl Blink<'_> {
         if self.world.block_state(self.level, [x, y - 1, z]).fluid().is_water() {
             return false;
         }
-        let rotation = self.body.rotation;
-        self.body.snap_to(landing, rotation);
-        self.living.old_position = landing;
-        effects.push(Effect::TeleportRiders);
+        self.land(landing, effects);
         effects.push(Effect::ToTrackers(play::entity_event(self.id, TELEPORT_EVENT)));
-        self.navigation.path.stop();
         let source = Source { uuid: self.uuid, spectator: false, stepping_carefully: false, dampens_vibrations: false, projectile_owner: None, player: None, last_damager: None, stale: false };
         effects.push(Effect::GameEvent(GameEvent::named(TELEPORT_GAME_EVENT), old, Context::of(Some(source), None)));
         if !self.silent {

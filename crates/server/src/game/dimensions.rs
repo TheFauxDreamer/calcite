@@ -102,6 +102,7 @@ impl Game {
 
     pub(super) fn change_player_dimension(&mut self, id: ConnectionId, transition: &Transition, ticket: Option<PortalTicket>) {
         self.aether_before_travel(id, transition.level);
+        self.aerbunny_before_travel(id, transition.level);
         if self.player(id).is_none_or(PlayListener::is_removed) {
             return;
         }

@@ -118,9 +118,10 @@ impl Game {
         let target = super::commands::Target::Entity(level, request.entity);
         let before = interacted.swing.and_then(|_| self.loot_facts(target));
         self.apply_entity_effects(level, request.entity, position, interacted.effects);
-        let Some(swing) = interacted.swing else {
+        let swing = interacted.swing;
+        if swing.is_none() && matches!(interacted.held, Held::Kept) {
             return;
-        };
+        }
         let target_facts = self.loot_facts(target).or(before);
         let item_interaction = !knot && !matches!(interacted.held, Held::Free);
         let used_item = if item_interaction { held.clone() } else { ItemStack::empty() };
@@ -132,11 +133,11 @@ impl Game {
             let mut scores = Scores { board: &mut self.scoreboard, to_others: &mut others };
             let mut using = MobUse { shared: &mut self.shared, commands: &peer.commands, followups: &mut followups, scores: &mut scores };
             player.apply_mob_use(request.hand, interacted.held, &mut using);
-            if let Some(entity) = target_facts {
+            if let Some(entity) = target_facts.filter(|_| swing.is_some_and(|swing| swing != Swing::Passed)) {
                 let mut arena = Arena { commands: &peer.commands, shared: &self.shared, scores: &mut scores };
                 player.trigger_interacted_with_entity(&used_item, entity, &mut arena);
             }
-            if swing != Swing::Silent {
+            if let Some(swing) = swing.filter(|swing| *swing != Swing::Silent) {
                 player.swing_after_use(&peer.commands, request.hand, &held, swing == Swing::Server);
             }
         }
@@ -155,6 +156,11 @@ impl Game {
     }
 
     fn interact_with_mob(&mut self, level: usize, id: i32, interactor: &Interactor, (leasher, origin): (&Leasher, ConnectionId)) -> Option<Interacted> {
+        if crate::modded::aether::present()
+            && let Some(dressed) = self.affect_mob(level, id, |entity, _, _| mob::aether::worn::interact(entity, interactor)).flatten()
+        {
+            return Some(dressed);
+        }
         let mut entity = self.entities[level].take(id)?;
         mob::equine::touched(&mut entity);
         mob::nautilus::touched(&mut entity);
@@ -193,6 +199,7 @@ impl Game {
         super::entities::resize::refit(&mut entity, &self.shared.world.levels[level], old);
         let position = entity.body.position;
         self.entities[level].restore(entity);
+        let interacted = self.offer_aerbunny(level, id, interactor, origin, interacted);
         Some(interacted_with(interacted, position, interactor))
     }
 }

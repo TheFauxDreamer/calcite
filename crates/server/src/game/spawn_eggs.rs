@@ -92,6 +92,7 @@ impl Game {
     fn finalize_egg(&mut self, level: usize, mut entity: Entity, stack: &ItemStack, reason: SpawnReason) -> (Entity, Option<Entity>) {
         let rider = self.finalize_hosted(level, &mut entity, reason);
         self.play_copper_spawn_sound(level, &entity);
+        mob::aether::moa::hatched_by_egg(&mut entity, stack);
         entity.apply_stack_config(stack);
         (entity, rider)
     }

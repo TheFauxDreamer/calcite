@@ -16,7 +16,7 @@ pub fn push_entities(entity: &mut Entity, crowd: &Crowd, players: &[PlayerGlimps
         push_minecarts(entity, crowd, effects);
         return;
     }
-    if super::bat::is_bat(entity) {
+    if super::bat::is_bat(entity) || super::aether::is_cloud_minion(entity) {
         return;
     }
     let mut pushed = crowd.pushable_by(&crowd.pusher(entity), &entity.bounding_box());
@@ -48,6 +48,7 @@ pub fn push_entities(entity: &mut Entity, crowd: &Crowd, players: &[PlayerGlimps
             effects.push(Effect::SulfurContact(other.id, hits));
         }
     }
+    super::aether::push_touches(entity, &pushed, crowd, effects);
     for impulse in on_self {
         entity.push(impulse);
     }

@@ -156,6 +156,12 @@ fn kill(game: &mut Game, context: &Ctx, targets: &[Target]) -> Result<i32, Comma
                 }
                 game.kill_limb(level, id);
             }
+            Target::Entity(level, id) if game.entities[level].get(id).is_some_and(mob::aether::whirlwind::is_whirlwind) => {
+                if named {
+                    only = game.entities[level].get(id).map(|entity| entity.display_name(None));
+                }
+                game.whirlwind_killed(level, id);
+            }
             Target::Entity(level, id) if !living => {
                 if named {
                     only = game.entities[level].get(id).map(|entity| entity.display_name(None));

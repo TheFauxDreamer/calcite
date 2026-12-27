@@ -7,6 +7,7 @@ use super::super::wear::Wear;
 use super::ammo::Held;
 use super::sounds::registered;
 use super::{UseContext, UseOrigin, UseResult, use_duration};
+use crate::game::entities::Behavior;
 use crate::game::entities::projectile::{Spread, aim, shoot, with_source_movement};
 
 const SHOOT_SOUND: &str = "minecraft:entity.arrow.shoot";
@@ -66,6 +67,9 @@ impl PlayListener {
         let Some(mut entity) = self.create_arrow(bow, &drawn, power == 1.0, acting.shared) else {
             return;
         };
+        if let (Some(time), Behavior::Arrow(arrow)) = (self.phoenix_time(bow), &mut entity.behavior) {
+            arrow.phoenix = Some(time);
+        }
         let [y_rot, x_rot] = self.movement.body.rotation;
         shoot(&mut entity, aim(x_rot, y_rot + angle, 0.0), power * VELOCITY_SCALE, UNCERTAINTY);
         entity.body.delta = with_source_movement(entity.body.delta, self.movement.known_movement(), self.movement.body.on_ground);

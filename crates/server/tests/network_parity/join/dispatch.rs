@@ -39,7 +39,7 @@ pub fn play_packet(
     transcript: &mut Transcript,
 ) -> bool {
     transcript.record_play(packet);
-    if id == play_out::CUSTOM_PAYLOAD && transcript.repeats_payload(packet) {
+    if id == play_out::CUSTOM_PAYLOAD && (transcript.repeats_payload(packet) || transcript.repeats_settings(Reader::new(&packet[1..]))) {
         return false;
     }
     if id == play_out::LOGIN || id == play_out::RESPAWN {
@@ -186,9 +186,14 @@ pub fn play_packet(
         play_out::GAME_RULE_VALUES => crate::statistics::sorted_rule_values(reader),
         play_out::LEVEL_PARTICLES if transcript.scattered_particles => {
             const POSITION: usize = 24;
-            // The packet's id, a particle without options and two flags come first.
-            let at = 4;
-            format!("scattered particles {} {}", hex(&packet[..at]), hex(&packet[at + POSITION..]))
+            // Spread and speed, a count of one byte and how they are spread come after it, whatever the particle.
+            const AFTER: usize = 26;
+            let at = packet.len() - AFTER - POSITION;
+            let rest = &packet[at + POSITION..];
+            // One particle that isn't to spread was sent off with a random push (`AbstractCrystal`).
+            let pushed = rest.get(12..25).is_some_and(|rest| rest[..12].iter().all(|byte| *byte == 0) && rest[12] == 1);
+            let rest = if pushed { &rest[12..] } else { rest };
+            format!("scattered particles {} {}{}", hex(&packet[..at]), if pushed { "pushed " } else { "" }, hex(rest))
         }
         play_out::CUSTOM_PAYLOAD if channel_of(packet).is_some_and(|channel| channel == "fabric:recipe_sync") => {
             let _ = reader.utf(32767);
@@ -357,6 +362,9 @@ pub fn play_packet(
         }
         _ => hex(packet),
     };
+    if transcript.shown_before(&shown) {
+        return false;
+    }
     if let Some(prefix) = [RULE_ENTRY, combat::REMOVED_EFFECT].into_iter().find(|prefix| shown.starts_with(prefix)) {
         let run = transcript
             .packets

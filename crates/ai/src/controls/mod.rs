@@ -21,6 +21,13 @@ pub(crate) const RIGHT_ANGLE: f32 = 90.0;
 pub trait Controlled {
     fn position(&self) -> [f64; 3];
 
+    fn zza(&self) -> f32 {
+        0.0
+    }
+
+    /// A hop off the air, of a mob that has one.
+    fn bound(&mut self) {}
+
     fn old_position(&self) -> [f64; 3];
 
     fn old_view_rotation(&self) -> [f32; 2];

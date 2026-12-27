@@ -1,5 +1,5 @@
 use calcite_math::JavaFloat;
-use super::physique::{Grip, Physique};
+use super::physique::{Climbing, Grip, Physique};
 use super::{Body, Place, X, Y, Z};
 use crate::world::interaction::facing;
 
@@ -14,8 +14,10 @@ impl Body {
     }
 
     pub fn gripping(&self, place: &Place, grip: Grip) -> bool {
-        if let Some(climbing) = grip.climbing {
-            return climbing;
+        match grip.climbing {
+            Climbing::Always(climbs) => return climbs,
+            Climbing::Walls => return self.horizontal_collision,
+            Climbing::ByBlock => {}
         }
         if grip.flying || grip.spectator {
             return false;

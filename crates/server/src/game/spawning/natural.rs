@@ -11,6 +11,7 @@ use super::placement::is_spawn_position_ok;
 use super::rules::{RuleContext, check_spawn_rules, sample};
 use super::state::{ChunkPos, NearPlayers, SpawnPlayer, SpawnState};
 use super::tuning::tuning;
+use crate::game::entities::mob::aether::worn::in_swet_cape;
 use crate::game::entities::mob::friendsandfoes::illusioner_swap;
 use crate::game::entities::mob::{
     CAMEL_HUSK, Circumstances, EQUINE_MAX_CLUSTER_SIZE, HAPPY_GHAST_MAX_CLUSTER_SIZE, Hazard, Jockey, MobKind, SpawnGroup, SpawnReason, Spot, add_follower, finalize_spawn_in, fish_of, remove_when_far_away,
@@ -28,6 +29,7 @@ const FULL_TURN: f32 = 360.0;
 const PEACEFUL: u8 = 0;
 const HUSK: &str = "minecraft:husk";
 const MISC: &str = "misc";
+const SWET_CAPE_RADIUS: f64 = 40.0;
 
 pub struct Spawning<'a> {
     pub level: &'a mut Level,
@@ -152,6 +154,7 @@ fn max_cluster_size(kind: &MobKind) -> i32 {
         MobKind::HappyGhast(_) => Some(HAPPY_GHAST_MAX_CLUSTER_SIZE),
         MobKind::Raider(raider) => raider.max_cluster_size(),
         MobKind::Fnf(fnf) => fnf.max_cluster_size(),
+        MobKind::Aether(aether) => aether.max_cluster_size(),
         _ => None,
     }
     .unwrap_or(tuning().natural.max_cluster_size)
@@ -237,10 +240,18 @@ impl Spawning<'_> {
             return false;
         }
         let mut context = RuleContext { level, players: self.players.all(), peaceful: self.difficulty == PEACEFUL, reason: SpawnReason::Natural };
-        if check_spawn_rules(&mut context, kind, pos) != Some(true) {
+        if check_spawn_rules(&mut context, kind, pos) != Some(true) || super::aether::is_swet(kind) && self.near_swet_cape(pos) {
             return false;
         }
         self.room_for(kind, pos)
+    }
+
+    /// `Swet.inRadiusOfSwetCape`: armor stands in one keep swets away.
+    fn near_swet_cape(&self, pos: [i32; 3]) -> bool {
+        let area = Aabb::of_block(pos).inflate([SWET_CAPE_RADIUS - 0.5; 3]);
+        self.entities.search(&area).into_iter().filter_map(|id| self.entities.get(id)).any(|entity| {
+            matches!(&entity.behavior, Behavior::Mob(mob) if matches!(mob.kind, MobKind::ArmorStand(_)) && in_swet_cape(mob))
+        })
     }
 
     fn valid_for_mob(&self, entity: &Entity, player_distance_sqr: f64) -> bool {

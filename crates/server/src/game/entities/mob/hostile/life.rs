@@ -125,12 +125,15 @@ pub fn ai_step(entity: &mut Entity, effects: &mut Vec<Effect>) {
 pub fn finalize_skeleton(entity: &mut Entity, spawn: &Circumstances, random: &mut impl RandomSource) {
     super::super::spawn::finalize_mob(entity, random);
     let hazard = spawn.hazard;
-    let mob = mob_mut(&mut entity.behavior);
+    let kind = entity.kind;
+    let Entity { random: own, behavior, .. } = entity;
+    let mob = mob_mut(behavior);
     let wither = matches!(&mob.kind, MobKind::Hostile(Hostile::Skeleton(skeleton)) if skeleton.breed == skeleton::Breed::Wither);
     if wither {
         mob.equipment.set(EquipmentSlot::MainHand, default_stack(STONE_SWORD));
     } else {
         populate_default_armor(mob, random, &hazard);
+        super::super::aether::worn::populate(mob, kind, own, &hazard);
         mob.equipment.set(EquipmentSlot::MainHand, default_stack(skeleton::BOW));
         enchant_spawned_equipment(mob, random, &hazard);
     }

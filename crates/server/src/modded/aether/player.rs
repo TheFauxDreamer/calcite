@@ -71,6 +71,15 @@ const TYPE_INT: i32 = 0;
 const TYPE_BOOLEAN: i32 = 3;
 const TYPE_UUID: i32 = 4;
 
+/// `PhoenixArrowSyncPacket`.
+pub fn phoenix_arrow_packet(arrow: i32) -> Vec<u8> {
+    let mut packet = PacketWriter::new(clientbound::CUSTOM_PAYLOAD);
+    packet.utf("aether:sync_phoenix_arrow_attachment", MAX_NAME).expect("channel names are short");
+    packet.i32(arrow).utf("setPhoenixArrow", MAX_NAME).expect("keys are short");
+    packet.i32(TYPE_BOOLEAN).bool(true).bool(true);
+    packet.finish()
+}
+
 /// `AetherPlayerSyncPacket`.
 pub fn sync_packet(entity: i32, key: &str, value: Synced) -> Vec<u8> {
     let mut packet = PacketWriter::new(clientbound::CUSTOM_PAYLOAD);

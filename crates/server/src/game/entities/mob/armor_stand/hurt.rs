@@ -146,6 +146,7 @@ fn breaking_particles(entity: &Entity) -> Effect {
     let packet = play::block_particles(&BlockParticles {
         particle,
         state: i32::from(state.id()),
+        block: None,
         position,
         spread: [size.width / 4.0, size.height / 4.0, size.width / 4.0],
         speed: PARTICLE_SPEED,
@@ -159,6 +160,7 @@ fn broken_by_anything(entity: &mut Entity, place: &Place, source: &DamageSource,
     if place.world.rules.boolean(MOB_DROPS) && !stand(entity).small() {
         effects.push(Effect::Loot(Box::new(death_loot(entity, source, &place.world.levels[place.level]))));
     }
+    super::super::aether::worn::drop_on_death(entity, effects);
     let [x, y, z] = entity.body.block_position();
     let above = [x, y + 1, z];
     for slot in EquipmentSlot::VALUES {

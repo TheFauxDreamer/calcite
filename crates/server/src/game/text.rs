@@ -55,6 +55,10 @@ impl Text {
         self.with("underlined", Tag::Byte(1))
     }
 
+    pub fn font(self, font: &str) -> Text {
+        self.with("font", Tag::String(font.to_owned()))
+    }
+
     pub fn suggest_command(self, command: &str) -> Text {
         let event = compound(vec![
             ("action", Tag::String("suggest_command".to_owned())),

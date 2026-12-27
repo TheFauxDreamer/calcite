@@ -27,16 +27,17 @@ fn offset([x, y, z]: Pos, dx: i32, dz: i32) -> Pos {
     [x + dx, y, z + dz]
 }
 
-fn tree_def(feature: &str) -> &'static TreeDef {
+/// `None` for a tree the world's data packs don't have, as when a mod's pack is left out: its sapling just doesn't grow.
+fn tree_def(feature: &str) -> Option<&'static TreeDef> {
     static TREES: LazyLock<Vec<(&'static str, &'static TreeDef)>> = LazyLock::new(|| {
         calcite_data::tree_growers()
             .iter()
             .flat_map(|grower| [grower.trees, grower.mega_trees, grower.flower_trees])
             .flatten()
-            .map(|&(feature, _)| (feature, tree::named(feature).unwrap_or_else(|| panic!("{feature} is a ported tree"))))
+            .filter_map(|&(feature, _)| Some((feature, tree::named(feature)?)))
             .collect()
     });
-    TREES.iter().find(|(name, _)| *name == feature).map(|&(_, def)| def).expect("growers only grow their own trees")
+    TREES.iter().find(|(name, _)| *name == feature).map(|&(_, def)| def)
 }
 
 pub(super) fn pick(features: &'static [(&'static str, i32)], random: &mut LegacyRandom) -> Option<&'static str> {
@@ -82,7 +83,7 @@ impl Level {
     }
 
     pub(in crate::world) fn grow_tree(&mut self, grower: &TreeGrower, state: BlockState, pos: Pos) -> bool {
-        if let Some(mega) = pick(grower.mega_trees, &mut self.random)
+        if let Some(mega) = pick(grower.mega_trees, &mut self.random).and_then(tree_def)
             && let Some(((dx, dz), saplings)) = self.two_by_two_saplings(state, pos)
         {
             for &(_, at) in &saplings {
@@ -95,7 +96,7 @@ impl Level {
             return false;
         }
         let features = if self.has_flowers(pos) && !grower.flower_trees.is_empty() { grower.flower_trees } else { grower.trees };
-        let Some(feature) = pick(features, &mut self.random) else {
+        let Some(feature) = pick(features, &mut self.random).and_then(tree_def) else {
             return false;
         };
         self.remove_sapling(pos);
@@ -106,8 +107,7 @@ impl Level {
         false
     }
 
-    fn place_tree(&mut self, feature: &str, origin: Pos) -> bool {
-        let def = tree_def(feature);
+    fn place_tree(&mut self, def: &'static TreeDef, origin: Pos) -> bool {
         self.grow_feature(|level, random| tree::place(def, level, random, origin))
     }
 

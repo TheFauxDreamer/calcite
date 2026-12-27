@@ -26,6 +26,35 @@ const WANDER_SPEED: f64 = 1.0;
 
 pub struct BeeGrowCropGoal;
 
+/// The Aether's `BeeGrowBerryBushGoal`: a second go, for berry bush stems alone.
+pub struct BeeGrowBerryBushGoal;
+
+fn grow_below<C: BeeView>(mob: &mut C, grow: fn(&mut C, [i32; 3]) -> bool) {
+    if mob.random().next_int_bounded(adjusted_tick_delay(false, GROW_CHANCE)) != 0 {
+        return;
+    }
+    for depth in 1..=2 {
+        let [x, y, z] = mob.body().block_position();
+        if grow(mob, [x, y - depth, z]) {
+            mob.bee_mut().crops_grown_since_pollination += 1;
+        }
+    }
+}
+
+impl<C: BeeView> Goal<C> for BeeGrowBerryBushGoal {
+    fn flags(&self) -> Flags {
+        Flags::NONE
+    }
+
+    fn can_use(&mut self, mob: &mut C) -> bool {
+        base_can_use(mob, grows_crops)
+    }
+
+    fn tick(&mut self, mob: &mut C) {
+        grow_below(mob, C::grow_berry_bush);
+    }
+}
+
 fn grows_crops<C: BeeView>(mob: &mut C) -> bool {
     if mob.bee().crops_grown_since_pollination >= MAX_CROPS_GROWABLE {
         return false;
@@ -50,15 +79,7 @@ impl<C: BeeView> Goal<C> for BeeGrowCropGoal {
     }
 
     fn tick(&mut self, mob: &mut C) {
-        if mob.random().next_int_bounded(adjusted_tick_delay(false, GROW_CHANCE)) != 0 {
-            return;
-        }
-        for depth in 1..=2 {
-            let [x, y, z] = mob.body().block_position();
-            if mob.grow_crop([x, y - depth, z]) {
-                mob.bee_mut().crops_grown_since_pollination += 1;
-            }
-        }
+        grow_below(mob, C::grow_crop);
     }
 }
 

@@ -34,6 +34,8 @@ static SOUL_SOIL: LazyLock<Block> = LazyLock::new(|| named("minecraft:soul_soil"
 static BLUE_ICE: LazyLock<Block> = LazyLock::new(|| named("minecraft:blue_ice"));
 static OBSIDIAN: LazyLock<Block> = LazyLock::new(|| named("minecraft:obsidian"));
 static COBBLESTONE: LazyLock<Block> = LazyLock::new(|| named("minecraft:cobblestone"));
+static MAGMA: LazyLock<Block> = LazyLock::new(|| named("minecraft:magma_block"));
+static QUICKSOIL_AND_HOLYSTONE: LazyLock<Option<(Block, Block)>> = LazyLock::new(|| Some((Block::from_name("aether:quicksoil")?, Block::from_name("aether:holystone")?)));
 static BASALT: LazyLock<Block> = LazyLock::new(|| named("minecraft:basalt"));
 static BRITTLE_ICE: LazyLock<Block> = LazyLock::new(|| named("minecraft:brittle_ice"));
 
@@ -134,7 +136,7 @@ impl Level {
 
     fn should_spread_liquid(&mut self, kind: FluidType, pos: Pos) -> bool {
         if kind.is_water() {
-            return self.water_stays_liquid(pos);
+            return !self.hardens_on_quicksoil(pos) && self.water_stays_liquid(pos);
         }
         if !kind.is_lava() {
             return true;
@@ -163,6 +165,20 @@ impl Level {
             return false;
         }
         true
+    }
+
+    /// `LiquidBlockMixin`: over quicksoil and beside magma, water turns to holystone.
+    fn hardens_on_quicksoil(&mut self, pos: Pos) -> bool {
+        let Some((quicksoil, holystone)) = *QUICKSOIL_AND_HOLYSTONE else {
+            return false;
+        };
+        let hardens = self.block(Direction::Down.relative(pos)).block() == quicksoil
+            && POSSIBLE_FLOW_DIRECTIONS.iter().any(|direction| self.block(direction.opposite().relative(pos)).block() == *MAGMA);
+        if hardens {
+            self.set_block(pos, holystone.default_state(), UPDATE_ALL);
+            self.fizz(pos);
+        }
+        hardens
     }
 
     fn fizz(&mut self, pos: Pos) {

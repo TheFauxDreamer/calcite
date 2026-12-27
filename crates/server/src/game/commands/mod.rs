@@ -17,6 +17,7 @@ pub(in crate::game) use coordinates::in_spawnable_bounds;
 mod data;
 mod compute;
 mod datapack;
+pub(in crate::game) use datapack::component_json;
 mod dialog;
 mod difficulty;
 mod execute;

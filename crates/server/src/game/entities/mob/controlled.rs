@@ -33,7 +33,7 @@ pub struct MobBody<'a> {
 }
 
 impl MobBody<'_> {
-    pub(super) fn block(&self, position: [i32; 3]) -> BlockState {
+    pub(in crate::game) fn block(&self, position: [i32; 3]) -> BlockState {
         self.world.block_state(self.level, position)
     }
 }
@@ -41,6 +41,14 @@ impl MobBody<'_> {
 impl Controlled for MobBody<'_> {
     fn position(&self) -> [f64; 3] {
         self.body.position
+    }
+
+    fn zza(&self) -> f32 {
+        self.living.zza
+    }
+
+    fn bound(&mut self) {
+        super::aether::aerbunny::bound(self);
     }
 
     fn old_position(&self) -> [f64; 3] {

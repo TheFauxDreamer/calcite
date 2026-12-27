@@ -40,7 +40,7 @@ impl Airspace for Space<'_> {
             .iter()
             .enumerate()
             .filter(|(_, target)| target.intersects(area))
-            .map(|(index, target)| Candidate { struck: Struck { target: index, kind }, area: *target, position: [target.center()[0], target.min[1], target.center()[2]], root: index, no_physics: false })
+            .map(|(index, target)| Candidate { struck: Struck { target: index, kind, repels: None }, area: *target, position: [target.center()[0], target.min[1], target.center()[2]], root: index, no_physics: false })
             .collect()
     }
 }

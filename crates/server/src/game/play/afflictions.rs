@@ -9,6 +9,7 @@ use super::advancements::Broadcast;
 use super::combat::{Arena, DamageSource};
 use super::effects::EffectInstance;
 use super::sight::Signal;
+use crate::modded::aether::effects as aether_effects;
 use crate::game::entities::mob::can_be_affected;
 use crate::game::entities::player_kind;
 use crate::game::effect_rules::{
@@ -31,7 +32,7 @@ impl PlayListener {
     }
 
     pub fn add_effect_from(&mut self, instance: EffectInstance, source: Option<&calcite_loot::EntityFacts>, arena: &mut Arena) -> bool {
-        if !can_be_affected(player_kind(), instance.effect) {
+        if !can_be_affected(player_kind(), instance.effect) || self.is_remedied_of(instance.effect) {
             return false;
         }
         self.add_effect_heard(instance, source, arena, true)
@@ -48,7 +49,7 @@ impl PlayListener {
     }
 
     fn add_effect_heard(&mut self, instance: EffectInstance, source: Option<&calcite_loot::EntityFacts>, arena: &mut Arena, heard: bool) -> bool {
-        if !can_be_affected(player_kind(), instance.effect) {
+        if !can_be_affected(player_kind(), instance.effect) || self.is_remedied_of(instance.effect) {
             return false;
         }
         self.stir();
@@ -215,7 +216,7 @@ impl PlayListener {
         }
         let definition = &mob_effects()[instance.effect];
         let tick_count = tick_time(&instance, self.timers.age as i32);
-        if should_apply(definition, tick_count, instance.amplifier) && !self.apply_effect_tick(definition, instance.amplifier, arena) {
+        if should_apply(definition, tick_count, instance.amplifier) && !self.apply_effect_tick(definition, (instance.amplifier, tick_count), arena) {
             return false;
         }
         let Some(current) = self.effects.get_mut(instance.effect) else {
@@ -231,7 +232,7 @@ impl PlayListener {
             .is_some_and(EffectInstance::has_remaining_duration)
     }
 
-    fn apply_effect_tick(&mut self, definition: &MobEffectDefinition, amplifier: i32, arena: &mut Arena) -> bool {
+    fn apply_effect_tick(&mut self, definition: &MobEffectDefinition, (amplifier, tick_count): (i32, i32), arena: &mut Arena) -> bool {
         match definition.kind {
             EffectKind::Regeneration => {
                 if self.entity_data.health() < self.max_health() {
@@ -258,6 +259,8 @@ impl PlayListener {
             EffectKind::Absorption => return self.entity_data.absorption() > 0.0,
             EffectKind::BadOmen => return !self.bad_omen_turns(amplifier, arena),
             EffectKind::RaidOmen => return !self.raid_omen_ends(amplifier, arena.commands),
+            EffectKind::Inebriation => self.stagger(tick_count, arena),
+            EffectKind::Remedy => self.remedy(tick_count, arena),
             EffectKind::Freezing => self.freeze_for_ticks(EFFECT_FREEZE_TICKS),
             _ => {}
         }
@@ -274,12 +277,12 @@ impl PlayListener {
                 self.hurt(source, instant_harm_amount(amplifier, scale), arena);
             }
             _ => {
-                self.apply_effect_tick(definition, amplifier, arena);
+                self.apply_effect_tick(definition, (amplifier, 0), arena);
             }
         }
     }
 
-    pub(super) fn max_health(&self) -> f32 {
+    pub(in crate::game) fn max_health(&self) -> f32 {
         self.attributes.value(calcite_data::attribute_ids::MAX_HEALTH) as f32
     }
 
@@ -287,6 +290,45 @@ impl PlayListener {
         let health = self.entity_data.health();
         if health > 0.0 {
             self.set_health(health + amount);
+        }
+    }
+}
+
+/// The Aether's effects.
+impl PlayListener {
+    /// `EntityHooks.preventInebriation`.
+    fn is_remedied_of(&self, effect: usize) -> bool {
+        aether_effects::is_inebriation(effect) && aether_effects::remedy().is_some_and(|remedy| self.effects.has(remedy))
+    }
+
+    /// `InebriationEffect.applyEffectTick`. The client moves its player on its own.
+    fn stagger(&mut self, tick_count: i32, arena: &mut Arena) {
+        if let Some(damage) = aether_effects::DAMAGE.filter(|_| aether_effects::hurts(tick_count)) {
+            self.hurt(&DamageSource::of(damage), 1.0, arena);
+        }
+        if !self.is_creative_or_spectator() || !self.abilities.flying() {
+            let (push, turn) = aether_effects::distraction(&arena.shared.world.levels[self.level]);
+            let body = &mut self.movement.body;
+            body.delta[0] += push;
+            body.delta[2] += push;
+            body.rotation = aether_effects::turned(body.rotation, turn);
+        }
+        let area = self.bounding_box(arena.shared);
+        if let Some((dye, at)) = aether_effects::dye(self.position(), (area.max[1] - area.min[1]) as f32) {
+            let mut particle = Vec::new();
+            calcite_items::write_item_particle(dye, &mut particle);
+            let particles = calcite_protocol::play::Particles { particle: &particle, override_limiter: false, position: at, spread: [0.0; 3], speed: 0.0, count: 1, always_show: false };
+            self.send_particles_about(at, calcite_protocol::play::level_particles(&particles), arena.commands);
+        }
+    }
+
+    /// `RemedyEffect.applyEffectTick`.
+    fn remedy(&mut self, tick_count: i32, arena: &mut Arena) {
+        if self.aether().is_some_and(|aether| aether.remedy_start_duration <= 0) {
+            self.set_aether_synced("setRemedyStartDuration", crate::modded::aether::player::Synced::Int(tick_count), arena);
+        }
+        if let Some(removed) = aether_effects::inebriation().and_then(|effect| self.effects.remove(effect)) {
+            self.on_effects_removed(&[removed], arena);
         }
     }
 }

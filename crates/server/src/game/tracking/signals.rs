@@ -132,6 +132,7 @@ impl Game {
                 Signal::Drop(drop) => self.spawn_block_drop(level, drop),
                 Signal::WakeUp { forceful, risen } => self.end_sleep(id, forceful, risen),
                 Signal::RidingJump(amount) => self.start_riding_jump(level, id, amount),
+                Signal::Minions(order) => self.order_minions(level, id, order),
                 Signal::Parachute(opening) => self.open_parachute(level, id, &opening),
                 Signal::LeftVehicle(vehicle) => self.left_vehicle(level, id, vehicle),
                 Signal::OpenVehicleInventory => self.open_vehicle_inventory(level, id),
@@ -193,6 +194,10 @@ impl Game {
                 Signal::BlockedMob(attacker) => self.mob_blocked(level, attacker, id),
                 Signal::Struck(hurt, blocked_stat) => self.struck(id, &hurt, blocked_stat),
                 Signal::HurtByPlayer(player, hurt) => self.hurt_by_player(player, &hurt, crate::game::commands::Target::Player(id)),
+                Signal::AetherAttack(attacker) => self.aether_attacked(attacker, false),
+                Signal::AetherDart(dart) => {
+                    self.with_arena(id, &mut Vec::new(), |player, arena| player.stick_dart(dart, arena));
+                }
                 Signal::Stab => self.stab(id),
                 Signal::Enchanted(effect, enchantment_level, slot) => self.run_located_effect(level, Member::Player(id), (effect, enchantment_level), slot),
                 Signal::Shriek(pos, player) => self.try_shriek(level, pos, player),
@@ -202,6 +207,7 @@ impl Game {
                     self.crack_turtle_egg(level, pos, state);
                 }
                 Signal::Aether(event) => self.aether_event(level, *event),
+                Signal::AetherWear(slot, amount) => self.wear_accessory(level, id, slot, amount),
                 Signal::AetherFreezing { slot, block } => self.accessory_freezes(level, id, slot, block),
                 Signal::BushHarvested(pos, state) => {
                     self.shared.world.levels[level].berry_bush_harvested(state, pos);
@@ -239,6 +245,7 @@ impl Game {
                 }
                 Signal::PufferTouch(puffer, at) => self.touched_at(id, at, |game| game.puffer_touch_player(level, puffer, id)),
                 Signal::CubeTouch(cube, at) => self.touched_at(id, at, |game| game.cube_touch_player(level, cube, id)),
+                Signal::SentryTouch(sentry, at) => self.touched_at(id, at, |game| game.sentry_touches_player(level, sentry, id)),
                 Signal::SulfurPush(cube, at) => self.touched_at(id, at, |game| game.sulfur_push_player(level, cube, id)),
                 Signal::ForgiveDead(block) => self.forgive_dead_player(level, id, block),
                 Signal::ThrownPickup(picked) => self.thrown_pickup_by_player(id, &picked.0, picked.1),

@@ -23,7 +23,7 @@ const SPREAD: f32 = 0.1;
 const HOP: f32 = 0.05;
 
 impl Game {
-    fn roll_produce(&mut self, level: usize, id: i32, table: &str, tool: &ItemStack) -> Option<([f64; 3], Vec<ItemStack>)> {
+    pub(super) fn roll_produce(&mut self, level: usize, id: i32, table: &str, tool: &ItemStack) -> Option<([f64; 3], Vec<ItemStack>)> {
         let entity = self.entities[level].get(id)?;
         let table = loot_table(table)?;
         let origin = entity.body.position;
@@ -34,6 +34,15 @@ impl Game {
     }
 
     pub(super) fn shear(&mut self, level: usize, id: i32, shearing: &Shearing) {
+        if let Shorn::Given = shearing.shorn {
+            let Some([x, y, z]) = self.entities[level].get(id).map(|entity| entity.body.position) else {
+                return;
+            };
+            for _ in 0..shearing.tool.count {
+                self.lift_shorn(level, id, shearing.tool.copy_with_count(1), [x, y + LIFT, z]);
+            }
+            return;
+        }
         let Some(([x, y, z], drops)) = self.roll_produce(level, id, shearing.table, &shearing.tool) else {
             return;
         };
@@ -45,7 +54,7 @@ impl Game {
                         self.drop_shorn(level, drop.copy_with_count(1), [x, y + height, z]);
                     }
                 }
-                Shorn::Lifted => {
+                Shorn::Lifted | Shorn::Given => {
                     for _ in 0..drop.count {
                         self.lift_shorn(level, id, drop.copy_with_count(1), [x, y + LIFT, z]);
                     }
@@ -270,6 +279,7 @@ impl Game {
         let packet = calcite_protocol::play::block_particles(&calcite_protocol::play::BlockParticles {
             particle: calcite_data::particle_id("minecraft:block"),
             state: i32::from(state.id()),
+            block: None,
             position: at,
             spread,
             speed,

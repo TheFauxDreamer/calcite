@@ -4,6 +4,7 @@ mod events;
 pub mod floating;
 mod loot;
 pub mod parachute;
+mod weapons;
 
 use super::entity::{Behavior, Entity};
 use super::tick::Effect;

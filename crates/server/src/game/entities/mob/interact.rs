@@ -30,12 +30,15 @@ pub enum Swing {
     Predicted,
     Server,
     Silent,
+    /// Others see the hand swing, but the use isn't the mob's.
+    Passed,
 }
 
 pub enum Held {
     Kept,
     Free,
     Consumed,
+    ConsumedCount(i32),
     Used,
     Filled { result: ItemStack, limit_creative: bool },
     Worn,
@@ -123,6 +126,9 @@ pub fn sheared_by_dispenser(entity: &mut Entity, tool: &ItemStack) -> Option<Vec
     if mob.baby() {
         return None;
     }
+    if let MobKind::Aether(super::aether::Aether::Sheepuff(_)) = &mob.kind {
+        return (!super::aether::sheepuff::sheared(&entity.data)).then(|| super::aether::sheepuff::shear(entity, SOUND_SOURCE_BLOCKS));
+    }
     match &mob.kind {
         MobKind::Sheep(_) if !super::sheep::sheared(&entity.data) => Some(super::sheep::shear_effects(entity, SOUND_SOURCE_BLOCKS, tool)),
         MobKind::Mooshroom(_) => Some(super::mooshroom::shear_effects(entity, SOUND_SOURCE_BLOCKS, tool)),
@@ -202,6 +208,7 @@ fn family_interact(entity: &mut Entity, player: &Interactor) -> Option<Interacte
     let mob = super::state(entity).expect("only mobs interact as mobs");
     match &mob.kind {
         MobKind::Pig(_) => ride(entity, player),
+        MobKind::Aether(_) => super::aether::interact(entity, player),
         MobKind::Nether(nether) if nether.saddles() => ride(entity, player),
         MobKind::Nether(_) => super::nether::piglin_interact(entity, player),
         MobKind::Hostile(_) => super::hostile::interact(entity, player),
@@ -225,7 +232,7 @@ fn family_interact(entity: &mut Entity, player: &Interactor) -> Option<Interacte
             .or_else(|| super::friendsandfoes::tuff_golem::interact(entity, player))
             .or_else(|| super::friendsandfoes::mauler::interact(entity, player)),
         MobKind::Chicken(_) | MobKind::Rabbit(_) | MobKind::Frog(_) | MobKind::Sniffer(_) | MobKind::Guardian(_) | MobKind::Bat(_) | MobKind::Villager(_) | MobKind::Trader(_) | MobKind::ArmorStand(_) | MobKind::Mannequin(_) => None,
-        MobKind::Cow(_) => cow::milk(mob.baby(), player),
+        MobKind::Cow(_) => cow::milk(mob.baby(), player).or_else(|| cow::milk_into_skyroot(mob.baby(), player, cow::MILK_SOUND)),
         MobKind::Mooshroom(_) => {
             let baby = mob.baby();
             super::mooshroom::interact(entity, baby, player).or_else(|| cow::milk(baby, player))
@@ -238,7 +245,7 @@ fn family_interact(entity: &mut Entity, player: &Interactor) -> Option<Interacte
     }
 }
 
-fn ride(entity: &Entity, player: &Interactor) -> Option<Interacted> {
+pub(super) fn ride(entity: &Entity, player: &Interactor) -> Option<Interacted> {
     let kind = &super::state(entity)?.kind;
     let rides = !is_food(kind, &entity.data, player.held) && is_saddled(entity) && entity.passengers.is_empty() && !player.secondary;
     rides.then(|| Interacted { swing: Some(Swing::Predicted), held: Held::Kept, effects: vec![Effect::Ride(player.uuid)] })
@@ -260,6 +267,7 @@ fn is_food(kind: &MobKind, data: &crate::game::entities::data::SynchedData, stac
             MobKind::Pig(_) => super::pig::is_food(stack.item),
             MobKind::Cow(_) | MobKind::Mooshroom(_) | MobKind::Moobloom(_) => cow::is_food(stack.item),
             MobKind::Fnf(fnf) => fnf.food_rule()(stack.item),
+            MobKind::Aether(aether) => aether.food_rule()(stack.item),
             MobKind::Sheep(_) => super::sheep::is_food(stack.item),
             MobKind::Chicken(_) => super::chicken::is_food(stack.item),
             MobKind::Rabbit(_) => super::rabbit::is_food(stack.item),
@@ -287,6 +295,7 @@ pub(super) fn animal_interact(entity: &mut Entity, player: &Interactor) -> Inter
     }
     let equips_saddle = match mob_mut(&mut entity.behavior).kind {
         MobKind::Pig(_) => equippable_in_slot(entity, player.held, EquipmentSlot::Saddle),
+        MobKind::Aether(ref aether) if aether.mount().is_some() && aether.animal().is_some() => equippable_in_slot(entity, player.held, EquipmentSlot::Saddle),
         MobKind::Nether(ref nether) if nether.saddles() => equippable_in_slot(entity, player.held, EquipmentSlot::Saddle),
         _ => false,
     };

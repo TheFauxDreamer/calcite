@@ -69,6 +69,7 @@ pub fn trial_spawner_config(id: &str) -> Option<Tag> {
 pub fn install(registries: &[LoadedRegistry]) {
     let elements = READ_IN_PLAY
         .iter()
+        .chain(crate::aether::present().then_some(&crate::aether::MOA_TYPES))
         .map(|name| (*name, find(registries, name).entries.iter().map(|entry| (entry.id.clone(), entry.value.clone())).collect()))
         .collect();
     if ELEMENTS.set(elements).is_err() {

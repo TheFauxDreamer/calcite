@@ -96,6 +96,15 @@ impl Bystanders for Arrivals<'_> {
         }
         None
     }
+
+    fn bound_queens(&self, [min, max]: [[f64; 3]; 2], dungeon: [[f64; 3]; 2]) {
+        let mut store = self.store.borrow_mut();
+        for id in store.search(&Aabb::new(min, max)) {
+            if let Some(entity) = store.get_mut(id) {
+                super::mob::aether::queen::set_bounds(entity, dungeon);
+            }
+        }
+    }
 }
 
 impl Game {

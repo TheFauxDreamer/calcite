@@ -1,15 +1,19 @@
-use calcite_data::{BucketKind, DispenseBehavior, FluidType, ShootProjectile, entity_type_id};
+use calcite_data::{BucketKind, DispenseBehavior, FluidType, ItemUseRule, ShootProjectile, entity_type_id};
+use calcite_data::block_recipes::ConversionKind;
 use calcite_items::{ItemStack, Patch};
+use calcite_protocol::play::EntityValue;
 use calcite_random::RandomSource;
 
 use super::Game;
 use super::enchanted_conditions::tool_checks;
 use super::entities::arrow::{ArrowKind, Pickup};
+use super::entities::NO_GRAVITY;
 use super::entities::projectile::rocket::{new_rocket, shot_at_angle};
 use super::entities::projectile::{dispensed_of, shoot, throw_of};
 use super::entities::{Behavior, Entity, Member, create_entity, default_stack, mob};
+use super::play::aether_weapons::{hammer, knife};
 use super::play::body::Footstep;
-use super::sounds::NEUTRAL;
+use super::sounds::{NEUTRAL, PLAYERS};
 use super::spawn_eggs::create_placed;
 use crate::physics::Aabb;
 use crate::world::dispensing::{DispenseRequest, Outcome, Pouring, Source, pouring};
@@ -69,7 +73,7 @@ impl Game {
             DispenseBehavior::ChargeRespawnAnchor => world.charge_anchor_from_dispenser(source, stack),
             DispenseBehavior::ConvertToMud => world.convert_to_mud(source, stack),
             DispenseBehavior::DropItem => world.drop_dispensed(source, stack),
-            DispenseBehavior::EmptyBucket => match pouring(stack) {
+            DispenseBehavior::EmptyBucket | DispenseBehavior::AetherEmptySkyrootBucket => match pouring(stack) {
                 Pouring::Mob => self.dispense_mob_bucket(level, source, stack),
                 Pouring::Fluid(_) | Pouring::Solid | Pouring::Not => world.pour_bucket(source, stack),
             },
@@ -77,7 +81,7 @@ impl Game {
             DispenseBehavior::EquipChest => self.chest_from_dispenser(level, source, stack),
             DispenseBehavior::EquipSulfurCube => self.feed_from_dispenser(level, source, stack),
             DispenseBehavior::FillBottle => world.fill_bottle(source, stack),
-            DispenseBehavior::FillBucket => world.fill_bucket(source, stack),
+            DispenseBehavior::FillBucket | DispenseBehavior::AetherFillSkyrootBucket => world.fill_bucket(source, stack),
             DispenseBehavior::GrowPlant => world.grow_plant(source, stack),
             DispenseBehavior::Ignite => self.ignite_from_dispenser(level, source, stack),
             DispenseBehavior::InsertIntoContainer => world.insert_dispensed(source, stack),
@@ -95,11 +99,15 @@ impl Game {
             DispenseBehavior::SpawnTnt => world.spawn_tnt_from_dispenser(source, stack),
             DispenseBehavior::SpawnWitherFromWitherSkeletonSkull => world.dispense_wither_skull(source, stack, peaceful),
             DispenseBehavior::TransformBlock(transformer) => self.transform_from_dispenser(level, source, stack, transformer),
-            DispenseBehavior::AetherConvertBlock(_)
-            | DispenseBehavior::AetherEmptySkyrootBucket
-            | DispenseBehavior::AetherEquipAccessory
-            | DispenseBehavior::AetherFillSkyrootBucket
-            | DispenseBehavior::AetherShootDurable(_) => Outcome::Failure,
+            DispenseBehavior::AetherConvertBlock(recipes) => match ConversionKind::of(recipes) {
+                Some(kind) if world.convert_with_item(kind, source.target()) => {
+                    stack.count -= 1;
+                    Outcome::Success
+                }
+                _ => Outcome::Failure,
+            },
+            DispenseBehavior::AetherEquipAccessory => self.accessory_from_dispenser(level, source, stack),
+            DispenseBehavior::AetherShootDurable(shot) => self.shoot_durable_from_dispenser(level, source, stack, &shot),
         }
     }
 
@@ -134,6 +142,23 @@ impl Game {
         Outcome::Success
     }
 
+    /// `ShootDurableProjectileDispenseBehavior`: the item stays, a little more worn.
+    fn shoot_durable_from_dispenser(&mut self, level: usize, source: Source, stack: &mut ItemStack, shot: &ShootProjectile) -> Outcome {
+        let Some(Projectile { mut entity, .. }) = self.dispensed_projectile(stack) else {
+            return Outcome::Failure;
+        };
+        let step = source.facing.offset().map(f64::from);
+        let center = source.center();
+        entity.body.position = std::array::from_fn(|axis| center[axis] + (shot.scale * step[axis] + shot.offset[axis]));
+        shoot(&mut entity, step, shot.power, shot.uncertainty);
+        self.spawn_entity(level, entity);
+        stack.set_damage_value(stack.damage_value() + 1);
+        if stack.damage_value() >= stack.max_damage() {
+            stack.count -= 1;
+        }
+        Outcome::Success
+    }
+
     pub(super) fn launch_projectile(&mut self, level: usize, projectile: Projectile, shot: &ShootProjectile, (position, step): ([f64; 3], [f64; 3]), stack: &ItemStack) {
         let Projectile { mut entity, spread } = projectile;
         entity.body.position = position;
@@ -162,6 +187,9 @@ impl Game {
                     state.weapon = Some(single);
                 }
             }
+            if ArrowKind::of_item(stack.item).is_some_and(ArrowKind::dart) {
+                entity.data.set(NO_GRAVITY, EntityValue::Bool(true));
+            }
             return Some(Projectile { entity, spread: None });
         }
         if default_stack(ROCKET).is_some_and(|rocket| rocket.item == stack.item) {
@@ -175,6 +203,14 @@ impl Game {
                 projectile.set_item(&mut entity.data, stack);
             }
             return Some(Projectile { entity, spread: Some(dispensed.spread) });
+        }
+        let shot = match calcite_data::item_interaction(stack.item).use_rule {
+            ItemUseRule::AetherHammer => hammer(stack, self.shared.next_entity_id()),
+            ItemUseRule::AetherLightningKnife => knife(self.shared.next_entity_id()),
+            _ => None,
+        };
+        if let Some(entity) = shot {
+            return Some(Projectile { entity, spread: None });
         }
         let throw = throw_of(stack.item)?;
         let mut entity = create_entity(throw.entity, self.shared.next_entity_id())?;
@@ -217,6 +253,43 @@ impl Game {
                     return Outcome::Success;
                 }
             }
+        }
+        Outcome::Failure
+    }
+
+    /// `EquipAccessoryDispenseBehavior`: the first in front of the dispenser who can wear accessories puts one on.
+    fn accessory_from_dispenser(&mut self, level: usize, source: Source, stack: &mut ItemStack) -> Outcome {
+        let area = block_area(source.target());
+        for member in self.entities[level].members_near(&area) {
+            let equipped = match member {
+                Member::Player(connection) => {
+                    let reached = self.player(connection).is_some_and(|player| !player.is_spectator() && player.bounding_box(&self.shared).intersects(&area));
+                    if !reached {
+                        continue;
+                    }
+                    let Some(player) = self.player_mut(connection) else {
+                        continue;
+                    };
+                    let position = player.position();
+                    let Some(equipped) = player.equip_accessory(stack) else {
+                        return Outcome::Failure;
+                    };
+                    if let Some(sound) = crate::modded::aether::player::equip_sound(&equipped) {
+                        self.play_footstep(level, &Footstep { sound: sound.into(), volume: 1.0, pitch: 1.0, position }, PLAYERS, Some(connection));
+                    }
+                    true
+                }
+                Member::Entity(id) => {
+                    if !self.entities[level].get(id).is_some_and(|entity| entity.bounding_box().intersects(&area)) {
+                        continue;
+                    }
+                    match self.affect_mob(level, id, |entity, _, effects| mob::aether::worn::equip_from_dispenser(entity, stack, effects)).flatten() {
+                        Some(equipped) => equipped,
+                        None => continue,
+                    }
+                }
+            };
+            return if equipped { Outcome::Success } else { Outcome::Failure };
         }
         Outcome::Failure
     }
@@ -285,7 +358,7 @@ impl Game {
             mob::load_bucket_data(&mut entity, stack);
             self.place_hatched_at(level, (entity, None), (block_center(target), Context::of(None, None)));
         }
-        let bucket = ItemStack::new(calcite_data::empty_bucket(), 1, Patch::default());
+        let bucket = ItemStack::new(calcite_data::emptied_bucket(stack.item), 1, Patch::default());
         self.shared.world.levels[level].consume_with_remainder(source, stack, bucket)
     }
 

@@ -228,6 +228,9 @@ impl PlayListener {
         if self.light_aether_portal(hit, hand_slot(request.hand), commands, shared, scores) {
             return Used::Success { to_self: false };
         }
+        if let Some(banned) = self.check_interaction_banned(hit, hand_slot(request.hand), commands, shared) {
+            return banned;
+        }
         let state = shared.world.levels[self.level].block(hit.pos);
         if !state.block().is_enabled() {
             return Used::Fail;
@@ -299,6 +302,9 @@ impl PlayListener {
                         }
                         if let Some(used) = self.use_menu_block(state, hit.pos, commands, shared, scores, followups) {
                             break 'empty Some(used);
+                        }
+                        if state.block().use_rule() == UseRule::SunAltar {
+                            break 'empty Some(self.use_sun_altar(hit.pos, commands, shared));
                         }
                         if state.block().use_rule() == UseRule::CommandBlock
                             && let Some(used) = self.open_command_block(hit.pos, commands, shared)

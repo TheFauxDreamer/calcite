@@ -34,7 +34,7 @@ fn water_height(level: &Level, pos: [i32; 3]) -> Option<f32> {
     fluid.kind().is_water().then(|| level.fluid_height(fluid, pos))
 }
 
-pub fn surroundings(world: &World, level: usize, area: &Aabb) -> Surroundings {
+pub fn surroundings(world: &World, level: usize, area: &Aabb, delta: [f64; 3]) -> Surroundings {
     let place = &world.levels[level];
     if let Some(status) = under_water(place, area) {
         return Surroundings { status, water_level: area.max[1], land_friction: None };
@@ -43,7 +43,7 @@ pub fn surroundings(world: &World, level: usize, area: &Aabb) -> Surroundings {
     if in_water {
         return Surroundings { status: Status::InWater, water_level, land_friction: None };
     }
-    let friction = ground_friction(world, level, area);
+    let friction = ground_friction(world, level, area, delta);
     if friction > 0.0 {
         return Surroundings { status: Status::OnLand, water_level, land_friction: Some(friction) };
     }
@@ -114,7 +114,7 @@ pub fn water_level_above(level: &Level, area: &Aabb, last_yd: f64) -> f32 {
     (max_y + 1) as f32
 }
 
-fn ground_friction(world: &World, level: usize, area: &Aabb) -> f32 {
+fn ground_friction(world: &World, level: usize, area: &Aabb, delta: [f64; 3]) -> f32 {
     let probe = Aabb::new([area.min[0], area.min[1] - SURFACE_MARGIN, area.min[2]], [area.max[0], area.min[1], area.max[2]]);
     let (x0, x1) = (floor(probe.min[0]) - 1, ceil(probe.max[0]) + 1);
     let (y0, y1) = (floor(probe.min[1]) - 1, ceil(probe.max[1]) + 1);
@@ -141,7 +141,7 @@ fn ground_friction(world: &World, level: usize, area: &Aabb) -> f32 {
                 }
                 let shape = collision_shape(state, &view, [x, y, z], &context).moved_to_block([x, y, z]);
                 if !shape.is_empty() && boat.overlaps(&shape) {
-                    friction += state.friction();
+                    friction += crate::modded::aether::friction(state, delta);
                     count += 1;
                 }
             }

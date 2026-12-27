@@ -30,6 +30,16 @@ fn compare_player(vanilla: SocketAddr, ours: SocketAddr, name: &str) -> Vec<Stri
     compare_transcripts(&format!("join {name}"), &vanilla, &ours)
 }
 
+/// Both transcripts in full, where `PARITY_DUMP` says.
+fn dump(name: &str, what: &str, vanilla: &Transcript, ours: &Transcript) {
+    if let Ok(dir) = std::env::var("PARITY_DUMP") {
+        let _ = std::fs::create_dir_all(&dir);
+        for (side, transcript) in [("vanilla", vanilla), ("ours", ours)] {
+            let _ = std::fs::write(format!("{dir}/{}.{what}.{side}", name.replace(' ', "_")), transcript.packets.join("\n"));
+        }
+    }
+}
+
 pub fn compare_transcripts(name: &str, vanilla: &Transcript, ours: &Transcript) -> Vec<String> {
     if let Some(show) = env::var_os(SHOW_VARIABLE) {
         let width = if show == FULL { usize::MAX } else { SHOWN_WIDTH };
@@ -45,6 +55,9 @@ pub fn compare_transcripts(name: &str, vanilla: &Transcript, ours: &Transcript) 
     }
     let mut failures = harness_failures(name, "vanilla", &vanilla.packets);
     failures.extend(harness_failures(name, "ours", &ours.packets));
+    if !failures.is_empty() {
+        dump(name, "harness", vanilla, ours);
+    }
     if vanilla.chunks.is_empty() {
         failures.push(format!("{name}: vanilla sent no chunks"));
     }
@@ -75,11 +88,7 @@ pub fn compare_transcripts(name: &str, vanilla: &Transcript, ours: &Transcript) 
                 .take(FOLLOWING_PACKETS)
                 .map(|packet| format!("\n    then {}", packet.chars().take(240).collect::<String>()))
                 .collect();
-            if let Ok(dir) = std::env::var("PARITY_DUMP") {
-                let _ = std::fs::create_dir_all(&dir);
-                let _ = std::fs::write(format!("{dir}/{}.{index}.vanilla", name.replace(' ', "_")), vanilla.packets.join("\n"));
-                let _ = std::fs::write(format!("{dir}/{}.{index}.ours", name.replace(' ', "_")), ours.packets.join("\n"));
-            }
+            dump(name, &index.to_string(), vanilla, ours);
             failures.push(format!(
                 "{name}: packet {index} differs{}\n  vanilla {}{following}\n  ours    {}",
                 whereabouts(&vanilla.packets, index, left.or(right)),

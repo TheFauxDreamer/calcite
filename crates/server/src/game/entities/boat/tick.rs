@@ -41,7 +41,7 @@ const PADDLE_LAND: &str = "minecraft:entity.boat.paddle_land";
 
 pub fn begin(entity: &mut Entity, world: &World, level: usize) -> bool {
     let area = entity.bounding_box();
-    let around = surroundings(world, level, &area);
+    let around = surroundings(world, level, &area, entity.body.delta);
     let boat = state_mut(entity).expect("only boats begin a boat tick");
     boat.old_status = boat.status;
     boat.status = Some(around.status);
@@ -212,7 +212,7 @@ fn paddle(entity: &mut Entity, world: &World, level: usize, effects: &mut Vec<Ef
 }
 
 fn paddle_sound(entity: &Entity, world: &World, level: usize) -> Option<&'static str> {
-    match surroundings(world, level, &entity.bounding_box()).status {
+    match surroundings(world, level, &entity.bounding_box(), entity.body.delta).status {
         Status::InWater | Status::UnderWater | Status::UnderFlowingWater => Some(PADDLE_WATER),
         Status::OnLand => Some(PADDLE_LAND),
         Status::InAir => None,

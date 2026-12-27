@@ -21,6 +21,8 @@ use crate::world::clip::ClipFluid;
 use crate::game::Shared;
 use crate::game::spawn_eggs::{Hatching, can_spawn, egg_type, snapped};
 use crate::world::block_entities::type_name;
+use crate::game::entities::mob::aether::moa::MOA;
+use crate::modded::aether::moa_types::MoaType;
 
 type SetSpawner = fn(&mut Level, [i32; 3], &str, Option<&Compound>) -> bool;
 
@@ -128,6 +130,59 @@ impl PlayListener {
                 UseResult::Success { swing: Swing::Predicted, held: Held::Same }
             }
             _ => UseResult::Fail,
+        }
+    }
+}
+
+const SPAWNER: &str = "minecraft:spawner";
+
+/// `MoaEggItem`: in creative mode, an egg sets out a grown moa of its kind that a player raised.
+impl PlayListener {
+    pub(super) fn hatch_moa_on_block(&mut self, stack: &ItemStack, hit: BlockHit, plan: &mut EntityPlan, shared: &mut Shared) -> Used {
+        let (Some(kind), Some(moa)) = (MoaType::of_egg(stack.item), calcite_data::entity_type_id(MOA)) else {
+            return Used::Fail;
+        };
+        if !self.is_creative() {
+            return Used::Fail;
+        }
+        let level = &mut shared.world.levels[self.level];
+        let state = level.block(hit.pos);
+        if state.block().name() == SPAWNER {
+            let mut data = Compound::new();
+            data.insert("MoaType".to_owned(), Tag::String(kind.id.clone()));
+            data.insert("PlayerGrown".to_owned(), Tag::Byte(1));
+            if level.set_spawner_entity(hit.pos, MOA, Some(&data)) {
+                return Used::Consume;
+            }
+        }
+        let spawn_pos = if block_collision_shape(state, level, hit.pos).is_empty() { hit.pos } else { hit.direction.relative(hit.pos) };
+        let moved_up = spawn_pos != hit.pos && hit.direction == Direction::Up;
+        let id = shared.next_entity_id();
+        if let Some(entity) = snapped(moa, (spawn_pos, true, moved_up), (&mut shared.world, self.level, id)) {
+            plan.placed = Some(entity);
+            plan.hatched_at = Some((hit.pos, stack.clone()));
+        }
+        Used::Consume
+    }
+
+    pub(super) fn hatch_moa_in_fluid(&mut self, stack: &mut ItemStack, origin: &mut UseOrigin) -> UseResult {
+        let Some(moa) = calcite_data::entity_type_id(MOA).filter(|_| self.is_creative()) else {
+            return UseResult::Fail;
+        };
+        let hit = self.pov_hit(origin.shared, ClipFluid::SourceOnly);
+        if hit.miss || !origin.shared.world.levels[self.level].block(hit.pos).is_liquid_block() {
+            return UseResult::Pass;
+        }
+        let level = &origin.shared.world.levels[self.level];
+        if !self.may_interact(origin.shared, hit.pos) || !self.may_place_on(stack, level, hit.direction.opposite().relative(hit.pos)) {
+            return UseResult::Fail;
+        }
+        match self.hatch_at(stack, moa, (hit.pos, false, false), origin.shared) {
+            Used::Success { .. } => {
+                self.signal(Signal::UsedAfterSpawn(stack.item));
+                UseResult::Success { swing: Swing::None, held: Held::Same }
+            }
+            _ => UseResult::Pass,
         }
     }
 }

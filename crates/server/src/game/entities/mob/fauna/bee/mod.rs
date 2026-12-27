@@ -9,7 +9,7 @@ pub use life::{Moment, after_think, ai_step, custom_server_ai_step, is_bee, mind
 pub use sting::{StingBackup, feed_flower, sting_missed, stung, tentative_sting};
 
 use calcite_ai::{
-    BeeAttackGoal, BeeBecomeAngryTargetGoal, BeeEnterHiveGoal, BeeGoToHiveGoal, BeeGoToKnownFlowerGoal, BeeGrowCropGoal, BeeHurtByOtherGoal, BeeLocateHiveGoal, BeeMind,
+    BeeAttackGoal, BeeBecomeAngryTargetGoal, BeeEnterHiveGoal, BeeGoToHiveGoal, BeeGoToKnownFlowerGoal, BeeGrowBerryBushGoal, BeeGrowCropGoal, BeeHurtByOtherGoal, BeeLocateHiveGoal, BeeMind,
     BeePollinateGoal, BeeWanderGoal, BreedGoal, FloatGoal, FollowParentGoal, LookStyle, MoveStyle, ResetUniversalAngerTargetGoal, TemptGoal, ValidateFlowerGoal,
     ValidateHiveGoal,
 };
@@ -101,6 +101,9 @@ pub fn register_goals(mob: &mut MobState) {
     goals.add_goal(7, Box::new(BeeGrowCropGoal));
     goals.add_goal(8, Box::new(BeeWanderGoal));
     goals.add_goal(9, Box::new(FloatGoal::new()));
+    if crate::modded::aether::present() {
+        goals.add_goal(7, Box::new(BeeGrowBerryBushGoal));
+    }
     mob.navigation.path.set_can_float(true);
     let targets = &mut mob.selectors.targets;
     targets.add_goal(1, Box::new(BeeHurtByOtherGoal::default()));

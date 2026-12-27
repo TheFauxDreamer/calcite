@@ -223,7 +223,7 @@ impl PlayListener {
                 in_powder_snow: self.timers.in_powder_snow,
                 takes_rider: self.can_take_shoulder_entity() && self.has_free_shoulder(),
             },
-            piglin_safe_armor: ARMOR_SLOTS.into_iter().any(|slot| self.inventory.item_by_slot(slot).is_some_and(crate::game::entities::mob::nether::piglin_safe_armor)),
+            piglin_safe_armor: ARMOR_SLOTS.into_iter().any(|slot| self.inventory.item_by_slot(slot).is_some_and(crate::game::entities::mob::nether::piglin_safe_armor)) || self.aether_wears("aether:golden_gloves"),
         }
     }
 
@@ -249,6 +249,15 @@ impl PlayListener {
 
     pub fn award_entity_killed(&mut self, kind: &str, arena: &mut Arena) {
         self.award_named_stat(KILLED, kind, 1, arena.commands, arena.scores);
+    }
+
+    /// A draw of the player's own random numbers.
+    pub fn draw_below(&mut self, bound: i32) -> i32 {
+        calcite_random::RandomSource::next_int_bounded(&mut self.random, bound)
+    }
+
+    pub fn times_killed(&self, kind: &str) -> i32 {
+        self.stats.named(KILLED, kind)
     }
 
     pub fn add_killed_by_team(&self, criteria: &str, arena: &mut Arena) {

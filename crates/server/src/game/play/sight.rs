@@ -90,9 +90,14 @@ pub enum Signal {
     Removed,
     LeftVehicle(i32),
     Parachute(Box<crate::game::entities::Opening>),
+    Minions(crate::game::cloud_minions::MinionOrder),
     GameEvent(calcite_data::GameEvent, [f64; 3], crate::world::game_events::Context),
     SpinAttack(super::item_use::SpinStrike),
     HurtByPlayer(u128, Box<super::advancements::Hurt>),
+    /// A player struck this one, which the Aether remembers of whoever wears an Invisibility Cloak.
+    AetherAttack(u128),
+    /// One of The Aether's darts stays in this player: which of the kinds it counts.
+    AetherDart(usize),
     Struck(Box<super::advancements::Hurt>, Option<i32>),
     ShieldSound(super::blocking::ShieldSound),
     Stab,
@@ -108,6 +113,8 @@ pub enum Signal {
     Aether(Box<crate::world::modded::aether::AetherEvent>),
     /// An ice ring or pendant of The Aether's, in this accessory slot, freezes what is around the player.
     AetherFreezing { slot: usize, block: Pos },
+    /// An accessory of The Aether's wears by this much.
+    AetherWear(usize, i32),
     /// A berry bush of The Aether's broken by a player, whose stem stays.
     BushHarvested(Pos, calcite_data::BlockState),
     MeltBrokenIce(Pos, calcite_data::BlockState),
@@ -129,6 +136,7 @@ pub enum Signal {
     NestDestroyed(Box<(calcite_data::BlockState, calcite_items::ItemStack, i32, bool)>),
     PufferTouch(i32, [f64; 3]),
     CubeTouch(i32, [f64; 3]),
+    SentryTouch(i32, [f64; 3]),
     SulfurPush(i32, [f64; 3]),
     ForgiveDead([i32; 3]),
     ThrownPickup(Box<(calcite_items::ItemStack, u128)>),

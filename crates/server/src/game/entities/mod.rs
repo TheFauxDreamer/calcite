@@ -31,7 +31,7 @@ mod effect_hooks;
 mod loaded_anger;
 mod departed;
 mod deflecting;
-pub use data::{SILENT, default_stack};
+pub use data::{NO_GRAVITY, SILENT, default_stack};
 mod dismount;
 mod drop;
 mod entity;
@@ -77,6 +77,7 @@ mod marks;
 pub mod tag_index;
 pub mod tag_set;
 mod members;
+mod bearers;
 mod merchants;
 pub mod mob;
 pub mod mob_sleep;
@@ -174,7 +175,7 @@ use sections::{Sections, block_of, section_key};
 
 pub use dismount::{Alighting, Dismounted, dismount_location};
 pub use aether::parachute::{COLD_PARACHUTE, GOLDEN_PARACHUTE, Opening, is_parachute};
-pub use drop::{Dropped, throw_movement};
+pub use drop::{Dropped, dropped_item, throw_movement};
 pub use riding::{can_add_passenger, can_ride, could_accept_passenger, turned};
 pub use tnt::prime;
 pub use slot_writes::SlotWritten;
@@ -184,7 +185,7 @@ pub use crystal::hide_bottom as hide_crystal_bottom;
 pub use entity::{Behavior, Entity, insecure_uuid};
 pub use naming::Title;
 pub use tick::Effect;
-pub use flying::lance_airspace;
+pub use flying::{Strike, lance_airspace};
 use falling::FallingState;
 use projectile::{ProjectileState, Throwable};
 use tnt::TntState;
@@ -238,6 +239,8 @@ pub struct Entities {
     listening: listening::Listening,
     dragon_parts: calcite_java::OpenHashMap<i32, i32>,
     limbs: HashMap<i32, Entity>,
+    /// What rides each player who carries something.
+    bearers: HashMap<i32, Vec<i32>>,
     collidable_count: u32,
     order_version: u64,
     forgotten: Vec<i32>,
@@ -577,6 +580,9 @@ pub fn create_entity(kind: usize, id: i32) -> Option<Entity> {
                 let (projectile, data) = ProjectileState::new(throwable, kind)?;
                 let mut entity = Entity::new(id, kind, Behavior::Projectile(projectile), data);
                 entity.no_physics = throwable == Throwable::ShulkerBullet;
+                if throwable.crystal() || throwable == Throwable::ZephyrSnowball {
+                    entity.data.set(data::NO_GRAVITY, calcite_protocol::play::EntityValue::Bool(true));
+                }
                 Some(entity)
             }
             None if arrow::ArrowKind::of(name).is_some() => {
@@ -707,6 +713,7 @@ impl Game {
             self.trigger_death_effects(level, id);
         }
         self.spill_destroyed(level, id);
+        self.crystal_bursts(level, id);
         self.boat_removed(level, id);
         let holder = self.entities[level].get(id).map(|entity| entity.uuid);
         if let Some(entity) = self.entities[level].get_mut(id) {
@@ -745,5 +752,5 @@ impl Game {
 }
 
 fn collidable_kind(kind: usize) -> bool {
-    boat::is_boat(kind) || minecart::is_minecart(kind) || [mob::SHULKER, mob::HAPPY_GHAST].contains(&calcite_data::entity_types()[kind].name)
+    boat::is_boat(kind) || minecart::is_minecart(kind) || [mob::SHULKER, mob::HAPPY_GHAST].contains(&calcite_data::entity_types()[kind].name) || mob::aether::may_be_stood_on(kind)
 }

@@ -81,7 +81,7 @@ impl Entity {
         let unpushable = match &self.behavior {
             Behavior::Projectile(projectile) => projectile.throwable.wind_charge(),
             Behavior::Arrow(_) => super::arrow::in_ground(&self.data),
-            Behavior::Mob(_) => super::mob::creaking_frozen(self),
+            Behavior::Mob(_) => super::mob::creaking_frozen(self) || super::mob::aether::rooted(self),
             _ => false,
         };
         if !unpushable {

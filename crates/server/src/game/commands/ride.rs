@@ -75,6 +75,7 @@ fn dismount(game: &mut Game, context: &Ctx) -> Result<i32, CommandError> {
         return Err(failure("commands.ride.not_riding", vec![game.display_name_of(target)]));
     };
     match (target, vehicle) {
+        (Target::Player(connection), _) if game.held_in_saddle(connection) => game.refuse_dismount(connection),
         (Target::Player(connection), _) => game.stop_player_riding(connection),
         (Target::Entity(level, rider), Target::Entity(_, carrier)) => game.dismount_entity(level, rider, carrier),
         (Target::Entity(..), Target::Player(_)) => {}

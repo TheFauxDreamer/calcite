@@ -83,13 +83,31 @@ impl Sightlines {
         }
     }
 
-    pub fn unpairing(&self, id: i32) -> Vec<Vec<u8>> {
-        unpairing(id, self.entities.get(&id).and_then(|tracked| tracked.boss_bar.as_deref()))
+    pub fn unpairing(&self, id: i32, viewer: ConnectionId) -> Vec<Vec<u8>> {
+        unpairing(id, self.entities.get(&id).and_then(|tracked| tracked.boss_bar.as_deref()), viewer)
     }
 }
 
-fn unpairing(id: i32, boss_bar: Option<&u128>) -> Vec<Vec<u8>> {
-    boss_bar.copied().map(play::remove_boss_bar).into_iter().chain([play::remove_entities(&[id])]).collect()
+/// The bar over a boss, which goes when the boss is out of sight.
+enum Bar {
+    Wither(u128),
+    Aether(super::entities::mob::aether::boss::Bar),
+}
+
+impl Bar {
+    fn of(entity: &Entity) -> Option<Bar> {
+        super::entities::mob::boss_bar(entity).map(Bar::Wither).or_else(|| super::entities::mob::aether::boss::bar(entity).map(Bar::Aether))
+    }
+}
+
+fn unpairing(id: i32, boss_bar: Option<&Bar>, viewer: ConnectionId) -> Vec<Vec<u8>> {
+    let mut packets = match boss_bar {
+        Some(Bar::Wither(bar)) => vec![play::remove_boss_bar(*bar)],
+        Some(Bar::Aether(bar)) => bar.unseen(id, viewer),
+        None => Vec::new(),
+    };
+    packets.push(play::remove_entities(&[id]));
+    packets
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -109,7 +127,7 @@ struct Tracked {
     section_changed: bool,
     seen_by: Vec<ConnectionId>,
     synced: Box<Synced>,
-    boss_bar: Option<Box<u128>>,
+    boss_bar: Option<Box<Bar>>,
 }
 
 impl Game {
@@ -160,7 +178,7 @@ impl Game {
         for (entity, tracked) in self.sights[level].entities.iter_mut() {
             if let Ok(index) = tracked.seen_by.binary_search(&id) {
                 tracked.seen_by.remove(index);
-                for packet in unpairing(*entity, tracked.boss_bar.as_deref()) {
+                for packet in unpairing(*entity, tracked.boss_bar.as_deref(), id) {
                     send(&peer.commands, packet);
                 }
             }
@@ -187,6 +205,9 @@ impl Game {
         for tracked in sight.entities.values_mut() {
             if let Ok(index) = tracked.seen_by.binary_search(&id) {
                 tracked.seen_by.remove(index);
+            }
+            if let Some(Bar::Aether(bar)) = tracked.boss_bar.as_deref() {
+                bar.forget(id);
             }
         }
         sight.seeing.remove(&id);
@@ -249,7 +270,7 @@ impl Game {
             section_changed: false,
             seen_by: seen.into_iter().collect(),
             synced: Box::new(Synced::new(&live, entity.data.pairing(id))),
-            boss_bar: super::entities::mob::boss_bar(entity).map(Box::new),
+            boss_bar: Bar::of(entity).map(Box::new),
         };
         self.sights[level].track(id, tracked);
         for viewer in self.level_players(level) {
@@ -265,11 +286,12 @@ impl Game {
     }
 
     pub(super) fn stop_tracking_entity(&mut self, level: usize, id: i32) {
-        let removed = self.sights[level].unpairing(id);
-        for viewer in self.sights[level].untrack(id) {
+        let removed: Vec<_> = self.sights[level].trackers(id).iter().map(|viewer| (*viewer, self.sights[level].unpairing(id, *viewer))).collect();
+        self.sights[level].untrack(id);
+        for (viewer, packets) in removed {
             if let Some(peer) = self.peers.get(&viewer) {
-                for packet in &removed {
-                    send(&peer.commands, packet.clone());
+                for packet in packets {
+                    send(&peer.commands, packet);
                 }
             }
         }
@@ -536,7 +558,7 @@ fn riding_of(entities: &Entities, peers: &PosMap<ConnectionId, Peer>, owner: Own
 
 fn player_riding(entities: &Entities, peers: &PosMap<ConnectionId, Peer>, owner: ConnectionId) -> Riding {
     Riding {
-        passengers: Vec::new(),
+        passengers: player_of(peers, owner).map(|player| entities.borne_by(player.entity_id()).to_vec()).unwrap_or_default(),
         vehicle: player_of(peers, owner).and_then(PlayListener::vehicle).and_then(|vehicle| entities.carrier(vehicle)),
         leash_holder: None,
     }
@@ -630,15 +652,6 @@ fn refresh_sight(sight: &Sight, (level, entity, tracked): (usize, i32, &mut Trac
             let index = tracked.seen_by.binary_search(&viewer).unwrap_or_else(|index| index);
             tracked.seen_by.insert(index, viewer);
             seen_here.insert(entity);
-            if crate::modded::aether::present() {
-                let worn = match player {
-                    Some(player) => player.aether().map(|aether| aether.accessories.full_packet(entity)),
-                    None => super::aether_players::worn_by_mob(&entities[level], entity),
-                };
-                if let Some(packet) = worn {
-                    send(commands, packet);
-                }
-            }
             let shot_owner = match tracked.owner {
                 Owner::Entity => entities[level].get(entity).and_then(|shot| shot_owner_id(entities, peers.keys().filter_map(|&id| player_of(peers, id)), shot)),
                 Owner::Player(_) => None,
@@ -651,13 +664,30 @@ fn refresh_sight(sight: &Sight, (level, entity, tracked): (usize, i32, &mut Trac
             if let Some(packet) = entities[level].get(entity).and_then(super::entities::mob::boss_bar_added) {
                 send(commands, packet);
             }
+            if let Some(Bar::Aether(_)) = tracked.boss_bar.as_deref()
+                && let Some(entity) = entities[level].get(entity)
+                && let Some(watcher) = player_of(peers, viewer)
+            {
+                for packet in super::entities::mob::aether::boss::seen(entity, viewer, watcher.uuid()) {
+                    send(commands, packet);
+                }
+            }
+            if crate::modded::aether::present() {
+                let worn = match player {
+                    Some(player) => player.aether().map(|aether| aether.accessories.full_packet(entity)),
+                    None => super::aether_players::worn_by_mob(&entities[level], entity),
+                };
+                if let Some(packet) = worn {
+                    send(commands, packet);
+                }
+            }
         }
         (false, true) => {
             if let Ok(index) = tracked.seen_by.binary_search(&viewer) {
                 tracked.seen_by.remove(index);
             }
             seen_here.remove(&entity);
-            for packet in unpairing(entity, tracked.boss_bar.as_deref()) {
+            for packet in unpairing(entity, tracked.boss_bar.as_deref(), viewer) {
                 send(commands, packet);
             }
         }

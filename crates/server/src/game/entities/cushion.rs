@@ -302,6 +302,7 @@ fn breaking_particles(entity: &Entity) -> Effect {
     let packet = play::block_particles(&BlockParticles {
         particle,
         state: i32::from(wool.id()),
+        block: None,
         position,
         spread: [size.width / 4.0, size.height / 4.0, size.width / 4.0],
         speed: PARTICLE_SPEED,

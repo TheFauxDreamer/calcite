@@ -138,6 +138,7 @@ impl MobState {
             }
             MobKind::Hostile(hostile) if hostile.buried(data) => return Seats::top(WARDEN_HIDDEN_HEIGHT).fixed(),
             MobKind::Hostile(hostile) if let Some(scale) = hostile.grown_by(data) => return of_type.grown(scale),
+            MobKind::Aether(aether) if let Some(factor) = aether.height_factor(data, baby) => return of_type.scaled(1.0, factor),
             MobKind::Golem(Golem::Shulker(shulker)) => return of_type.scaled(1.0, shulker.height_factor(data)),
             _ => {}
         }
@@ -166,6 +167,7 @@ impl MobState {
             MobKind::Nether(Nether::Strider(_)) => Seats::top(STRIDER_BABY_SEAT),
             MobKind::Nether(Nether::Hoglin(_) | Nether::Zoglin(_)) => Seats::top(HOGLIN_BABY_SEAT),
             MobKind::HappyGhast(_) => of_type.grown(super::happy_ghast::BABY_SCALE),
+            MobKind::Aether(aether) if let Some(seat) = aether.baby_seat() => Seats::top(seat),
             _ => of_type.grown(DEFAULT_BABY_SCALE),
         }
     }

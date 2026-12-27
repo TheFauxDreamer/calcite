@@ -28,7 +28,9 @@ pub const SOUND_VOLUME: f32 = 0.4;
 const COW_FOOD: &str = "minecraft:cow_food";
 const BUCKET: &str = "minecraft:bucket";
 const MILK_BUCKET: &str = "minecraft:milk_bucket";
-const MILK_SOUND: &str = "minecraft:entity.cow.milk";
+const SKYROOT_BUCKET: &str = "aether:skyroot_bucket";
+const SKYROOT_MILK_BUCKET: &str = "aether:skyroot_milk_bucket";
+pub const MILK_SOUND: &str = "minecraft:entity.cow.milk";
 const MILK_VOLUME: f32 = 1.0;
 const MILK_PITCH: f32 = 1.0;
 const PANIC_SPEED: f64 = 2.0;
@@ -65,7 +67,16 @@ pub fn milk(baby: bool, player: &Interactor) -> Option<Interacted> {
 }
 
 pub fn milk_with(baby: bool, player: &Interactor, milk_sound: &str) -> Option<Interacted> {
-    if !held_is(player.held, BUCKET) || baby {
+    milk_into(baby, player, (BUCKET, MILK_BUCKET, milk_sound), Swing::Predicted)
+}
+
+/// The Aether's `EntityHooks.skyrootBucketMilking`, after which the click still goes to the cow.
+pub fn milk_into_skyroot(baby: bool, player: &Interactor, milk_sound: &str) -> Option<Interacted> {
+    milk_into(baby, player, (SKYROOT_BUCKET, SKYROOT_MILK_BUCKET, milk_sound), Swing::Passed)
+}
+
+fn milk_into(baby: bool, player: &Interactor, (bucket, filled, milk_sound): (&str, &str, &str), swing: Swing) -> Option<Interacted> {
+    if !held_is(player.held, bucket) || baby {
         return None;
     }
     let sound = Footstep {
@@ -76,8 +87,8 @@ pub fn milk_with(baby: bool, player: &Interactor, milk_sound: &str) -> Option<In
     };
     let heard = Heard { sound, source: PLAYERS, entity: false, except: Some(player.uuid) };
     Some(Interacted {
-        swing: Some(Swing::Predicted),
-        held: Held::Filled { result: stack_of(MILK_BUCKET), limit_creative: true },
+        swing: Some(swing),
+        held: Held::Filled { result: stack_of(filled), limit_creative: true },
         effects: vec![Effect::Heard(heard)],
     })
 }

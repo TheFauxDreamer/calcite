@@ -203,6 +203,14 @@ impl FoxView for MobCtx<'_> {
         self.effects.push(Effect::PickBerries(block));
     }
 
+    fn ripe_blue_berries(&self, block: [i32; 3]) -> bool {
+        self.me.world.levels[self.me.level].block(block).block().name() == "aether:berry_bush"
+    }
+
+    fn pick_blue_berries(&mut self, block: [i32; 3]) {
+        self.effects.push(Effect::Aether(Box::new(crate::game::entities::mob::aether::AetherEffect::PicksBlueBerries(block))));
+    }
+
     fn fox_sound(&mut self, sound: FoxSound) {
         let name = match sound {
             FoxSound::Aggro => "minecraft:entity.fox.aggro",

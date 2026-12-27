@@ -196,7 +196,7 @@ pub fn settings(group: &str) -> String {
     format!("{}|{:?}|{:?}|{managed}|{filtered}", view_distance(group), group_setting(group).map(|(_, properties, files)| (properties, files)), fabric::mod_files(group, own))
 }
 type GroupSetting = (&'static str, &'static str, &'static [(&'static str, &'static str)]);
-const GROUP_SETTINGS: [GroupSetting; 33] = [
+const GROUP_SETTINGS: [GroupSetting; 34] = [
     (chunky::GROUP, chunky::PROPERTIES, chunky::FILES),
     (xaero::GROUP, "", xaero::FILES),
     (xaero::TRACKING_GROUP, "", xaero::TRACKING_FILES),
@@ -222,6 +222,7 @@ const GROUP_SETTINGS: [GroupSetting; 33] = [
     (trial_spawners::GROUP, trial_spawners::PROPERTIES, &[]),
     (no_chat_reports::DEMAND_GROUP, "", no_chat_reports::DEMAND_FILES),
     (no_chat_reports::OFF_GROUP, "", no_chat_reports::OFF_FILES),
+    (super::aether_gear::GEAR_GROUP, "", chunky::FILES),
     (super::aether::START_GROUP, "gamemode=creative\n", super::aether::START_FILES),
     (voice_chat::GROUP, "", voice_chat::FILES),
     (voice_chat::CONFIG_GROUP, "", voice_chat::CONFIG_FILES),
@@ -491,6 +492,8 @@ pub struct Pair {
     pub unlit_chunks: Option<fn(&str, i32, i32) -> bool>,
     /// A dimension with generated terrain in a world without: what decorates its chunks depends on their order.
     pub generated_dimension: Option<&'static str>,
+    /// Chunks whose blocks depend on a level's unseeded random.
+    pub lucky_chunks: Option<fn(&str, i32, i32) -> bool>,
     tape: Option<Arc<Tape>>,
 }
 
@@ -538,6 +541,7 @@ impl Pair {
             decorated: false,
             unlit_chunks: None,
             generated_dimension: None,
+            lucky_chunks: None,
             tape,
         }
     }
@@ -619,7 +623,7 @@ impl Pair {
         let (vanilla, ours) = (&self.vanilla.dir, &self.ours.dir);
         if self.noise {
             let view = if self.decorated { regions::View::Decorated } else { regions::View::Generated };
-            let mut failures = regions::compare(vanilla, ours, view, self.unlit_chunks, None);
+            let mut failures = regions::compare(vanilla, ours, view, self.unlit_chunks, (None, None));
             if self.compares_saved {
                 failures.extend(saved::compare(vanilla, ours));
             }
@@ -627,7 +631,7 @@ impl Pair {
         }
         let mut failures = saved::compare(vanilla, ours);
         failures.extend(entity_files::compare(vanilla, ours));
-        failures.extend(regions::compare(vanilla, ours, regions::View::Saved, self.unlit_chunks, self.generated_dimension));
+        failures.extend(regions::compare(vanilla, ours, regions::View::Saved, self.unlit_chunks, (self.generated_dimension, self.lucky_chunks)));
         failures.extend(players::compare_final_files(vanilla, ours));
         failures.extend(console::compare(vanilla, ours));
         failures.extend(super::debug_trace::compare_traces(vanilla, ours));

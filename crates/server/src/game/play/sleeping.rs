@@ -41,8 +41,8 @@ const REST_HORIZONTAL: f64 = 8.0;
 const REST_VERTICAL: f64 = 5.0;
 const BED_HEIGHT_ADJUSTMENT: f64 = 0.125;
 const WAKE_UP: u8 = 0;
-const BLAST_RADIUS: f32 = 5.0;
-const BLAST_CENTER: f64 = 0.5;
+pub(super) const BLAST_RADIUS: f32 = 5.0;
+pub(super) const BLAST_CENTER: f64 = 0.5;
 pub const SLEEP_LONG_ENOUGH: i32 = 100;
 
 pub struct BedRest {
@@ -67,7 +67,7 @@ fn translated(key: &str) -> Tag {
     compound(vec![("translate", text(key))])
 }
 
-fn overlay(commands: &Outbox, message: &Tag) {
+pub(super) fn overlay(commands: &Outbox, message: &Tag) {
     send(commands, play::system_chat(message, true));
 }
 

@@ -77,6 +77,13 @@ pub trait FoxView: AvoiderView + AnimalView + VillageView + SunView {
 
     fn pick_berries(&mut self, block: [i32; 3]);
 
+    /// Whether a berry bush of The Aether's stands there.
+    fn ripe_blue_berries(&self, _block: [i32; 3]) -> bool {
+        false
+    }
+
+    fn pick_blue_berries(&mut self, _block: [i32; 3]) {}
+
     fn fox_sound(&mut self, sound: FoxSound);
 
     fn clear_partner_states(&mut self, partner: i32);

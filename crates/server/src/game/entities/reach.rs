@@ -88,11 +88,12 @@ impl Reach<'_> {
 
     pub fn discard(&mut self, id: i32) {
         self.entities.forget(id);
-        let removed = self.sight.unpairing(id);
-        for viewer in self.sight.untrack(id) {
+        let removed: Vec<_> = self.sight.trackers(id).iter().map(|viewer| (*viewer, self.sight.unpairing(id, *viewer))).collect();
+        self.sight.untrack(id);
+        for (viewer, packets) in removed {
             if let Some(outlet) = self.outlets.get(&viewer) {
-                for packet in &removed {
-                    send(outlet, packet.clone());
+                for packet in packets {
+                    send(outlet, packet);
                 }
             }
         }

@@ -45,12 +45,13 @@ impl CubeView for MobCtx<'_> {
     fn cube_jump_delay(&mut self) -> i32 {
         match self.hostile.as_deref() {
             Some(Hostile::Cube(cube)) => cube.jump_delay(&mut *self.random),
-            _ => 0,
+            _ => super::super::aether::sentry::jump_delay(&mut *self.random),
         }
     }
 
     fn play_cube_jump_sound(&mut self) {
         let Some(Hostile::Cube(cube)) = self.hostile.as_deref() else {
+            super::super::aether::sentry::play_jump_sound(self);
             return;
         };
         let (sound, volume) = (cube.jump_sound(), cube.sound_volume());

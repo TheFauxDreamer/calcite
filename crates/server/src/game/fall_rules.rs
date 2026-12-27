@@ -124,6 +124,7 @@ pub fn fall_particles(before: f64, safe_distance: f64, state: BlockState, pos: [
     let packet = play::block_particles(&BlockParticles {
         particle,
         state: i32::from(state.id()),
+        block: calcite_data::fabric_registry_entries().map(|_| pos),
         position: [x, y, z],
         spread: [0.0; 3],
         speed: PARTICLE_SPEED,

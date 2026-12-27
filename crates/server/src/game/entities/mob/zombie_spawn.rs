@@ -1,7 +1,7 @@
 use calcite_data::attribute_ids::{FOLLOW_RANGE, KNOCKBACK_RESISTANCE, MAX_HEALTH, SPAWN_REINFORCEMENTS};
 use calcite_data::entity_type_id;
 use calcite_items::EquipmentSlot;
-use calcite_random::RandomSource;
+use calcite_random::{LegacyRandom, RandomSource};
 
 use super::living::set_health;
 use super::spawn::{Circumstances, Jockey, SpawnGroup, SpawnHost, SpawnReason};
@@ -103,10 +103,12 @@ fn finalize_zombie(entity: &mut Entity, spawn: &Circumstances, random: &mut impl
             ride_chicken(entity, spawn, random, host);
         }
     }
-    let mob = super::mob_mut(&mut entity.behavior);
+    let kind = entity.kind;
+    let Entity { random: own, behavior, .. } = &mut *entity;
+    let mob = super::mob_mut(behavior);
     set_can_break_doors(mob, random.next_float() < hazard.special() * DOOR_CHANCE);
     if spawn.reason != SpawnReason::Conversion {
-        populate_equipment(mob, random, &hazard);
+        populate_equipment(mob, (kind, own), random, &hazard);
         enchant_spawned_equipment(mob, random, &hazard);
     }
     wear_halloween_head(mob, random);
@@ -139,7 +141,7 @@ fn ride_chicken(entity: &mut Entity, spawn: &Circumstances, random: &mut impl Ra
     host.witness(entity);
 }
 
-fn populate_equipment(mob: &mut MobState, random: &mut impl RandomSource, hazard: &Hazard) {
+fn populate_equipment(mob: &mut MobState, (kind, own): (usize, &mut LegacyRandom), random: &mut impl RandomSource, hazard: &Hazard) {
     if matches!(&mob.kind, MobKind::Zombie(zombie) if zombie.drowned()) {
         roll_drowned_weapon(mob, random);
         return;
@@ -151,6 +153,7 @@ fn populate_equipment(mob: &mut MobState, random: &mut impl RandomSource, hazard
         return super::frostbite::populate_equipment(mob, random);
     }
     populate_default_armor(mob, random, hazard);
+    super::aether::worn::populate(mob, kind, own, hazard);
     roll_weapon(mob, random, hazard);
 }
 

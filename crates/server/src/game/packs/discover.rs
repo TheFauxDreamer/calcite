@@ -70,7 +70,7 @@ pub fn discover(folder: &Path, validator: &DirectoryValidator) -> BTreeMap<Strin
             id: pack.id.to_owned(),
             title: Text::translatable(pack.title, Vec::new()).into_tag(),
             description: Text::translatable(pack.description, Vec::new()).into_tag(),
-            source: PackSource::ModBuiltIn { automatic: pack.automatic },
+            source: PackSource::ModBuiltIn { automatic: crate::modded::aether::adds_pack(pack.id).unwrap_or(pack.automatic) },
             compatible: true,
             features: Features::default(),
             position: Position::Top,

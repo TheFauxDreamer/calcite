@@ -11,7 +11,10 @@ use super::wear::Wear;
 use super::item_use::cooldown_group;
 use crate::game::entities::mob::throw_push;
 use crate::game::send;
+use crate::outbox::Outbox;
 
+const SHIELD: &str = "minecraft:shield";
+const CRUSHED_COOLDOWN: i32 = 100;
 const BLOCK_VOLUME: f32 = 1.0;
 const DISABLED_VOLUME: f32 = 0.8;
 const PITCH_BASE: f32 = 0.8;
@@ -90,6 +93,9 @@ impl PlayListener {
     }
 
     pub(super) fn apply_item_blocking(&mut self, source: &DamageSource, damage: f32, arena: &mut Arena) -> Option<Blocked> {
+        if crate::game::entities::mob::aether::breaks_through_shields(source) {
+            return None;
+        }
         let stack = self.item_blocking_with()?;
         let blocking = stack.attack_blocking()?;
         if blocking.bypassed_by(source.kind as u32) || source.direct.as_ref().is_some_and(|direct| direct.pierces) {
@@ -129,6 +135,28 @@ impl PlayListener {
 
     pub(in crate::game) fn blocks_with_item(&mut self, source: &DamageSource, damage: f32, arena: &mut Arena) -> bool {
         self.apply_item_blocking(source, damage, arena).is_some()
+    }
+
+    /// Whoever the Aether's Slider crushes behind a shield can't raise it for a while. Whether they held one up.
+    pub(in crate::game) fn slider_breaks_guard(&mut self, commands: &Outbox) -> bool {
+        let guards = self.item_blocking_with().is_some_and(|stack| calcite_data::entry_id("minecraft:item", SHIELD) == Some(stack.item));
+        if guards {
+            let packet = self.add_cooldown(SHIELD.to_owned(), CRUSHED_COOLDOWN);
+            send(commands, packet);
+            self.stop_using_item();
+        }
+        guards
+    }
+
+    /// `BlocksAttacks.hurtBlockingItem` of a shield held up against something else than a blow. Whether one was.
+    pub(in crate::game) fn wear_shield(&mut self, damage: f32, arena: &mut Arena) -> bool {
+        let Some(stack) = self.item_blocking_with() else {
+            return false;
+        };
+        if let Some(blocking) = stack.attack_blocking() {
+            self.hurt_blocking_item(&stack, &blocking, damage, arena);
+        }
+        true
     }
 
     fn hurt_blocking_item(&mut self, stack: &ItemStack, blocking: &BlocksAttacks, amount: f32, arena: &mut Arena) -> bool {

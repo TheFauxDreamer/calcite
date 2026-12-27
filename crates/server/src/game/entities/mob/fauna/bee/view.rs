@@ -220,6 +220,15 @@ impl BeeView for MobCtx<'_> {
         true
     }
 
+    fn grow_berry_bush(&mut self, block: [i32; 3]) -> bool {
+        let state = self.me.world.block_state(self.me.level, block);
+        let bush = calcite_data::Block::from_name("aether:berry_bush").filter(|_| state.is_in_tag(BEE_GROWABLES) && state.block().name() == "aether:berry_bush_stem");
+        if let Some(bush) = bush {
+            self.effects.push(Effect::BeeGrow(block, bush.default_state(), UPDATE_ALL));
+        }
+        bush.is_some()
+    }
+
     fn pollinate_sound(&mut self) {
         if self.data.boolean(SILENT) {
             return;

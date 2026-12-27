@@ -1,7 +1,11 @@
 mod advancements;
 mod adventure;
 mod aether_items;
-mod aether_player;
+mod aether_altar;
+pub(in crate::game) mod aether_weapons;
+mod aether_bans;
+pub(in crate::game) mod aether_player;
+pub(in crate::game) mod aether_gear;
 mod demo;
 mod advancing;
 mod armor_wear;
@@ -84,6 +88,7 @@ mod omens;
 pub(in crate::game) mod packet_report;
 mod menu;
 mod mining;
+pub(in crate::game) use mining::Tool;
 mod movement;
 #[cfg(feature = "mods")]
 mod mods;
@@ -701,6 +706,7 @@ impl PlayListener {
         match step? {
             Step::Moved(moved) => Ok(moved),
             Step::Jumped(stride) => {
+                self.boost_jump(&Arena { commands, shared, scores });
                 self.award_jump(commands, scores);
                 Ok(self.situated_loading(shared, commands, |movement, situation| movement.stride(situation, &stride)))
             }

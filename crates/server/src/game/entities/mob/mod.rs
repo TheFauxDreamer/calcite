@@ -1,3 +1,4 @@
+pub mod aether;
 mod afflictions;
 mod allay;
 mod alliance;
@@ -146,6 +147,8 @@ use calcite_data::entity_types;
 
 use super::data::SynchedData;
 pub use create::create_mob;
+pub use breath::stuck_in_wall;
+pub(in crate::game) use tick::alive;
 pub use thinking::think_with;
 pub use reactions::{ate, attack_sound, grew_up, hatched, laid, make_baby, mark_sheared, on_hit, pushed_by_fluid, set_axolotl_variant, set_frog_variant};
 use super::entity::{Behavior, Entity};
@@ -192,7 +195,7 @@ pub fn reseed_mod_randoms() {
 pub use interact::{EggBaby, EggOffspring, Held, egg_wasted, Interacted, Interactor, Swing, egg_offspring, held_is, interact, interactive, name_tag, sheared_by_dispenser, stack_of};
 pub use gear_shearing::shear_equipment;
 pub use wear::{equipment_broken, hurt_and_break};
-pub use wearing::{can_equip_with_dispenser, is_saddled, equip_with_dispenser, pick_up_banner, set_item_slot, slot_for_item, worn_value_enchantments};
+pub use wearing::{can_equip_with_dispenser, is_saddled, equip_with_dispenser, pick_up_banner, set_item_slot, slot_for_item, punch, worn_value_enchantments};
 pub use living::{Living, health, left_handed, no_ai, set_aggressive, set_health, set_no_ai};
 use navigation::Navigation;
 pub use offspring::pass_on;
@@ -268,6 +271,8 @@ pub enum MobKind {
     Moobloom(friendsandfoes::moobloom::Moobloom),
     /// Friends & Foes' mobs but the moobloom.
     Fnf(friendsandfoes::fnf::Fnf),
+    /// The Aether's mobs.
+    Aether(aether::Aether),
     Sheep(sheep::Sheep),
     Chicken(chicken::Chicken),
     Rabbit(rabbit::Rabbit),
@@ -314,6 +319,9 @@ pub struct MobState {
     pub navigation: Navigation,
     pub equipment: MobEquipment,
     pub combat: MobCombat,
+    /// The Aether's accessories, on what can wear any.
+    pub worn: Option<Box<aether::worn::Worn>>,
+    pub accessory_chances: Option<Box<aether::worn::Chances>>,
 }
 
 impl MobState {
@@ -357,6 +365,7 @@ impl MobState {
         !self.kind.monster()
             && !matches!(&self.kind, MobKind::Hostile(_))
             && !matches!(&self.kind, MobKind::Nether(nether) if nether.enemy())
+            && !matches!(&self.kind, MobKind::Aether(aether) if aether.refuses_leash())
             && !matches!(
                 self.kind,
                 MobKind::Villager(_) | MobKind::Trader(_) | MobKind::Bat(_) | MobKind::Golem(golem::Golem::Shulker(_)) | MobKind::ArmorStand(_) | MobKind::Mannequin(_) | MobKind::Aquatic(aquatic::Aquatic::Fish(_)) | MobKind::Fauna(fauna::Fauna::Turtle(_)) | MobKind::Fauna(fauna::Fauna::Panda(_))
@@ -406,6 +415,7 @@ impl MobState {
             MobKind::HappyGhast(_) => scale.min(happy_ghast::MAX_SCALE),
             MobKind::Golem(golem::Golem::Shulker(_)) => golem::shulker_scale(scale),
             MobKind::Hostile(hostile::Hostile::Dragon(_)) => 1.0,
+            MobKind::Aether(aether) => aether.sanitize_scale(scale),
             _ => scale,
         }
     }
@@ -428,6 +438,8 @@ impl MobState {
             MobKind::Hostile(hostile) if let Some(scaled) = hostile.dimensions(adult, data) => return scaled,
             MobKind::Golem(golem::Golem::Shulker(shulker)) => return shulker.dimensions(adult, data),
             MobKind::Fnf(fnf) => return fnf.dimensions(adult, self.baby(), data),
+            MobKind::Aether(swet @ aether::Aether::Swet(_)) => return swet.dimensions(adult, false, data).scaled(self.sanitize_scale(self.living.applied_scale)),
+            MobKind::Aether(aether) => return aether.dimensions(adult, self.baby(), data),
             _ => {}
         }
         if !self.baby() {
@@ -436,7 +448,7 @@ impl MobState {
         match &self.kind {
             MobKind::Pig(_) => pig::BABY_DIMENSIONS,
             MobKind::Cow(_) | MobKind::Mooshroom(_) | MobKind::Moobloom(_) => cow::BABY_DIMENSIONS,
-            MobKind::Fnf(_) => adult,
+            MobKind::Fnf(_) | MobKind::Aether(_) => adult,
             MobKind::Sheep(_) => sheep::BABY_DIMENSIONS,
             MobKind::Chicken(_) => chicken::BABY_DIMENSIONS,
             MobKind::Rabbit(_) => rabbit::BABY_DIMENSIONS,
@@ -650,6 +662,7 @@ pub fn overridden_pushable(entity: &Entity) -> Option<bool> {
     match &state(entity)?.kind {
         MobKind::Equine(_) => Some(entity.passengers.is_empty()),
         MobKind::Fauna(fauna::Fauna::Parrot(_)) => Some(true),
+        MobKind::Aether(_) if aether::unpushable(entity) => Some(false),
         // F&F's tuff golem: pushable unless it sleeps in a bed, dead or climbing alike.
         MobKind::Fnf(fnf) if fnf.is_tuff_golem() => Some(!crate::game::entities::mob_sleep::is_sleeping(entity)),
         // F&F's mauler: not while burrowed.

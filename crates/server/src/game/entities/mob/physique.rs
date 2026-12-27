@@ -4,7 +4,7 @@ use crate::game::entities::entity::Entity;
 use crate::game::entities::tick::Effect;
 use crate::game::entities::vibration_source;
 use crate::game::entities::wetness::motion_volume;
-use crate::game::play::body::{Afflicted, Footstep, Grip, Motion, Physique, StepSound, WingBeat, bounce_sound};
+use crate::game::play::body::{Afflicted, Climbing, Footstep, Grip, Motion, Physique, StepSound, WingBeat, bounce_sound};
 use crate::game::sounds::BLOCKS;
 use calcite_random::RandomSource;
 
@@ -20,6 +20,9 @@ pub fn is_crouching(entity: &Entity) -> bool {
 }
 
 pub fn gravity(entity: &Entity) -> f64 {
+    if super::aether::weightless(entity) {
+        return 0.0;
+    }
     entity.gravity(super::state(entity).map_or(0.0, |mob| match &mob.kind {
         MobKind::Aquatic(aquatic) => aquatic.default_gravity().unwrap_or_else(|| mob.living.attributes.gait().gravity),
         _ => mob.living.attributes.gait().gravity,
@@ -84,7 +87,7 @@ fn own_physique(entity: &Entity) -> Physique {
         _ if super::hostile::sulfur_swallowed(entity) => StepSound::Silent,
         _ => mob.step_sound(&entity.data),
     };
-    let immersion = entity.wetness.immersion(entity.fluid_jump_threshold());
+    let immersion = if super::aether::unaffected_by_fluids(entity) { Default::default() } else { entity.wetness.immersion(entity.fluid_jump_threshold()) };
     let physique = Physique::living(&mob.living.attributes, gravity, step)
         .immersed(immersion, Afflicted::of(&mob.living.effects))
         .colliding(entity.collider())
@@ -96,7 +99,8 @@ fn own_physique(entity: &Entity) -> Physique {
         .swimming_by_flag(entity.data.swimming())
         .discarding_friction(mob.living.discard_friction)
         .passing_through(entity.no_physics)
-        .climbing_by_rule(climbing(entity, &mob.kind));
+        .climbing_by_rule(climbing(entity, &mob.kind))
+        .flying_at(super::aether::air_speed(entity));
     let physique = match &mob.kind {
         MobKind::Hostile(hostile) if hostile.climbs() => physique,
         MobKind::Hostile(super::hostile::Hostile::Phantom(_)) => physique.ignoring_falls().flapping(super::hostile::phantom_flapping(entity)),
@@ -124,6 +128,7 @@ fn own_physique(entity: &Entity) -> Physique {
     };
     match &mob.kind {
         MobKind::HappyGhast(_) => physique.ignoring_falls(),
+        MobKind::Aether(aether) if aether.flies() => physique.ignoring_falls(),
         // F&F's glare overrides `checkFallDamage` with nothing: it gathers fall distance it never lands.
         MobKind::Fnf(fnf) if fnf.is_glare() => physique.ignoring_falls(),
         // F&F's barnacle moves with `MovementEmission.EVENTS`: game events, but no swim or step sounds.
@@ -142,10 +147,17 @@ fn own_physique(entity: &Entity) -> Physique {
 }
 
 pub fn grip(entity: &Entity) -> Grip {
-    Grip::living(super::state(entity).and_then(|mob| climbing(entity, &mob.kind)))
+    Grip::living(super::state(entity).map_or(Climbing::ByBlock, |mob| climbing(entity, &mob.kind)))
 }
 
-fn climbing(entity: &Entity, kind: &MobKind) -> Option<bool> {
+fn climbing(entity: &Entity, kind: &MobKind) -> Climbing {
+    match kind {
+        MobKind::Aether(super::aether::Aether::Whirlwind(_)) => Climbing::Walls,
+        _ => own_climbing(entity, kind).into(),
+    }
+}
+
+fn own_climbing(entity: &Entity, kind: &MobKind) -> Option<bool> {
     match kind {
         MobKind::Hostile(hostile) if hostile.climbs() => return Some(super::hostile::climbing(&entity.data)),
         MobKind::Hostile(super::hostile::Hostile::Phantom(_)) => return Some(false),
@@ -156,6 +168,7 @@ fn climbing(entity: &Entity, kind: &MobKind) -> Option<bool> {
     match kind {
         _ if own_flight => None,
         MobKind::HappyGhast(_) => Some(false),
+        MobKind::Aether(aether) if aether.flies() => Some(false),
         MobKind::Nether(nether) if nether.ignores_falls() => Some(false),
         _ => None,
     }

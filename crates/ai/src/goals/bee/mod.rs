@@ -6,7 +6,7 @@ mod wander;
 pub use fight::{BeeAttackGoal, BeeBecomeAngryTargetGoal, BeeHurtByOtherGoal};
 pub use flower::{BeeGoToKnownFlowerGoal, BeePollinateGoal, ValidateFlowerGoal};
 pub use hive::{BeeEnterHiveGoal, BeeGoToHiveGoal, BeeLocateHiveGoal, ValidateHiveGoal};
-pub use wander::{BeeGrowCropGoal, BeeWanderGoal};
+pub use wander::{BeeGrowBerryBushGoal, BeeGrowCropGoal, BeeWanderGoal};
 
 use calcite_random::RandomSource;
 
@@ -151,6 +151,11 @@ pub trait BeeView: AnimalView + CombatView {
     fn reset_max_visited_nodes_multiplier(&mut self);
 
     fn grow_crop(&mut self, block: [i32; 3]) -> bool;
+
+    /// Whether a berry bush of The Aether's grew from its stem there.
+    fn grow_berry_bush(&mut self, _block: [i32; 3]) -> bool {
+        false
+    }
 
     fn pollinate_sound(&mut self);
 }

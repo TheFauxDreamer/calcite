@@ -207,6 +207,9 @@ impl<'a> View<'a> {
                 player: false,
                 may_build: true,
                 weapon: crate::game::entities::mob::state(entity).and_then(|mob| mob.equipment.get(calcite_items::EquipmentSlot::MainHand)).cloned(),
+                punch: crate::game::entities::mob::punch(entity),
+                charged: true,
+                phoenix: false,
                 worn_enchantments: crate::game::entities::mob::worn_value_enchantments(entity),
                 loot_facts: None,
                 drop_random: None,
@@ -295,7 +298,7 @@ impl Game {
             Target::Player(id) => self.player(id).map(|player| self.player_data(player)),
             Target::Entity(level, id) => {
                 let store = self.entities.get(level)?;
-                store.save_without_id(id).or_else(|| store.limb(id)?.save_fields(false))
+                store.save_without_id(id).or_else(|| store.limb(id)?.save_fields(false)).map(|data| self.saved_on_bearer(level, id, data))
             }
         }
     }
@@ -306,7 +309,7 @@ impl Game {
         };
         let store = self.entities.get(level)?;
         match store.data_to_match(id, Fields::Merging(key, untouched)) {
-            Some(data) => Some(data.into_java_order()),
+            Some(data) => Some(self.saved_on_bearer(level, id, data).into_java_order()),
             None => store.limb(id)?.save_fields(false),
         }
     }
@@ -316,7 +319,7 @@ impl Game {
             Target::Player(id) => self.player(id).map(|player| self.player_data_to_match(player, fields)),
             Target::Entity(level, id) => {
                 let store = self.entities.get(level)?;
-                store.data_to_match(id, fields).or_else(|| store.limb(id)?.unordered_fields(false, fields))
+                store.data_to_match(id, fields).or_else(|| store.limb(id)?.unordered_fields(false, fields)).map(|data| self.saved_on_bearer(level, id, data))
             }
         }
     }

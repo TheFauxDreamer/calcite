@@ -2,8 +2,11 @@
 //! API cannot reach. Each part names the Aether classes it ports. docs/AETHER-PLAN.md has the plan.
 
 pub mod config;
+pub mod damage;
 pub mod data;
+pub mod effects;
 pub mod loot;
+pub mod moa_types;
 pub mod player;
 pub mod time;
 
@@ -13,6 +16,17 @@ use std::sync::LazyLock;
 pub fn present() -> bool {
     static PRESENT: LazyLock<bool> = LazyLock::new(|| calcite_data::entity_type_id("aether:moa").is_some());
     *PRESENT
+}
+
+const FAST: f64 = 1.0;
+const CAPPED_FRICTION: f32 = 0.99;
+
+/// `FrictionCapped`: how slippery a block is to something that moves over it. Quicksoil speeds nothing up past a block a
+/// tick.
+pub fn friction(state: calcite_data::BlockState, [x, _, z]: [f64; 3]) -> f32 {
+    static CAPPED: LazyLock<Vec<calcite_data::Block>> =
+        LazyLock::new(|| ["quicksoil", "quicksoil_glass", "quicksoil_glass_pane"].iter().filter_map(|name| calcite_data::Block::from_name(&format!("aether:{name}"))).collect());
+    if (x.abs() > FAST || z.abs() > FAST) && CAPPED.contains(&state.block()) { CAPPED_FRICTION } else { state.friction() }
 }
 
 /// The payload channels it receives on: the one of Nitrogen, its library, then its own in the order
@@ -40,6 +54,15 @@ pub const CHANNELS: [&str; 21] = [
     "aether:sync_phoenix_arrow_attachment",
     "nitrogen_internals:trigger_patreon_info_update",
 ];
+
+/// Whether worlds that don't know one of the mod's optional data packs enable it, as its config says.
+pub fn adds_pack(id: &str) -> Option<bool> {
+    match id {
+        "builtin/aether_temporary_freezing" => Some(config::config().add_temporary_freezing_automatically),
+        "builtin/aether_ruined_portal" => Some(config::config().add_ruined_portal_automatically),
+        _ => None,
+    }
+}
 
 /// What the mod sets up as it initialises, before the world's packs load.
 pub fn install() {

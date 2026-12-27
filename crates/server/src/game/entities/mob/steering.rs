@@ -111,7 +111,7 @@ pub fn steering_passenger(entity: &Entity, hands_of: impl Fn(i32) -> Option<[u32
 }
 
 pub fn saddle_controller(entity: &Entity, is_player: impl Fn(i32) -> bool) -> Option<i32> {
-    super::equine::controller(entity, &is_player).or_else(|| super::nautilus::controller(entity, &is_player))
+    super::equine::controller(entity, &is_player).or_else(|| super::nautilus::controller(entity, &is_player)).or_else(|| super::aether::mount::controller(entity).filter(|&id| is_player(id)))
 }
 
 pub fn start_jump(entity: &mut Entity, amount: i32, game_time: i64) -> Vec<Effect> {

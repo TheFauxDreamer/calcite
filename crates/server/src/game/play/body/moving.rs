@@ -300,13 +300,13 @@ impl Body {
     fn travel_in_air(&mut self, place: &Place, physique: &Physique, input: [f32; 3], speed: f32) {
         let below = self.on_pos_below(place, AFFECTING_OFFSET);
         let block_friction = if self.on_ground {
-            modified_friction(place.block(below).friction(), physique.friction_modifier)
+            modified_friction(crate::modded::aether::friction(place.block(below), self.delta), physique.friction_modifier)
         } else {
             1.0
         };
         let block_friction = glide_friction(block_friction, self.on_ground, physique.afflicted.glide);
         let relative_speed = if !self.on_ground {
-            FLYING_SPEED
+            physique.air_speed.unwrap_or(FLYING_SPEED)
         } else if f64::from(block_friction) > SLIPPERY {
             speed * (FRICTION_SPEED / (block_friction * block_friction * block_friction))
         } else {

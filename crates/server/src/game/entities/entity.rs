@@ -300,7 +300,7 @@ impl Entity {
     }
 
     pub fn no_gravity(&self) -> bool {
-        self.data.boolean(NO_GRAVITY)
+        self.data.boolean(NO_GRAVITY) || super::mob::aether::always_weightless(self)
     }
 
     pub fn gravity(&self, default: f64) -> f64 {

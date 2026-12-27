@@ -165,7 +165,7 @@ impl Entity {
             collider.living = true;
             collider.gliding = mob::fall_flying(self);
             let boots = mob.equipment.get(EquipmentSlot::Feet).is_some_and(|stack| Some(stack.item) == calcite_data::entry_id(ITEM_REGISTRY, LEATHER_BOOTS));
-            collider.walks_on_powder_snow = boots || calcite_data::walks_on_powder_snow(self.kind);
+            collider.walks_on_powder_snow = boots || calcite_data::walks_on_powder_snow(self.kind) || mob::aether::worn::walks_on_powder_snow(mob);
             collider.held_item = mob.equipment.get(EquipmentSlot::MainHand).map(|stack| stack.item);
             collider.stands_on_lava = matches!(&mob.kind, mob::MobKind::Nether(nether) if nether.stands_on_lava());
         }

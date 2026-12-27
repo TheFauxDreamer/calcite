@@ -78,6 +78,7 @@ pub fn think_with(
         Some(MobKind::Fnf(fnf)) if fnf.is_barnacle() => Some(super::friendsandfoes::barnacle::MAX_HEAD_ROT),
         Some(MobKind::Guardian(_)) => Some(super::guardian::MAX_HEAD_X_ROT),
         Some(MobKind::Hostile(hostile)) => hostile.max_head_x_rot(),
+        Some(MobKind::Aether(aether)) if aether.cube() => Some(0),
         Some(MobKind::Golem(super::golem::Golem::Shulker(_))) => Some(super::golem::SHULKER_MAX_HEAD_ROT),
         _ => None,
     };
@@ -138,6 +139,7 @@ pub fn think_with(
     let keeps_love_while_aging = super::fauna::keeps_love_while_aging(mob_kind);
     let mut shell = None;
     let mut fnf = super::friendsandfoes::FnfParts::default();
+    let mut aether = None;
     let mut turtle = None;
     let mut bee = None;
     let mut feline = None;
@@ -145,6 +147,7 @@ pub fn think_with(
     let mut bear_warning = None;
     let mut panda = None;
     let mut anger = None;
+    let mut anger_part: Option<super::fauna::Anger> = None;
     let mut steed = None;
     let mut allay = None;
     let mut guardian = None;
@@ -260,11 +263,23 @@ pub fn think_with(
             trader = Some(&mut **kind);
             (None, None, None)
         }
+        MobKind::Aether(kind) => {
+            if kind.animal().is_some() {
+                (kind.animal_mut(), None, None)
+            } else {
+                anger_part = kind.anger_mut().map(std::mem::take);
+                aether = Some(kind);
+                (None, None, None)
+            }
+        }
         other => (other.animal_mut(), None, None),
     };
     if let Some(piglin) = piglin_part.as_deref_mut() {
         anger = Some(super::fauna::AngerCtx { anger: &mut piglin.anger, slot: None, forget_hurt_by: false, calm_kin: None });
         nether = Some(super::nether::NetherCtx::ZombifiedPiglin(&mut piglin.alarm));
+    }
+    if let Some(part) = anger_part.as_mut() {
+        anger = Some(super::fauna::AngerCtx { anger: part, slot: None, forget_hurt_by: false, calm_kin: None });
     }
     let (mind, brain) = match thinker.as_deref_mut() {
         Some(thinker) => (Some(&mut thinker.mind), Some(std::mem::take(&mut thinker.brain))),
@@ -332,6 +347,7 @@ pub fn think_with(
         breaks_doors,
         bee,
         fnf,
+        aether,
         feline,
         fox_crouch,
         bear_warning,
@@ -414,6 +430,11 @@ pub fn think_with(
         && piglin_part.is_some()
     {
         zombie.piglin = piglin_part;
+    }
+    if let MobKind::Aether(aether) = &mut mob.kind
+        && let (Some(kept), Some(part)) = (aether.anger_mut(), anger_part)
+    {
+        *kept = part;
     }
     mob.panicking = mob.selectors.panicking::<MobCtx>();
     if woken.is_some() {

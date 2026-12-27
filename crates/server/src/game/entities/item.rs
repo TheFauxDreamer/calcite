@@ -185,7 +185,7 @@ pub fn tick_motion(entity: &mut Entity, world: &World, level: usize, effects: &m
         let mut ground_friction = AIR_DRAG;
         if entity.body.on_ground {
             let below = entity.body.on_pos_below(&place, MOVEMENT_OFFSET);
-            ground_friction *= world.block_state(level, below).friction();
+            ground_friction *= crate::modded::aether::friction(world.block_state(level, below), entity.body.delta);
         }
         let [x, y, z] = entity.body.delta;
         entity.body.delta = [

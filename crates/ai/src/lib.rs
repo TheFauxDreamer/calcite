@@ -24,7 +24,7 @@ pub use goals::{
     TemptGoal, default_random_pos, land_random_pos, notify_hurt, pos_away, pos_towards, within_home,
 };
 pub use blaze::BlazeHover;
-pub use goals::{CubeAttackGoal, CubeFloatGoal, CubeKeepOnJumpingGoal, CubeRandomDirectionGoal, CubeSearchForItemsGoal, CubeView, constructed_steering, cube_steer, square_look};
+pub use goals::{CubeAttackGoal, CubeFloatGoal, CubeKeepOnJumpingGoal, CubeRandomDirectionGoal, CubeSearchForItemsGoal, CubeView, constructed_steering, cube_steer, look_at_target, square_look};
 pub use goals::{ShulkerAttackGoal, ShulkerDefenseAttackGoal, ShulkerNearestAttackGoal, ShulkerPeekGoal, ShulkerView};
 pub use goals::{EndermanFreezeWhenLookedAt, EndermanLeaveBlockGoal, EndermanLookForPlayerGoal, EndermanTakeBlockGoal, EndermanView};
 pub use goals::{
@@ -33,6 +33,7 @@ pub use goals::{
     SeekShelterGoal, SleepGoal, StalkPreyGoal,
 };
 pub use goals::{GuardianAttackGoal, GuardianRestrictionGoal, GuardianStrollGoal, GuardianView, Kin, LookAtGuardianGoal};
+pub use goals::{Aggro, AggroView, MostDamageTargetGoal};
 pub use goals::{WitherDoNothingGoal, WitherView};
 pub use goals::{PhantomPhase, PHANTOM_START_SPEED, PhantomAttackPlayerTargetGoal, PhantomAttackStrategyGoal, PhantomCircleAroundAnchorGoal, PhantomSweepAttackGoal, PhantomView, phantom_flight};
 pub use goals::{Spell, SpellcasterCastingSpellGoal, SpellcasterUseSpellGoal, SpellcasterView, VexChargeAttackGoal, VexCopyOwnerTargetGoal, VexRandomMoveGoal, VexView, vex_flight};
@@ -64,7 +65,7 @@ pub use goals::{
     TurtleBreedGoal, TurtleGoHomeGoal, TurtleGoToWaterGoal, TurtleLayEggGoal, TurtlePanicGoal, TurtleRandomStrollGoal, TurtleTravelGoal, TurtleView,
 };
 pub use goals::{
-    BeeAttackGoal, BeeBecomeAngryTargetGoal, BeeEnterHiveGoal, BeeGoToHiveGoal, BeeGoToKnownFlowerGoal, BeeGrowCropGoal, BeeHurtByOtherGoal, BeeLocateHiveGoal, BeeMind, BeePollinateGoal, BeeView,
+    BeeAttackGoal, BeeBecomeAngryTargetGoal, BeeEnterHiveGoal, BeeGoToHiveGoal, BeeGoToKnownFlowerGoal, BeeGrowBerryBushGoal, BeeGrowCropGoal, BeeHurtByOtherGoal, BeeLocateHiveGoal, BeeMind, BeePollinateGoal, BeeView,
     BeeWanderGoal, Hive, PathGlance, ValidateFlowerGoal, ValidateHiveGoal,
 };
 pub use combat::{CombatTargeting, CombatView, Combatant, Prey, can_attack, valid_target};

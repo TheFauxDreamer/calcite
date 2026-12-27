@@ -221,7 +221,7 @@ fn approximate(attributes: &Attributes, stack: &ItemStack, attribute: usize, slo
     stack.attribute_with(attribute, base, slot)
 }
 
-fn can_replace_equal(new: &ItemStack, current: &ItemStack) -> bool {
+pub fn can_replace_equal(new: &ItemStack, current: &ItemStack) -> bool {
     let (new_count, current_count) = (enchantment_count(new), enchantment_count(current));
     if new_count != current_count {
         return new_count > current_count;

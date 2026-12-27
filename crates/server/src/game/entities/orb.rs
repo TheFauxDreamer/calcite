@@ -371,7 +371,7 @@ pub fn tick(entity: &mut Entity, store: &mut Entities, world: &World, level: usi
     let mut friction = AIR_DRAG;
     if entity.body.on_ground {
         let below = entity.body.on_pos_below(&place, MOVEMENT_OFFSET);
-        friction *= world.block_state(level, below).friction();
+        friction *= crate::modded::aether::friction(world.block_state(level, below), entity.body.delta);
     }
     entity.body.delta = entity.body.delta.map(|value| value * f64::from(friction));
     if entity.body.vertical_collision_below && fall_speed < -gravity {

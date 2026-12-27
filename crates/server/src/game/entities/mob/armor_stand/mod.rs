@@ -93,6 +93,10 @@ impl ArmorStand {
         data.set_flag(INVISIBLE_FLAG, invisible);
     }
 
+    pub fn set_show_arms(&mut self, data: &mut SynchedData, on: bool) {
+        self.set_flag(data, SHOW_ARMS, on);
+    }
+
     fn set_flag(&mut self, data: &mut SynchedData, flag: u8, on: bool) {
         self.flags = if on { self.flags | flag } else { self.flags & !flag };
         data.set(ARMOR_STAND_DATA_CLIENT_FLAGS, EntityValue::Byte(self.flags));

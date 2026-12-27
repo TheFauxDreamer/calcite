@@ -19,6 +19,7 @@ pub fn create_mob(kind: usize, id: i32) -> Option<Entity> {
         mooshroom::MOOSHROOM => MobKind::Mooshroom(mooshroom::Mooshroom::default()),
         super::friendsandfoes::moobloom::MOOBLOOM => MobKind::Moobloom(super::friendsandfoes::moobloom::Moobloom::default()),
         name if let Some(fnf) = super::friendsandfoes::fnf::Fnf::of_type(name) => MobKind::Fnf(fnf),
+        name if let Some(aether) = super::aether::Aether::of_type(name) => MobKind::Aether(aether),
         sheep::SHEEP => MobKind::Sheep(sheep::Sheep::default()),
         chicken::CHICKEN => MobKind::Chicken(chicken::Chicken::default()),
         rabbit::RABBIT => MobKind::Rabbit(rabbit::Rabbit::default()),
@@ -79,6 +80,8 @@ pub fn create_mob(kind: usize, id: i32) -> Option<Entity> {
         located: Located::default(),
         thinker: None,
         reins: None,
+        worn: super::aether::worn::bare(kind),
+        accessory_chances: None,
     };
     match &mob.kind {
         MobKind::Pig(_) => pig::register_goals(&mut mob),
@@ -88,6 +91,7 @@ pub fn create_mob(kind: usize, id: i32) -> Option<Entity> {
         MobKind::Rabbit(_) => rabbit::register_goals(&mut mob),
         MobKind::Armadillo(_) => mob.navigation.path.set_can_float(true),
         MobKind::Fnf(_) => super::friendsandfoes::fnf::Fnf::constructed(&mut mob),
+        MobKind::Aether(_) => super::aether::Aether::constructed(&mut mob),
         MobKind::Goat(_) => goat::constructed(&mut mob),
         MobKind::Frog(_) => frog::constructed(&mut mob),
         MobKind::Axolotl(_) => axolotl::constructed(&mut mob),
@@ -120,6 +124,7 @@ pub fn create_mob(kind: usize, id: i32) -> Option<Entity> {
     }
     let mut entity = Entity::new(id, kind, Behavior::Mob(Box::new(mob)), data);
     super::friendsandfoes::mauler::constructed(&mut entity);
+    super::aether::constructed_data(&mut entity);
     let Behavior::Mob(mob) = &mut entity.behavior else {
         unreachable!("the entity was just made a mob");
     };
@@ -132,10 +137,14 @@ pub fn create_mob(kind: usize, id: i32) -> Option<Entity> {
     entity.body.rotation[0] = y_rot;
     entity.body.head = y_rot;
     if let Behavior::Mob(mob) = &mut entity.behavior
-        && let MobKind::Hostile(hostile::Hostile::Cube(_)) = mob.kind
+        && let MobKind::Hostile(hostile::Hostile::Cube(_)) | MobKind::Aether(super::aether::Aether::Sentry(_)) = mob.kind
     {
         mob.controls.movement.style = calcite_ai::constructed_steering(y_rot);
     }
+    if let Some(super::aether::Aether::Swet(swet)) = super::aether::aether_mut(&mut entity) {
+        swet.face(y_rot);
+    }
+    super::aether::constructed_last(&mut entity);
     hostile::constructed_wither(&mut entity);
     entity.no_physics |= super::dragon::is_dragon(&entity);
     let Entity { random, behavior, data, .. } = &mut entity;

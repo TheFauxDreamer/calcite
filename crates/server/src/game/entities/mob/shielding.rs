@@ -27,6 +27,9 @@ fn blocking_with(entity: &Entity) -> Option<ItemStack> {
 pub(super) fn apply_item_blocking(entity: &mut Entity, source: &DamageSource, damage: f32, place: &Place, effects: &mut Vec<Effect>) -> Option<Blocked> {
     let stack = blocking_with(entity)?;
     let blocking = stack.attack_blocking()?;
+    if super::aether::breaks_through_shields(source) {
+        return None;
+    }
     if blocking.bypassed_by(source.kind as u32) || source.direct.as_ref().is_some_and(|direct| direct.pierces) {
         return None;
     }

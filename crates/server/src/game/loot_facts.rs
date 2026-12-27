@@ -224,6 +224,13 @@ impl Game {
         self.relations(Target::Player(id), calcite_loot::loot_reads().relation_depth).vehicle
     }
 
+    /// What a rider's vehicle is like as they get on it, before they know it themselves.
+    pub(super) fn carrier_facts(&self, level: usize, carrier: i32) -> Option<Box<EntityFacts>> {
+        let reads = calcite_loot::loot_reads();
+        let depth = reads.relation_depth.checked_sub(1).filter(|_| reads.vehicle)?;
+        self.facts_to_depth(Target::Entity(level, carrier), depth).map(Box::new)
+    }
+
     fn passengers_of(&self, target: Target) -> Vec<Target> {
         let (Some(level), Target::Entity(_, id)) = (self.level_of(target), target) else {
             return Vec::new();

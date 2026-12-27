@@ -62,6 +62,8 @@ pub struct PlayerGlimpse {
     pub walks_on_powder_snow: bool,
     pub fall_distance: f64,
     pub drives_forward: bool,
+    /// Whether they wear what makes an Aether swet take them for a friend.
+    pub pacifies_swets: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -121,6 +123,8 @@ pub enum Fluid {
     Lava,
     Floatable,
 }
+
+const DEFAULT_FALL_DISTANCE: i32 = 3;
 
 pub trait MobView {
     type Body: Controlled;
@@ -225,6 +229,11 @@ pub trait MobView {
     fn on_fire(&self) -> bool;
 
     fn hurt_by_panic_cause(&self) -> bool;
+
+    /// `getMaxFallDistance`.
+    fn max_fall_distance(&self) -> i32 {
+        DEFAULT_FALL_DISTANCE
+    }
 
     fn water_nearby(&self, horizontal: i32) -> Option<[i32; 3]>;
 

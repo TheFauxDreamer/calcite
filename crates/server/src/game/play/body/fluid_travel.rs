@@ -71,6 +71,9 @@ impl Body {
     fn travel_in_lava(&mut self, place: &Place, physique: &Physique, input: [f32; 3], gravity: f64, falling: bool) {
         self.move_relative(FLUID_SPEED, input);
         self.move_by(place, physique, self.delta);
+        if let Some(lift) = physique.lava_lift.filter(|_| self.delta[Y] > 0.0 || physique.crouching) {
+            self.delta[Y] *= f64::from(lift);
+        }
         let [x, y, z] = self.delta;
         self.delta = if physique.immersion.shallow_lava {
             let damped = [x * LAVA_DRAG, y * f64::from(FLUID_VERTICAL_DRAG), z * LAVA_DRAG];

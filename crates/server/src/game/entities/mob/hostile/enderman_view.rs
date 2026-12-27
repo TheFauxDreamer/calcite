@@ -27,7 +27,7 @@ const BLOCK_CENTER: f64 = 0.5;
 const STARE: Gaze = Gaze { cone: STARE_CONE, adjust_for_distance: true, see_through: false };
 
 impl MobCtx<'_> {
-    fn blink(&mut self) -> Blink<'_> {
+    pub(in crate::game::entities::mob) fn blink(&mut self) -> Blink<'_> {
         Blink {
             body: &mut *self.me.body,
             living: &mut *self.me.living,

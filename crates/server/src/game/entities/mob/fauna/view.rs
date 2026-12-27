@@ -71,6 +71,9 @@ impl MobCtx<'_> {
     }
 
     pub fn start_anger_timer(&mut self) {
+        if self.anger.as_ref().is_some_and(|anger| anger.anger.endless) {
+            return self.set_anger_end(i64::MAX);
+        }
         let game_time = self.me.world.levels[self.me.level].game_time();
         let ticks = anger_ticks(self.random);
         self.set_anger_end(game_time + ticks);

@@ -205,6 +205,7 @@ impl Game {
             return SpawnerTry::Stop;
         }
         let (root, source) = (tree[0].id, vibration_source(&tree[0]));
+        let kind_event = crate::game::entities::mob::aether::spawn_event(tree[0].kind);
         for entity in tree {
             self.spawn_entity(level, entity);
         }
@@ -212,7 +213,8 @@ impl Game {
         self.send_level_events(level);
         self.shared.world.levels[level].game_event(GameEvent::named(ENTITY_PLACE), block_center(block), Context::of(Some(source), None));
         if is_mob {
-            self.send_to_entity_trackers(level, root, &play::entity_event(root, SPAWN_ANIM_EVENT));
+            let event = kind_event.unwrap_or(SPAWN_ANIM_EVENT);
+            self.send_to_entity_trackers(level, root, &play::entity_event(root, event));
         }
         SpawnerTry::Spawned
     }

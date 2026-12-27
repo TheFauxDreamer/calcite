@@ -245,7 +245,7 @@ pub fn spawns_in_liquid(kind: &MobKind) -> bool {
 }
 
 pub fn finalize_spawn_in(entity: &mut Entity, spawn: &Circumstances, random: &mut impl RandomSource, group: &mut Option<SpawnGroup>, host: &mut dyn SpawnHost) {
-    if super::aquatic::finalize_fish(entity, random, group) {
+    if super::aquatic::finalize_fish(entity, random, group) || super::aether::finalize_spawn_alone(entity) {
         return;
     }
     let Behavior::Mob(mob) = &mut entity.behavior else {
@@ -332,6 +332,10 @@ pub fn finalize_spawn_in(entity: &mut Entity, spawn: &Circumstances, random: &mu
     if let MobKind::Sheep(_) = mob.kind {
         super::sheep::finalize_spawn(&mut entity.data, biome, random);
     }
+    super::aether::finalize_spawn(entity, random);
+    let Behavior::Mob(mob) = &mut entity.behavior else {
+        return;
+    };
     if let MobKind::Moobloom(_) = mob.kind {
         super::friendsandfoes::moobloom::finalize_spawn(&mut entity.data, biome, random);
     }
@@ -354,7 +358,7 @@ pub fn finalize_spawn_in(entity: &mut Entity, spawn: &Circumstances, random: &mu
     let Behavior::Mob(mob) = &mut entity.behavior else {
         return;
     };
-    let babies = !matches!(mob.kind, MobKind::Villager(_) | MobKind::Trader(_));
+    let babies = !matches!(mob.kind, MobKind::Villager(_) | MobKind::Trader(_)) && !super::aether::spawns_grown(&mob.kind);
     let dolphin = matches!(mob.kind, MobKind::Aquatic(super::aquatic::Aquatic::Dolphin(_)));
     let baby_chance = if dolphin { DOLPHIN_BABY_CHANCE } else { BABY_CHANCE };
     if dolphin {

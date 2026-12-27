@@ -18,7 +18,7 @@ use super::block_item::Used;
 use super::scores::Scores;
 use super::wear::Wear;
 use crate::game::Shared;
-use crate::game::block_drops::interact_drops;
+use crate::game::block_drops::{golden_oak_drops, interact_drops};
 use crate::game::enchanted_blocks::Obstructed;
 use crate::log;
 use crate::physics::Aabb;
@@ -132,6 +132,9 @@ impl PlayListener {
             let updated = if data.update_from_neighbors { level.update_from_neighbour_shapes_ticking(state, pos) } else { state };
             self.item_used_on_block(pos, stack, commands, shared, scores.board);
             let old = shared.world.levels[self.level].block(pos);
+            for entity in golden_oak_drops(shared, self.level, (old, pos), stack, hit.location()) {
+                self.spawn_dropped(entity, commands);
+            }
             if let Some(table) = data.loot.and_then(loot_table) {
                 let face = (data.drop_strategy == DropStrategy::ClickedFace).then_some(hit.direction);
                 let user = self.loot_user(shared);

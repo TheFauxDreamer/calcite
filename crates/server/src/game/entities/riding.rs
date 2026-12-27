@@ -34,7 +34,7 @@ pub fn can_add_passenger(carrier: &Entity) -> bool {
 }
 
 pub fn can_ride(rider: &Entity) -> bool {
-    rider.boarding_cooldown <= 0 && !super::mob::is_warden(rider) && !super::mob::is_wither(rider) && !super::mob::dragon::is_dragon(rider)
+    rider.boarding_cooldown <= 0 && !super::mob::is_warden(rider) && !super::mob::is_wither(rider) && !super::mob::dragon::is_dragon(rider) && !super::mob::aether::never_rides(rider)
 }
 
 pub fn could_accept_passenger(carrier: &Entity) -> bool {
@@ -93,6 +93,7 @@ impl Entities {
             carrier.passengers.retain(|passenger| *passenger != rider);
         }
         self.forget_limb_rider(rider);
+        self.unburden_all(rider);
     }
 
     pub fn root_vehicle(&self, vehicle: i32) -> i32 {
@@ -104,11 +105,14 @@ impl Entities {
     }
 
     pub fn carrier(&self, vehicle: i32) -> Option<(i32, Vec<i32>)> {
+        if self.has_player(vehicle) {
+            return Some((vehicle, self.borne_by(vehicle).to_vec()));
+        }
         self.member_or_limb(vehicle).map(|carrier| (carrier.id, carrier.passengers.clone()))
     }
 
     pub fn carries(&self, vehicle: i32, rider: i32) -> bool {
-        self.member_or_limb(vehicle).is_some_and(|carrier| !carrier.removed && carrier.passengers.contains(&rider))
+        self.member_or_limb(vehicle).is_some_and(|carrier| !carrier.removed && carrier.passengers.contains(&rider)) || self.borne_by(vehicle).contains(&rider)
     }
 
     pub fn stop_riding(&mut self, rider: i32) {
@@ -120,6 +124,8 @@ impl Entities {
         }
         if let Some(vehicle) = self.member_or_limb_mut(vehicle) {
             vehicle.passengers.retain(|passenger| *passenger != rider);
+        } else {
+            self.unburden(vehicle, rider);
         }
     }
 
@@ -166,14 +172,26 @@ impl Entities {
     pub fn rider_position(&self, vehicle: i32, rider: i32, hold: [f64; 3], game_time: i64) -> Option<[f64; 3]> {
         let carrier = self.member_or_limb(vehicle)?;
         let index = carrier.passengers.iter().position(|passenger| *passenger == rider)?;
+        let seat = self.seat_position((vehicle, index), Some(rider), game_time)?;
+        Some([0, 1, 2].map(|axis| seat[axis] - hold[axis]))
+    }
+
+    /// `getPassengerRidingPosition` for someone who isn't its passenger.
+    pub fn first_seat(&self, vehicle: i32, game_time: i64) -> Option<[f64; 3]> {
+        self.seat_position((vehicle, 0), None, game_time)
+    }
+
+    fn seat_position(&self, (vehicle, index): (i32, usize), rider: Option<i32>, game_time: i64) -> Option<[f64; 3]> {
+        let carrier = self.member_or_limb(vehicle)?;
+        let passenger = rider.and_then(|rider| self.get(rider));
         let seat = match super::boat::state(carrier) {
             Some(boat) => {
-                let animal = self.get(rider).is_some_and(|passenger| entity_is(passenger.kind, ANIMAL));
+                let animal = passenger.is_some_and(|passenger| entity_is(passenger.kind, ANIMAL));
                 super::boat::seat(carrier, boat, BoatSeat { index, count: carrier.passengers.len(), animal })
             }
-            None if super::minecart::state(carrier).is_some() && self.get(rider).is_some_and(|passenger| LOWERED_CART_RIDERS.iter().any(|class| entity_is(passenger.kind, class))) => LOWERED_CART_SEAT,
+            None if super::minecart::state(carrier).is_some() && passenger.is_some_and(|passenger| LOWERED_CART_RIDERS.iter().any(|class| entity_is(passenger.kind, class))) => LOWERED_CART_SEAT,
             None if super::mob::equine::equine(carrier).is_some_and(|equine| equine.breed.camel()) => {
-                let animal = self.get(rider).is_some_and(|passenger| entity_is(passenger.kind, ANIMAL));
+                let animal = passenger.is_some_and(|passenger| entity_is(passenger.kind, ANIMAL));
                 super::mob::equine::camel_seat(carrier, &super::mob::equine::CamelSeat { index, animal }, game_time)?
             }
             None if super::aether::parachute::is_parachute(carrier) => super::aether::parachute::SEAT,
@@ -186,14 +204,14 @@ impl Entities {
                     None => definition.passengers[index.min(definition.passengers.len() - 1)],
                 };
                 let seat = turned(point, carrier.body.rotation[0]);
-                match super::mob::equine::rider_offset(carrier) {
+                match super::mob::equine::rider_offset(carrier).or_else(|| super::mob::aether::rider_offset(carrier)) {
                     Some(offset) => [0, 1, 2].map(|axis| seat[axis] + offset[axis]),
                     None => seat,
                 }
             }
         };
         let base = carrier.body.position;
-        Some([0, 1, 2].map(|axis| base[axis] + seat[axis] - hold[axis]))
+        Some([0, 1, 2].map(|axis| base[axis] + seat[axis]))
     }
 
     pub fn position_rider(&mut self, vehicle: i32, rider: i32, game_time: i64) {

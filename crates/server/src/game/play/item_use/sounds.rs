@@ -49,7 +49,7 @@ impl PlayListener {
         }
     }
 
-    pub(super) fn sound_for_all<'b>(&mut self, sound: SoundRef, source: i32, volume: f32, pitch: f32, context: &mut impl Stage<'b>) {
+    pub(in crate::game::play) fn sound_for_all<'b>(&mut self, sound: SoundRef, source: i32, volume: f32, pitch: f32, context: &mut impl Stage<'b>) {
         let placed = self.placed_sound(sound, source, self.movement.body.position, volume, pitch, context);
         send(context.commands(), placed.packet.clone());
         self.announce_sound(placed, context);

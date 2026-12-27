@@ -5,24 +5,31 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use calcite_data::game_rule_ids::ADVANCE_TIME;
 use calcite_items::{ItemStack, Patch};
+use calcite_nbt::Tag;
 use calcite_protocol::play::Serverbound;
 use calcite_protocol::custom_payload::Payload;
 
 use calcite_random::RandomSource;
 
-use super::entities::Entities;
+use super::entities::mob::aether::worn;
+use super::entities::{Behavior, Entities, SILENT};
+use super::play::body::Footstep;
 use super::play::{Followup, MenuKind, PlayListener, Scores};
+use super::text::Text;
 use super::sounds::{PLAYERS, SoundEvent};
 use super::{Game, Listener, Peer, Shared, send};
 use crate::messages::ConnectionId;
 use crate::outbox::Outbox;
 use crate::world::blocks::Pos;
-use crate::modded::aether::config::config;
-use crate::modded::aether::player::{Accessories, SLOTS, can_wear, payload, read_sync};
+use crate::modded::aether::config::{config, hide_patreon_message};
+use crate::modded::aether::player::{SLOTS, payload, read_sync};
 use crate::modded::aether::present;
 use crate::modded::aether::time::{AetherTime, CLOCK, day_length_multiplier};
 
 const PORTAL_FRAME: &str = "aether:aether_portal_frame";
+const AETHER: &str = "aether:the_aether";
+const BOSSES: [&str; 3] = ["aether:slider", "aether:valkyrie_queen", "aether:sun_spirit"];
+const LOGOMARKS: &str = "aether:logomarks";
 const TICKS_PER_DAY: i64 = 24000;
 const NOON: i64 = 6000;
 const WIND_STEP: i64 = 10;
@@ -34,39 +41,79 @@ const ITEM_BREAK: SoundEvent = SoundEvent { name: "minecraft:entity.item.break",
 /// `AbilityHooks.ToolHooks.debuffTools`: whether the server has told its players that tools are debuffed.
 static DEBUFF_TOLD: AtomicBool = AtomicBool::new(false);
 
+/// `AetherPlayerAttachment.sendPatreonMessage`, whose English comes from the server.
+fn patreon_message() -> Tag {
+    let link = |mark: &str, name: &str, color: &str, url: &str| {
+        let styled = |text: &str| Text::literal(text).color(color).underlined().open_url(url).hover_text(Text::literal(url).into_tag());
+        Text::empty().append(styled(mark).font(LOGOMARKS).into_tag()).append(styled(name).into_tag()).into_tag()
+    };
+    let plain = |text: &str| Text::literal(text).into_tag();
+    Text::empty()
+        .append(plain("Enjoying "))
+        .append(Text::literal("The Aether").color("#80DCFF").italic().into_tag())
+        .append(plain("? Check out our "))
+        .append(link("! ", "Discord", "#5865F2", "https://discord.gg/aethermod"))
+        .append(plain(" and "))
+        .append(link(", ", "Patreon", "#FF424D", "https://www.patreon.com/TheAetherTeam"))
+        .append(plain("!"))
+        .into_tag()
+}
+
+pub(in crate::game) fn tools_debuffed() -> bool {
+    DEBUFF_TOLD.load(Ordering::Relaxed)
+}
+
 impl Game {
-    /// The Aether's `ServerPlayConnectionEvents.JOIN` listeners, in the order it registers them. The player is not yet
-    /// among those a packet for everyone goes to.
-    pub(super) fn aether_joined(&mut self, id: ConnectionId) {
+    /// What the Aether's `ServerPlayConnectionEvents.JOIN` listeners send the players already in, as another joins.
+    /// Whether tools were debuffed before; if not, only the others hear that they are now.
+    pub(super) fn aether_announced(&self, joining: u128) -> bool {
+        if !present() {
+            return false;
+        }
+        let debuffed = DEBUFF_TOLD.load(Ordering::Relaxed);
+        let mut packets = Vec::new();
+        if !debuffed && config().tools_debuff {
+            DEBUFF_TOLD.store(true, Ordering::Relaxed);
+            packets.push(payload("aether:apply_tool_debuff", &[1]));
+        }
+        for channel in ["aether:remove_moa_skin", "aether:remove_halo", "aether:remove_developer_glow"] {
+            packets.push(payload(channel, &joining.to_be_bytes()));
+        }
+        for (other, _) in self.in_game() {
+            for packet in &packets {
+                self.send_aether(other, packet.clone());
+            }
+        }
+        debuffed
+    }
+
+    /// The Aether's `ServerPlayConnectionEvents.JOIN` listeners, in the order it registers them, for the player who
+    /// joins.
+    pub(super) fn aether_joined(&mut self, id: ConnectionId, debuffed: bool) {
         if !present() {
             return;
         }
-        let others: Vec<ConnectionId> = self.in_game().map(|(other, _)| other).filter(|other| *other != id).collect();
-        let to_others = |game: &Game, packet: Vec<u8>| {
-            for other in &others {
-                send(&game.peers[other].commands, packet.clone());
-            }
-        };
-        if DEBUFF_TOLD.load(Ordering::Relaxed) {
+        if debuffed {
             self.send_aether(id, payload("aether:apply_tool_debuff", &[1]));
-        } else if config().tools_debuff {
-            DEBUFF_TOLD.store(true, Ordering::Relaxed);
-            to_others(self, payload("aether:apply_tool_debuff", &[1]));
         }
         self.aether_logged_in(id);
         self.sync_aether_time(id);
-        let Some(uuid) = self.player(id).map(PlayListener::uuid) else {
-            return;
-        };
-        for channel in ["aether:remove_moa_skin", "aether:remove_halo", "aether:remove_developer_glow"] {
-            to_others(self, payload(channel, &uuid.to_be_bytes()));
-        }
         self.send_aether(id, payload("aether:register_moa_skin", &[]));
     }
 
     pub(super) fn send_aether(&self, id: ConnectionId, packet: Vec<u8>) {
         if let Some(peer) = self.peers.get(&id) {
             send(&peer.commands, packet);
+        }
+    }
+
+    /// `ConfigSync.syncPendingConfigs`, as a tick ends.
+    pub(super) fn tell_aether_settings(&mut self) {
+        if let Some(settings) = present().then(crate::modded::aether::config::take_changed).flatten() {
+            let everyone: Vec<ConnectionId> = self.in_game().map(|(id, _)| id).collect();
+            for id in everyone {
+                self.send_aether(id, payload(crate::modded::aether::config::SYNC, &settings));
+            }
         }
     }
 
@@ -80,7 +127,9 @@ impl Game {
         if gives_portal && let Some(item) = calcite_data::entry_id("minecraft:item", PORTAL_FRAME) {
             player.add_item(&mut ItemStack::new(item, 1, Patch::default()));
         }
-        if let Some(aether) = player.aether_mut() {
+        self.remount_aerbunny(id);
+        self.aether_patreon_message(id);
+        if let Some(aether) = self.player_mut(id).and_then(PlayListener::aether_mut) {
             aether.can_get_portal = false;
             aether.sync_after_join = true;
             if !config().spawn_in_aether {
@@ -89,6 +138,34 @@ impl Game {
         }
         for channel in ["aether:sync_moa_skin", "aether:sync_halo", "aether:sync_developer_glow"] {
             self.send_aether(id, payload(channel, &NOTHING));
+        }
+    }
+
+    /// `AetherPlayerAttachment.handlePatreonMessage`: shown one or two logins after a boss is beaten, and never again on
+    /// this server.
+    fn aether_patreon_message(&mut self, id: ConnectionId) {
+        let in_aether = self.player(id).is_some_and(|player| self.shared.world.level_index(AETHER) == Some(player.level_index()));
+        let Some(player) = self.player_mut(id) else {
+            return;
+        };
+        let Some((shows, mut logins)) = player.aether().map(|aether| (aether.show_patreon_message, aether.logins_until_patreon_message)) else {
+            return;
+        };
+        let allowed = config().show_patreon_message;
+        let now = allowed && shows && {
+            if logins < 0 && in_aether && BOSSES.iter().any(|boss| player.times_killed(boss) > 0) {
+                logins = player.draw_below(2);
+            }
+            logins == 0
+        };
+        if let Some(aether) = player.aether_mut() {
+            aether.show_patreon_message = shows && allowed && !now;
+            aether.logins_until_patreon_message = if allowed && shows && logins > 0 { logins - 1 } else { logins };
+        }
+        if now {
+            self.tell_player(id, &patreon_message());
+            self.tell_player(id, &Text::translatable("gui.aether.patreon.note", Vec::new()).color("#747474").italic().into_tag());
+            hide_patreon_message();
         }
     }
 
@@ -111,10 +188,11 @@ impl Game {
         self.with_arena(id, &mut others, |player, arena| player.force_aether_sync(arena));
         self.flush_signals(id);
         self.sync_aether_time(id);
+        self.remount_aerbunny(id);
     }
 
     /// `AetherTimeHooks.syncAetherTime`, for a player in a dimension on the Aether's clock.
-    fn sync_aether_time(&self, id: ConnectionId) {
+    pub(super) fn sync_aether_time(&self, id: ConnectionId) {
         let Some(level) = self.player(id).map(PlayListener::level_index) else {
             return;
         };
@@ -138,7 +216,12 @@ impl Game {
             "open_accessories" => self.open_accessories(id, data),
             "open_vanilla_inventory" => self.open_vanilla_inventory(id, data),
             "check_for_lore_entry" => self.lore_entry_checked(id, data),
+            "sync_step_height" => self.raise_mount_step(id, data),
+            "aerbunny_puff" => self.puff_aerbunny(id, data),
+            "launch_hammer_projectile" => self.client_hammer_hit(id, data),
+            "update_sun_altar" => self.sun_altar_sets(id, data),
             "clear_held_item" => self.clear_held_item(data),
+            "set_npc_interaction_action" => self.queen_answered(id, data),
             "clear_accessories" => {
                 if let Some(player) = self.player_mut(id).filter(|player| player.has_infinite_materials())
                     && let Some(aether) = player.aether_mut()
@@ -162,7 +245,8 @@ impl Game {
     }
 
     fn accessories_changed(&mut self, id: ConnectionId) {
-        if let Some(player) = self.player(id)
+        // Nobody tracks whoever has died and is gone, not even they themselves.
+        if let Some(player) = self.player(id).filter(|player| !player.is_removed())
             && let Some(aether) = player.aether()
         {
             self.to_trackers_and_self(id, &aether.accessories.full_packet(player.entity_id()));
@@ -180,6 +264,27 @@ impl Game {
         let target = self.in_game().find(|(_, player)| player.entity_id() == entity && player.level_index() == level).map(|(other, _)| other);
         if let Some(aether) = target.and_then(|target| self.player_mut(target)).and_then(PlayListener::aether_mut) {
             aether.set(&key, value);
+        }
+    }
+
+    /// `SunAltarUpdatePacket`: a player chose the time of day.
+    fn sun_altar_sets(&mut self, id: ConnectionId, data: &[u8]) {
+        let mut reader = calcite_protocol::Reader::new(data);
+        let (Ok(time), Ok(scale)) = (reader.varlong(), reader.i32()) else {
+            return;
+        };
+        let Some(player) = self.player(id).filter(|player| player.may_use_sun_altars(&self.shared)) else {
+            return;
+        };
+        let world = &self.shared.world;
+        let level = &world.levels[player.level_index()];
+        if scale == 0 || !config().sun_altar_dimensions.iter().any(|known| *known == *level.name) {
+            return;
+        }
+        if let Some(clock) = level.dimension_type.default_clock.and_then(|name| world.clocks.id_of(name)) {
+            let scale = i64::from(scale);
+            let floor_mod = |value: i64| ((value % scale) + scale) % scale;
+            self.modify_clock(clock, |state| state.total_ticks = state.total_ticks / TICKS_PER_DAY * TICKS_PER_DAY + floor_mod(time) * TICKS_PER_DAY / scale);
         }
     }
 
@@ -264,6 +369,31 @@ impl Game {
         self.wear_accessory(level, id, slot, frozen / BLOCKS_PER_WEAR);
     }
 
+    pub(super) fn mob_accessory_freezes(&mut self, level: usize, id: i32, slot: usize, block: Pos) {
+        let frozen = self.shared.world.levels[level].freeze_around_wearer(block);
+        self.send_level_events(level);
+        self.wear_mob_accessory(level, id, slot, frozen / BLOCKS_PER_WEAR);
+    }
+
+    /// `ItemStack.hurtAndBreak` on what a mob or an armor stand wears.
+    pub(super) fn wear_mob_accessory(&mut self, level: usize, id: i32, slot: usize, amount: i32) {
+        let place = &self.shared.world.levels[level];
+        let Some(entity) = self.entities[level].get_mut(id) else {
+            return;
+        };
+        let position = entity.body.position;
+        let silent = entity.data.boolean(SILENT);
+        let Behavior::Mob(mob) = &mut entity.behavior else {
+            return;
+        };
+        let source = mob.sound_source();
+        if worn::wear(mob, slot, amount, place) && !silent {
+            let pitch = 0.8 + place.random.draw_shared(|random| random.next_float()) * 0.4;
+            let sound = calcite_data::entry_id("minecraft:sound_event", "minecraft:entity.item.break").expect("vanilla has the sound");
+            self.play_footstep(level, &Footstep { sound: sound.into(), volume: 0.8, pitch, position }, source, None);
+        }
+    }
+
     /// `ItemStack.hurtAndBreak` on a player's accessory, with `AccessoriesAPI.breakStack` once it breaks.
     pub(super) fn wear_accessory(&mut self, level: usize, id: ConnectionId, slot: usize, amount: i32) {
         let mut others = Vec::new();
@@ -338,6 +468,5 @@ impl Game {
 
 /// The accessories a mob or an armor stand shows to a player who starts seeing it.
 pub(super) fn worn_by_mob(entities: &Entities, id: i32) -> Option<Vec<u8>> {
-    let kind = calcite_data::registry("minecraft:entity_type")?.name_of(entities.get(id)?.kind as usize)?;
-    can_wear(kind).then(|| Accessories::default().full_packet(id))
+    worn::full_packet(entities.get(id)?)
 }

@@ -103,6 +103,7 @@ impl PlayListener {
             ItemUseOnRule::AetherSwetBall => self.convert_block(ConversionKind::SwetBall, stack, hit.pos, commands, shared),
             ItemUseOnRule::AetherPortalFrame => self.build_portal_frame(stack, hit, slot, commands, shared),
             ItemUseOnRule::AetherSliderSpawnEgg => self.hatch_slider(stack, hit, &mut nearby.placing, (commands, shared)),
+            ItemUseOnRule::AetherMoaEgg => self.hatch_moa_on_block(stack, hit, &mut nearby.placing, shared),
             ItemUseOnRule::AetherGravititeTool if self.float_block(stack, hit.pos, slot, commands, shared, scores) => Used::Success { to_self: false },
             ItemUseOnRule::AetherGravititeTool => self.transform_with(stack, hit, (slot, nearby.players), commands, shared, scores),
         };

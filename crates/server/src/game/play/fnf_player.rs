@@ -90,7 +90,7 @@ impl PlayListener {
     }
 
     /// `sendParticles` from the player's turn: to them now, if near, and to the others once the turn is over.
-    fn send_particles_about(&mut self, position: [f64; 3], packet: Vec<u8>, commands: &crate::outbox::Outbox) {
+    pub(super) fn send_particles_about(&mut self, position: [f64; 3], packet: Vec<u8>, commands: &crate::outbox::Outbox) {
         if self.movement.body.block_center_within(position, super::falling::PARTICLE_RANGE) {
             send(commands, packet.clone());
         }

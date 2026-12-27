@@ -1,0 +1,18 @@
+{
+    Pos: [5.5d, -60.0d, 0.5d],
+    Rotation: [90.0f, 45.0f],
+    Dimension: "minecraft:overworld",
+    OnGround: 1b,
+    "fabric:attachments": {
+        "aether:aether_player": {
+            can_get_portal: 0b,
+            can_spawn_in_aether: 0b,
+            saved_health: 0.0f,
+            life_shard_count: 0,
+            seen_sun_spirit: 0b,
+            remedy_start_duration: 0,
+            show_patreon_message: 1b,
+            logins_until_patreon_message: 0
+        }
+    }
+}

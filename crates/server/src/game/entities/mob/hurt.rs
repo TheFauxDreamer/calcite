@@ -51,6 +51,9 @@ pub fn in_entity_tag(kind: usize, tag: &str) -> bool {
 }
 
 pub fn invulnerable_to(entity: &Entity, source: &DamageSource, place: &Place) -> bool {
+    if let Some(invulnerable) = super::aether::own_invulnerability(entity, source) {
+        return entity.removed || invulnerable;
+    }
     let invulnerable = entity.invulnerable || entity.invulnerable_time > 0;
     if super::nether::reflected_fireball(entity, source) {
         return invulnerable && !source.is(BYPASSES_INVULNERABILITY);
@@ -58,6 +61,7 @@ pub fn invulnerable_to(entity: &Entity, source: &DamageSource, place: &Place) ->
     entity.removed
         || super::hostile::breeze_immune_to(entity, source)
         || super::hostile::warden_shielded_from(entity, source)
+        || super::aether::invulnerable_to(entity, source)
         || invulnerable && !source.is(BYPASSES_INVULNERABILITY) && !source.is_creative_player()
         || source.is(IS_FIRE) && entity.fire_immune()
         || source.is(IS_FALL) && in_entity_tag(entity.kind, FALL_DAMAGE_IMMUNE)
@@ -86,6 +90,9 @@ pub fn hurt_with_clean_water(entity: &mut Entity, source: &DamageSource, amount:
 }
 
 fn hurt_possibly_by_water(entity: &mut Entity, source: &DamageSource, (amount, clean_water): (f32, bool), place: &Place, effects: &mut Vec<Effect>) -> bool {
+    let Some(amount) = super::aether::before_hurt(entity, source, amount, place, effects) else {
+        return false;
+    };
     if super::dragon::is_dragon(entity) {
         return super::dragon::hurt(entity, source, amount, place, effects);
     }
@@ -104,7 +111,8 @@ fn hurt_possibly_by_water(entity: &mut Entity, source: &DamageSource, (amount, c
     if let Some(hurt) = super::friendsandfoes::hurt(entity, source, amount, place, effects) {
         return hurt;
     }
-    hurt_server(entity, source, amount, place, effects)
+    let hurt = hurt_server(entity, source, amount, place, effects);
+    super::aether::after_hurt(entity, source, (amount, hurt), effects)
 }
 
 pub(super) fn hurt_server(entity: &mut Entity, source: &DamageSource, amount: f32, place: &Place, effects: &mut Vec<Effect>) -> bool {
@@ -138,6 +146,7 @@ pub(super) fn hurt_server(entity: &mut Entity, source: &DamageSource, amount: f3
         super::equine::hurt_server(entity);
         effects.extend(super::golem::crack_sound(entity, cracks));
         super::friendsandfoes::barnacle::hurt(entity);
+        super::aether::hurt(entity, source);
     }
     effects.extend(super::hostile::warden_struck(entity, source));
     if hurt.is_some()
@@ -168,6 +177,12 @@ fn hurt_living(entity: &mut Entity, source: &DamageSource, amount: f32, place: &
     super::fauna::hurt_server(entity);
     if let super::MobKind::Hostile(hostile) = &mut mob_mut(&mut entity.behavior).kind {
         hostile.hurt_by(source);
+    }
+    if let Some(player) = source.player_cause().filter(|_| crate::modded::aether::present()) {
+        effects.push(Effect::Aether(Box::new(super::aether::AetherEffect::Attacked { player, weighed: false })));
+    }
+    if super::state(entity).is_some_and(|mob| crate::modded::aether::damage::spares(|slot| mob.equipment.get(slot), super::aether::worn::accessories(mob), source)) {
+        return None;
     }
     if dead_or_dying(entity) {
         return None;
@@ -274,6 +289,9 @@ fn hurt_living(entity: &mut Entity, source: &DamageSource, amount: f32, place: &
     if struck.success() {
         super::infested::hurt(entity, place.world.difficulty, effects);
     }
+    if let Some(ticks) = crate::modded::aether::damage::sets_alight(source).filter(|_| !died) {
+        super::ignite(entity, ticks);
+    }
     super::aquatic::hurt(entity, effects).then_some(struck)
 }
 
@@ -292,6 +310,9 @@ fn secondary_hurt_sound(source: &DamageSource, position: [f64; 3], silent: bool)
 }
 
 pub(super) fn deal_default_knockback(entity: &mut Entity, source: &DamageSource, damage: f32, effects: &mut Vec<Effect>) {
+    if super::aether::stands_firm(entity, source) {
+        return;
+    }
     let (xd, zd) = source.knockback_direction(entity.body.position);
     knock_back(entity, source, (f64::from(KNOCKBACK_POWER), xd, zd), (damage, false), effects);
 }
@@ -301,7 +322,7 @@ pub fn knock_back(entity: &mut Entity, source: &DamageSource, (power, xd, zd): (
         effects.extend(sound);
         return;
     }
-    if super::hostile::creaking_frozen(entity) || super::dragon::refuses_knockback(entity) {
+    if super::hostile::creaking_frozen(entity) || super::dragon::refuses_knockback(entity) || super::aether::refuses_knockback(entity) {
         return;
     }
     let Entity { body, random, behavior, .. } = entity;
@@ -319,7 +340,7 @@ fn actually_hurt(entity: &mut Entity, source: &DamageSource, amount: f32, place:
         super::wear::wear_body(entity, source, amount, place, effects);
     }
     let tick_count = entity.tick_count as u32;
-    let uuid = entity.uuid;
+    let (uuid, kind) = (entity.uuid, entity.kind);
     let climbed = entity.body.last_climbable().map(|pos| place.world.block_state(place.level, pos));
     let fall = Fall { distance: entity.body.fall_distance as f32, location: FallLocation::current(climbed, entity.in_water()) };
     let alive = !entity.removed && health(&entity.data) > 0.0;
@@ -341,6 +362,10 @@ fn actually_hurt(entity: &mut Entity, source: &DamageSource, amount: f32, place:
         damage = damage_after_armor(damage, (armor, toughness), (weapon, |enchantments: &[(u32, i32)], fraction| struck.value(random, (enchantments, ARMOR_EFFECTIVENESS), fraction)));
     }
     damage = after_magic_absorb(mob, (&struck, random), damage, effects);
+    if let Some(player) = source.player_cause().filter(|_| crate::modded::aether::damage::weighs_weapon(kind, source)) {
+        effects.push(Effect::Aether(Box::new(super::aether::AetherEffect::Attacked { player, weighed: true })));
+    }
+    damage = crate::modded::aether::damage::weighed(kind, |slot| mob.equipment.get(slot), source, damage);
     damage = super::raider::absorbed_by_witch(mob, uuid, source, damage);
     let original = damage;
     let absorption = mob.living.absorption;

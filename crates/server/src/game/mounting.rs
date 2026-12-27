@@ -5,11 +5,12 @@ use calcite_protocol::play;
 
 
 use super::entities::boat;
+use super::entities::mob::aether::mount;
 use super::entities::mob::happy_ghast_goggles_on_leaving;
 use super::entities::cushion::{GET_UP_SOUND, is_cushion, sound as cushion_sound};
 use super::entities::{Alighting, Behavior, Dismounted, Effect, Entities, can_add_passenger, can_ride, could_accept_passenger, dismount_location};
-use super::play::{Boarding, Leaving, PlayListener, Pose, Scores};
-use super::{Game, Listener, Shared, effect_rules};
+use super::play::{Boarding, Leaving, PlayListener, Pose, Scores, StoreFacts};
+use super::{Game, Listener, Shared, effect_rules, send};
 use crate::messages::ConnectionId;
 
 const ENTITY_MOUNT: &str = "minecraft:entity_mount";
@@ -54,6 +55,8 @@ impl Game {
         }
         self.entities[level].board(id, vehicle);
         self.ghast_riders_changed(level, vehicle, Some(id));
+        self.moa_boarded(level, vehicle, origin);
+        self.note_rider(level, vehicle);
         let store = &self.entities[level];
         let vehicle_position = store.member_or_limb(vehicle).map(|carrier| carrier.body.position);
         if mount != Mount::Restore
@@ -204,6 +207,9 @@ impl Game {
     }
 
     pub(in crate::game) fn dismount_entity(&mut self, level: usize, rider: i32, vehicle: i32) {
+        if self.dismount_from_player(level, rider, vehicle) {
+            return;
+        }
         self.got_up(level, vehicle);
         self.entities[level].stop_riding(rider);
         self.ghast_riders_changed(level, vehicle, None);
@@ -232,6 +238,31 @@ impl Game {
         }
     }
 
+    /// Whether the player's vehicle won't let them sneak off it now.
+    pub(in crate::game) fn held_in_saddle(&self, connection: ConnectionId) -> bool {
+        self.player(connection).filter(|player| player.wants_to_stop_riding()).is_some_and(|player| {
+            player.vehicle().and_then(|vehicle| self.entities[player.level_index()].get(vehicle)).is_some_and(mount::holds_rider)
+        })
+    }
+
+    /// `ServerPlayer.removeVehicle` where the vehicle keeps its rider: the player is told all the same that the
+    /// vehicle's effects are gone, and who rides it.
+    pub(in crate::game) fn refuse_dismount(&mut self, connection: ConnectionId) {
+        let Some(player) = self.player(connection) else {
+            return;
+        };
+        let store = &self.entities[player.level_index()];
+        let Some(vehicle) = player.vehicle() else {
+            return;
+        };
+        let passengers = store.member_or_limb(vehicle).map(|carrier| carrier.passengers.clone()).unwrap_or_default();
+        let packets = vehicle_effects(store, vehicle).into_iter().map(|effect| play::remove_mob_effect(vehicle, effect));
+        let commands = &self.peers[&connection].commands;
+        for packet in packets.chain([play::set_passengers(vehicle, &passengers)]) {
+            send(commands, packet);
+        }
+    }
+
     pub(in crate::game) fn tick_riding_player(&mut self, level: usize, vehicle: i32, connection: ConnectionId) {
         let Some(player) = self.player(connection) else {
             return;
@@ -239,14 +270,23 @@ impl Game {
         if player.vehicle() != Some(vehicle) || player.is_removed() {
             return;
         }
-        if player.wants_to_stop_riding() {
-            self.stop_player_riding(connection);
+        let sneaks = player.wants_to_stop_riding();
+        if let Some(entity) = self.entities[level].unmoved_mut(vehicle) {
+            mount::set_player_crouched(entity, sneaks);
+        }
+        if sneaks {
+            if self.held_in_saddle(connection) {
+                self.refuse_dismount(connection);
+            } else {
+                self.stop_player_riding(connection);
+            }
             return;
         }
+        let Some(player) = self.player_mut(connection) else {
+            return;
+        };
         let start = player.position();
-        if let Some(player) = self.player_mut(connection) {
-            player.start_ride_tick();
-        }
+        player.start_ride_tick();
         self.profiler.push(crate::game::commands::selector::PLAYER_TYPE);
         self.profiler.count("tickPassenger");
         let packets = self.tick_player_entity(connection);
@@ -341,7 +381,7 @@ impl Game {
         }
     }
 
-    fn post_riding_event_at(&mut self, level: usize, rider: u128, mounting: bool, vehicle: i32, at: [f64; 3]) {
+    pub(in crate::game) fn post_riding_event_at(&mut self, level: usize, rider: u128, mounting: bool, vehicle: i32, at: [f64; 3]) {
         let event = if mounting { ENTITY_MOUNT } else { ENTITY_DISMOUNT };
         let source = self.source_of(level, rider);
         let context = self.with_online_player(crate::world::game_events::Context::of(source, None));
@@ -354,15 +394,20 @@ impl Game {
     fn riders_started(&mut self, level: usize, vehicle: i32) {
         let mut riders = Vec::new();
         self.collect_riders(level, vehicle, &mut riders);
-        for connection in riders {
-            self.player_suffers(connection, |player, arena| player.trigger_started_riding(arena));
+        for (connection, carrier) in riders {
+            let vehicle = self.carrier_facts(level, carrier);
+            self.player_suffers(connection, |player, arena| {
+                player.set_store_facts(StoreFacts { vehicle, ..StoreFacts::default() });
+                player.trigger_started_riding(arena);
+                player.set_store_facts(StoreFacts::default());
+            });
         }
     }
 
-    fn collect_riders(&self, level: usize, carrier: i32, riders: &mut Vec<ConnectionId>) {
+    fn collect_riders(&self, level: usize, carrier: i32, riders: &mut Vec<(ConnectionId, i32)>) {
         let store = &self.entities[level];
         for passenger in store.get(carrier).map(|carrier| carrier.passengers.clone()).unwrap_or_default() {
-            riders.extend(store.player_connection(passenger));
+            riders.extend(store.player_connection(passenger).map(|connection| (connection, carrier)));
             self.collect_riders(level, passenger, riders);
         }
     }

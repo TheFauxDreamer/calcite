@@ -1,4 +1,5 @@
 use calcite_ai::Grazed;
+use calcite_physics::BlockGetter;
 use calcite_data::{Block, BlockState};
 use calcite_data::game_rule_ids::MOB_GRIEFING;
 
@@ -26,9 +27,10 @@ impl Game {
                     world.destroy_block(block, false, UPDATE_LIMIT);
                 }
                 Grazed::Grass => {
-                    let grass = named(GRASS_BLOCK).default_state();
+                    let eaten = world.block_state(block);
+                    let (grass, dirt) = crate::world::modded::aether::grazed(eaten).unwrap_or_else(|| (named(GRASS_BLOCK).default_state(), named(DIRT).default_state()));
                     world.level_event(destroyed_by(silent), block, i32::from(grass.id()));
-                    world.set_block(block, named(DIRT).default_state(), UPDATE_CLIENTS);
+                    world.set_block(block, dirt, UPDATE_CLIENTS);
                 }
             }
             self.send_level_events(level);
@@ -36,7 +38,7 @@ impl Game {
         if let Some(entity) = self.entities[level].get_mut(id) {
             let eaten = mob::ate(entity);
             let position = entity.body.position;
-            self.apply_entity_effects(level, id, position, vec![eaten]);
+            self.apply_entity_effects(level, id, position, eaten.into_iter().collect());
         }
     }
 

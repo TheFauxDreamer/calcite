@@ -330,7 +330,7 @@ fn gumdrop_cave<L: TemplateLevel>(bb: &BoundingBox, placing: &mut Placing<L>) {
     }
 }
 
-pub fn after_place<L: TemplateLevel>(structure: &AetherStructure, pieces: &[Piece], placing: &mut Placing<L>) {
+pub fn after_place<L: TemplateLevel>(structure: &AetherStructure, (pieces, whole): (&[Piece], BoundingBox), placing: &mut Placing<L>) {
     match structure {
         AetherStructure::GoldDungeon(def) => {
             for piece in pieces {
@@ -341,27 +341,27 @@ pub fn after_place<L: TemplateLevel>(structure: &AetherStructure, pieces: &[Piec
                 }
             }
         }
-        AetherStructure::SilverDungeon(_) if placing.level.is_server_level() => bound_queen(pieces, placing),
+        AetherStructure::SilverDungeon(_) => bound_queen(pieces, &whole, placing),
         _ => {}
     }
 }
 
-/// `SilverDungeonStructure.afterPlace`, whose search only finds the queen in a level already running.
-fn bound_queen<L: TemplateLevel>(pieces: &[Piece], placing: &mut Placing<L>) {
-    let Some(bb) = BoundingBox::encapsulating(pieces.iter().map(|piece| &piece.bb)) else {
+/// Tells the queen how far her dungeon reaches: `SilverDungeonStructure.afterPlace` in a level already running, and
+/// `ValkyrieQueen.finalizeSpawn` in one being generated.
+fn bound_queen<L: TemplateLevel>(pieces: &[Piece], whole: &BoundingBox, placing: &mut Placing<L>) {
+    let corners = |bb: &BoundingBox, over: i32| [[bb.min_x, bb.min_y, bb.min_z], [bb.max_x + over, bb.max_y + over, bb.max_z + over]].map(|corner| corner.map(f64::from));
+    if placing.level.is_server_level() {
+        if let Some(bb) = BoundingBox::encapsulating(pieces.iter().map(|piece| &piece.bb)) {
+            placing.level.bound_queens(corners(&placing.chunk_bb, 0), corners(&bb, 1));
+        }
         return;
-    };
-    let bounds = [
-        ("DungeonBoundsMinX", bb.min_x),
-        ("DungeonBoundsMinY", bb.min_y),
-        ("DungeonBoundsMinZ", bb.min_z),
-        ("DungeonBoundsMaxX", bb.max_x + 1),
-        ("DungeonBoundsMaxY", bb.max_y + 1),
-        ("DungeonBoundsMaxZ", bb.max_z + 1),
-    ];
+    }
+    const BOUNDS: [[&str; 3]; 2] = [["DungeonBoundsMinX", "DungeonBoundsMinY", "DungeonBoundsMinZ"], ["DungeonBoundsMaxX", "DungeonBoundsMaxY", "DungeonBoundsMaxZ"]];
     for queen in placing.entities.iter_mut().filter(|entity| entity.kind == VALKYRIE_QUEEN) {
-        for (key, value) in bounds {
-            queen.tag.insert(key.to_owned(), Tag::Double(f64::from(value)));
+        if whole.is_inside(queen.position.map(|value| value.floor() as i32)) {
+            for (key, value) in BOUNDS.into_iter().flatten().zip(corners(whole, 1).into_iter().flatten()) {
+                queen.tag.insert(key.to_owned(), Tag::Double(value));
+            }
         }
     }
 }

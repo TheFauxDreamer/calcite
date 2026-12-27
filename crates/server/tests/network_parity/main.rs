@@ -1,5 +1,8 @@
 mod advancement;
 mod aether;
+mod aether_bosses;
+mod aether_foes;
+mod aether_gear;
 mod attached;
 mod bells;
 mod books;
@@ -1480,8 +1483,129 @@ const GROUPS: &[Group] = &[
         mode: Mode::Offline,
         whitelisted: &[],
         run: |pair| {
+            pair.generated_dimension = Some("dimensions/aether/the_aether");
+            pair.lucky_chunks = Some(aether::placed_by_luck);
             let (fabric, ours) = pair.addresses();
             aether::compare_structures(fabric, ours)
+        },
+    },
+    Group {
+        name: aether::WINGED_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aether::compare_winged(fabric, ours)
+        },
+    },
+    Group {
+        name: aether::SHEEPUFF_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aether::compare_sheepuff(fabric, ours)
+        },
+    },
+    Group {
+        name: aether::AERBUNNY_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aether::compare_aerbunny(fabric, ours)
+        },
+    },
+    Group {
+        name: aether::MOA_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aether::compare_moa(fabric, ours)
+        },
+    },
+    Group {
+        name: aether::AERWHALE_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aether::compare_aerwhale(fabric, ours)
+        },
+    },
+    Group {
+        name: aether::WEAPONS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aether::compare_weapons(fabric, ours)
+        },
+    },
+    Group {
+        name: aether_foes::MONSTERS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aether_foes::compare_monsters(fabric, ours)
+        },
+    },
+    Group {
+        name: aether_foes::VALKYRIE_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aether_foes::compare_valkyrie(fabric, ours)
+        },
+    },
+    Group {
+        name: aether_bosses::SLIDER_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aether_bosses::compare_slider(fabric, ours)
+        },
+    },
+    Group {
+        name: aether_bosses::QUEEN_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aether_bosses::compare_queen(fabric, ours)
+        },
+    },
+    Group {
+        name: aether_bosses::SUN_SPIRIT_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.generated_dimension = Some("dimensions/aether/the_aether");
+            let (fabric, ours) = pair.addresses();
+            aether_bosses::compare_sun_spirit(fabric, ours)
+        },
+    },
+    Group {
+        name: aether_gear::GEAR_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.generated_dimension = Some("dimensions/aether/the_aether");
+            let (fabric, ours) = pair.addresses();
+            aether_gear::compare_gear(fabric, ours)
+        },
+    },
+    Group {
+        name: aether_gear::WORN_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aether_gear::compare_worn(fabric, ours)
         },
     },
     Group {
@@ -6390,7 +6514,7 @@ fn generation_speed() {
 fn vanilla_runs_agree() {
     let runs = env::var("PARITY_RUNS").expect("PARITY_RUNS names two vanilla folders, comma separated");
     let (left, right) = runs.split_once(',').expect("two folders");
-    let failures = regions::compare(Path::new(left), Path::new(right), if env::var("PARITY_NOISE").is_ok() { regions::View::Generated } else { regions::View::Saved }, None, None);
+    let failures = regions::compare(Path::new(left), Path::new(right), if env::var("PARITY_NOISE").is_ok() { regions::View::Generated } else { regions::View::Saved }, None, (None, None));
     println!("{}", failures.join("
 "));
 }

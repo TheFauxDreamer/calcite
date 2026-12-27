@@ -1,7 +1,7 @@
 use crate::world::block_entities::ReleaseStatus;
 use std::sync::LazyLock;
 
-use calcite_data::{BlockState, BucketKind, FluidType, bucket, empty_bucket};
+use calcite_data::{BlockState, BucketKind, FluidType, bucket, emptied_bucket, is_skyroot_bucket, skyroot_filled};
 use calcite_items::{ItemStack, Patch};
 use calcite_random::RandomSource;
 
@@ -26,6 +26,7 @@ static EMPTY_POWDER_SNOW: LazyLock<u32> = LazyLock::new(|| sound_event("minecraf
 static BOTTLE_EMPTY: LazyLock<u32> = LazyLock::new(|| sound_event("minecraft:item.bottle.empty"));
 static SPLASH: LazyLock<i32> = LazyLock::new(|| calcite_data::particle_id("minecraft:splash"));
 static POWDER_SNOW_BUCKET: LazyLock<u32> = LazyLock::new(|| item_named("minecraft:powder_snow_bucket"));
+static SKYROOT_POWDER_SNOW_BUCKET: LazyLock<Option<u32>> = LazyLock::new(|| skyroot_filled(*POWDER_SNOW_BUCKET));
 static HONEY_BOTTLE: LazyLock<u32> = LazyLock::new(|| item_named("minecraft:honey_bottle"));
 static GLASS_BOTTLE: LazyLock<u32> = LazyLock::new(|| item_named("minecraft:glass_bottle"));
 
@@ -45,7 +46,7 @@ pub enum Pouring {
 }
 
 pub fn pouring(stack: &ItemStack) -> Pouring {
-    if stack.item == *POWDER_SNOW_BUCKET {
+    if stack.item == *POWDER_SNOW_BUCKET || Some(stack.item) == *SKYROOT_POWDER_SNOW_BUCKET {
         return Pouring::Solid;
     }
     match bucket(stack.item) {
@@ -65,7 +66,7 @@ impl Level {
         if !poured {
             return Outcome::Failure;
         }
-        self.consume_with_remainder(source, stack, single(empty_bucket()))
+        self.consume_with_remainder(source, stack, single(emptied_bucket(stack.item)))
     }
 
     fn pour_fluid(&mut self, source: Source, fluid: FluidType) -> bool {
@@ -110,7 +111,8 @@ impl Level {
         let Some(pickup) = state.block().bucket_pickup() else {
             return Outcome::Failure;
         };
-        let Some(filled) = self.pickup_block(target, state, false) else {
+        let skyroot = is_skyroot_bucket(stack.item);
+        let Some(filled) = self.pickup_block(target, state, false).and_then(|filled| if skyroot { skyroot_filled(filled) } else { Some(filled) }) else {
             return Outcome::Failure;
         };
         if let Some(sound) = pickup.sound {

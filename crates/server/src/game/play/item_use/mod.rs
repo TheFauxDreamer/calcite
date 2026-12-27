@@ -14,10 +14,10 @@ mod ender_eye;
 mod equip;
 pub(in crate::game) mod fishing;
 pub(in crate::game) use fishing::Reel;
-mod sounds;
+pub mod sounds;
 mod steer;
 mod teleport;
-mod ammo;
+pub mod ammo;
 mod riptide;
 mod rockets;
 mod archery;
@@ -272,7 +272,7 @@ impl PlayListener {
             return UseResult::Pass;
         }
         let old_count = stack.count;
-        let hatches = item_interaction(stack.item).use_rule == ItemUseRule::SpawnEgg
+        let hatches = matches!(item_interaction(stack.item).use_rule, ItemUseRule::SpawnEgg | ItemUseRule::AetherCloudStaff)
             || calcite_data::bucket(stack.item).is_some_and(|bucket| matches!(bucket.kind, calcite_data::BucketKind::Mob { .. }));
         let old_damage = stack.damage_value();
         let result = self.use_stack(&mut stack, slot, origin);
@@ -335,8 +335,13 @@ impl PlayListener {
             ItemUseRule::AetherAmbrosium => self.eat_ambrosium(stack, slot),
             ItemUseRule::AetherGummySwet => self.eat_gummy_swet(stack, slot, &mut origin.context()),
             ItemUseRule::AetherLifeShard => self.use_life_shard(stack, slot, &mut origin.context()),
+            ItemUseRule::AetherMoaEgg => self.hatch_moa_in_fluid(stack, origin),
             ItemUseRule::AetherParachute => self.use_parachute(stack, slot, origin),
             ItemUseRule::AetherLoreBook => self.open_lore_book(origin),
+            ItemUseRule::AetherCloudStaff => self.wave_cloud_staff(stack, slot, origin),
+            ItemUseRule::AetherDartShooter => self.draw_dart_shooter(stack, slot),
+            ItemUseRule::AetherHammer => self.throw_hammer(stack, slot, origin),
+            ItemUseRule::AetherLightningKnife => self.throw_lightning_knife(stack, origin),
             ItemUseRule::EnderEye => self.throw_ender_eye(stack, slot, origin),
             _ => self.item_use(stack, slot, &mut origin.context()),
         };

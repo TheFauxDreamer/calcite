@@ -55,6 +55,13 @@ impl PlayListener {
                     self.consume_held(hand);
                 }
             }
+            Held::ConsumedCount(count) => {
+                if !infinite {
+                    for _ in 0..count {
+                        self.consume_held(hand);
+                    }
+                }
+            }
             Held::Filled { result, limit_creative } => {
                 self.fill_held(stack, result, if limit_creative { FillRule::Limited } else { FillRule::Unlimited }, slot, (using.commands, using.followups));
             }

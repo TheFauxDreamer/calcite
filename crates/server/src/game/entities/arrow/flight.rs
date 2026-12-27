@@ -2,6 +2,7 @@ use calcite_physics::{Aabb, BlockHitResult, CollidingEntity, CollisionContext, b
 use calcite_random::RandomSource;
 
 use super::{ARROW_HIT, ArrowKind, PIERCE_LEVEL, Pickup, in_ground, set_crit, set_in_ground, state};
+use crate::game::entities::mob::aether::AetherEffect;
 use crate::game::entities::{block_landed, shot};
 use crate::game::enchanted_hits::{BlockStrike, clamped_within};
 use crate::game::entities::Entity;
@@ -16,6 +17,9 @@ use crate::world::Level;
 use calcite_protocol::play::EntityValue;
 
 pub const GRAVITY: f64 = 0.05;
+/// The flames about a Phoenix arrow in flight, and as it sticks.
+pub const FLAMES: usize = 2;
+const LODGED_FLAMES: usize = 1;
 const AIR_DRAG: f32 = 0.99;
 const DESPAWN_LIFE: i32 = 1200;
 const SHAKE: i32 = 7;
@@ -240,6 +244,7 @@ pub fn hit_block(entity: &mut Entity, block_hit: &BlockHitResult, level: &Level,
         entity.body.needs_sync = true;
     } else if !block_hit.miss && !level.block(block_hit.pos).is_air() {
         stick(entity, block_hit, level, effects);
+        super::restore_gravity(entity);
         effects.push(block_landed(entity, block_hit.pos, level));
         entity.body.needs_sync = true;
     }
@@ -265,4 +270,8 @@ pub fn finish_tick(entity: &mut Entity, level: &Level, effects: &mut Vec<Effect>
     }
     state(entity).has_been_shot = true;
     entity.base_tick(level, effects);
+    if state(entity).phoenix.is_some() {
+        let flames = if in_ground(&entity.data) { LODGED_FLAMES } else { FLAMES };
+        effects.push(Effect::Aether(Box::new(AetherEffect::PhoenixBurns(entity.body.position, flames))));
+    }
 }

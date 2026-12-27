@@ -164,6 +164,13 @@ impl SynchedData {
         self.set(FLAGS, EntityValue::Byte(flags));
     }
 
+    pub fn float(&self, id: u8) -> f32 {
+        match self.get(id) {
+            EntityValue::Float(value) => *value,
+            _ => 0.0,
+        }
+    }
+
     pub fn boolean(&self, index: u8) -> bool {
         matches!(self.get(index), EntityValue::Bool(true))
     }

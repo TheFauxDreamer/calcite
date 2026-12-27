@@ -22,6 +22,7 @@ use super::igniting::{KINDLER, STOKER};
 use super::signs::SCRIBE;
 use super::transforming::{FARMER, NEIGHBOR};
 use super::respawn::{HOARDER, PHOENIX};
+use super::aether_bosses::BACKER;
 use super::sight::{STRIDER, WATCHER};
 use super::stance::HOLDER;
 use super::consuming::GLUTTON;
@@ -32,9 +33,9 @@ pub const RETURNING: &str = "Returning";
 const WRITER: &str = "tests/network_parity/WritePlayer.java";
 const SOURCE_SUFFIX: &str = "_player.snbt";
 const PLAYER_DATA: &str = "players/data";
-pub const NAMES: [&str; 37] = [
+pub const NAMES: [&str; 38] = [
     RETURNING, HOLDER, WATCHER, STRIDER, ROVER, MEDIC, VICTIM, PHOENIX, HOARDER, FALLER, SWIMMER, CLIMBER, GLIDER, PERCHER, MINER, CREATOR, ONLOOKER, BUILDER, ARCHITECT,
-    BYSTANDER, VISITOR, RANGER, WITNESS, HELPER, PEEKER, HARVESTER, GARDENER, ENCHANTER, SCHOLAR, EATER, DINER, GLUTTON, FARMER, NEIGHBOR, STOKER, KINDLER, SCRIBE,
+    BYSTANDER, VISITOR, RANGER, WITNESS, HELPER, PEEKER, HARVESTER, GARDENER, ENCHANTER, SCHOLAR, EATER, DINER, GLUTTON, FARMER, NEIGHBOR, STOKER, KINDLER, SCRIBE, BACKER,
 ];
 
 pub struct SavedPlayer {
