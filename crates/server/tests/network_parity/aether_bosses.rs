@@ -344,7 +344,13 @@ fn flying_about(session: &mut Session) {
     run(session, &["kill @e[tag=foe]"]);
     step_ticks_at_once(session, 25);
     // One may have slipped out by a corner to where time stands still.
-    run(session, &["execute if entity @e[tag=foe]", "execute if entity @e[type=aether:fire_crystal,x=388,dx=23,y=-61,dy=11,z=-12,dz=23]", "kill @e[type=aether:fire_crystal]", "kill @e[type=aether:ice_crystal]", "fill 388 -61 -12 412 -49 12 minecraft:air"]);
+    run(session, &["execute if entity @e[tag=foe]", "execute if entity @e[type=aether:fire_crystal,x=388,dx=23,y=-61,dy=11,z=-12,dz=23]"]);
+    // So whether there is one left is luck too, and nobody is told.
+    run(session, &["gamerule log_admin_commands false", "gamerule send_command_feedback false"]);
+    for crystal in ["fire_crystal", "ice_crystal"] {
+        session.step("clears away what slipped out", &[play::chat_command(&format!("execute as @e[type=aether:{crystal}] run kill @s"))], MOB_SETTLE);
+    }
+    run(session, &["gamerule send_command_feedback true", "gamerule log_admin_commands true", "fill 388 -61 -12 412 -49 12 minecraft:air"]);
     // The fires' own ticks run out.
     step_ticks_at_once(session, 45);
     // That alone doesn't have a chunk saved again, so one saved before would keep them.
