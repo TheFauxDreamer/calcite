@@ -39,7 +39,7 @@ const MOUNT_GEAR: [EquipmentSlot; 2] = [EquipmentSlot::Saddle, EquipmentSlot::Bo
 const MOUNT_ROWS: usize = 3;
 const ACCESSORIES_SLOTS: usize = 54;
 const HEAD_CONTAINER_SLOT: usize = 39;
-const OFFHAND_CONTAINER_SLOT: usize = 40;
+pub const OFFHAND_CONTAINER_SLOT: usize = 40;
 
 pub const RESULT_SLOT: usize = 0;
 pub const CRAFT_START: usize = 1;
@@ -84,6 +84,10 @@ pub enum Kind {
     Crafter(Pos),
     Mount { id: i32, columns: usize, inventory: u32 },
     Merchant(i32),
+    /// Simple Backpacks: the backpack in this slot of the player's inventory.
+    Backpack { rows: usize, slot: usize },
+    /// Immersive Aircraft: the inventory of the aircraft with this id, by its entity type and how many slots it has.
+    Aircraft { id: i32, vehicle: usize, size: usize },
     /// The Aether's inventory screen with the accessory slots, `AetherAccessoriesMenu`.
     Accessories,
     /// The Aether's Book of Lore.
@@ -99,6 +103,7 @@ pub enum Place {
     Ender(usize),
     Entity(i32, usize),
     Gear(i32, EquipmentSlot),
+    Backpack(usize),
     Accessory(usize),
 }
 
@@ -127,6 +132,11 @@ pub enum Rule {
     Gear(EquipmentSlot),
     Payment,
     Trade,
+    Backpack,
+    /// The slot of an aircraft of this entity type.
+    Aircraft(usize, usize),
+    /// The inventory slot holding the open backpack.
+    Locked,
     /// A slot for one of The Aether's accessories.
     Accessory(usize),
     /// The slot of the Book of Lore.
@@ -176,7 +186,7 @@ impl Kind {
     pub fn container_size(self) -> usize {
         match self {
             Kind::Inventory | Kind::Crafting(_) | Kind::Accessories => 0,
-            Kind::Chest { rows, .. } => rows * ROW,
+            Kind::Chest { rows, .. } | Kind::Backpack { rows, .. } => rows * ROW,
             Kind::ShulkerBox(_) => CHEST_SIZE,
             Kind::Dispenser(_) => DISPENSER_SIZE,
             Kind::Hopper(_) | Kind::HopperCart(_) => HOPPER_SIZE,
@@ -188,6 +198,7 @@ impl Kind {
             Kind::Crafter(_) => CRAFTER_SIZE,
             Kind::Mount { columns, .. } => MOUNT_GEAR.len() + columns * MOUNT_ROWS,
             Kind::Merchant(_) => MERCHANT_PAYMENTS + 1,
+            Kind::Aircraft { size, .. } => size,
             Kind::LoreBook => 1,
         }
     }
@@ -231,7 +242,7 @@ impl Kind {
             Kind::Inventory => return -1,
             Kind::Crafting(_) => "minecraft:crafting",
             Kind::Chest { jukebox: Some(_), .. } => "minecraft:jukebox",
-            Kind::Chest { rows, .. } => match rows {
+            Kind::Chest { rows, .. } | Kind::Backpack { rows, .. } => match rows {
                 1 => "minecraft:generic_9x1",
                 2 => "minecraft:generic_9x2",
                 3 => "minecraft:generic_9x3",
@@ -254,7 +265,7 @@ impl Kind {
             Kind::Station { station, .. } => station.menu_type(),
             Kind::Lectern(_) => "minecraft:lectern",
             Kind::Crafter(_) => "minecraft:crafter_3x3",
-            Kind::Mount { .. } => return -1,
+            Kind::Mount { .. } | Kind::Aircraft { .. } => return -1,
             Kind::Merchant(_) => "minecraft:merchant",
             Kind::Accessories => "aether:accessories",
             Kind::LoreBook => "aether:book_of_lore",
@@ -313,6 +324,11 @@ impl Kind {
                 0..MERCHANT_PAYMENTS => (Place::Craft(index), Rule::Payment),
                 MERCHANT_PAYMENTS => (Place::Result, Rule::Trade),
                 _ => (standard(index - self.container_size()), Rule::Plain),
+            },
+            Kind::Aircraft { id, vehicle, .. } => self.container_slot(index, |slot| Place::Entity(id, slot), Rule::Aircraft(vehicle, index)),
+            Kind::Backpack { slot, .. } => match self.container_slot(index, Place::Backpack, Rule::Backpack) {
+                (place, _) if place == Place::Inventory(slot) => (place, Rule::Locked),
+                other => other,
             },
             Kind::Accessories => accessories_slot(index),
             Kind::LoreBook => self.container_slot(index, Place::Craft, Rule::Lore),

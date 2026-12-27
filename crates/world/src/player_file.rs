@@ -9,7 +9,7 @@ use calcite_items::{EquipmentSlot, ItemStack};
 use calcite_nbt::{Compound, Oversized, Tag, write_named};
 
 use crate::level_data::DATA_VERSION;
-use crate::player_data::{RECIPE_BOOK_SETTINGS, SavedAttribute, SavedWardenTracker};
+use crate::player_data::{KEPT_BACKPACKS, RECIPE_BOOK_SETTINGS, SavedAttribute, SavedWardenTracker};
 
 const MODIFIER_OPERATIONS: [&str; 3] = ["add_value", "add_multiplied_base", "add_multiplied_total"];
 
@@ -280,7 +280,7 @@ impl PlayerSnapshot<'_> {
             out.put("ender_pearls", || Tag::List(self.ender_pearls.iter().cloned().map(Tag::Compound).collect()));
         }
         out.put("post_effects", || Tag::List(self.post_effects.iter().map(|id| Tag::String(id.clone())).collect()));
-        out.keep(&["ShoulderEntityLeft", "ShoulderEntityRight"]);
+        out.keep(&["ShoulderEntityLeft", "ShoulderEntityRight", KEPT_BACKPACKS]);
         out.compound.into_java_order()
     }
 

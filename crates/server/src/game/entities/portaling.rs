@@ -56,7 +56,7 @@ impl Entity {
     pub(in crate::game) fn dimension_changing_delay(&self) -> i32 {
         match self.behavior {
             Behavior::Projectile(_) | Behavior::Arrow(_) | Behavior::Hook(_) => PROJECTILE_CHANGING_DELAY,
-            Behavior::Boat(_) | Behavior::Minecart(_) => VEHICLE_CHANGING_DELAY,
+            Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Aircraft(_) => VEHICLE_CHANGING_DELAY,
             _ if self.riders.player_first => PLAYER_CHANGING_DELAY,
             _ => DIMENSION_CHANGING_DELAY,
         }
@@ -85,7 +85,7 @@ impl Entity {
     }
 
     fn use_portal(&mut self, world: &mut World, level: usize, used: PortalUse, effects: &mut Vec<Effect>) -> Option<usize> {
-        let centers_forward = matches!(self.behavior, Behavior::Mob(_) | Behavior::Boat(_) | Behavior::Minecart(_));
+        let centers_forward = matches!(self.behavior, Behavior::Mob(_) | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Aircraft(_));
         let traveler = Traveler { position: self.body.position, entry: used.entry, size: self.size(), spectator: false, centers_forward };
         let mut destination = destination(world, level, &traveler, used, super::pearls::is_pearl(self))?;
         if used.kind == PortalKind::Aether {

@@ -180,11 +180,17 @@ pub fn place_new_player(
     let inventory = Inventory::load(saved);
     send(commands, abilities.packet());
     send(commands, play::set_held_slot(inventory.selected_slot()));
-    if let Some(packet) = crate::modded::recipe_sync::packet(&serializers) {
-        send(commands, packet);
-    }
     if crate::modded::friendsandfoes::present() {
         send(commands, crate::modded::friendsandfoes::moobloom_variants::sync_packet());
+    }
+    if crate::modded::aircraft::present() {
+        for packet in crate::modded::aircraft::messages::sync_packets() {
+            send(commands, packet);
+        }
+    }
+    // Fabric API's comes in a phase after every mod's.
+    if let Some(packet) = crate::modded::recipe_sync::packet(&serializers) {
+        send(commands, packet);
     }
     send(commands, play::update_recipes(&recipes().update_recipes));
     send_permission_level(commands, entity_id, shared.players.op_level(profile.id), (profile.id, &profile.name));
@@ -305,6 +311,7 @@ pub fn place_new_player(
         life: 0,
         camera: None,
         vehicle: None,
+        aircraft: None,
         vehicle_watch: Default::default(),
         vehicle_reset_at: 0,
         portaling: Default::default(),

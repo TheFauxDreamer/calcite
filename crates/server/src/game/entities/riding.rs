@@ -4,6 +4,7 @@ use calcite_data::{entity_is, entity_type_id, entity_types, tags};
 
 use super::Entities;
 use super::boat::{BoatSeat, Rider};
+use super::aircraft;
 use super::entity::{Behavior, Entity};
 use crate::game::tracking::Riding;
 
@@ -19,6 +20,14 @@ const LOWERED_CART_RIDERS: [&str; 2] = ["Villager", "WanderingTrader"];
 const LOWERED_CART_SEAT: [f64; 3] = [0.0; 3];
 
 pub fn can_add_passenger(carrier: &Entity) -> bool {
+    accepts(carrier, false)
+}
+
+/// `canAddPassenger`. Only aircraft seat players and others differently.
+pub fn accepts(carrier: &Entity, player: bool) -> bool {
+    if aircraft::state(carrier).is_some() {
+        return aircraft::can_board(carrier, player);
+    }
     if matches!(carrier.behavior, Behavior::Marker) {
         return false;
     }
@@ -46,6 +55,7 @@ pub fn mount(rider: &mut Entity, vehicle: &mut Entity) {
     super::mob::shulker_started_riding(rider);
     rider.vehicle = Some(vehicle.id);
     vehicle.passengers.push(rider.id);
+    aircraft::boarded(vehicle, aircraft::Rider { id: rider.id, uuid: rider.uuid, player: false, living: matches!(rider.behavior, Behavior::Mob(_)) });
     if let Some(rotation) = super::mob::equine::mount_snap(vehicle) {
         rider.body.snap_rotation(rotation);
         if let Behavior::Mob(mob) = &mut rider.behavior {
@@ -71,6 +81,7 @@ impl Entities {
 
     pub fn board(&mut self, rider: i32, vehicle: i32) {
         let first_is_player = self.member_or_limb(vehicle).and_then(|carrier| carrier.passengers.first()).is_some_and(|first| self.has_player(*first));
+        let uuid = self.players.get(&rider).map(|present| present.uuid);
         let Some(carrier) = self.member_or_limb_mut(vehicle) else {
             return;
         };
@@ -79,11 +90,15 @@ impl Entities {
         } else {
             carrier.passengers.insert(0, rider);
         }
+        if let Some(uuid) = uuid {
+            aircraft::boarded(carrier, aircraft::Rider { id: rider, uuid, player: true, living: true });
+        }
     }
 
     pub fn alight(&mut self, rider: i32, vehicle: i32) {
         if let Some(carrier) = self.member_or_limb_mut(vehicle) {
             carrier.passengers.retain(|passenger| *passenger != rider);
+            aircraft::left(carrier, rider);
         }
     }
 
@@ -91,6 +106,7 @@ impl Entities {
         let reaches = &self.reaches;
         for carrier in self.members.values_mut().map(|entity| reaches.lent(entity)) {
             carrier.passengers.retain(|passenger| *passenger != rider);
+            aircraft::left(carrier, rider);
         }
         self.forget_limb_rider(rider);
         self.unburden_all(rider);
@@ -124,6 +140,7 @@ impl Entities {
         }
         if let Some(vehicle) = self.member_or_limb_mut(vehicle) {
             vehicle.passengers.retain(|passenger| *passenger != rider);
+            aircraft::left(vehicle, rider);
         } else {
             self.unburden(vehicle, rider);
         }
@@ -172,6 +189,9 @@ impl Entities {
     pub fn rider_position(&self, vehicle: i32, rider: i32, hold: [f64; 3], game_time: i64) -> Option<[f64; 3]> {
         let carrier = self.member_or_limb(vehicle)?;
         let index = carrier.passengers.iter().position(|passenger| *passenger == rider)?;
+        if aircraft::state(carrier).is_some() {
+            return aircraft::rider_position(carrier, rider, hold);
+        }
         let seat = self.seat_position((vehicle, index), Some(rider), game_time)?;
         Some([0, 1, 2].map(|axis| seat[axis] - hold[axis]))
     }
@@ -232,9 +252,15 @@ impl Entities {
         passenger.body.set_position(position);
         if let Some(carrier) = self.get(vehicle) {
             turn_in_boat(carrier, &mut passenger);
+            turn_in_aircraft(carrier, &mut passenger);
             turn_with_carrier(carrier, &mut passenger);
         }
         self.restore(passenger);
+    }
+
+    /// How a player faces after the aircraft they ride placed them.
+    pub fn aircraft_turn(&self, vehicle: i32, rider: i32, before: aircraft::Turn) -> Option<aircraft::Turn> {
+        aircraft::turn_rider(self.get(vehicle)?, rider, false, before)
     }
 
     pub fn boat_turn(&self, vehicle: i32, rider: i32, [y_rot, y_head_rot]: [f32; 2]) -> Option<f32> {
@@ -280,6 +306,19 @@ fn turn_in_boat(carrier: &Entity, passenger: &mut Entity) {
     passenger.body.rotation[0] = clamped.y_rot;
     if let Some(head) = clamped.y_head_rot {
         passenger.body.head = head;
+    }
+}
+
+fn turn_in_aircraft(carrier: &Entity, passenger: &mut Entity) {
+    let body = super::mob::state(passenger).map_or(0.0, |mob| mob.living.y_body_rot);
+    let before = aircraft::Turn { y_rot: passenger.body.rotation[0], x_rot: passenger.body.rotation[1], body, head: passenger.body.head };
+    let Some(turn) = aircraft::turn_rider(carrier, passenger.id, entity_is(passenger.kind, ANIMAL), before) else {
+        return;
+    };
+    passenger.body.rotation = [turn.y_rot, turn.x_rot];
+    if let Behavior::Mob(mob) = &mut passenger.behavior {
+        mob.living.y_body_rot = turn.body;
+        passenger.body.head = turn.head;
     }
 }
 

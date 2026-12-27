@@ -60,10 +60,11 @@ impl PlayListener {
         if let Some(payment) = payment {
             self.drop_stack(payment, false, false, acting);
         }
+        self.save_backpack();
         self.stop_open(kind, acting);
     }
 
-    fn place_back(&mut self, mut stack: ItemStack, acting: &mut Acting) {
+    pub(super) fn place_back(&mut self, mut stack: ItemStack, acting: &mut Acting) {
         let infinite = self.game_mode == CREATIVE;
         for slot in self.inventory.place_back(&mut stack, infinite) {
             let item = encoded(self.inventory.get(slot));

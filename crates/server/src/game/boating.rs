@@ -1,7 +1,7 @@
 use calcite_data::GameEvent;
 
 use super::Game;
-use super::entities::{Behavior, boat, vehicle};
+use super::entities::{Behavior, aircraft, boat, vehicle};
 use super::play::DamageSource;
 use crate::messages::ConnectionId;
 use crate::world::game_events::Context;
@@ -34,6 +34,9 @@ impl Game {
         };
         let position = entity.body.position;
         let boat = boat::state(entity).is_some();
+        if aircraft::state(entity).is_some() {
+            return;
+        }
         if !boat && vehicle::cargo(entity).is_none() {
             return;
         }
@@ -48,7 +51,11 @@ impl Game {
 impl Game {
     pub(in crate::game) fn controller_splash(&mut self, level: usize, vehicle: Option<i32>, at: [f64; 3]) {
         let store = &self.entities[level];
-        let controller = vehicle.and_then(|id| store.get(id)).and_then(|entity| entity.passengers.first()).and_then(|first| store.player_connection(*first));
+        let controller = vehicle.and_then(|id| store.get(id)).and_then(|entity| match aircraft::state(entity) {
+            Some(_) => aircraft::pilot(entity).map(|pilot| pilot.id),
+            None => entity.passengers.first().copied(),
+        });
+        let controller = controller.and_then(|controller| store.player_connection(controller));
         let source = controller.and_then(|connection| self.player(connection)).map(|player| player.vibration_source());
         let context = self.with_online_player(Context::of(source, None));
         self.shared.world.levels[level].game_event(GameEvent::named(SPLASH), at, context);
@@ -62,8 +69,9 @@ impl Game {
 
     pub(in crate::game) fn hurt_vehicle(&mut self, level: usize, id: i32, source: &DamageSource, amount: f32) -> Option<bool> {
         let rules = self.vehicle_hurt();
+        self.adopt_viewed_cargo(level, id);
         let mut entity = self.entities[level].take(id)?;
-        if !matches!(entity.behavior, Behavior::Boat(_) | Behavior::Minecart(_)) {
+        if !matches!(entity.behavior, Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Aircraft(_)) {
             self.entities[level].restore(entity);
             return None;
         }
@@ -71,6 +79,7 @@ impl Game {
         let hurt = vehicle::hurt(&mut entity, source, amount, &rules, &mut effects);
         let position = entity.body.position;
         self.entities[level].restore(entity);
+        self.share_aircraft_cargo(level, id);
         self.apply_entity_effects(level, id, position, effects);
         Some(hurt)
     }

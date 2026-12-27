@@ -346,6 +346,10 @@ impl Physique {
         Physique { fall: FallRule::Ignored, ..self }
     }
 
+    pub fn stepping(self, max_up_step: f32) -> Physique {
+        Physique { max_up_step, ..self }
+    }
+
     pub fn resetting_falls(self) -> Physique {
         Physique { fall: FallRule::Reset, ..self }
     }

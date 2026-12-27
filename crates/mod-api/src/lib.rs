@@ -49,7 +49,7 @@ pub use calcite_nbt as nbt;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-pub use content::{ExperienceOrbRules, MinecartSpeed, Orb, block_name, block_property};
+pub use content::{DamageAnswer, ExperienceOrbRules, HeldItem, MinecartSpeed, Orb, PlayerDamage, block_name, block_property};
 pub use command::{
     ArgType, ArgValue, CommandContext, CommandError, CommandResult, CommandSource, CommandSpec, Node, Requirement, SuggestionProvider, SuggestionRequest, Suggested, argument,
     literal,
@@ -379,6 +379,13 @@ impl<M: 'static> Registrar<M> {
     /// Mixins on `ExperienceOrb`: how orbs merge, load and are picked up. See [`content::ExperienceOrbRules`].
     pub fn experience_orb_rules(&mut self, rules: impl content::ExperienceOrbRules + 'static) {
         self.content.orb_rules = Some(std::sync::Arc::new(rules));
+    }
+
+    /// A Mixin into `Player.actuallyHurt` after `getDamageAfterMagicAbsorb`, where Collective's `ON_LIVING_DAMAGE_CALC` runs
+    /// for a player: answers the damage the player takes, and wear for an item in hand. Several mods' hooks run in turn,
+    /// each on what the one before left. It runs inside the hit, so it cannot reach the server; see [`content`].
+    pub fn player_damage(&mut self, hook: impl Fn(&content::PlayerDamage<'_>) -> content::DamageAnswer + Send + Sync + 'static) {
+        self.content.player_damage.push(std::sync::Arc::new(hook));
     }
 
     /// A Mixin on `PlayerEnderChestContainer.setChanged`: a player's ender chest changed. It comes right after the packet,

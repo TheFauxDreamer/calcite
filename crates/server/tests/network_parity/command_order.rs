@@ -4,6 +4,7 @@ use calcite_data::registry;
 use calcite_protocol::Reader;
 
 use super::normalize::hex;
+use super::{fabric, passive_shield};
 
 const TYPE_MASK: u8 = 3;
 const LITERAL: u8 = 1;
@@ -34,6 +35,10 @@ pub fn sorted_commands(mut reader: Reader) -> String {
     let count = reader.varint().expect("node count") as usize;
     let mut nodes: Vec<Node> = (0..count).map(|_| read_node(&mut reader)).collect();
     let root = reader.varint().expect("root index") as usize;
+    if fabric::runnable(passive_shield::GROUP) {
+        let kept = nodes[root].children.iter().copied().filter(|&child| nodes[child].name != passive_shield::LIBRARY_COMMAND).collect();
+        nodes[root].children = kept;
+    }
     let shuffled = nodes[root]
         .children
         .iter()

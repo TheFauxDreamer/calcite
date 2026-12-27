@@ -88,6 +88,19 @@ impl Game {
         }
     }
 
+    /// Simple Backpacks' `AFTER_RESPAWN` listener: the backpacks a death kept, back in the inventory or at the feet.
+    pub(in crate::game) fn return_kept_backpacks(&mut self, id: ConnectionId) {
+        let Some(Listener::Play(player)) = self.peers.get_mut(&id).map(|peer| &mut peer.listener) else {
+            return;
+        };
+        let mut left = player.reclaim_backpacks();
+        left.retain_mut(|stack| !player.add_item(stack));
+        let thrown: Vec<_> = left.into_iter().map(|stack| (stack, throw_movement(player))).collect();
+        for (stack, delta) in thrown {
+            self.drop_from_player(id, stack, Dropped::Thrown { delta, from_hand: false });
+        }
+    }
+
     pub(in crate::game) fn drop_from_leaver(&mut self, leaver: &mut PlayListener, stack: ItemStack) {
         let delta = throw_movement(leaver);
         let dropped = Dropped::Thrown { delta, from_hand: false };

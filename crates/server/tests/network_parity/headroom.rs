@@ -1,5 +1,6 @@
 use std::collections::VecDeque;
 use std::fs;
+use std::process::Command;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -17,11 +18,27 @@ const PACE: Duration = Duration::from_millis(250);
 pub const MOST_LOAD: usize = 36;
 
 pub fn memory_kib(key: &str) -> Option<u64> {
-    fs::read_to_string(MEMORY_INFO).ok().and_then(|info| {
-        info.lines()
-            .find_map(|line| line.strip_prefix(key))
-            .and_then(|rest| rest.trim().trim_end_matches("kB").trim().parse::<u64>().ok())
-    })
+    let Ok(info) = fs::read_to_string(MEMORY_INFO) else {
+        return mac_memory_kib(key);
+    };
+    info.lines()
+        .find_map(|line| line.strip_prefix(key))
+        .and_then(|rest| rest.trim().trim_end_matches("kB").trim().parse::<u64>().ok())
+}
+
+/// The same on macOS, which has no `/proc`: free memory counts what the system gives back when asked.
+fn mac_memory_kib(key: &str) -> Option<u64> {
+    if !cfg!(target_os = "macos") {
+        return None;
+    }
+    let output = |program: &str, args: &[&str]| Command::new(program).args(args).output().ok().and_then(|output| String::from_utf8(output.stdout).ok());
+    if key == TOTAL_MEMORY {
+        return output("/usr/sbin/sysctl", &["-n", "hw.memsize"])?.trim().parse::<u64>().ok().map(|bytes| bytes / 1024);
+    }
+    let pages = output("/usr/bin/vm_stat", &[])?;
+    let size: u64 = pages.lines().next()?.split_whitespace().find_map(|word| word.parse().ok())?;
+    let count = |name: &str| pages.lines().find_map(|line| line.strip_prefix(name)).and_then(|rest| rest.trim().trim_end_matches('.').parse::<u64>().ok()).unwrap_or(0);
+    Some(["Pages free:", "Pages inactive:", "Pages speculative:", "Pages purgeable:"].into_iter().map(count).sum::<u64>() * size / 1024)
 }
 
 #[derive(Clone, Copy)]

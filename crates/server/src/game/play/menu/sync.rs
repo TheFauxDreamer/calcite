@@ -5,7 +5,7 @@ use calcite_protocol::play::{self, HashedItem};
 
 use super::super::PlayListener;
 use super::super::advancements::{Broadcast, InventoryContents};
-use super::layout::Place;
+use super::layout::{Kind, Place};
 use super::{Acting, Holders, Menu, Remote, STATE_MASK, data, detached, encoded, gone, matches, shown};
 use crate::game::scoreboard::Scoreboard;
 use crate::game::{Shared, send};
@@ -36,7 +36,9 @@ impl Menu {
             return None;
         }
         self.last[index] = current.cloned();
-        matches!(self.kind.slot(index).0, Place::Inventory(_)).then(|| current.cloned().unwrap_or_else(ItemStack::empty))
+        // The mod never adds the listener that tells advancements about the player's items.
+        let listened = !matches!(self.kind, Kind::Aircraft { .. });
+        (listened && matches!(self.kind.slot(index).0, Place::Inventory(_))).then(|| current.cloned().unwrap_or_else(ItemStack::empty))
     }
 
     fn changes(&mut self, holders: &Holders, changes: &mut Vec<SlotChange>) -> Result<(), String> {

@@ -60,6 +60,8 @@ const DANGEROUS: u8 = WITHER_SKULL_DATA_DANGEROUS;
 const DANGEROUS_TAG: &str = "dangerous";
 const EXPLOSION_POWER: &str = "ExplosionPower";
 const DEFAULT_EXPLOSION_POWER: i8 = 1;
+const LOADED_BULLET_DAMAGE: f32 = 1.0;
+const SPENT_BULLET: f64 = 0.1;
 const ROCKET_ITEM: &str = "minecraft:firework_rocket";
 const END_CRYSTAL: &str = "minecraft:end_crystal";
 
@@ -88,9 +90,11 @@ pub enum Throwable {
     ZephyrSnowball,
     HammerProjectile,
     LightningKnife,
+    /// Immersive Aircraft's, from a rotary cannon.
+    CannonBullet,
 }
 
-const THROWABLES: [(Throwable, &str); 23] = [
+const THROWABLES: [(Throwable, &str); 24] = [
     (Throwable::Snowball, "minecraft:snowball"),
     (Throwable::IceBall, "minecraft:ice_ball"),
     (Throwable::Egg, "minecraft:egg"),
@@ -114,6 +118,7 @@ const THROWABLES: [(Throwable, &str); 23] = [
     (Throwable::ZephyrSnowball, "aether:zephyr_snowball"),
     (Throwable::HammerProjectile, "aether:hammer_projectile"),
     (Throwable::LightningKnife, "aether:lightning_knife"),
+    (Throwable::CannonBullet, "immersive_aircraft:bullet"),
 ];
 
 impl Throwable {
@@ -141,7 +146,8 @@ impl Throwable {
             | Throwable::IceCrystal
             | Throwable::ThunderCrystal
             | Throwable::ZephyrSnowball
-            | Throwable::HammerProjectile => 0.0,
+            | Throwable::HammerProjectile
+            | Throwable::CannonBullet => 0.0,
             Throwable::Snowball | Throwable::IceBall | Throwable::Egg | Throwable::EnderPearl | Throwable::LightningKnife => GRAVITY,
             Throwable::LlamaSpit => spit::GRAVITY,
             Throwable::ShulkerBullet => bullet::GRAVITY,
@@ -149,7 +155,7 @@ impl Throwable {
     }
 
     pub fn accelerates(self) -> bool {
-        self.wind_charge() || matches!(self, Throwable::SmallFireball | Throwable::LargeFireball | Throwable::DragonFireball | Throwable::WitherSkull | Throwable::ZephyrSnowball)
+        self.wind_charge() || matches!(self, Throwable::SmallFireball | Throwable::LargeFireball | Throwable::DragonFireball | Throwable::WitherSkull | Throwable::ZephyrSnowball | Throwable::CannonBullet)
     }
 
     pub fn thrown(self) -> bool {
@@ -174,6 +180,11 @@ impl Throwable {
 
     pub fn fireball(self) -> bool {
         matches!(self, Throwable::SmallFireball | Throwable::LargeFireball)
+    }
+
+    /// `shouldBurn`.
+    fn burns(self) -> bool {
+        self.fireball() || self == Throwable::CannonBullet
     }
 
     fn holds_item(self) -> bool {
@@ -229,6 +240,8 @@ pub struct ProjectileState {
     pub fnf_debris: bool,
     /// What most of The Aether's projectiles keep.
     pub aether: Option<Box<aether::Shot>>,
+    /// What a cannon's bullet does to whom it hits. It is not saved.
+    pub damage: f32,
 }
 
 impl ProjectileState {
@@ -252,6 +265,7 @@ impl ProjectileState {
             last_deflected_by: None,
             fnf_debris: false,
             aether: throwable.keeps_shot().then(Box::default),
+            damage: LOADED_BULLET_DAMAGE,
         };
         Some((state, data))
     }
@@ -345,6 +359,12 @@ impl ProjectileState {
             own.save(self.throwable, put);
         }
     }
+}
+
+/// Whether a cannon's bullet has become too slow to fly on.
+pub fn spent(entity: &Entity) -> bool {
+    let [x, y, z] = entity.body.delta;
+    state_of(entity).throwable == Throwable::CannonBullet && x * x + y * y + z * z < SPENT_BULLET
 }
 
 pub fn dangerous(data: &SynchedData) -> bool {

@@ -1,6 +1,7 @@
 use calcite_data::game_rule_ids::ENTITY_DROPS;
 use calcite_java::uuid::uuid_to_string;
 
+use super::entities::aircraft::is_aircraft;
 use super::entities::vehicle;
 use super::play::{ChestVehicle, Scores};
 use super::{Game, Listener};
@@ -67,7 +68,7 @@ impl Game {
         }
     }
 
-    fn lend_chest_vehicle(&mut self, level: usize, id: i32) {
+    pub(in crate::game) fn lend_chest_vehicle(&mut self, level: usize, id: i32) {
         if self.shared.world.levels[level].entity_chest(id).is_some() {
             return;
         }
@@ -78,7 +79,8 @@ impl Game {
             return;
         };
         let search_rank = self.entities[level].search_rank(entity);
-        let chest = EntityChest { items: cargo.items.clone(), bounds: entity.bounding_box(), position: entity.body.position, removed: entity.removed, loot: None, mount: None, search_rank };
+        let aircraft = Some(entity.kind).filter(|kind| is_aircraft(*kind));
+        let chest = EntityChest { items: cargo.items.clone(), bounds: entity.bounding_box(), position: entity.body.position, removed: entity.removed, loot: None, mount: None, aircraft, search_rank };
         self.shared.world.levels[level].lend_entity_chest(id, chest);
     }
 
@@ -101,10 +103,11 @@ impl Game {
                 continue;
             }
             let (bounds, position) = (entity.bounding_box(), entity.body.position);
+            let aircraft = Some(entity.kind).filter(|kind| is_aircraft(*kind));
             let Some(cargo) = vehicle::cargo_mut(entity) else {
                 continue;
             };
-            let chest = EntityChest { items: std::mem::take(&mut cargo.items), bounds, position, removed: false, loot: cargo.loot.take(), mount: None, search_rank };
+            let chest = EntityChest { items: std::mem::take(&mut cargo.items), bounds, position, removed: false, loot: cargo.loot.take(), mount: None, aircraft, search_rank };
             world_level.lend_entity_chest(id, chest);
             lent.push(id);
         }
@@ -214,7 +217,7 @@ impl Game {
         !unpacks.is_empty()
     }
 
-    fn chest_vehicle_cargo(&mut self, level: usize, id: i32) -> Option<&mut vehicle::Cargo> {
+    pub(in crate::game) fn chest_vehicle_cargo(&mut self, level: usize, id: i32) -> Option<&mut vehicle::Cargo> {
         vehicle::cargo_mut(self.entities[level].get_mut(id)?)
     }
 }

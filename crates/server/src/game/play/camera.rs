@@ -15,6 +15,6 @@ impl PlayListener {
     }
 
     pub fn wants_to_stop_riding(&self) -> bool {
-        self.entity_data.shift_key_down()
+        self.entity_data.shift_key_down() && self.aircraft.is_none()
     }
 }

@@ -91,12 +91,13 @@ impl Inventory {
         }
     }
 
-    pub fn take_death_drops(&mut self) -> Vec<ItemStack> {
-        let main = self.main.iter_mut().filter_map(Option::take);
-        let worn = EquipmentSlot::VALUES
-            .into_iter()
-            .filter_map(|slot| self.equipment[slot as usize].take());
-        main.chain(worn).collect()
+    /// The stacks of the 36 main slots, which drop first on death.
+    pub fn take_main(&mut self) -> Vec<ItemStack> {
+        self.main.iter_mut().filter_map(Option::take).collect()
+    }
+
+    pub fn take_worn(&mut self) -> Vec<ItemStack> {
+        EquipmentSlot::VALUES.into_iter().filter_map(|slot| self.equipment[slot as usize].take()).collect()
     }
 
     pub fn get(&self, slot: usize) -> Option<&ItemStack> {

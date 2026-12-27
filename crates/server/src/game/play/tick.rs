@@ -479,7 +479,12 @@ impl PlayListener {
             passenger: self.vehicle.is_some(),
         };
         if let Some(pose) = player_pose(&surroundings, &stance) {
-            self.set_pose(pose);
+            let seated = self.aircraft.and_then(|aboard| aboard.crouched).filter(|_| matches!(pose, Pose::Standing | Pose::Crouching));
+            self.set_pose(match seated {
+                Some(true) => Pose::Crouching,
+                Some(false) => Pose::Standing,
+                None => pose,
+            });
         }
     }
 }

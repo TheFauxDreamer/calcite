@@ -566,6 +566,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "calcite-mod-passive-shield"
+version = "0.1.0"
+dependencies = [
+ "calcite-java",
+ "calcite-mod-api",
+ "serde_json",
+]
+
+[[package]]
 name = "calcite-mod-shulker-box-tooltip"
 version = "0.1.0"
 dependencies = [
@@ -610,6 +619,7 @@ dependencies = [
  "calcite-mod-distant-horizons",
  "calcite-mod-homes",
  "calcite-mod-no-chat-reports",
+ "calcite-mod-passive-shield",
  "calcite-mod-shulker-box-tooltip",
  "calcite-mod-voice-chat",
  "calcite-mod-welcome",

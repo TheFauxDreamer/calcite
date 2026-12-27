@@ -108,6 +108,8 @@ pub enum Effect {
     Alight,
     Outgrew,
     Dealt(u128, crate::game::play::Custom, i32),
+    /// A statistic a mod added, by its name.
+    Award(u128, &'static str, i32),
     OpenChest(u128),
     Inside(crate::game::inside::Outcome),
     Strike(Box<flying::Strike>),

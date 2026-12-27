@@ -18,6 +18,8 @@ pub struct EntityChest {
     pub removed: bool,
     pub loot: Option<LootTable>,
     pub mount: Option<MountFacts>,
+    /// The entity type of an aircraft, whose slots each take only some items.
+    pub aircraft: Option<usize>,
     pub search_rank: SearchRank,
 }
 

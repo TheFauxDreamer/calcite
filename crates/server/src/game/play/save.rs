@@ -3,7 +3,7 @@ use calcite_items::{EquipmentSlot, ItemStack};
 use calcite_java::JavaHashSet;
 use calcite_java::uuid::uuid_to_string;
 use calcite_nbt::{Compound, Tag};
-use calcite_world::{MAX_ENTITY_TAGS, PlayerSnapshot, SavedPlayer, SnapshotRecipeBook, Spawn, advancements_path, save_player};
+use calcite_world::{KEPT_BACKPACKS, MAX_ENTITY_TAGS, PlayerSnapshot, SavedPlayer, SnapshotRecipeBook, Spawn, advancements_path, save_player};
 
 
 use super::PlayListener;
@@ -20,12 +20,13 @@ const RESPAWN: &str = "respawn";
 const FORCED: &str = "forced";
 const SELECTED_ITEM: &str = "SelectedItem";
 const RAID_OMEN_POSITION: &str = "raid_omen_position";
-const RESPAWN_KEPT: [&str; 5] = [
+const RESPAWN_KEPT: [&str; 6] = [
     "entered_nether_pos",
     "last_explosion_impact_pos",
     "locator_bar_icon",
     "ShoulderEntityLeft",
     "ShoulderEntityRight",
+    KEPT_BACKPACKS,
 ];
 
 pub struct Carried {
@@ -41,6 +42,15 @@ pub struct Carried {
     post_effects_dirty: bool,
     /// Whether the ender chest changed since mods last heard (`PlayerEnderChestContainer.setChanged`).
     ender_changed: bool,
+    /// What `KEPT_BACKPACKS` in `kept` holds.
+    kept_backpacks: Vec<ItemStack>,
+}
+
+fn saved_backpacks(kept: &Compound) -> Vec<ItemStack> {
+    match kept.get(KEPT_BACKPACKS) {
+        Some(Tag::List(backpacks)) => backpacks.iter().filter_map(ItemStack::decode).collect(),
+        _ => Vec::new(),
+    }
 }
 
 impl Carried {
@@ -59,6 +69,7 @@ impl Carried {
                 post_effects: Vec::new(),
                 post_effects_dirty: true,
                 ender_changed: false,
+                kept_backpacks: Vec::new(),
             };
         };
         for (slot, stack) in &saved.ender_items {
@@ -85,6 +96,7 @@ impl Carried {
             post_effects: saved.post_effects.clone(),
             post_effects_dirty: true,
             ender_changed: false,
+            kept_backpacks: saved_backpacks(&saved.kept),
         }
     }
 }
@@ -157,6 +169,7 @@ impl Carried {
             post_effects: self.post_effects.clone(),
             post_effects_dirty: true,
             ender_changed: false,
+            kept_backpacks: self.kept_backpacks.clone(),
         }
     }
 
@@ -241,6 +254,20 @@ impl Carried {
 
     pub fn invulnerable(&self) -> bool {
         self.invulnerable
+    }
+
+    /// `BackpackDeaths.stash`. The mod holds these in memory, so a restart before the respawn loses them; here they are
+    /// saved with the player as well.
+    pub fn keep_backpack(&mut self, backpack: ItemStack) {
+        self.kept_backpacks.push(backpack);
+        let saved = self.kept_backpacks.iter().map(ItemStack::encode).collect();
+        self.kept.insert(KEPT_BACKPACKS.to_owned(), Tag::List(saved));
+    }
+
+    /// `BackpackDeaths.reclaim`.
+    pub fn reclaim_backpacks(&mut self) -> Vec<ItemStack> {
+        self.kept.remove(KEPT_BACKPACKS);
+        std::mem::take(&mut self.kept_backpacks)
     }
 
     pub fn kept(&self) -> &Compound {

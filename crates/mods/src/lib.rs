@@ -29,6 +29,7 @@ fn listed() -> Vec<(&'static str, Entrypoint, Constructor)> {
         ("distanthorizons", Server, || load(calcite_mod_distant_horizons::DistantHorizons::default())),
         ("homes", Main, || load(calcite_mod_homes::Homes::from_file())),
         ("nochatreports", Main, || load(calcite_mod_no_chat_reports::NoChatReports::from_file())),
+        ("passiveshield", Main, || load(calcite_mod_passive_shield::PassiveShield::default())),
         ("shulkerboxtooltip", Main, || load(calcite_mod_shulker_box_tooltip::ShulkerBoxTooltip::default())),
         ("voicechat", Main, || load(calcite_mod_voice_chat::VoiceChat::default())),
         ("welcome", Main, || load(calcite_mod_welcome::Welcome::default())),

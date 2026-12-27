@@ -98,6 +98,9 @@ impl Game {
             self.aether_changed_level(id);
             self.mods_changed_level(id);
         }
+        if !keep_all {
+            self.return_kept_backpacks(id);
+        }
         if keep_all {
             self.trigger_credits_return(id);
         } else if self.shared.world.data.hardcore {

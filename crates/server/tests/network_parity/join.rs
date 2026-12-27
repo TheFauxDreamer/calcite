@@ -85,6 +85,7 @@ pub struct Transcript {
     pub dropped_data: Vec<u8>,
     pub hidden_movers: Vec<i32>,
     pub hidden_mover_kinds: Vec<i32>,
+    pub flown: Vec<i32>,
     pub drifting_kinds: Vec<i32>,
     pub scattered_kinds: Vec<i32>,
     /// Leaves out where particles are, for those the server scatters with a random of its own.
@@ -230,6 +231,7 @@ impl Transcript {
             dropped_data: self.dropped_data.clone(),
             hidden_movers: self.hidden_movers.clone(),
             hidden_mover_kinds: self.hidden_mover_kinds.clone(),
+            flown: self.flown.clone(),
             drifting_kinds: self.drifting_kinds.clone(),
             scattered_kinds: self.scattered_kinds.clone(),
             mask_trails: self.mask_trails,
@@ -265,6 +267,7 @@ impl Transcript {
         self.dropped_data = flags.dropped_data;
         self.hidden_movers = flags.hidden_movers;
         self.hidden_mover_kinds = flags.hidden_mover_kinds;
+        self.flown = flags.flown;
         self.drifting_kinds = flags.drifting_kinds;
         self.scattered_kinds = flags.scattered_kinds;
         self.mask_trails = flags.mask_trails;

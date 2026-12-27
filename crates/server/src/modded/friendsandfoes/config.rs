@@ -7,6 +7,8 @@ use std::sync::OnceLock;
 
 use serde_json::Value;
 
+use crate::modded::gson::{boolean, int};
+
 const FILE: &str = "config/friendsandfoes.json";
 
 static CONFIG: OnceLock<Config> = OnceLock::new();
@@ -485,25 +487,6 @@ impl Config {
         text
     }
 }
-/// Gson's boolean: a JSON boolean, or a string `Boolean.parseBoolean` reads.
-fn boolean(value: &Value) -> Result<bool, String> {
-    match value {
-        Value::Bool(flag) => Ok(*flag),
-        Value::String(text) => Ok(text.eq_ignore_ascii_case("true")),
-        other => Err(format!("Expected a boolean but was {other}")),
-    }
-}
-
-/// Gson's int: a whole number, or a string holding one.
-fn int(value: &Value) -> Result<i32, String> {
-    let number = match value {
-        Value::Number(number) => number.as_i64().or_else(|| number.as_f64().filter(|float| float.fract() == 0.0).map(|float| float as i64)),
-        Value::String(text) => text.trim().parse().ok(),
-        _ => None,
-    };
-    number.and_then(|number| i32::try_from(number).ok()).ok_or_else(|| format!("Expected an int but was {value}"))
-}
-
 /// Gson's float: any number, or a string holding one.
 fn float(value: &Value) -> Result<f32, String> {
     let number = match value {

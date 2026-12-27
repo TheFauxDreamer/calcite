@@ -29,8 +29,9 @@ pub fn friction(state: calcite_data::BlockState, [x, _, z]: [f64; 3]) -> f32 {
     if (x.abs() > FAST || z.abs() > FAST) && CAPPED.contains(&state.block()) { CAPPED_FRICTION } else { state.friction() }
 }
 
-/// The payload channels it receives on: the one of Nitrogen, its library, then its own in the order
-/// `Aether.registerPackets` registers them.
+/// The payload channels it receives on: its own in the order `Aether.registerPackets` registers them, then the one of
+/// Nitrogen, its library, which Fabric starts after it and every mod between the two by name.
+pub const OWN_CHANNELS: usize = 20;
 pub const CHANNELS: [&str; 21] = [
     "aether:aerbunny_puff",
     "aether:clear_held_item",

@@ -7,6 +7,7 @@ use super::super::{CREATIVE, PlayListener};
 use super::layout::{Kind, Place, Rule, gear_index};
 use super::{Acting, item, present};
 use crate::game::send;
+use crate::modded::aircraft::slots;
 use crate::world::brewing::{is_brewing_fuel, is_potion_input, is_reagent};
 use crate::world::cooking::{is_bucket, is_fuel};
 
@@ -41,6 +42,7 @@ impl PlayListener {
             Place::Ender(slot) => self.carried.ender_item_mut(slot),
             Place::Entity(id, slot) => acting.world_level_mut().entity_chest_mut(id)?.items.get_mut(slot)?.as_mut(),
             Place::Gear(id, slot) => acting.world_level_mut().entity_chest_mut(id)?.items.get_mut(gear_index(slot))?.as_mut(),
+            Place::Backpack(slot) => menu.contents.backpack.items.get_mut(slot)?.as_mut(),
             Place::Accessory(slot) => self.aether.as_mut()?.accessories.items[slot].as_mut(),
         }
     }
@@ -69,6 +71,11 @@ impl PlayListener {
                 }
             }
             Place::Gear(id, slot) => self.put_gear(id, slot, stack, acting),
+            Place::Backpack(slot) => {
+                if let Some(target) = menu.contents.backpack.items.get_mut(slot) {
+                    *target = stack;
+                }
+            }
             Place::Accessory(slot) => {
                 if let Some(aether) = &mut self.aether {
                     aether.accessories.items[slot] = stack;
@@ -165,12 +172,14 @@ impl PlayListener {
 
     pub(super) fn may_place(&self, index: usize, stack: &ItemStack, acting: &Acting) -> bool {
         match self.rule(index) {
-            Rule::Result | Rule::FurnaceResult | Rule::Product(_) | Rule::Preview | Rule::Trade => false,
+            Rule::Result | Rule::FurnaceResult | Rule::Product(_) | Rule::Preview | Rule::Trade | Rule::Locked => false,
             Rule::CrafterGrid(slot) => self.crafter_slot_enabled(acting, slot),
             Rule::Input(station, slot) => self.station_may_place(station, slot, stack),
             Rule::Armor(slot) => equippable_in_player_slot(stack, slot),
             Rule::Gear(slot) => self.gear_may_place(slot, stack, acting),
             Rule::Shulker => stack.can_fit_inside_containers(),
+            Rule::Aircraft(vehicle, slot) => self.aircraft_may_place((vehicle, slot), stack, acting),
+            Rule::Backpack => crate::modded::backpacks::can_store(stack),
             Rule::Fuel => is_fuel(CookingKind::Smelting, stack) || is_bucket(stack),
             Rule::MachineFuel(kind) => is_fuel(kind, stack),
             Rule::IncubatorFuel => super::furnace::is_incubator_fuel(stack),
@@ -190,7 +199,7 @@ impl PlayListener {
         if self.rule(index) == Rule::Trade {
             return self.merchant_may_pickup(acting);
         }
-        if self.rule(index) == Rule::Preview {
+        if matches!(self.rule(index), Rule::Preview | Rule::Locked) {
             return false;
         }
         if !matches!(self.rule(index), Rule::Armor(_) | Rule::Gear(_)) || self.game_mode == CREATIVE {
@@ -208,6 +217,7 @@ impl PlayListener {
             Rule::Potion => POTION_MAX_STACK_SIZE,
             Rule::Input(station, slot) if station.single_item_slot(slot) => SINGLE_ITEM_MAX_STACK_SIZE,
             Rule::Lectern => SINGLE_ITEM_MAX_STACK_SIZE,
+            Rule::Aircraft(vehicle, slot) => slots::limit(vehicle, slot).unwrap_or(CONTAINER_MAX_STACK_SIZE),
             _ => CONTAINER_MAX_STACK_SIZE,
         };
         container.min(stack.max_stack_size())
@@ -217,6 +227,7 @@ impl PlayListener {
         self.may_pickup(acting, index)
             && match self.menu_item(acting, index) {
                 Some(stack) => self.may_place(index, stack, acting),
+                None if let Rule::Aircraft(vehicle, slot) = self.rule(index) => slots::may_take(vehicle, slot),
                 None => !matches!(
                     self.rule(index),
                     Rule::Result

@@ -23,6 +23,8 @@ pub struct Flags {
     #[serde(default)]
     pub hidden_mover_kinds: Vec<i32>,
     #[serde(default)]
+    pub flown: Vec<i32>,
+    #[serde(default)]
     pub mask_map_rotations: bool,
     #[serde(default)]
     pub mask_plant_ages: bool,

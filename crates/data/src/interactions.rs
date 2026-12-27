@@ -334,6 +334,10 @@ pub enum ItemUseRule {
     Bundle,
     SpawnEgg,
     EnderEye,
+    /// Simple Backpacks' `BackpackItem`.
+    Backpack,
+    /// Immersive Aircraft's `VehicleItem`.
+    Aircraft,
     AetherAccessory,
     AetherAmbrosium,
     AetherGummySwet,

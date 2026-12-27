@@ -49,6 +49,8 @@ pub enum Behavior {
     Frame(super::hanging::frame::FrameState),
     Painting(super::hanging::painting::PaintingState),
     Boat(Box<super::boat::BoatState>),
+    /// Immersive Aircraft's.
+    Aircraft(Box<super::aircraft::AircraftState>),
     Minecart(Box<super::minecart::MinecartState>),
     Eye(super::eye::EyeState),
     Cushion(super::cushion::CushionState),
@@ -128,7 +130,7 @@ impl Entity {
 
     pub fn blocks_building(&self) -> bool {
         !self.removed
-            && matches!(self.behavior, Behavior::Mob(_) | Behavior::Tnt(_) | Behavior::Falling(_) | Behavior::Crystal | Behavior::Minecart(_) | Behavior::Boat(_) | Behavior::Aether(_))
+            && matches!(self.behavior, Behavior::Mob(_) | Behavior::Tnt(_) | Behavior::Falling(_) | Behavior::Crystal | Behavior::Minecart(_) | Behavior::Aircraft(_) | Behavior::Boat(_) | Behavior::Aether(_))
             && !super::mob::armor_stand(self).is_some_and(|stand| stand.marker())
     }
 
@@ -300,7 +302,7 @@ impl Entity {
     }
 
     pub fn no_gravity(&self) -> bool {
-        self.data.boolean(NO_GRAVITY) || super::mob::aether::always_weightless(self)
+        self.data.boolean(NO_GRAVITY) || super::mob::aether::always_weightless(self) || matches!(self.behavior, Behavior::Aircraft(_))
     }
 
     pub fn gravity(&self, default: f64) -> f64 {

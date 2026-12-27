@@ -27,6 +27,10 @@ const RULES: &[(&str, &str, &str)] = &[
     ("randomTick", "OxidizableButtonBlock", "Weathering"),
     ("useWithoutItem", "CopperButtonBlock", "CopperButton"),
     ("useWithoutItem", "OxidizableButtonBlock", "CopperButton"),
+    // Simple Backpacks: using a backpack opens it.
+    ("Item.use", "BackpackItem", "Backpack"),
+    // Immersive Aircraft: using an aircraft places it.
+    ("Item.use", "VehicleItem", "Aircraft"),
     // The Aether's chests are copies of vanilla's without the double chest, and its doorways and pillars only turn.
     ("getStateForPlacement", "ChestMimicBlock", "FacingAwayWaterlogged"),
     ("getStateForPlacement", "TreasureChestBlock", "FacingAwayWaterlogged"),

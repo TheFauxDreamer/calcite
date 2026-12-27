@@ -1,0 +1,1694 @@
+diff --git a/build.gradle b/build.gradle
+index c017dc0..c257def 100644
+--- a/build.gradle
++++ b/build.gradle
+@@ -1,17 +1,5 @@
+-def getAppVersion = { ->
+-    try {
+-        def proc = new ProcessBuilder("git", "tag", "--points-at", "HEAD")
+-                .directory(rootProject.projectDir)
+-                .redirectErrorStream(true)
+-                .start()
+-        def tag = proc.inputStream.getText("UTF-8").trim()
+-        proc.waitFor()
+-        return tag.endsWith("+${rootProject.minecraft_version}") ? tag : "${rootProject.minecraft_version}-SNAPSHOT"
+-    } catch (Exception e) {
+-        println "Warning: ${e.message}, is git installed?"
+-        return "${rootProject.minecraft_version}-DEV"
+-    }
+-}
++// Upstream 1.7.0 (branch 26.2) ported to 26.4.1.
++def getAppVersion = { -> "1.7.0+${rootProject.minecraft_version}" }
+ 
+ allprojects {
+     group = rootProject.group_id
+diff --git a/common/src/main/java/immersive_aircraft/client/AircraftInput.java b/common/src/main/java/immersive_aircraft/client/AircraftInput.java
+index 82759e2..e1448ed 100644
+--- a/common/src/main/java/immersive_aircraft/client/AircraftInput.java
++++ b/common/src/main/java/immersive_aircraft/client/AircraftInput.java
+@@ -2,8 +2,6 @@ package immersive_aircraft.client;
+ 
+ import immersive_aircraft.CompatUtil;
+ import immersive_aircraft.client.compat.ControllableInput;
+-import immersive_aircraft.client.compat.ControlifyInput;
+-import immersive_aircraft.client.compat.MidnightControlsInput;
+ import immersive_aircraft.entity.AirplaneEntity;
+ import net.minecraft.client.KeyMapping;
+ import net.minecraft.client.Minecraft;
+@@ -14,9 +12,6 @@ public final class AircraftInput {
+     private static boolean initialized;
+ 
+     public static void registerDefaults() {
+-        if (CompatUtil.isModLoaded("midnightcontrols")) {
+-            MidnightControlsInput.registerDefaults();
+-        }
+         if (CompatUtil.isModLoaded("controllable")) {
+             ControllableInput.registerDefaults();
+         }
+@@ -26,12 +21,9 @@ public final class AircraftInput {
+         // Saved controller mappings must load before adding the dismount default.
+         if (initialized || !Minecraft.getInstance().isGameLoadFinished()) return;
+         initialized = true;
+-        if (CompatUtil.isModLoaded("controlify")) {
+-            controller = new ControlifyInput();
+-        } else if (CompatUtil.isModLoaded("controllable")) {
++        // Controlify 4 has a new API and MidnightControls has no 26.4 release: their support is left out.
++        if (CompatUtil.isModLoaded("controllable")) {
+             controller = new ControllableInput();
+-        } else if (CompatUtil.isModLoaded("midnightcontrols")) {
+-            controller = new MidnightControlsInput();
+         }
+     }
+ 
+@@ -52,7 +44,7 @@ public final class AircraftInput {
+             return -1;
+         }
+         float value = controller.strength(throttleKey());
+-        return Float.isFinite(value) && value >= 0 ? Mth.clamp(value, 0, 1) : -1;
++        return Float.isFinite(value) && value >= 0 ? Math.clamp(value, 0.0f, 1.0f) : -1;
+     }
+ 
+     public static boolean consumesAttack() {
+@@ -75,6 +67,6 @@ public final class AircraftInput {
+         if (!Float.isFinite(value) || value < 0) {
+             return key.isDown() ? 1 : 0;
+         }
+-        return KeyBindings.isPhysicalDown(key) ? 1 : Mth.clamp(value, 0, 1);
++        return KeyBindings.isPhysicalDown(key) ? 1 : Math.clamp(value, 0.0f, 1.0f);
+     }
+ }
+diff --git a/common/src/main/java/immersive_aircraft/client/KeyBindings.java b/common/src/main/java/immersive_aircraft/client/KeyBindings.java
+index 1e403c0..4724480 100644
+--- a/common/src/main/java/immersive_aircraft/client/KeyBindings.java
++++ b/common/src/main/java/immersive_aircraft/client/KeyBindings.java
+@@ -7,7 +7,6 @@ import immersive_aircraft.mixin.client.KeyMappingAccessorMixin;
+ import net.minecraft.client.KeyMapping;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.resources.Identifier;
+-import org.lwjgl.glfw.GLFW;
+ 
+ import java.util.HashSet;
+ import java.util.LinkedList;
+@@ -25,33 +24,33 @@ public class KeyBindings {
+     public static final KeyMapping dismount, boost, use, mouseControl, freeLook;
+ 
+     static {
+-        left = newControlKey("control_left", GLFW.GLFW_KEY_A, () -> Minecraft.getInstance().options.keyLeft);
+-        right = newControlKey("control_right", GLFW.GLFW_KEY_D, () -> Minecraft.getInstance().options.keyRight);
+-        forward = newControlKey("control_forward", GLFW.GLFW_KEY_W, () -> Minecraft.getInstance().options.keyUp);
+-        backward = newControlKey("control_backward", GLFW.GLFW_KEY_S, () -> Minecraft.getInstance().options.keyDown);
+-        up = newControlKey("control_up", GLFW.GLFW_KEY_SPACE, () -> Minecraft.getInstance().options.keyJump);
+-        down = newControlKey("control_down", GLFW.GLFW_KEY_LEFT_SHIFT, () -> Minecraft.getInstance().options.keyShift);
+-        throttleUp = newControlKey("control_throttle_up", GLFW.GLFW_KEY_SPACE, () -> Minecraft.getInstance().options.keyJump);
+-        throttleDown = newControlKey("control_throttle_down", GLFW.GLFW_KEY_LEFT_SHIFT, () -> Minecraft.getInstance().options.keyShift);
+-        pull = newControlKey("control_pull", GLFW.GLFW_KEY_S, () -> Minecraft.getInstance().options.keyDown);
+-        push = newControlKey("control_push", GLFW.GLFW_KEY_W, () -> Minecraft.getInstance().options.keyUp);
+-        use = newControlKey("use", GLFW.GLFW_MOUSE_BUTTON_2, InputConstants.Type.MOUSE, () -> Minecraft.getInstance().options.keyUse);
++        left = newControlKey("control_left", InputConstants.KEY_A, () -> Minecraft.getInstance().options.keyLeft);
++        right = newControlKey("control_right", InputConstants.KEY_D, () -> Minecraft.getInstance().options.keyRight);
++        forward = newControlKey("control_forward", InputConstants.KEY_W, () -> Minecraft.getInstance().options.keyUp);
++        backward = newControlKey("control_backward", InputConstants.KEY_S, () -> Minecraft.getInstance().options.keyDown);
++        up = newControlKey("control_up", InputConstants.KEY_SPACE, () -> Minecraft.getInstance().options.keyJump);
++        down = newControlKey("control_down", InputConstants.KEY_LSHIFT, () -> Minecraft.getInstance().options.keyShift);
++        throttleUp = newControlKey("control_throttle_up", InputConstants.KEY_SPACE, () -> Minecraft.getInstance().options.keyJump);
++        throttleDown = newControlKey("control_throttle_down", InputConstants.KEY_LSHIFT, () -> Minecraft.getInstance().options.keyShift);
++        pull = newControlKey("control_pull", InputConstants.KEY_S, () -> Minecraft.getInstance().options.keyDown);
++        push = newControlKey("control_push", InputConstants.KEY_W, () -> Minecraft.getInstance().options.keyUp);
++        use = newControlKey("use", InputConstants.MOUSE_BUTTON_RIGHT, InputConstants.Type.MOUSE, () -> Minecraft.getInstance().options.keyUse);
+ 
+-        dismount = newKey("dismount", GLFW.GLFW_KEY_R);
+-        boost = newKey("boost", GLFW.GLFW_KEY_B);
+-        mouseControl = newKey("mouse_control", GLFW.GLFW_KEY_GRAVE_ACCENT);
+-        freeLook = newKey("free_look", GLFW.GLFW_KEY_LEFT_ALT);
++        dismount = newKey("dismount", InputConstants.KEY_R);
++        boost = newKey("boost", InputConstants.KEY_B);
++        mouseControl = newKey("mouse_control", InputConstants.KEY_GRAVE);
++        freeLook = newKey("free_look", InputConstants.KEY_LALT);
+     }
+ 
+     private static KeyMapping newControlKey(String name, int defaultKey, Supplier<KeyMapping> fallback) {
+-        return newControlKey(name, defaultKey, InputConstants.Type.KEYSYM, fallback);
++        return newControlKey(name, defaultKey, InputConstants.Type.KEYBOARD, fallback);
+     }
+ 
+     private static KeyMapping newControlKey(String name, int defaultKey, InputConstants.Type type, Supplier<KeyMapping> fallback) {
+         String translationKey = "key.immersive_aircraft." + (useMultiKeys ? "multi_" : "fallback_") + name;
+         KeyMapping key = useMultiKeys
+                 ? new MultiKeyMapping(translationKey, type, defaultKey, fallback, CATEGORY)
+-                : new FallbackKeyMapping(translationKey, InputConstants.Type.KEYSYM, fallback, CATEGORY);
++                : new FallbackKeyMapping(translationKey, InputConstants.Type.KEYBOARD, fallback, CATEGORY);
+         list.add(key);
+         return key;
+     }
+@@ -59,7 +58,7 @@ public class KeyBindings {
+     private static KeyMapping newKey(String name, int code) {
+         KeyMapping key = new KeyMapping(
+                 "key.immersive_aircraft." + name,
+-                InputConstants.Type.KEYSYM,
++                InputConstants.Type.KEYBOARD,
+                 code,
+                 CATEGORY
+         );
+@@ -104,11 +103,10 @@ public class KeyBindings {
+     }
+ 
+     public static void refreshPhysicalKeys(Iterable<KeyMapping> bindings) {
+-        var window = Minecraft.getInstance().getWindow();
+         for (KeyMapping binding : bindings) {
+             InputConstants.Key key = getBoundKey(binding);
+-            if (key.getType() == InputConstants.Type.KEYSYM && !key.equals(InputConstants.UNKNOWN)) {
+-                boolean pressed = InputConstants.isKeyDown(window, key.getValue());
++            if (key.getType() == InputConstants.Type.KEYBOARD && !key.equals(InputConstants.UNKNOWN)) {
++                boolean pressed = InputConstants.isKeyDown(key.getValue());
+                 setPhysicalKey(key, pressed);
+                 if (binding instanceof MultiKeyMapping) {
+                     binding.setDown(pressed);
+diff --git a/common/src/main/java/immersive_aircraft/client/MouseFlight.java b/common/src/main/java/immersive_aircraft/client/MouseFlight.java
+index 65e93f7..713a9f1 100644
+--- a/common/src/main/java/immersive_aircraft/client/MouseFlight.java
++++ b/common/src/main/java/immersive_aircraft/client/MouseFlight.java
+@@ -10,7 +10,7 @@ import net.minecraft.client.Camera;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.gui.GuiGraphicsExtractor;
+ import net.minecraft.client.player.LocalPlayer;
+-import net.minecraft.client.renderer.RenderPipelines;
++import net.minecraft.client.gui.GuiPipeline;
+ import net.minecraft.network.chat.Component;
+ import net.minecraft.resources.Identifier;
+ import net.minecraft.util.Mth;
+@@ -96,7 +96,7 @@ public final class MouseFlight {
+     private static void setView(LocalPlayer player, float yaw, float pitch) {
+         player.setYRot(yaw);
+         player.yRotO = yaw;
+-        player.setXRot(Mth.clamp(pitch, -90.0f, 90.0f));
++        player.setXRot(Math.clamp(pitch, -90.0f, 90.0f));
+         player.xRotO = player.getXRot();
+         aircraft.onPassengerTurned(player);
+     }
+@@ -138,7 +138,7 @@ public final class MouseFlight {
+     }
+ 
+     private static float steeringInput(float error, float speed, float input) {
+-        return Mth.clamp((error - input * speed * LOOK_AHEAD_TICKS) / STEERING_ANGLE, -1.0f, 1.0f);
++        return Math.clamp((error - input * speed * LOOK_AHEAD_TICKS) / STEERING_ANGLE, -1.0f, 1.0f);
+     }
+ 
+     public static void render(GuiGraphicsExtractor graphics) {
+@@ -169,7 +169,7 @@ public final class MouseFlight {
+ 
+         graphics.pose().pushMatrix();
+         graphics.pose().translate(x, y);
+-        graphics.blitSprite(RenderPipelines.CROSSHAIR, NOSE_CURSOR, -4, -4, 9, 9);
++        graphics.blitSprite(GuiPipeline.CROSSHAIR, NOSE_CURSOR, -4, -4, 9, 9);
+         graphics.pose().popMatrix();
+     }
+ }
+diff --git a/common/src/main/java/immersive_aircraft/client/MultiKeyMapping.java b/common/src/main/java/immersive_aircraft/client/MultiKeyMapping.java
+index 383d27b..3a10676 100644
+--- a/common/src/main/java/immersive_aircraft/client/MultiKeyMapping.java
++++ b/common/src/main/java/immersive_aircraft/client/MultiKeyMapping.java
+@@ -5,7 +5,6 @@ import immersive_aircraft.mixin.client.KeyMappingAccessorMixin;
+ import net.minecraft.client.KeyMapping;
+ import net.minecraft.network.chat.Component;
+ import org.jetbrains.annotations.NotNull;
+-import org.lwjgl.glfw.GLFW;
+ 
+ import java.util.HashMap;
+ import java.util.LinkedList;
+@@ -25,7 +24,7 @@ public class MultiKeyMapping extends KeyMapping {
+     }
+ 
+     public MultiKeyMapping(String translationKey, InputConstants.Type type, int code, Supplier<KeyMapping> fallbackKey, KeyMapping.Category category) {
+-        super(translationKey, type, GLFW.GLFW_KEY_UNKNOWN, category);
++        super(translationKey, type, InputConstants.UNKNOWN.getValue(), category);
+ 
+         this.fallbackKey = fallbackKey;
+ 
+diff --git a/common/src/main/java/immersive_aircraft/client/OverlayRenderer.java b/common/src/main/java/immersive_aircraft/client/OverlayRenderer.java
+index f165268..2c5cabf 100644
+--- a/common/src/main/java/immersive_aircraft/client/OverlayRenderer.java
++++ b/common/src/main/java/immersive_aircraft/client/OverlayRenderer.java
+@@ -12,7 +12,7 @@ import net.minecraft.client.CameraType;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.gui.GuiGraphicsExtractor;
+ import net.minecraft.client.player.LocalPlayer;
+-import net.minecraft.client.renderer.RenderPipelines;
++import net.minecraft.client.gui.GuiPipeline;
+ import net.minecraft.resources.Identifier;
+ import net.minecraft.util.ARGB;
+ 
+@@ -88,12 +88,12 @@ public class OverlayRenderer {
+         for (int i = 0; i < maxHearts; i++) {
+             int u = 52;
+             int x = ox - i * 8 - 9;
+-            context.blit(RenderPipelines.GUI_TEXTURED, ICONS_TEX, x, y, u, 9, 9, 9, 64, 64);
++            context.blit(GuiPipeline.TEXTURED, ICONS_TEX, x, y, u, 9, 9, 9, 64, 64);
+             if (i * 2 + 1 < health) {
+-                context.blit(RenderPipelines.GUI_TEXTURED, ICONS_TEX, x, y, 0, 0, 9, 9, 64, 64);
++                context.blit(GuiPipeline.TEXTURED, ICONS_TEX, x, y, 0, 0, 9, 9, 64, 64);
+             }
+             if (i * 2 + 1 != health) continue;
+-            context.blit(RenderPipelines.GUI_TEXTURED, ICONS_TEX, x, y, 10, 0, 9, 9, 64, 64);
++            context.blit(GuiPipeline.TEXTURED, ICONS_TEX, x, y, 10, 0, 9, 9, 64, 64);
+         }
+     }
+ 
+@@ -135,9 +135,9 @@ public class OverlayRenderer {
+                 y += 7;
+             }
+ 
+-            context.blit(RenderPipelines.GUI_TEXTURED, ENGINE_TEX, x - 9, y - 9, (frame % 5) * 18, Math.floorDiv(frame, 5) * 18, 18, 18, 90, 90);
+-            context.blit(RenderPipelines.GUI_TEXTURED, POWER_TEX, x - 9, y - 9, (powerFrame % 5) * 18, Math.floorDiv(powerFrame, 5) * 18, 18, 18, 90, 90);
+-            context.blit(RenderPipelines.GUI_TEXTURED, POWER_TEX, x - 9, y - 9, (powerFrameTarget % 5) * 18, Math.floorDiv(powerFrameTarget, 5) * 18, 18, 18, 90, 90, ARGB.color(127, 255, 255, 255));
++            context.blit(GuiPipeline.TEXTURED, ENGINE_TEX, x - 9, y - 9, (frame % 5) * 18, Math.floorDiv(frame, 5) * 18, 18, 18, 90, 90);
++            context.blit(GuiPipeline.TEXTURED, POWER_TEX, x - 9, y - 9, (powerFrame % 5) * 18, Math.floorDiv(powerFrame, 5) * 18, 18, 18, 90, 90);
++            context.blit(GuiPipeline.TEXTURED, POWER_TEX, x - 9, y - 9, (powerFrameTarget % 5) * 18, Math.floorDiv(powerFrameTarget, 5) * 18, 18, 18, 90, 90, ARGB.color(127, 255, 255, 255));
+         }
+     }
+ 
+diff --git a/common/src/main/java/immersive_aircraft/client/VehicleCameraTransform.java b/common/src/main/java/immersive_aircraft/client/VehicleCameraTransform.java
+index 5ae83d5..a04a97d 100644
+--- a/common/src/main/java/immersive_aircraft/client/VehicleCameraTransform.java
++++ b/common/src/main/java/immersive_aircraft/client/VehicleCameraTransform.java
+@@ -16,8 +16,8 @@ public final class VehicleCameraTransform {
+     public static void apply(PoseStack poseStack, float partialTicks, Entity entity, VehicleEntity vehicle, float cameraXRot, float cameraYRot) {
+         // rotate camera
+         if (vehicle.adaptPlayerRotation && !MouseFlight.isEnabled(vehicle)) {
+-            poseStack.mulPose(Axis.ZP.rotationDegrees(vehicle.getRoll(partialTicks)));
+-            poseStack.mulPose(Axis.XP.rotationDegrees(vehicle.getViewXRot(partialTicks)));
++            poseStack.rotate(Axis.ZP.rotationDegrees(vehicle.getRoll(partialTicks)));
++            poseStack.rotate(Axis.XP.rotationDegrees(vehicle.getViewXRot(partialTicks)));
+         }
+ 
+         // fetch eye offset
+@@ -45,10 +45,10 @@ public final class VehicleCameraTransform {
+         offset.negate().rotate(quaternion);
+ 
+         // apply camera offset
+-        poseStack.mulPose(Axis.XP.rotationDegrees(cameraXRot));
+-        poseStack.mulPose(Axis.YP.rotationDegrees(cameraYRot + 180.0f));
++        poseStack.rotate(Axis.XP.rotationDegrees(cameraXRot));
++        poseStack.rotate(Axis.YP.rotationDegrees(cameraYRot + 180.0f));
+         poseStack.translate(offset.x(), offset.y() + eye, offset.z());
+-        poseStack.mulPose(Axis.YP.rotationDegrees(-cameraYRot - 180.0f));
+-        poseStack.mulPose(Axis.XP.rotationDegrees(-cameraXRot));
++        poseStack.rotate(Axis.YP.rotationDegrees(-cameraYRot - 180.0f));
++        poseStack.rotate(Axis.XP.rotationDegrees(-cameraXRot));
+     }
+ }
+diff --git a/common/src/main/java/immersive_aircraft/client/compat/ControlifyGuide.java b/common/src/main/java/immersive_aircraft/client/compat/ControlifyGuide.java
+deleted file mode 100644
+index c03700f..0000000
+--- a/common/src/main/java/immersive_aircraft/client/compat/ControlifyGuide.java
++++ /dev/null
+@@ -1,66 +0,0 @@
+-package immersive_aircraft.client.compat;
+-
+-import dev.isxander.controlify.api.ControlifyApi;
+-import dev.isxander.controlify.api.bind.ControlifyBindApi;
+-import dev.isxander.controlify.api.bind.InputBinding;
+-import dev.isxander.controlify.api.contextual.ContextualDomain;
+-import dev.isxander.controlify.api.contextual.InGameContext;
+-import dev.isxander.controlify.api.entrypoint.ControlifyEntrypoint;
+-import dev.isxander.controlify.api.entrypoint.InitContext;
+-import dev.isxander.controlify.api.entrypoint.PreInitContext;
+-import dev.isxander.controlify.bindings.BindContext;
+-import immersive_aircraft.client.KeyBindings;
+-import net.minecraft.client.KeyMapping;
+-import net.minecraft.network.chat.Component;
+-import net.minecraft.resources.Identifier;
+-
+-public final class ControlifyGuide implements ControlifyEntrypoint {
+-    @Override
+-    public void onControlifyPreInit(PreInitContext context) {
+-        ContextualDomain<InGameContext> registry = context.contextualDomains().inGame();
+-        for (KeyMapping key : KeyBindings.list) {
+-            // NeoForge's key discovery can include modded keys in its vanilla snapshot.
+-            if (context.bindings().getKeyCorrelation(key).isEmpty()) {
+-                context.bindings().registerBinding(builder -> builder
+-                        .id("controlify_modded", key.getName())
+-                        .name(Component.translatable(key.getName()))
+-                        .category(key.getCategory().label())
+-                        .allowedContexts(BindContext.IN_GAME)
+-                        .keyEmulation(key));
+-            }
+-            register(registry, key);
+-        }
+-    }
+-
+-    @Override
+-    public void onControlifyInit(InitContext context) {
+-    }
+-
+-    @Override
+-    public void onControllersDiscovered(ControlifyApi controlify) {
+-    }
+-
+-    private static void register(ContextualDomain<InGameContext> registry, KeyMapping key) {
+-        String translation = key.getName();
+-        String name = key.getName().replace("multi_", "").replace("fallback_", "");
+-        Identifier id = Identifier.fromNamespaceAndPath("immersive_aircraft", name);
+-        Identifier fallbackId = Identifier.fromNamespaceAndPath("immersive_aircraft", name + "/fallback");
+-        Identifier triggerId = Identifier.fromNamespaceAndPath("immersive_aircraft", name + "/trigger");
+-        registry.registerContributor((context, sink) -> {
+-            boolean active = translation.equals(AircraftGuide.label(key, context.player()));
+-            sink.contributeFact(id, active);
+-            sink.contributeFact(fallbackId, active && AircraftGuide.binding(key, context.player()) == key
+-                                           && KeyBindings.getFallbackKey(key) != null && !hasOwnBinding(key, context));
+-            if (key == KeyBindings.throttleUp) {
+-                sink.contributeFact(triggerId, active && AircraftGuide.binding(key, context.player()) != key);
+-            }
+-        });
+-    }
+-
+-    private static boolean hasOwnBinding(KeyMapping key, InGameContext context) {
+-        return ControlifyBindApi.get().getKeyCorrelation(key).stream().anyMatch(supplier -> {
+-            InputBinding binding = supplier.onOrNull(context.controller());
+-            return binding != null && !binding.isUnbound();
+-        });
+-    }
+-}
+diff --git a/common/src/main/java/immersive_aircraft/client/compat/ControlifyInput.java b/common/src/main/java/immersive_aircraft/client/compat/ControlifyInput.java
+deleted file mode 100644
+index a2c900f..0000000
+--- a/common/src/main/java/immersive_aircraft/client/compat/ControlifyInput.java
++++ /dev/null
+@@ -1,46 +0,0 @@
+-package immersive_aircraft.client.compat;
+-
+-import dev.isxander.controlify.api.ControlifyApi;
+-import dev.isxander.controlify.api.bind.ControlifyBindApi;
+-import dev.isxander.controlify.api.bind.InputBinding;
+-import dev.isxander.controlify.api.bind.InputBindingSupplier;
+-import dev.isxander.controlify.bindings.ControlifyBindings;
+-import immersive_aircraft.client.ControllerInput;
+-import net.minecraft.client.KeyMapping;
+-import net.minecraft.client.Minecraft;
+-import net.minecraft.client.Options;
+-
+-public final class ControlifyInput implements ControllerInput {
+-    @Override
+-    public float strength(KeyMapping key) {
+-        ControlifyApi api = ControlifyApi.get();
+-        var controller = api.getCurrentController().orElse(null);
+-        if (controller == null || !api.currentInputMode().isController()) {
+-            return -1;
+-        }
+-        float value = -1;
+-        for (InputBindingSupplier supplier : ControlifyBindApi.get().getKeyCorrelation(key)) {
+-            InputBinding binding = supplier.onOrNull(controller);
+-            if (binding != null && !binding.isUnbound()) {
+-                value = Math.max(value, binding.analogueNow());
+-            }
+-        }
+-        if (value >= 0) return value;
+-
+-        InputBindingSupplier supplier = vanillaBinding(key);
+-        if (supplier == null) return -1;
+-        InputBinding binding = supplier.onOrNull(controller);
+-        return binding != null && !binding.isUnbound() ? binding.analogueNow() : -1;
+-    }
+-
+-    private static InputBindingSupplier vanillaBinding(KeyMapping key) {
+-        Options options = Minecraft.getInstance().options;
+-        if (key == options.keyLeft) return ControlifyBindings.WALK_LEFT;
+-        if (key == options.keyRight) return ControlifyBindings.WALK_RIGHT;
+-        if (key == options.keyUp) return ControlifyBindings.WALK_FORWARD;
+-        if (key == options.keyDown) return ControlifyBindings.WALK_BACKWARD;
+-        if (key == options.keyJump) return ControlifyBindings.JUMP;
+-        if (key == options.keyShift) return ControlifyBindings.SNEAK;
+-        return null;
+-    }
+-}
+diff --git a/common/src/main/java/immersive_aircraft/client/compat/MidnightControlsInput.java b/common/src/main/java/immersive_aircraft/client/compat/MidnightControlsInput.java
+deleted file mode 100644
+index e5473a5..0000000
+--- a/common/src/main/java/immersive_aircraft/client/compat/MidnightControlsInput.java
++++ /dev/null
+@@ -1,109 +0,0 @@
+-package immersive_aircraft.client.compat;
+-
+-import eu.midnightdust.midnightcontrols.ControlsMode;
+-import eu.midnightdust.midnightcontrols.client.MidnightControlsConfig;
+-import eu.midnightdust.midnightcontrols.client.compat.CompatHandler;
+-import eu.midnightdust.midnightcontrols.client.compat.MidnightControlsCompat;
+-import eu.midnightdust.midnightcontrols.client.controller.ButtonBinding;
+-import eu.midnightdust.midnightcontrols.client.controller.InputHandlers;
+-import eu.midnightdust.midnightcontrols.client.controller.InputManager;
+-import eu.midnightdust.midnightcontrols.client.enums.ButtonState;
+-import eu.midnightdust.midnightcontrols.client.enums.HudSide;
+-import eu.midnightdust.midnightcontrols.client.gui.MidnightControlsRenderer;
+-import immersive_aircraft.client.ControllerInput;
+-import immersive_aircraft.client.KeyBindings;
+-import immersive_aircraft.entity.VehicleEntity;
+-import net.minecraft.client.KeyMapping;
+-import net.minecraft.client.Minecraft;
+-import net.minecraft.client.gui.GuiGraphicsExtractor;
+-import net.minecraft.network.chat.Component;
+-import org.lwjgl.glfw.GLFW;
+-
+-import java.util.List;
+-
+-public final class MidnightControlsInput implements ControllerInput {
+-    public static void registerDefaults() {
+-        MidnightControlsCompat.registerCompatHandler(new CompatHandler() {
+-            @Override
+-            public void handle() {
+-                // Register after config loading, before automatic keybind import.
+-                MidnightControlsConfig.excludedKeybindings.add(KeyBindings.boost.getName());
+-                ButtonBinding boost = new ButtonBinding(KeyBindings.boost.getName(),
+-                        new int[]{GLFW.GLFW_GAMEPAD_BUTTON_DPAD_DOWN}, List.of(), InputHandlers::inGame, false);
+-                boost.setKeyBinding(KeyBindings.boost);
+-                ButtonBinding.GAMEPLAY_CATEGORY.registerBinding(boost);
+-                InputManager.registerBinding(boost);
+-            }
+-        });
+-    }
+-
+-    @Override
+-    public float strength(KeyMapping key) {
+-        if (MidnightControlsConfig.controlsMode != ControlsMode.CONTROLLER
+-            || !MidnightControlsConfig.getController().isGamepad()) {
+-            return -1;
+-        }
+-
+-        float value = -1;
+-        var bindings = InputManager.streamBindings().iterator();
+-        while (bindings.hasNext()) {
+-            ButtonBinding binding = bindings.next();
+-            if (binding.asKeyBinding().orElse(null) == key && !binding.isNotBound()) {
+-                value = Math.max(value, bindingValue(binding));
+-            }
+-        }
+-        return value;
+-    }
+-
+-    private static float bindingValue(ButtonBinding binding) {
+-        if (!binding.isAvailable()) return 0;
+-        for (int button : binding.getButton()) {
+-            int axis = button % 500 - 100;
+-            if (axis == GLFW.GLFW_GAMEPAD_AXIS_LEFT_TRIGGER || axis == GLFW.GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER) {
+-                if (!binding.isPressed() && (binding.getButton().length > 1 || InputManager.getBindingState(binding).isPressed())) return 0;
+-                var controller = button >= 500 ? MidnightControlsConfig.getSecondController().orElse(null) : MidnightControlsConfig.getController();
+-                if (controller == null || !controller.isGamepad()) return 0;
+-                // MidnightControls 1.10 binarizes triggers and doesn't populate their BUTTON_VALUES.
+-                float value = (controller.getState().axes(axis) + 1) * 0.5f;
+-                return value <= MidnightControlsConfig.triggerDeadZone ? 0 : value;
+-            }
+-            if (ButtonBinding.isAxis(button)) break;
+-        }
+-        return InputManager.getBindingValue(binding, binding.isPressed() ? ButtonState.REPEAT : ButtonState.NONE);
+-    }
+-
+-    private static ButtonBinding getBinding(KeyMapping key) {
+-        return InputManager.streamBindings()
+-                .filter(binding -> binding.asKeyBinding().orElse(null) == key && !binding.isNotBound())
+-                .findFirst().orElse(null);
+-    }
+-
+-    public static boolean renderHints(GuiGraphicsExtractor graphics) {
+-        Minecraft client = Minecraft.getInstance();
+-        if (MidnightControlsConfig.controlsMode != ControlsMode.CONTROLLER || client.gui.screen() != null
+-            || client.player == null || !(client.player.getRootVehicle() instanceof VehicleEntity)) return false;
+-        if (client.gui.hud.isHidden() || !MidnightControlsConfig.hudEnable) return true;
+-
+-        int[] rows = new int[2];
+-        for (KeyMapping key : AircraftGuide.HINT_ORDER) {
+-            String label = AircraftGuide.label(key, client.player);
+-            if (label == null) continue;
+-            ButtonBinding binding = getBinding(AircraftGuide.binding(key, client.player));
+-            KeyMapping fallback = KeyBindings.getFallbackKey(key);
+-            if (binding == null && fallback != null) {
+-                binding = getBinding(fallback);
+-            }
+-            if (binding == null || !binding.isAvailable()) continue;
+-
+-            boolean primary = key != KeyBindings.use && key != KeyBindings.dismount;
+-            boolean left = primary ? MidnightControlsConfig.hudSide == HudSide.LEFT : MidnightControlsConfig.hudSide == HudSide.RIGHT;
+-            int side = left ? 0 : 1;
+-            int width = MidnightControlsRenderer.getBindingIconWidth(binding) + 2 + client.font.width(Component.translatable(label));
+-            int x = left ? 2 : graphics.guiWidth() - 2 - width;
+-            int y = graphics.guiHeight() - 2 - MidnightControlsRenderer.ICON_SIZE * (rows[side] + 1);
+-            MidnightControlsRenderer.drawButtonTip(graphics, x, y, binding.getButton(), label, true, client);
+-            rows[side]++;
+-        }
+-        return true;
+-    }
+-}
+diff --git a/common/src/main/java/immersive_aircraft/client/gui/SlotRenderer.java b/common/src/main/java/immersive_aircraft/client/gui/SlotRenderer.java
+index 2019dcb..807e4d1 100644
+--- a/common/src/main/java/immersive_aircraft/client/gui/SlotRenderer.java
++++ b/common/src/main/java/immersive_aircraft/client/gui/SlotRenderer.java
+@@ -16,11 +16,11 @@ public class SlotRenderer {
+     }
+ 
+     static {
+-        register("inventory", (screen, context, slot, mouseX, mouseY, delta) ->
++        register("inventory", (screen, context, slot) ->
+                 screen.drawImage(context, screen.getX() + slot.x() - 1, screen.getY() + slot.y() - 1, 284, 0, 18, 18));
+-        register("default", (screen, context, slot, mouseX, mouseY, delta) ->
++        register("default", (screen, context, slot) ->
+                 screen.drawImage(context, screen.getX() + slot.x() - 3, screen.getY() + slot.y() - 3, 262, 0, 22, 22));
+-        register("boiler", (screen, context, slot, mouseX, mouseY, delta) -> {
++        register("boiler", (screen, context, slot) -> {
+             screen.drawImage(context, screen.getX() + slot.x() - 4, screen.getY() + slot.y() - 18, 318, 0, 24, 39);
+             if (screen.getMenu().getVehicle() instanceof EngineVehicle engineAircraft && engineAircraft.getFuelUtilization() > 0.0) {
+                 screen.drawImage(context, screen.getX() + slot.x() - 4, screen.getY() + slot.y() - 18, 318 + 30, 0, 24, 39);
+@@ -45,7 +45,7 @@ public class SlotRenderer {
+             this.v = v;
+         }
+ 
+-        public void render(VehicleScreen screen, @NotNull GuiGraphicsExtractor context, SlotDescription slot, int mouseX, int mouseY, float delta) {
++        public void render(VehicleScreen screen, @NotNull GuiGraphicsExtractor context, SlotDescription slot) {
+             if (screen.getMenu().getVehicle().getInventory().getItem(slot.index()).isEmpty()) {
+                 screen.drawImage(context, screen.getX() + slot.x() - 3, screen.getY() + slot.y() - 3, u, v, 22, 22);
+             } else {
+@@ -55,6 +55,6 @@ public class SlotRenderer {
+     }
+ 
+     public interface Renderer {
+-        void render(VehicleScreen screen, @NotNull GuiGraphicsExtractor context, SlotDescription slot, int mouseX, int mouseY, float delta);
++        void render(VehicleScreen screen, @NotNull GuiGraphicsExtractor context, SlotDescription slot);
+     }
+ }
+diff --git a/common/src/main/java/immersive_aircraft/client/gui/VehicleScreen.java b/common/src/main/java/immersive_aircraft/client/gui/VehicleScreen.java
+index de20f8a..9d34893 100644
+--- a/common/src/main/java/immersive_aircraft/client/gui/VehicleScreen.java
++++ b/common/src/main/java/immersive_aircraft/client/gui/VehicleScreen.java
+@@ -5,13 +5,18 @@ import immersive_aircraft.entity.inventory.slots.SlotDescription;
+ import immersive_aircraft.screen.VehicleScreenHandler;
+ import immersive_aircraft.util.Rect2iCommon;
+ import net.minecraft.client.gui.GuiGraphicsExtractor;
++import net.minecraft.client.gui.components.Tooltip;
++import net.minecraft.client.gui.components.inventory.SlotWidget;
+ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+-import net.minecraft.client.renderer.RenderPipelines;
++import net.minecraft.client.gui.GuiPipeline;
++import net.minecraft.network.chat.CommonComponents;
+ import net.minecraft.network.chat.Component;
+ import net.minecraft.resources.Identifier;
+ import net.minecraft.world.entity.player.Inventory;
++import net.minecraft.world.inventory.Slot;
+ 
+-import java.util.Optional;
++import java.util.ArrayList;
++import java.util.List;
+ 
+ public class VehicleScreen extends AbstractContainerScreen<VehicleScreenHandler> {
+     private static final Identifier TEXTURE = Main.locate("textures/gui/container/inventory.png");
+@@ -31,24 +36,24 @@ public class VehicleScreen extends AbstractContainerScreen<VehicleScreenHandler>
+ 
+     protected void drawRectangle(GuiGraphicsExtractor context, int x, int y, int h, int w) {
+         //corners
+-        context.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x, y, 176, 0, 16, 16, 512, 256);
+-        context.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x + w - 16, y, 176 + 32, 0, 16, 16, 512, 256);
+-        context.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x + w - 16, y + h - 16, 176 + 32, 32, 16, 16, 512, 256);
+-        context.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x, y + h - 16, 176, 32, 16, 16, 512, 256);
++        context.blit(GuiPipeline.TEXTURED, TEXTURE, x, y, 176, 0, 16, 16, 512, 256);
++        context.blit(GuiPipeline.TEXTURED, TEXTURE, x + w - 16, y, 176 + 32, 0, 16, 16, 512, 256);
++        context.blit(GuiPipeline.TEXTURED, TEXTURE, x + w - 16, y + h - 16, 176 + 32, 32, 16, 16, 512, 256);
++        context.blit(GuiPipeline.TEXTURED, TEXTURE, x, y + h - 16, 176, 32, 16, 16, 512, 256);
+ 
+         //edges
+-        context.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x + 16, y, 176 + 16, 0, w - 32, 16, 16, 16, 512, 256);
+-        context.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x + 16, y + h - 16, 176 + 16, 32, w - 32, 16, 16, 16, 512, 256);
+-        context.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x, y + 16, 176, 16, 16, h - 32, 16, 16, 512, 256);
+-        context.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x + w - 16, y + 16, 176 + 32, 16, 16, h - 32, 16, 16, 512, 256);
++        context.blit(GuiPipeline.TEXTURED, TEXTURE, x + 16, y, 176 + 16, 0, w - 32, 16, 16, 16, 512, 256);
++        context.blit(GuiPipeline.TEXTURED, TEXTURE, x + 16, y + h - 16, 176 + 16, 32, w - 32, 16, 16, 16, 512, 256);
++        context.blit(GuiPipeline.TEXTURED, TEXTURE, x, y + 16, 176, 16, 16, h - 32, 16, 16, 512, 256);
++        context.blit(GuiPipeline.TEXTURED, TEXTURE, x + w - 16, y + 16, 176 + 32, 16, 16, h - 32, 16, 16, 512, 256);
+ 
+         //center
+-        context.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x + 16, y + 16, 176 + 16, 16, w - 32, h - 32, 16, 16, 512, 256);
++        context.blit(GuiPipeline.TEXTURED, TEXTURE, x + 16, y + 16, 176 + 16, 16, w - 32, h - 32, 16, 16, 512, 256);
+     }
+ 
+     protected void drawCustomBackground(GuiGraphicsExtractor context) {
+-        context.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, leftPos, topPos, 0, 0, imageWidth, containerSize + TITLE_HEIGHT * 2, 512, 256);
+-        context.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, leftPos, topPos + containerSize + TITLE_HEIGHT * 2 - 4, 0, 222 - BASE_HEIGHT, imageWidth, BASE_HEIGHT, 512, 256);
++        context.blit(GuiPipeline.TEXTURED, TEXTURE, leftPos, topPos, 0, 0, imageWidth, containerSize + TITLE_HEIGHT * 2, 512, 256);
++        context.blit(GuiPipeline.TEXTURED, TEXTURE, leftPos, topPos + containerSize + TITLE_HEIGHT * 2 - 4, 0, 222 - BASE_HEIGHT, imageWidth, BASE_HEIGHT, 512, 256);
+ 
+         for (Rect2iCommon rectangle : menu.getVehicle().getInventoryDescription().getRectangles()) {
+             drawRectangle(context, leftPos + rectangle.getX(), topPos + rectangle.getY(), rectangle.getHeight(), rectangle.getWidth());
+@@ -56,29 +61,36 @@ public class VehicleScreen extends AbstractContainerScreen<VehicleScreenHandler>
+     }
+ 
+     public void drawImage(GuiGraphicsExtractor context, int x, int y, int u, int v, int w, int h) {
+-        context.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x, y, u, v, w, h, 512, 256);
++        context.blit(GuiPipeline.TEXTURED, TEXTURE, x, y, u, v, w, h, 512, 256);
+     }
+ 
+     @Override
+-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
++    public void extractRenderState(GuiGraphicsExtractor context) {
+         drawCustomBackground(context);
+ 
+         for (SlotDescription slot : menu.getVehicle().getInventoryDescription().getSlots()) {
+-            SlotRenderer.get(slot.type()).render(this, context, slot, mouseX, mouseY, delta);
++            SlotRenderer.get(slot.type()).render(this, context, slot);
+         }
+ 
+-        super.extractContents(context, mouseX, mouseY, delta);
+-        super.extractCarriedItem(context, mouseX, mouseY);
++        super.extractRenderState(context);
++    }
+ 
+-        // Slot tooltip
+-        if (hoveredSlot != null && !hoveredSlot.hasItem() && hoveredSlot.container == menu.getVehicle().getInventory()) {
+-            SlotDescription slot = menu.getVehicle().getInventoryDescription().getSlots().get(hoveredSlot.getContainerSlot());
+-            slot.getToolTip().ifPresent(
+-                tooltip -> context.setTooltipForNextFrame(this.font, tooltip, Optional.empty(), mouseX, mouseY)
+-            );
+-        } else {
+-            super.extractTooltip(context, mouseX, mouseY);
++    @Override
++    protected void updateSlotWidgets() {
++        SlotWidget.TooltipProvider tooltips = SlotWidget.defaultTooltipWithCustomEmpty(minecraft, this::getEmptySlotTooltip);
++        List<SlotWidget> widgets = new ArrayList<>();
++        for (Slot slot : menu.slots) {
++            widgets.add(new SlotWidget(slot, minecraft, imageWidth, leftPos, topPos, tooltips));
++        }
++        setSlotWidgets(widgets);
++    }
++
++    private Tooltip getEmptySlotTooltip(Slot slot) {
++        if (slot.container != menu.getVehicle().getInventory()) {
++            return null;
+         }
++        return menu.getVehicle().getInventoryDescription().getSlots().get(slot.getContainerSlot()).getToolTip()
++                .map(lines -> Tooltip.create(CommonComponents.joinLines(lines))).orElse(null);
+     }
+ 
+     @Override
+@@ -89,8 +101,8 @@ public class VehicleScreen extends AbstractContainerScreen<VehicleScreenHandler>
+     }
+ 
+     @Override
+-    protected boolean hasClickedOutside(double mouseX, double mouseY, int left, int top) {
+-        if (super.hasClickedOutside(mouseX, mouseY, left, top)) {
++    protected boolean hasClickedOutside(double mouseX, double mouseY) {
++        if (super.hasClickedOutside(mouseX, mouseY)) {
+             for (Rect2iCommon rectangle : menu.getVehicle().getInventoryDescription().getRectangles()) {
+                 if (mouseX > rectangle.getX() + leftPos && mouseX < rectangle.getX() + rectangle.getWidth() + leftPos && mouseY > rectangle.getY() + topPos && mouseY < rectangle.getY() + rectangle.getHeight() + topPos) {
+                     return false;
+diff --git a/common/src/main/java/immersive_aircraft/client/render/entity/renderer/AircraftEntityRenderer.java b/common/src/main/java/immersive_aircraft/client/render/entity/renderer/AircraftEntityRenderer.java
+index b3535b1..a5316d9 100644
+--- a/common/src/main/java/immersive_aircraft/client/render/entity/renderer/AircraftEntityRenderer.java
++++ b/common/src/main/java/immersive_aircraft/client/render/entity/renderer/AircraftEntityRenderer.java
+@@ -24,8 +24,8 @@ public abstract class AircraftEntityRenderer<T extends AircraftEntity> extends I
+     public void renderLocal(T entity, float yaw, float tickDelta, PoseStack matrixStack, PoseStack.Pose peek, DeferredRenderBuffer vertexConsumerProvider, int light) {
+         // Wind effect
+         Vector3f effect = entity.onGround() ? new Vector3f(0.0f, 0.0f, 0.0f) : entity.getWindEffect();
+-        matrixStack.mulPose(Axis.XP.rotationDegrees(effect.z));
+-        matrixStack.mulPose(Axis.ZP.rotationDegrees(effect.x));
++        matrixStack.rotate(Axis.XP.rotationDegrees(effect.z));
++        matrixStack.rotate(Axis.ZP.rotationDegrees(effect.x));
+ 
+         super.renderLocal(entity, yaw, tickDelta, matrixStack, peek, vertexConsumerProvider, light);
+ 
+diff --git a/common/src/main/java/immersive_aircraft/client/render/entity/renderer/GyrodyneEntityRenderer.java b/common/src/main/java/immersive_aircraft/client/render/entity/renderer/GyrodyneEntityRenderer.java
+index ea2c9f8..b46aba9 100644
+--- a/common/src/main/java/immersive_aircraft/client/render/entity/renderer/GyrodyneEntityRenderer.java
++++ b/common/src/main/java/immersive_aircraft/client/render/entity/renderer/GyrodyneEntityRenderer.java
+@@ -24,8 +24,8 @@ public class GyrodyneEntityRenderer<T extends GyrodyneEntity> extends AircraftEn
+                         float nx = (float) (Utils.cosNoise(time / 3.0)) * wind;
+                         float ny = (float) (Utils.cosNoise(time / 4.0)) * wind;
+ 
+-                        matrixStack.mulPose(Axis.XP.rotationDegrees(ny));
+-                        matrixStack.mulPose(Axis.ZP.rotationDegrees(nx));
++                        matrixStack.rotate(Axis.XP.rotationDegrees(ny));
++                        matrixStack.rotate(Axis.ZP.rotationDegrees(nx));
+                     }
+             );
+ 
+diff --git a/common/src/main/java/immersive_aircraft/client/render/entity/renderer/InventoryVehicleRenderer.java b/common/src/main/java/immersive_aircraft/client/render/entity/renderer/InventoryVehicleRenderer.java
+index 09e9220..6826374 100644
+--- a/common/src/main/java/immersive_aircraft/client/render/entity/renderer/InventoryVehicleRenderer.java
++++ b/common/src/main/java/immersive_aircraft/client/render/entity/renderer/InventoryVehicleRenderer.java
+@@ -16,6 +16,7 @@ import immersive_aircraft.resources.bbmodel.BBMesh;
+ import immersive_aircraft.resources.bbmodel.BBModel;
+ import immersive_aircraft.resources.bbmodel.BBObject;
+ import immersive_aircraft.util.Utils;
++import net.minecraft.client.renderer.blockentity.BannerRenderer;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.player.LocalPlayer;
+ import net.minecraft.client.renderer.entity.EntityRendererProvider;
+@@ -69,7 +70,7 @@ public abstract class InventoryVehicleRenderer<T extends InventoryVehicleEntity>
+         List<ItemStack> slots = entity.getSlots(VehicleInventoryDescription.DYE);
+         ItemStack stack = slots.stream().findFirst().orElse(ItemStack.EMPTY);
+         DyeColor color = stack.getOrDefault(DataComponents.DYE, DyeColor.WHITE);
+-        int diffuse = color.getTextureDiffuseColor();
++        int diffuse = BannerRenderer.DYED_PATTERN_COLOR.pick(color);
+         float r = ((diffuse >> 16) & 0xFF) / 255.0f;
+         float g = ((diffuse >> 8) & 0xFF) / 255.0f;
+         float b = (diffuse & 0xFF) / 255.0f;
+diff --git a/common/src/main/java/immersive_aircraft/client/render/entity/renderer/TrailRenderer.java b/common/src/main/java/immersive_aircraft/client/render/entity/renderer/TrailRenderer.java
+index 62cbd99..4e97915 100644
+--- a/common/src/main/java/immersive_aircraft/client/render/entity/renderer/TrailRenderer.java
++++ b/common/src/main/java/immersive_aircraft/client/render/entity/renderer/TrailRenderer.java
+@@ -62,6 +62,6 @@ public class TrailRenderer {
+     }
+ 
+     private static int colorChannel(float value) {
+-        return Mth.clamp((int) (value * 255.0f), 0, 255);
++        return Math.clamp((int) (value * 255.0f), 0, 255);
+     }
+ }
+diff --git a/common/src/main/java/immersive_aircraft/client/render/entity/renderer/VehicleEntityRenderer.java b/common/src/main/java/immersive_aircraft/client/render/entity/renderer/VehicleEntityRenderer.java
+index a5472a4..3cb667b 100644
+--- a/common/src/main/java/immersive_aircraft/client/render/entity/renderer/VehicleEntityRenderer.java
++++ b/common/src/main/java/immersive_aircraft/client/render/entity/renderer/VehicleEntityRenderer.java
+@@ -57,9 +57,9 @@ public abstract class VehicleEntityRenderer<T extends VehicleEntity> extends Ent
+         matrixStack.pushPose();
+ 
+         // Rotation
+-        matrixStack.mulPose(Axis.YP.rotationDegrees(-state.yaw));
+-        matrixStack.mulPose(Axis.XP.rotationDegrees(entity.getViewXRot(state.tickDelta)));
+-        matrixStack.mulPose(Axis.ZP.rotationDegrees(entity.getRoll(state.tickDelta)));
++        matrixStack.rotate(Axis.YP.rotationDegrees(-state.yaw));
++        matrixStack.rotate(Axis.XP.rotationDegrees(entity.getViewXRot(state.tickDelta)));
++        matrixStack.rotate(Axis.ZP.rotationDegrees(entity.getRoll(state.tickDelta)));
+ 
+         // Render model, weapons, etc.
+         renderLocal(entity, state.yaw, state.tickDelta, matrixStack, peek, vertexConsumerProvider, state.light);
+@@ -78,7 +78,7 @@ public abstract class VehicleEntityRenderer<T extends VehicleEntity> extends Ent
+             j = 0.0f;
+         }
+         if (h > 0.0f) {
+-            matrixStack.mulPose(Axis.XP.rotationDegrees(Mth.sin(h) * h * j / 10.0f * (float) entity.getHurtDir()));
++            matrixStack.rotate(Axis.XP.rotationDegrees(Mth.sin(h) * h * j / 10.0f * (float) entity.getHurtDir()));
+         }
+ 
+         // Updated variables
+@@ -109,7 +109,7 @@ public abstract class VehicleEntityRenderer<T extends VehicleEntity> extends Ent
+     }
+ 
+     @Override
+-    public boolean shouldRender(T entity, Frustum frustum, double x, double y, double z) {
++    public boolean shouldRender(T entity, Frustum frustum, double x, double y, double z, float partialTicks) {
+         if (!entity.shouldRender(x, y, z)) {
+             return false;
+         }
+diff --git a/common/src/main/java/immersive_aircraft/client/render/entity/renderer/bullet/BulletEntityRenderer.java b/common/src/main/java/immersive_aircraft/client/render/entity/renderer/bullet/BulletEntityRenderer.java
+index 2f7e02e..c193dc5 100644
+--- a/common/src/main/java/immersive_aircraft/client/render/entity/renderer/bullet/BulletEntityRenderer.java
++++ b/common/src/main/java/immersive_aircraft/client/render/entity/renderer/bullet/BulletEntityRenderer.java
+@@ -43,8 +43,8 @@ public class BulletEntityRenderer<T extends BulletEntity> extends EntityRenderer
+         matrixStack.pushPose();
+         matrixStack.scale(state.scale, state.scale, state.scale);
+         matrixStack.translate(0.0, 0.5, 0.0);
+-        matrixStack.mulPose(this.entityRenderDispatcher.camera.rotation());
+-        matrixStack.mulPose(Axis.YP.rotationDegrees(180.0f));
++        matrixStack.rotate(this.entityRenderDispatcher.camera.rotation());
++        matrixStack.rotate(Axis.YP.rotationDegrees(180.0f));
+         PoseStack.Pose pose = matrixStack.last();
+         Matrix4f matrix4f = pose.pose();
+         VertexConsumer vertexConsumer = buffer.getBuffer(RENDER_TYPE);
+diff --git a/common/src/main/java/immersive_aircraft/client/render/entity/renderer/bullet/TinyTNTRenderer.java b/common/src/main/java/immersive_aircraft/client/render/entity/renderer/bullet/TinyTNTRenderer.java
+index 72a7354..60bb59b 100644
+--- a/common/src/main/java/immersive_aircraft/client/render/entity/renderer/bullet/TinyTNTRenderer.java
++++ b/common/src/main/java/immersive_aircraft/client/render/entity/renderer/bullet/TinyTNTRenderer.java
+@@ -46,16 +46,16 @@ public class TinyTNTRenderer extends EntityRenderer<TinyTNT, TinyTNTRenderer.Tin
+         matrixStack.translate(0.0, 0.5, 0.0);
+         if ((float) state.fuse - state.tickDelta + 1.0f < 10.0f) {
+             float f = 1.0f - ((float) state.fuse - state.tickDelta + 1.0f) / 10.0f;
+-            f = Mth.clamp(f, 0.0f, 1.0f);
++            f = Math.clamp(f, 0.0f, 1.0f);
+             f *= f;
+             f *= f;
+             float g = 1.0f + f * 0.3f;
+             matrixStack.scale(g, g, g);
+         }
+         matrixStack.scale(0.375f, 0.375f, 0.375f);
+-        matrixStack.mulPose(Axis.YP.rotationDegrees(-90.0f));
++        matrixStack.rotate(Axis.YP.rotationDegrees(-90.0f));
+         matrixStack.translate(-0.5, -0.5, 0.5);
+-        matrixStack.mulPose(Axis.YP.rotationDegrees(90.0f));
++        matrixStack.rotate(Axis.YP.rotationDegrees(90.0f));
+         blockRenderState.clear();
+         blockModelResolver.update(blockRenderState, Blocks.TNT.defaultBlockState(), BlockDisplayContext.create());
+         TntMinecartRenderer.submitWhiteSolidBlock(blockRenderState, matrixStack, collector, state.light, state.fuse / 5 % 2 == 0, -1);
+diff --git a/common/src/main/java/immersive_aircraft/client/render/entity/renderer/utils/BBModelRenderer.java b/common/src/main/java/immersive_aircraft/client/render/entity/renderer/utils/BBModelRenderer.java
+index d953b41..8e5aa09 100644
+--- a/common/src/main/java/immersive_aircraft/client/render/entity/renderer/utils/BBModelRenderer.java
++++ b/common/src/main/java/immersive_aircraft/client/render/entity/renderer/utils/BBModelRenderer.java
+@@ -6,6 +6,7 @@ import com.mojang.datafixers.util.Pair;
+ import immersive_aircraft.entity.VehicleEntity;
+ import immersive_aircraft.resources.bbmodel.*;
+ import immersive_aircraft.util.Utils;
++import net.minecraft.client.renderer.blockentity.BannerRenderer;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.renderer.Sheets;
+ import net.minecraft.client.renderer.rendertype.RenderTypes;
+@@ -47,7 +48,7 @@ public class BBModelRenderer {
+ 
+                 Vector3f rotation = animation.sample(object.uuid, BBAnimator.Channel.ROTATION, time);
+                 rotation.mul(1.0f / 180.0f * (float) Math.PI);
+-                matrixStack.mulPose(Utils.fromXYZ(rotation));
++                matrixStack.rotate(Utils.fromXYZ(rotation));
+ 
+                 Vector3f scale = animation.sample(object.uuid, BBAnimator.Channel.SCALE, time);
+                 matrixStack.scale(scale.x(), scale.y(), scale.z());
+@@ -55,7 +56,7 @@ public class BBModelRenderer {
+         }
+ 
+         // Apply object rotation
+-        matrixStack.mulPose(Utils.fromXYZ(object.rotation));
++        matrixStack.rotate(Utils.fromXYZ(object.rotation));
+ 
+         // Apply additional, complex animations
+         if (object instanceof BBBone bone && modelPartRenderer != null) {
+@@ -135,7 +136,7 @@ public class BBModelRenderer {
+     }
+ 
+     private static void renderBannerLayer(BBFaceContainer cube, PoseStack matrixStack, DeferredRenderBuffer vertexConsumers, int light, DyeColor color, SpriteId sprite) {
+-        int colorValue = color.getTextureDiffuseColor();
++        int colorValue = BannerRenderer.DYED_PATTERN_COLOR.pick(color);
+         float red = ((colorValue >> 16) & 0xFF) / 255.0f;
+         float green = ((colorValue >> 8) & 0xFF) / 255.0f;
+         float blue = (colorValue & 0xFF) / 255.0f;
+diff --git a/common/src/main/java/immersive_aircraft/client/render/entity/renderer/utils/DeferredRenderBuffer.java b/common/src/main/java/immersive_aircraft/client/render/entity/renderer/utils/DeferredRenderBuffer.java
+index 27ef587..7438cba 100644
+--- a/common/src/main/java/immersive_aircraft/client/render/entity/renderer/utils/DeferredRenderBuffer.java
++++ b/common/src/main/java/immersive_aircraft/client/render/entity/renderer/utils/DeferredRenderBuffer.java
+@@ -78,6 +78,11 @@ public class DeferredRenderBuffer {
+             return this;
+         }
+ 
++        @Override
++        public VertexConsumer setUv3(float u, float v) {
++            return this;
++        }
++
+         @Override
+         public VertexConsumer setNormal(float x, float y, float z) {
+             if (current != null) {
+diff --git a/common/src/main/java/immersive_aircraft/entity/AircraftEntity.java b/common/src/main/java/immersive_aircraft/entity/AircraftEntity.java
+index e32fd5c..770cb45 100644
+--- a/common/src/main/java/immersive_aircraft/entity/AircraftEntity.java
++++ b/common/src/main/java/immersive_aircraft/entity/AircraftEntity.java
+@@ -94,7 +94,7 @@ public abstract class AircraftEntity extends EngineVehicle {
+         }
+ 
+         // Water
+-        if (wasTouchingWater) {
++        if (isInWater()) {
+             inWaterLevel = Math.min(1.0f, inWaterLevel + 0.05f);
+         } else {
+             inWaterLevel = Math.max(0.0f, inWaterLevel - 0.05f);
+@@ -159,7 +159,7 @@ public abstract class AircraftEntity extends EngineVehicle {
+         if (onGround()) {
+             // Landing
+             setXRot((getXRot() + getProperties().get(VehicleStat.GROUND_PITCH)) * 0.9f - getProperties().get(VehicleStat.GROUND_PITCH));
+-        } else if (!wasTouchingWater) {
++        } else if (!isInWater()) {
+             // Wind
+             Vector3f effect = getWindEffect();
+             setXRot(getXRot() + effect.x);
+diff --git a/common/src/main/java/immersive_aircraft/entity/AirplaneEntity.java b/common/src/main/java/immersive_aircraft/entity/AirplaneEntity.java
+index cbaba75..fd7dd50 100644
+--- a/common/src/main/java/immersive_aircraft/entity/AirplaneEntity.java
++++ b/common/src/main/java/immersive_aircraft/entity/AirplaneEntity.java
+@@ -31,7 +31,7 @@ public abstract class AirplaneEntity extends AircraftEntity {
+     protected double getGlideAcceleration(Vec3 direction, double heightDifference) {
+         // The descent-speed bonus must not grow beyond the acceleration supplied by gravity.
+         double limit = Math.max(0.0, -getVehicleGravity()) * Math.abs(direction.y);
+-        return Mth.clamp(super.getGlideAcceleration(direction, heightDifference), -limit, limit);
++        return Math.clamp(super.getGlideAcceleration(direction, heightDifference), -limit, limit);
+     }
+ 
+     @Override
+@@ -92,7 +92,7 @@ public abstract class AirplaneEntity extends AircraftEntity {
+         float maxSpeed = engineSpeed * ENGINE_SPEED_TO_MAX_SPEED;
+         if (maxSpeed > 0.0f) {
+             double forwardSpeed = Math.max(0.0, getDeltaMovement().dot(toVec3d(direction))) * 20.0;
+-            thrust *= (float) Mth.clamp((1.0 - forwardSpeed / maxSpeed) / 0.25, 0.0, 1.0);
++            thrust *= (float) Math.clamp((1.0 - forwardSpeed / maxSpeed) / 0.25, 0.0, 1.0);
+         }
+         if (onGround()) {
+             thrust *= 0.75f;
+diff --git a/common/src/main/java/immersive_aircraft/entity/AirshipEntity.java b/common/src/main/java/immersive_aircraft/entity/AirshipEntity.java
+index b76a5f7..e99c9dc 100644
+--- a/common/src/main/java/immersive_aircraft/entity/AirshipEntity.java
++++ b/common/src/main/java/immersive_aircraft/entity/AirshipEntity.java
+@@ -35,7 +35,7 @@ public class AirshipEntity extends Rotorcraft {
+ 
+     @Override
+     protected float getVehicleGravity() {
+-        return wasTouchingWater ? 0.04f : (1.0f - getEnginePower()) * super.getVehicleGravity();
++        return isInWater() ? 0.04f : (1.0f - getEnginePower()) * super.getVehicleGravity();
+     }
+ 
+     @Override
+diff --git a/common/src/main/java/immersive_aircraft/entity/BambooHopperEntity.java b/common/src/main/java/immersive_aircraft/entity/BambooHopperEntity.java
+index 536b8c8..493fa8c 100644
+--- a/common/src/main/java/immersive_aircraft/entity/BambooHopperEntity.java
++++ b/common/src/main/java/immersive_aircraft/entity/BambooHopperEntity.java
+@@ -122,7 +122,7 @@ public class BambooHopperEntity extends AirplaneEntity {
+         super.updateVelocity();
+ 
+         // Landing on water
+-        if (wasTouchingWater) {
++        if (isInWater()) {
+             setXRot((getXRot() + getProperties().get(VehicleStat.GROUND_PITCH)) * 0.9f - getProperties().get(VehicleStat.GROUND_PITCH));
+         }
+     }
+diff --git a/common/src/main/java/immersive_aircraft/entity/DyeableVehicleEntity.java b/common/src/main/java/immersive_aircraft/entity/DyeableVehicleEntity.java
+index 165e83c..3db9d36 100644
+--- a/common/src/main/java/immersive_aircraft/entity/DyeableVehicleEntity.java
++++ b/common/src/main/java/immersive_aircraft/entity/DyeableVehicleEntity.java
+@@ -82,7 +82,7 @@ public abstract class DyeableVehicleEntity extends VehicleEntity {
+         float[] hsb = Color.RGBtoHSB(rgb[0], rgb[1], rgb[2], null);
+ 
+         //Clamps Brightness value to prevent color from being too dark
+-        hsb[2] = Mth.clamp(hsb[2], 0.18f, 0.95f);
++        hsb[2] = Math.clamp(hsb[2], 0.18f, 0.95f);
+ 
+         //Turns color back into decimal and returns outcome
+         Color resultColor = Color.getHSBColor(hsb[0], hsb[1], hsb[2]);
+@@ -95,8 +95,8 @@ public abstract class DyeableVehicleEntity extends VehicleEntity {
+         float[] hsb = Color.RGBtoHSB(rgb[0], rgb[1], rgb[2], null);
+ 
+         //Multiplies Saturation (hsb[1]) and Brightness (hsb[2]) by a factor
+-        hsb[1] = Mth.clamp(hsb[1] * 0.88311f, 0, 1);
+-        hsb[2] = Mth.clamp(hsb[2] * 1.11494f, 0, 1);
++        hsb[1] = Math.clamp(hsb[1] * 0.88311f, 0, 1);
++        hsb[2] = Math.clamp(hsb[2] * 1.11494f, 0, 1);
+ 
+         //Turns color back into decimal and returns outcome
+         Color resultColor = Color.getHSBColor(hsb[0], hsb[1], hsb[2]);
+diff --git a/common/src/main/java/immersive_aircraft/entity/InventoryVehicleEntity.java b/common/src/main/java/immersive_aircraft/entity/InventoryVehicleEntity.java
+index 91e88a8..316cd47 100644
+--- a/common/src/main/java/immersive_aircraft/entity/InventoryVehicleEntity.java
++++ b/common/src/main/java/immersive_aircraft/entity/InventoryVehicleEntity.java
+@@ -296,7 +296,7 @@ public abstract class InventoryVehicleEntity extends DyeableVehicleEntity implem
+         if (isInLava()) {
+             gravity *= 0.125f;
+             decay = getLavaDecay();
+-        } else if (wasTouchingWater) {
++        } else if (isInWater()) {
+             gravity *= 0.25f;
+             decay = getWaterDecay();
+         } else if (onGround()) {
+diff --git a/common/src/main/java/immersive_aircraft/entity/QuadrocopterEntity.java b/common/src/main/java/immersive_aircraft/entity/QuadrocopterEntity.java
+index 9c585bb..4f1b263 100644
+--- a/common/src/main/java/immersive_aircraft/entity/QuadrocopterEntity.java
++++ b/common/src/main/java/immersive_aircraft/entity/QuadrocopterEntity.java
+@@ -34,7 +34,7 @@ public class QuadrocopterEntity extends Rotorcraft {
+ 
+     @Override
+     protected float getVehicleGravity() {
+-        return wasTouchingWater ? 0.04f : (1.0f - getEnginePower()) * super.getVehicleGravity();
++        return isInWater() ? 0.04f : (1.0f - getEnginePower()) * super.getVehicleGravity();
+     }
+ 
+     @Override
+diff --git a/common/src/main/java/immersive_aircraft/entity/VehicleEntity.java b/common/src/main/java/immersive_aircraft/entity/VehicleEntity.java
+index d7fc218..70ca64e 100644
+--- a/common/src/main/java/immersive_aircraft/entity/VehicleEntity.java
++++ b/common/src/main/java/immersive_aircraft/entity/VehicleEntity.java
+@@ -89,7 +89,6 @@ public class VehicleEntity extends net.minecraft.world.entity.vehicle.VehicleEnt
+ 
+     protected static final EntityDataAccessor<Integer> BOOST = SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.INT);
+ 
+-    private final InterpolationHandler interpolation = new InterpolationHandler(this, 10);
+     protected int lastTriedToExit;
+ 
+     protected float movementX;
+@@ -375,7 +374,7 @@ public class VehicleEntity extends net.minecraft.world.entity.vehicle.VehicleEnt
+         }
+ 
+         if (source.is(DamageTypeTags.IS_FIRE)) {
+-            amount *= 1.0f - Mth.clamp(getFireResistance(), 0.0f, 1.0f);
++            amount *= 1.0f - Math.clamp(getFireResistance(), 0.0f, 1.0f);
+             if (amount <= 0.0f) {
+                 return false;
+             }
+@@ -535,8 +534,8 @@ public class VehicleEntity extends net.minecraft.world.entity.vehicle.VehicleEnt
+     }
+ 
+     @Override
+-    public InterpolationHandler getInterpolation() {
+-        return interpolation;
++    protected InterpolationHandler createInterpolationHandler() {
++        return LinearInterpolationHandler.create(this, 10);
+     }
+ 
+     protected boolean useAirplaneControls() {
+@@ -557,10 +556,11 @@ public class VehicleEntity extends net.minecraft.world.entity.vehicle.VehicleEnt
+         }
+ 
+         if (pilot != previousPilot) {
+-            if (pilot instanceof Player player && player.isLocalPlayer() && interpolation.hasActiveInterpolation()) {
+-                setPos(interpolation.position());
+-                setRot(interpolation.yRot(), interpolation.xRot());
+-                interpolation.cancel();
++            if (pilot instanceof Player player && player.isLocalPlayer() && getInterpolation().hasActiveInterpolation()) {
++                var target = getInterpolation().target();
++                setPos(target.position());
++                setRot(target.yRot(), target.xRot());
++                getInterpolation().cancel();
+             }
+             setInputs(0, 0, 0);
+             pressingInterpolatedX.reset(0);
+@@ -743,10 +743,8 @@ public class VehicleEntity extends net.minecraft.world.entity.vehicle.VehicleEnt
+ 
+     private void handleClientSync() {
+         if (isLocalInstanceAuthoritative()) {
+-            interpolation.cancel();
++            getInterpolation().cancel();
+             syncPacketPositionCodec(getX(), getY(), getZ());
+-        } else {
+-            interpolation.interpolate();
+         }
+     }
+ 
+@@ -849,13 +847,13 @@ public class VehicleEntity extends net.minecraft.world.entity.vehicle.VehicleEnt
+         if (bodyYaw != 0.0f) return;
+ 
+         if (level().isClientSide() && entity instanceof Player player && player.isLocalPlayer() && MouseFlight.isPiloting(this)) {
+-            float headYaw = Mth.clamp(Mth.wrapDegrees(entity.getYRot() - getYRot()), -85.0f, 85.0f);
++            float headYaw = Math.clamp(Mth.wrapDegrees(entity.getYRot() - getYRot()), -85.0f, 85.0f);
+             entity.setYHeadRot(getYRot() + headYaw);
+             return;
+         }
+ 
+         float f = Mth.wrapDegrees(entity.getYRot() - getYRot());
+-        float g = Mth.clamp(f, -105.0f, 105.0f);
++        float g = Math.clamp(f, -105.0f, 105.0f);
+         entity.yRotO += g - f;
+         entity.setYRot(entity.getYRot() + g - f);
+         entity.setYHeadRot(entity.getYRot());
+@@ -976,8 +974,9 @@ public class VehicleEntity extends net.minecraft.world.entity.vehicle.VehicleEnt
+     }
+ 
+     @Override
+-    protected void checkFallDamage(double heightDifference, boolean onGround, @NotNull BlockState landedState, @NotNull BlockPos landedPosition) {
+-
++    protected void checkFallDamage(boolean onGround, @NotNull BlockState landedState, @NotNull BlockPos landedPosition) {
++        // The distance is added up before this call since 26.4; aircraft keep none.
++        resetFallDistance();
+     }
+ 
+     public float getHealth() {
+@@ -1050,9 +1049,9 @@ public class VehicleEntity extends net.minecraft.world.entity.vehicle.VehicleEnt
+ 
+         inputPilot = player.getUUID();
+         lastPilotInputReceiveTime = level().getGameTime();
+-        entityData.set(PILOT_INPUT_X, Mth.clamp(x, -1.0f, 1.0f));
+-        entityData.set(PILOT_INPUT_Y, Mth.clamp(y, -1.0f, 1.0f));
+-        entityData.set(PILOT_INPUT_Z, Mth.clamp(z, -1.0f, 1.0f));
++        entityData.set(PILOT_INPUT_X, Math.clamp(x, -1.0f, 1.0f));
++        entityData.set(PILOT_INPUT_Y, Math.clamp(y, -1.0f, 1.0f));
++        entityData.set(PILOT_INPUT_Z, Math.clamp(z, -1.0f, 1.0f));
+     }
+ 
+     private void validatePilotInput() {
+diff --git a/common/src/main/java/immersive_aircraft/entity/WarshipEntity.java b/common/src/main/java/immersive_aircraft/entity/WarshipEntity.java
+index 81ccf0f..44f1f6d 100644
+--- a/common/src/main/java/immersive_aircraft/entity/WarshipEntity.java
++++ b/common/src/main/java/immersive_aircraft/entity/WarshipEntity.java
+@@ -135,13 +135,13 @@ public class WarshipEntity extends AirshipEntity {
+             entity.setYBodyRot(getYRot() + turretYaw.getSmooth(1.0f));
+ 
+             float py = Mth.wrapDegrees(entity.getYRot() - getYRot());
+-            float cpy = Mth.clamp(py, -45f, 45f);
++            float cpy = java.lang.Math.clamp(py, -45f, 45f);
+             entity.yRotO += cpy - py;
+             entity.setYRot(entity.getYRot() + cpy - py);
+             entity.setYHeadRot(entity.getYRot());
+ 
+             float pp = Mth.wrapDegrees(entity.getXRot() - getXRot());
+-            float cpp = Mth.clamp(pp, -30f, 30f);
++            float cpp = java.lang.Math.clamp(pp, -30f, 30f);
+             entity.xRotO += cpp - pp;
+             entity.setXRot(entity.getXRot() + cpp - pp);
+         } else {
+diff --git a/common/src/main/java/immersive_aircraft/entity/inventory/slots/SlotDescription.java b/common/src/main/java/immersive_aircraft/entity/inventory/slots/SlotDescription.java
+index 68e7d0a..8fcfd5e 100644
+--- a/common/src/main/java/immersive_aircraft/entity/inventory/slots/SlotDescription.java
++++ b/common/src/main/java/immersive_aircraft/entity/inventory/slots/SlotDescription.java
+@@ -31,7 +31,7 @@ public class SlotDescription {
+     }
+ 
+     public Slot getSlot(InventoryVehicleEntity vehicle, Container inventory) {
+-        return new Slot(inventory, index, x, y);
++        return new Slot(inventory, index, x, y, Slot.Section.CONTAINER);
+     }
+ 
+     public void encode(FriendlyByteBuf buffer) {
+diff --git a/common/src/main/java/immersive_aircraft/mixin/client/CameraMixin.java b/common/src/main/java/immersive_aircraft/mixin/client/CameraMixin.java
+index a3dd304..11f746f 100644
+--- a/common/src/main/java/immersive_aircraft/mixin/client/CameraMixin.java
++++ b/common/src/main/java/immersive_aircraft/mixin/client/CameraMixin.java
+@@ -6,6 +6,7 @@ import immersive_aircraft.client.VehicleCameraTransform;
+ import immersive_aircraft.entity.VehicleEntity;
+ import net.minecraft.client.Camera;
+ import net.minecraft.client.DeltaTracker;
++import net.minecraft.client.Minecraft;
+ import net.minecraft.client.renderer.culling.Frustum;
+ import net.minecraft.world.entity.Entity;
+ import net.minecraft.world.entity.player.Player;
+@@ -13,6 +14,7 @@ import net.minecraft.world.phys.Vec3;
+ import org.joml.Matrix4f;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Shadow;
++import org.spongepowered.asm.mixin.Unique;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+@@ -53,8 +55,18 @@ public abstract class CameraMixin {
+     public abstract Matrix4f getViewRotationMatrix(Matrix4f matrix);
+ 
+     @Shadow
+-    private Matrix4f createProjectionMatrixForCulling() {
+-        throw new AssertionError();
++    private float fov;
++
++    @Shadow
++    private float depthFar;
++
++    // The same projection as Camera.createCullFrustum, which no longer has a method of its own for it.
++    @Unique
++    private Matrix4f ia$createProjectionMatrixForCulling() {
++        Minecraft minecraft = Minecraft.getInstance();
++        float cullFov = Math.max(fov, minecraft.options.fov().get().intValue());
++        float aspect = (float) minecraft.getWindow().getWidth() / minecraft.getWindow().getHeight();
++        return new Matrix4f().perspective(cullFov * (float) (Math.PI / 180.0), aspect, 0.05F, depthFar, false);
+     }
+ 
+     @Inject(method = "alignWithEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;getMaxZoom(F)F"))
+@@ -85,7 +97,7 @@ public abstract class CameraMixin {
+         PoseStack poseStack = new PoseStack();
+         VehicleCameraTransform.apply(poseStack, partialTicks, entity, vehicle, xRot(), yRot());
+ 
+-        Matrix4f projection = createProjectionMatrixForCulling().mul(poseStack.last().pose());
++        Matrix4f projection = ia$createProjectionMatrixForCulling().mul(poseStack.last().pose());
+         cullFrustum = new Frustum(getViewRotationMatrix(new Matrix4f()), projection);
+         cullFrustum.prepare(position.x, position.y, position.z);
+     }
+diff --git a/common/src/main/java/immersive_aircraft/mixin/client/GameRendererMixin.java b/common/src/main/java/immersive_aircraft/mixin/client/GameRendererMixin.java
+index 14217bd..4d0d03f 100644
+--- a/common/src/main/java/immersive_aircraft/mixin/client/GameRendererMixin.java
++++ b/common/src/main/java/immersive_aircraft/mixin/client/GameRendererMixin.java
+@@ -4,17 +4,14 @@ import com.mojang.blaze3d.vertex.PoseStack;
+ import immersive_aircraft.client.VehicleCameraTransform;
+ import immersive_aircraft.entity.VehicleEntity;
+ import net.minecraft.client.Camera;
+-import net.minecraft.client.DeltaTracker;
++import net.minecraft.client.Minecraft;
+ import net.minecraft.client.renderer.GameRenderer;
+ import net.minecraft.world.entity.Entity;
+ import org.spongepowered.asm.mixin.Final;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Shadow;
+-import org.spongepowered.asm.mixin.Unique;
+ import org.spongepowered.asm.mixin.injection.At;
+-import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.ModifyArgs;
+-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+ import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
+ 
+ @Mixin(GameRenderer.class)
+@@ -23,21 +20,13 @@ public abstract class GameRendererMixin {
+     @Final
+     private Camera mainCamera;
+ 
+-    @Unique
+-    private DeltaTracker immersiveAircraft$deltaTracker;
+-
+-    @Inject(method = "renderLevel", at = @At("HEAD"))
+-    private void immersiveAircraft$captureDeltaTracker(DeltaTracker deltaTracker, CallbackInfo ci) {
+-        immersiveAircraft$deltaTracker = deltaTracker;
+-    }
+-
+     @ModifyArgs(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;bobHurt(Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;)V"))
+     public void immersiveAircraft$renderWorld(Args args) {
+         PoseStack poseStack = args.get(1);
+         Entity entity = mainCamera.entity();
+         //noinspection ConstantValue
+         if (entity != null && !mainCamera.isDetached() && entity.getRootVehicle() instanceof VehicleEntity vehicle) {
+-            float partialTicks = mainCamera.getCameraEntityPartialTicks(immersiveAircraft$deltaTracker);
++            float partialTicks = mainCamera.getCameraEntityPartialTicks(Minecraft.getInstance().getDeltaTracker());
+             VehicleCameraTransform.apply(poseStack, partialTicks, entity, vehicle, mainCamera.xRot(), mainCamera.yRot());
+         }
+     }
+diff --git a/common/src/main/java/immersive_aircraft/mixin/client/GuiMixin.java b/common/src/main/java/immersive_aircraft/mixin/client/GuiMixin.java
+index 75ada8b..6c1ab28 100644
+--- a/common/src/main/java/immersive_aircraft/mixin/client/GuiMixin.java
++++ b/common/src/main/java/immersive_aircraft/mixin/client/GuiMixin.java
+@@ -4,7 +4,6 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+ import immersive_aircraft.Main;
+ import immersive_aircraft.client.MouseFlight;
+ import immersive_aircraft.client.OverlayRenderer;
+-import net.minecraft.client.DeltaTracker;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.gui.GuiGraphicsExtractor;
+ import net.minecraft.client.gui.Hud;
+@@ -28,7 +27,7 @@ public class GuiMixin {
+     }
+ 
+     @Inject(method = "extractCrosshair", at = @At("HEAD"))
+-    private void immersiveAircraft$moveCrosshair(GuiGraphicsExtractor graphics, DeltaTracker delta, CallbackInfo ci) {
++    private void immersiveAircraft$moveCrosshair(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+         if (MouseFlight.isEnabled()) {
+             graphics.pose().pushMatrix();
+             graphics.pose().translate(0, graphics.guiHeight() * (MouseFlight.CROSSHAIR_HEIGHT - 0.5f));
+@@ -36,14 +35,14 @@ public class GuiMixin {
+     }
+ 
+     @Inject(method = "extractCrosshair", at = @At("RETURN"))
+-    private void immersiveAircraft$restoreCrosshair(GuiGraphicsExtractor graphics, DeltaTracker delta, CallbackInfo ci) {
++    private void immersiveAircraft$restoreCrosshair(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+         if (MouseFlight.isEnabled()) {
+             graphics.pose().popMatrix();
+         }
+     }
+ 
+     @Inject(method = "extractItemHotbar", at = @At("RETURN"))
+-    private void immersiveAircraft$renderEngineGauge(GuiGraphicsExtractor graphics, DeltaTracker delta, CallbackInfo ci) {
+-        OverlayRenderer.renderEngineGauge(graphics, delta.getGameTimeDeltaPartialTick(false));
++    private void immersiveAircraft$renderEngineGauge(GuiGraphicsExtractor graphics, CallbackInfo ci) {
++        OverlayRenderer.renderEngineGauge(graphics, Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false));
+     }
+ }
+diff --git a/common/src/main/java/immersive_aircraft/mixin/client/KeyboardHandlerMixin.java b/common/src/main/java/immersive_aircraft/mixin/client/KeyboardHandlerMixin.java
+index a8f6951..06e981e 100644
+--- a/common/src/main/java/immersive_aircraft/mixin/client/KeyboardHandlerMixin.java
++++ b/common/src/main/java/immersive_aircraft/mixin/client/KeyboardHandlerMixin.java
+@@ -6,7 +6,7 @@ import immersive_aircraft.network.c2s.SeatChangeMessage;
+ import net.minecraft.client.KeyboardHandler;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.input.KeyEvent;
+-import org.lwjgl.glfw.GLFW;
++import com.mojang.blaze3d.platform.InputConstants;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Unique;
+ import org.spongepowered.asm.mixin.injection.At;
+@@ -22,15 +22,15 @@ public class KeyboardHandlerMixin {
+     private void immersiveAircraft$selectSeat(long window, int action, KeyEvent event, CallbackInfo ci) {
+         Minecraft client = Minecraft.getInstance();
+         int key = event.key();
+-        if (window != client.getWindow().handle() || key < GLFW.GLFW_KEY_1 || key > GLFW.GLFW_KEY_9) return;
++        if (window != client.getWindow().handle() || key < InputConstants.KEY_1 || key > InputConstants.KEY_9) return;
+ 
+-        int seat = key - GLFW.GLFW_KEY_1;
++        int seat = key - InputConstants.KEY_1;
+         int mask = 1 << seat;
+-        if (action == GLFW.GLFW_RELEASE) {
++        if (action == InputConstants.RELEASE) {
+             immersiveAircraft$seatKeys &= ~mask;
+             return;
+         }
+-        if (action == GLFW.GLFW_REPEAT) {
++        if (action == InputConstants.REPEAT) {
+             if ((immersiveAircraft$seatKeys & mask) != 0) {
+                 ci.cancel();
+             }
+@@ -38,7 +38,7 @@ public class KeyboardHandlerMixin {
+         }
+ 
+         immersiveAircraft$seatKeys &= ~mask;
+-        if ((event.modifiers() & GLFW.GLFW_MOD_CONTROL) == 0 || !client.isWindowActive() || client.gui.screen() != null
++        if ((event.modifiers() & InputConstants.MOD_CONTROL) == 0 || !client.isWindowActive() || client.gui.screen() != null
+             || client.player == null || !(client.player.getVehicle() instanceof VehicleEntity vehicle)) return;
+ 
+         immersiveAircraft$seatKeys |= mask;
+diff --git a/common/src/main/java/immersive_aircraft/mixin/client/LivingEntityRendererMixin.java b/common/src/main/java/immersive_aircraft/mixin/client/LivingEntityRendererMixin.java
+index 530a07a..ddfc02f 100644
+--- a/common/src/main/java/immersive_aircraft/mixin/client/LivingEntityRendererMixin.java
++++ b/common/src/main/java/immersive_aircraft/mixin/client/LivingEntityRendererMixin.java
+@@ -41,17 +41,17 @@ public class LivingEntityRendererMixin<T extends LivingEntity, S extends LivingE
+ 
+         // Tilt in vehicle axes even when the passenger faces sideways.
+         float relativeYaw = bodyYaw - passengerState.immersive_aircraft$getVehicleYRot();
+-        poseStack.mulPose(Axis.YP.rotationDegrees(relativeYaw));
+-        poseStack.mulPose(Axis.XP.rotationDegrees(-vehicleXRot));
+-        poseStack.mulPose(Axis.ZP.rotationDegrees(-vehicleZRot));
+-        poseStack.mulPose(Axis.YP.rotationDegrees(-relativeYaw));
++        poseStack.rotate(Axis.YP.rotationDegrees(relativeYaw));
++        poseStack.rotate(Axis.XP.rotationDegrees(-vehicleXRot));
++        poseStack.rotate(Axis.ZP.rotationDegrees(-vehicleZRot));
++        poseStack.rotate(Axis.YP.rotationDegrees(-relativeYaw));
+ 
+         PassengerPositionDescriptor position = passengerState.immersive_aircraft$getPassengerPosition();
+         if (position != null) {
+             float pivot = position.posture() == PassengerPosture.SEATED ? 0.6f : 0.0f;
+             poseStack.translate(0.0f, pivot, 0.0f);
+-            poseStack.mulPose(Axis.XP.rotation(-position.pitch()));
+-            poseStack.mulPose(Axis.ZP.rotation(-position.roll()));
++            poseStack.rotate(Axis.XP.rotation(-position.pitch()));
++            poseStack.rotate(Axis.ZP.rotation(-position.roll()));
+             poseStack.translate(0.0f, -pivot, 0.0f);
+         }
+     }
+diff --git a/common/src/main/java/immersive_aircraft/mixin/client/MidnightControlsHintsMixin.java b/common/src/main/java/immersive_aircraft/mixin/client/MidnightControlsHintsMixin.java
+deleted file mode 100644
+index c32a6a5..0000000
+--- a/common/src/main/java/immersive_aircraft/mixin/client/MidnightControlsHintsMixin.java
++++ /dev/null
+@@ -1,22 +0,0 @@
+-package immersive_aircraft.mixin.client;
+-
+-import immersive_aircraft.client.compat.MidnightControlsInput;
+-import net.minecraft.client.DeltaTracker;
+-import net.minecraft.client.gui.GuiGraphicsExtractor;
+-import org.spongepowered.asm.mixin.Mixin;
+-import org.spongepowered.asm.mixin.Pseudo;
+-import org.spongepowered.asm.mixin.injection.At;
+-import org.spongepowered.asm.mixin.injection.Inject;
+-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+-
+-@Pseudo
+-@Mixin(targets = "eu.midnightdust.midnightcontrols.client.gui.MidnightControlsHud", remap = false)
+-public class MidnightControlsHintsMixin {
+-    // MidnightControls 1.12 has fixed hint rows and no API to add flight controls.
+-    @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
+-    private void immersiveAircraft$renderHints(GuiGraphicsExtractor graphics, DeltaTracker delta, CallbackInfo ci) {
+-        if (MidnightControlsInput.renderHints(graphics)) {
+-            ci.cancel();
+-        }
+-    }
+-}
+diff --git a/common/src/main/java/immersive_aircraft/screen/VehicleScreenHandler.java b/common/src/main/java/immersive_aircraft/screen/VehicleScreenHandler.java
+index cc715ce..c8dab09 100644
+--- a/common/src/main/java/immersive_aircraft/screen/VehicleScreenHandler.java
++++ b/common/src/main/java/immersive_aircraft/screen/VehicleScreenHandler.java
+@@ -32,13 +32,13 @@ public class VehicleScreenHandler extends AbstractContainerMenu {
+         // The player inventory
+         for (int y = 0; y < 3; ++y) {
+             for (int x = 0; x < 9; ++x) {
+-                this.addSlot(new Slot(playerInventory, x + y * 9 + 9, 8 + x * 18, h + y * 18));
++                this.addSlot(new Slot(playerInventory, x + y * 9 + 9, 8 + x * 18, h + y * 18, Slot.Section.INVENTORY));
+             }
+         }
+ 
+         // The player Hotbar
+         for (int x = 0; x < 9; ++x) {
+-            this.addSlot(new Slot(playerInventory, x, 8 + x * 18, h + 58));
++            this.addSlot(new Slot(playerInventory, x, 8 + x * 18, h + 58, Slot.Section.HOTBAR));
+         }
+     }
+ 
+diff --git a/common/src/main/java/immersive_aircraft/screen/slot/FuelSlot.java b/common/src/main/java/immersive_aircraft/screen/slot/FuelSlot.java
+index f01fd34..eabd2a3 100644
+--- a/common/src/main/java/immersive_aircraft/screen/slot/FuelSlot.java
++++ b/common/src/main/java/immersive_aircraft/screen/slot/FuelSlot.java
+@@ -7,7 +7,7 @@ import net.minecraft.world.item.ItemStack;
+ 
+ public class FuelSlot extends Slot {
+     public FuelSlot(Container inventory, int index, int x, int y) {
+-        super(inventory, index, x, y);
++        super(inventory, index, x, y, Section.FUEL);
+     }
+ 
+     @Override
+diff --git a/common/src/main/java/immersive_aircraft/screen/slot/IngredientSlot.java b/common/src/main/java/immersive_aircraft/screen/slot/IngredientSlot.java
+index 2aab86f..ec1e563 100644
+--- a/common/src/main/java/immersive_aircraft/screen/slot/IngredientSlot.java
++++ b/common/src/main/java/immersive_aircraft/screen/slot/IngredientSlot.java
+@@ -10,7 +10,7 @@ public class IngredientSlot extends Slot {
+     private final int stackSize;
+ 
+     public IngredientSlot(Ingredient ingredient, int stackSize, Container inventory, int index, int x, int y) {
+-        super(inventory, index, x, y);
++        super(inventory, index, x, y, Section.INPUT);
+ 
+         this.ingredient = ingredient;
+         this.stackSize = stackSize;
+diff --git a/common/src/main/java/immersive_aircraft/screen/slot/TypedSlot.java b/common/src/main/java/immersive_aircraft/screen/slot/TypedSlot.java
+index e832a09..37b22c9 100644
+--- a/common/src/main/java/immersive_aircraft/screen/slot/TypedSlot.java
++++ b/common/src/main/java/immersive_aircraft/screen/slot/TypedSlot.java
+@@ -10,7 +10,7 @@ public class TypedSlot extends Slot {
+     private final int stackSize;
+ 
+     public TypedSlot(Class<? extends Item> clazz, int stackSize, Container inventory, int index, int x, int y) {
+-        super(inventory, index, x, y);
++        super(inventory, index, x, y, Section.EQUIPMENT);
+ 
+         this.clazz = clazz;
+         this.stackSize = stackSize;
+diff --git a/common/src/main/java/immersive_aircraft/screen/slot/UpgradeSlot.java b/common/src/main/java/immersive_aircraft/screen/slot/UpgradeSlot.java
+index ef7ad2d..aebd8bb 100644
+--- a/common/src/main/java/immersive_aircraft/screen/slot/UpgradeSlot.java
++++ b/common/src/main/java/immersive_aircraft/screen/slot/UpgradeSlot.java
+@@ -13,7 +13,7 @@ public class UpgradeSlot extends Slot {
+     private final int stackSize;
+ 
+     public UpgradeSlot(InventoryVehicleEntity vehicle, int stackSize, Container inventory, int index, int x, int y) {
+-        super(inventory, index, x, y);
++        super(inventory, index, x, y, Section.EQUIPMENT);
+ 
+         this.vehicle = vehicle;
+         this.stackSize = stackSize;
+diff --git a/common/src/main/java/immersive_aircraft/util/FlowingText.java b/common/src/main/java/immersive_aircraft/util/FlowingText.java
+index aa04921..91417fe 100644
+--- a/common/src/main/java/immersive_aircraft/util/FlowingText.java
++++ b/common/src/main/java/immersive_aircraft/util/FlowingText.java
+@@ -15,7 +15,7 @@ public class FlowingText {
+         if (client.level != null && client.isSameThread()) {
+             return client.font.getSplitter().splitLines(text, maxWidth, Style.EMPTY).stream().map(line -> {
+                 MutableComponent compiled = Component.literal("");
+-                line.visit((s, t) -> {
++                line.visitUnbounded((s, t) -> {
+                     compiled.append(Component.translatable(t).setStyle(s));
+                     return Optional.empty();
+                 }, text.getStyle());
+diff --git a/common/src/main/java/immersive_aircraft/util/Utils.java b/common/src/main/java/immersive_aircraft/util/Utils.java
+index 45339ad..51beae4 100644
+--- a/common/src/main/java/immersive_aircraft/util/Utils.java
++++ b/common/src/main/java/immersive_aircraft/util/Utils.java
+@@ -94,13 +94,13 @@ public class Utils {
+         for (Map.Entry<String, Integer> entry : fuels.entrySet()) {
+             if (entry.getKey().startsWith("#")) {
+                 Identifier tag = Identifier.tryParse(entry.getKey().substring(1));
+-                if (tag != null && fluid.is(TagKey.create(BuiltInRegistries.FLUID.key(), tag))) {
++                if (tag != null && fluid.builtInRegistryHolder().is(TagKey.create(BuiltInRegistries.FLUID.key(), tag))) {
+                     return entry.getValue();
+                 }
+             }
+         }
+ 
+-        return getItemFuelTime(new ItemStack(fluid.getBucket()));
++        return getItemFuelTime(new ItemStack(BuiltInRegistries.ITEM.getValueOrThrow(fluid.getBucket())));
+     }
+ 
+     public static boolean getBooleanElement(JsonObject object, String member, boolean defaultValue) {
+diff --git a/common/src/main/resources/immersive_aircraft.mixins.json b/common/src/main/resources/immersive_aircraft.mixins.json
+index 1204af5..d91fdf9 100644
+--- a/common/src/main/resources/immersive_aircraft.mixins.json
++++ b/common/src/main/resources/immersive_aircraft.mixins.json
+@@ -13,6 +13,6 @@
+     "client.EntityHitboxDebugRendererMixin", "client.GameRendererMixin", "client.GuiMixin",
+     "client.HumanoidModelMixin", "client.KeyboardHandlerMixin", "client.KeyMappingAccessorMixin", "client.KeyMappingMixin", "client.LivingEntityRendererMixin",
+     "client.LivingEntityRenderStateMixin",
+-    "client.PlayerEntityRendererMixin", "client.ControllableHintsMixin", "client.MidnightControlsHintsMixin"
++    "client.PlayerEntityRendererMixin", "client.ControllableHintsMixin"
+   ]
+ }
+diff --git a/fabric/src/main/java/immersive_aircraft/fabric/CommonFabric.java b/fabric/src/main/java/immersive_aircraft/fabric/CommonFabric.java
+index 4f1cda4..568b3e4 100644
+--- a/fabric/src/main/java/immersive_aircraft/fabric/CommonFabric.java
++++ b/fabric/src/main/java/immersive_aircraft/fabric/CommonFabric.java
+@@ -50,15 +50,14 @@ public final class CommonFabric implements ModInitializer {
+ 
+         // Register event for syncing aircraft upgrades.
+         ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS.register(this::onSyncDatapack);
+-        ServerLifecycleEvents.SERVER_STARTED.register(server -> CobaltFuelRegistryImpl.setFuelValues(server.overworld().fuelValues()));
+-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> CobaltFuelRegistryImpl.setFuelValues(null));
++        ServerLifecycleEvents.SERVER_STARTED.register(CobaltFuelRegistryImpl::setServer);
++        ServerLifecycleEvents.SERVER_STOPPED.register(server -> CobaltFuelRegistryImpl.setServer(null));
+     }
+ 
+     /**
+      * Send sync packets for upgrades when datapack is reloaded.
+      */
+     private void onSyncDatapack(ServerPlayer player, boolean joined) {
+-        CobaltFuelRegistryImpl.setFuelValues(player.level().fuelValues());
+         NetworkHandler.sendToPlayer(new VehicleUpgradesMessage(), player);
+         NetworkHandler.sendToPlayer(new AircraftDataMessage(), player);
+     }
+diff --git a/fabric/src/main/java/immersive_aircraft/fabric/cobalt/registration/CobaltFuelRegistryImpl.java b/fabric/src/main/java/immersive_aircraft/fabric/cobalt/registration/CobaltFuelRegistryImpl.java
+index 74b4c92..273595a 100644
+--- a/fabric/src/main/java/immersive_aircraft/fabric/cobalt/registration/CobaltFuelRegistryImpl.java
++++ b/fabric/src/main/java/immersive_aircraft/fabric/cobalt/registration/CobaltFuelRegistryImpl.java
+@@ -9,25 +9,41 @@ import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+ import net.fabricmc.fabric.api.transfer.v1.item.ContainerStorage;
+ import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+ import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
++import net.minecraft.core.component.DataComponents;
++import net.minecraft.server.MinecraftServer;
+ import net.minecraft.world.Container;
+ import net.minecraft.world.item.ItemStack;
+-import net.minecraft.world.level.block.entity.FuelValues;
++import net.minecraft.world.item.component.CookingFuel;
++import net.minecraft.world.level.storage.loot.LootContext;
++import net.minecraft.world.level.storage.loot.LootParams;
++import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
++import net.minecraft.world.level.storage.loot.providers.number.ints.ResolvableInt;
++
++import java.util.Optional;
+ 
+ public class CobaltFuelRegistryImpl extends CobaltFuelRegistry {
+-    private static volatile FuelValues fuelValues;
++    private static volatile MinecraftServer server;
+ 
+     public CobaltFuelRegistryImpl() {
+         INSTANCE = this;
+     }
+ 
+-    public static void setFuelValues(FuelValues values) {
+-        fuelValues = values;
++    public static void setServer(MinecraftServer value) {
++        server = value;
+     }
+ 
+     @Override
+     public int get(ItemStack stack) {
+-        FuelValues values = fuelValues;
+-        return values == null ? 0 : values.burnDuration(stack);
++        if (!stack.has(DataComponents.COOKING_FUEL)) {
++            return 0;
++        }
++        MinecraftServer current = server;
++        if (current == null) {
++            // A client only asks whether something burns; how long is worked out by the server.
++            return 1;
++        }
++        LootContext context = new LootContext.Builder(new LootParams.Builder(current.overworld()).create(LootContextParamSets.EMPTY)).create(Optional.empty());
++        return ResolvableInt.getFromItem(stack, DataComponents.COOKING_FUEL, CookingFuel::burnTime, context, 0);
+     }
+ 
+     @Override
+diff --git a/fabric/src/main/java/immersive_aircraft/fabric/cobalt/registration/RegistrationImpl.java b/fabric/src/main/java/immersive_aircraft/fabric/cobalt/registration/RegistrationImpl.java
+index c8be6f9..3afee69 100644
+--- a/fabric/src/main/java/immersive_aircraft/fabric/cobalt/registration/RegistrationImpl.java
++++ b/fabric/src/main/java/immersive_aircraft/fabric/cobalt/registration/RegistrationImpl.java
+@@ -2,10 +2,11 @@ package immersive_aircraft.fabric.cobalt.registration;
+ 
+ import immersive_aircraft.cobalt.registration.Registration;
+ import immersive_aircraft.fabric.cobalt.data.JsonDataLoaderWrapper;
+-import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+ import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
++import net.minecraft.client.core.registries.BuiltInClientRegistries;
+ import net.minecraft.client.renderer.entity.EntityRendererProvider;
+ import net.minecraft.core.Registry;
++import net.minecraft.core.registries.BuiltInRegistries;
+ import net.minecraft.resources.Identifier;
+ import net.minecraft.server.packs.PackType;
+ import net.minecraft.server.packs.resources.PreparableReloadListener;
+@@ -18,7 +19,7 @@ public class RegistrationImpl extends Registration.Impl {
+ 
+     @Override
+     public <T extends Entity> void registerEntityRenderer(EntityType<T> type, EntityRendererProvider<T> constructor) {
+-        EntityRendererRegistry.register(type, constructor);
++        Registry.register(BuiltInClientRegistries.ENTITY_RENDERER, BuiltInRegistries.ENTITY_TYPE.getKey(type), constructor);
+     }
+ 
+     @Override
+diff --git a/fabric/src/main/resources/fabric.mod.json b/fabric/src/main/resources/fabric.mod.json
+index b5a75e6..720674d 100644
+--- a/fabric/src/main/resources/fabric.mod.json
++++ b/fabric/src/main/resources/fabric.mod.json
+@@ -22,9 +22,6 @@
+     "client": [
+       "immersive_aircraft.fabric.ClientFabric"
+     ],
+-    "controlify": [
+-      "immersive_aircraft.client.compat.ControlifyGuide"
+-    ],
+     "modmenu": [
+       "immersive_aircraft.config.ModMenuIntegration"
+     ],
+@@ -41,15 +38,13 @@
+     "immersive_aircraft.fabric.mixins.json"
+   ],
+   "depends": {
+-    "fabricloader": ">=0.19.5",
+-    "minecraft": "26.2",
++    "fabricloader": ">=0.20.1",
++    "minecraft": "~26.4.1",
+     "java": ">=25",
+     "fabric-api": "*"
+   },
+   "suggests": {
+-    "controlify": "*",
+-    "controllable": "*",
+-    "midnightcontrols": "*"
++    "controllable": "*"
+   },
+   "breaks": {
+     "ad_astra": "<1.15.6",
+diff --git a/gradle.properties b/gradle.properties
+index 9bf469c..7e3e17c 100644
+--- a/gradle.properties
++++ b/gradle.properties
+@@ -1,28 +1,28 @@
+ org.gradle.jvmargs=-Xmx3G
+ org.gradle.daemon=false
+ 
+-minecraft_version=26.2
+-minecraft_version_range=[26.2, 26.3)
++minecraft_version=26.4.1
++minecraft_version_range=[26.4.1, 26.5)
+ 
+ group_id=net.conczin
+ archives_base_name=immersive_aircraft
+ 
+-fabric_loom_version=1.17.20
+-fabric_loader_version=0.19.5
+-fabric_api_version=0.160.0+26.2
++fabric_loom_version=1.20-SNAPSHOT
++fabric_loader_version=0.20.1
++fabric_api_version=0.170.1+26.4.1
+ 
+ neoforge_version=26.2.0.88
+ neoforge_moddev_version=2.0.147
+ 
+-cloth_version=26.2.155
+-mod_menu_version=20.0.2
++cloth_version=26.4.173
++mod_menu_version=22.0.0-rc.3
+ 
+-jei_version=30.32.0.215
+-rei_version=26.2.821
++jei_version=32.5.0.18
++rei_version=26.4.827
+ 
+ # Development runtime: none, controlify, controllable, or midnightcontrols.
+-controller_mod=controlify
+-controlify_version=3.5.3+mc26.2
++controller_mod=none
++controlify_version=4.1.0+mc26.4
+ controllable_fabric_version=8403601
+ controllable_neoforge_version=8403602
+ midnightcontrols_version=1.12.1+26.2
+diff --git a/gradle/controller-dependencies.gradle b/gradle/controller-dependencies.gradle
+index 6555f2f..8f9ad47 100644
+--- a/gradle/controller-dependencies.gradle
++++ b/gradle/controller-dependencies.gradle
+@@ -1,8 +1,6 @@
+ def platform = project.name
+ def controllers = [
+-        controlify      : "maven.modrinth:controlify:${rootProject.controlify_version}",
+-        controllable    : "curse.maven:controllable-317269:${rootProject.property("controllable_${platform}_version")}",
+-        midnightcontrols: "maven.modrinth:midnightcontrols:${rootProject.midnightcontrols_version}-${platform}"
++        controllable    : "curse.maven:controllable-317269:${rootProject.property("controllable_${platform}_version")}"
+ ]
+ 
+ dependencies {
+diff --git a/gradle/wrapper/gradle-wrapper.properties b/gradle/wrapper/gradle-wrapper.properties
+index c42672d..fa8eaad 100644
+--- a/gradle/wrapper/gradle-wrapper.properties
++++ b/gradle/wrapper/gradle-wrapper.properties
+@@ -1,6 +1,6 @@
+ distributionBase=GRADLE_USER_HOME
+ distributionPath=wrapper/dists
+-distributionUrl=https\://services.gradle.org/distributions/gradle-9.7.1-bin.zip
++distributionUrl=https\://services.gradle.org/distributions/gradle-9.9.4-bin.zip
+ networkTimeout=10000
+ validateDistributionUrl=true
+ zipStoreBase=GRADLE_USER_HOME

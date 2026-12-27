@@ -4,7 +4,7 @@ use calcite_protocol::play::InteractRequest;
 
 use super::commands::Target;
 use super::enchanted_effects::Wielded;
-use super::entities::{Behavior, Effect, Member, boat, cushion, interaction, minecart, vehicle};
+use super::entities::{Behavior, Effect, Member, aircraft, boat, cushion, interaction, minecart, vehicle};
 use super::entities::hanging::frame;
 use super::entities::mob::{self, Held, Interacted, Interactor, Swing, held_is};
 use super::leash_use::Leasher;
@@ -33,11 +33,11 @@ impl Game {
         let Some(entity) = self.entities[level].visible(request.entity) else {
             return;
         };
-        if !within_border(&self.shared.world.levels[level].border, entity.body.block_position()) || !player.within_interaction_range(&entity.bounding_box(), eye, INTERACT_BUFFER) {
+        if !within_border(&self.shared.world.levels[level].border, entity.body.block_position()) || !player.within_interaction_range(&aircraft::reach_box(entity), eye, INTERACT_BUFFER) {
             return;
         }
         if player.is_spectator() {
-            if vehicle::cargo(entity).is_some() {
+            if vehicle::cargo(entity).is_some() && aircraft::state(entity).is_none() {
                 self.open_chest_vehicle(level, request.entity, origin);
             }
             return;
@@ -45,13 +45,14 @@ impl Game {
         if player.is_item_on_cooldown(&player.held_in(request.hand)) {
             return;
         }
-        if !matches!(entity.behavior, Behavior::Mob(_) | Behavior::Knot(_) | Behavior::Frame(_) | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Cushion(_) | Behavior::Interaction(_))
+        if !matches!(entity.behavior, Behavior::Mob(_) | Behavior::Knot(_) | Behavior::Frame(_) | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Aircraft(_) | Behavior::Cushion(_) | Behavior::Interaction(_))
         {
             return;
         }
         let knot = matches!(entity.behavior, Behavior::Knot(_));
         let vehicle = matches!(entity.behavior, Behavior::Boat(_));
         let cart = matches!(entity.behavior, Behavior::Minecart(_));
+        let flying = matches!(entity.behavior, Behavior::Aircraft(_));
         let cushioned = matches!(entity.behavior, Behavior::Cushion(_));
         let clicked = matches!(entity.behavior, Behavior::Interaction(_));
         let game_master = player.can_use_game_master_blocks(&self.shared);
@@ -95,6 +96,8 @@ impl Game {
                 return;
             };
             interacted
+        } else if flying {
+            self.interact_with_aircraft(origin, level, request.entity)
         } else if cushioned {
             self.sit_on_cushion(origin, level, request.entity, interactor.secondary)
         } else if clicked {

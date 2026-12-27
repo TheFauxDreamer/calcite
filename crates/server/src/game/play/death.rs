@@ -27,6 +27,7 @@ const DEATH_TICKS: i32 = 20;
 const DEATH_COUNT: &str = "deathCount";
 const KILLED_BY: &str = "minecraft:killed_by";
 const KILLED: &str = "minecraft:killed";
+const CUSTOM: &str = "minecraft:custom";
 
 pub type KillTrigger = fn(&mut PlayerAdvancements, &Killing, &mut Rewards);
 
@@ -245,6 +246,10 @@ impl PlayListener {
 
     pub fn award_dealt(&mut self, stat: Custom, amount: i32, arena: &mut Arena) {
         self.award_stat(stat, amount, arena.commands, arena.scores);
+    }
+
+    pub fn award_modded(&mut self, stat: &str, amount: i32, arena: &mut Arena) {
+        self.award_named_stat(CUSTOM, stat, amount, arena.commands, arena.scores);
     }
 
     pub fn award_entity_killed(&mut self, kind: &str, arena: &mut Arena) {

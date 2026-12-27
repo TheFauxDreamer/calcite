@@ -18,6 +18,7 @@ const MAX_MARGIN: f32 = 0.3;
 const MARGIN_DELAY: i32 = 2;
 const MARGIN_TICKS: f32 = 20.0;
 const SEARCH_REACH: f64 = 1.0;
+const WING_REACH: f64 = 16.0;
 const BORDER_INSET: f64 = 1.0e-5_f32 as f64;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -46,6 +47,11 @@ pub trait Airspace {
 
     fn level(&self) -> &Level;
     fn candidates(&self, area: &Aabb) -> Vec<Candidate<Self::Target>>;
+
+    /// Aircraft whose bounding boxes are in the area, with the boxes of their wings.
+    fn wings(&self, _area: &Aabb) -> Vec<(Candidate<Self::Target>, Vec<Aabb>)> {
+        Vec::new()
+    }
 
     fn redirect(&self, _hit: &Hit<Self::Target>, _owner: Option<u128>) -> Option<Effect> {
         None
@@ -203,6 +209,18 @@ pub fn nearest_hit<A: Airspace>(
             continue;
         }
         if let Some(location) = candidate.area.inflate([inflate; 3]).clip(from, to) {
+            let distance = distance_squared(from, location);
+            if distance < nearest {
+                nearest = distance;
+                found = Some(PathHit { struck: candidate.struck, location, position: candidate.position });
+            }
+        }
+    }
+    for (candidate, wings) in airspace.wings(&search.inflate([WING_REACH; 3])) {
+        if !can_hit(&candidate) {
+            continue;
+        }
+        for location in wings.iter().filter_map(|wing| wing.inflate([inflate; 3]).clip(from, to)) {
             let distance = distance_squared(from, location);
             if distance < nearest {
                 nearest = distance;

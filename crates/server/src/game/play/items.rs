@@ -17,6 +17,10 @@ impl PlayListener {
         self.inventory.add(stack, infinite)
     }
 
+    pub fn reclaim_backpacks(&mut self) -> Vec<ItemStack> {
+        self.carried.reclaim_backpacks()
+    }
+
     pub fn equipped(&self, slot: EquipmentSlot) -> Option<&ItemStack> {
         self.inventory.item_by_slot(slot)
     }

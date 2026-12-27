@@ -29,6 +29,7 @@ impl PlayListener {
             Kind::Brewing(_) => return self.quick_move_brewing(index, acting),
             Kind::Mount { .. } => return self.quick_move_mount(index, acting),
             Kind::Merchant(_) => return self.quick_move_merchant(index, acting),
+            Kind::Aircraft { .. } => return self.quick_move_aircraft(index, acting),
             _ => {}
         }
         self.before_product_take(index, acting);
@@ -37,6 +38,9 @@ impl PlayListener {
         let kind = self.menus.active().kind;
         if index == RESULT_SLOT && matches!(kind, Kind::Crafting(_)) {
             self.craft_in_slot(index, &mut stack, acting);
+        }
+        if matches!(kind, Kind::Backpack { .. }) && index >= kind.container_size() && !crate::modded::backpacks::can_store(&clicked) {
+            return None;
         }
         let slots = if kind == Kind::Accessories { self.empty_accessory_slots(index, &clicked, acting) } else { Vec::new() };
         let ranges = self.quick_move_ranges(kind, index, &clicked, acting);
@@ -71,7 +75,7 @@ impl PlayListener {
         if stack.is_empty() {
             self.set_by_player_from(index, None, Some(&clicked), acting);
         }
-        if matches!(kind, Kind::Chest { .. } | Kind::ShulkerBox(_) | Kind::Hopper(_) | Kind::HopperCart(_)) {
+        if matches!(kind, Kind::Chest { .. } | Kind::ShulkerBox(_) | Kind::Hopper(_) | Kind::HopperCart(_) | Kind::Backpack { .. }) {
             return Some(clicked);
         }
         if stack.count == clicked.count {

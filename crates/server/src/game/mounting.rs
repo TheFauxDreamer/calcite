@@ -4,11 +4,12 @@ use calcite_protocol::play;
 
 
 
+use super::entities::aircraft::Turn;
 use super::entities::boat;
 use super::entities::mob::aether::mount;
 use super::entities::mob::happy_ghast_goggles_on_leaving;
 use super::entities::cushion::{GET_UP_SOUND, is_cushion, sound as cushion_sound};
-use super::entities::{Alighting, Behavior, Dismounted, Effect, Entities, can_add_passenger, can_ride, could_accept_passenger, dismount_location};
+use super::entities::{Alighting, Behavior, Dismounted, Effect, Entities, accepts, can_add_passenger, can_ride, could_accept_passenger, dismount_location};
 use super::play::{Boarding, Leaving, PlayListener, Pose, Scores, StoreFacts};
 use super::{Game, Listener, Shared, effect_rules, send};
 use crate::messages::ConnectionId;
@@ -43,7 +44,7 @@ impl Game {
             return false;
         };
         let serializable = carrier.definition().serialize && could_accept_passenger(carrier);
-        let accepts = can_add_passenger(carrier) && !player.shift_key_down();
+        let accepts = accepts(carrier, true) && !player.shift_key_down();
         if player.vehicle() == Some(vehicle) || !serializable || !(mount != Mount::Use || accepts) {
             return false;
         }
@@ -73,6 +74,7 @@ impl Game {
         let game_time = self.shared.world.levels[level].game_time();
         let seat = store.rider_position(vehicle, id, player.vehicle_hold(), game_time).unwrap_or(player.position());
         let turn = store.boat_turn(vehicle, id, [player.rotation()[0], player.rotation()[0]]);
+        let aircraft_turn = store.aircraft_turn(vehicle, id, player_turn(player));
         let snap = store.get(vehicle).and_then(super::entities::mob::equine::mount_snap);
         let effects: Vec<Vec<u8>> = match store.get(vehicle).map(|carrier| &carrier.behavior) {
             Some(Behavior::Mob(mob)) => mob.living.effects.iter().map(|instance| effect_rules::update_packet(vehicle, instance, false)).collect(),
@@ -95,10 +97,14 @@ impl Game {
             if let Some(y_rot) = turn {
                 player.turn_in_vehicle(y_rot);
             }
+            if let Some(turn) = aircraft_turn {
+                player.turn_in_aircraft([turn.y_rot, turn.x_rot]);
+            }
             if let Some(rotation) = snap {
                 player.snap_rotation_in_vehicle(rotation);
             }
         }
+        self.note_aboard(origin);
         true
     }
 
@@ -270,7 +276,8 @@ impl Game {
         if player.vehicle() != Some(vehicle) || player.is_removed() {
             return;
         }
-        let sneaks = player.wants_to_stop_riding();
+        self.note_aboard(connection);
+        let sneaks = self.player(connection).is_some_and(PlayListener::wants_to_stop_riding);
         if let Some(entity) = self.entities[level].unmoved_mut(vehicle) {
             mount::set_player_crouched(entity, sneaks);
         }
@@ -299,6 +306,7 @@ impl Game {
         let game_time = self.shared.world.levels[level].game_time();
         let seat = store.rider_position(vehicle, player.entity_id(), player.vehicle_hold(), game_time);
         let turn = store.boat_turn(vehicle, player.entity_id(), [player.rotation()[0], player.rotation()[0]]);
+        let aircraft_turn = store.aircraft_turn(vehicle, player.entity_id(), player_turn(player));
         let vehicle_type = store.get(vehicle).map(|carrier| carrier.kind);
         let mut others = Vec::new();
         if let Some(peer) = self.peers.get_mut(&connection)
@@ -309,9 +317,18 @@ impl Game {
             if let Some(y_rot) = turn {
                 player.turn_in_vehicle(y_rot);
             }
+            if let Some(turn) = aircraft_turn {
+                player.turn_in_aircraft([turn.y_rot, turn.x_rot]);
+            }
         }
         self.broadcast_from(connection, &others);
     }
+}
+
+/// Which way a player faces, for an aircraft to turn them from there.
+fn player_turn(player: &PlayListener) -> Turn {
+    let [y_rot, x_rot] = player.rotation();
+    Turn { y_rot, x_rot, body: y_rot, head: player.head_rotation() }
 }
 
 pub(super) fn alight(store: &mut Entities, player: &mut PlayListener, commands: &Outbox) -> Option<i32> {

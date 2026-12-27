@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use calcite_data::Block;
 use std::sync::Arc;
 
-use calcite_mod_api::content::{Content, ExperienceOrbRules, MinecartSpeedHook, RailPushHook};
+use calcite_mod_api::content::{Content, ExperienceOrbRules, MinecartSpeedHook, PlayerDamageHook, RailPushHook};
 
 use crate::log;
 
@@ -18,6 +18,7 @@ struct Installed {
     minecart_speed: Vec<Hook<MinecartSpeedHook>>,
     rail_push: Vec<Hook<RailPushHook>>,
     orb_rules: Option<Hook<Arc<dyn ExperienceOrbRules>>>,
+    player_damage: Vec<Hook<PlayerDamageHook>>,
 }
 
 pub struct Hook<T> {
@@ -33,6 +34,7 @@ pub fn install(mods: &[(&'static str, Content)]) {
     let mut like: Vec<u16> = Vec::new();
     let mut minecart_speed = Vec::new();
     let mut rail_push = Vec::new();
+    let mut player_damage = Vec::new();
     let mut orb_rules: Option<Hook<Arc<dyn ExperienceOrbRules>>> = None;
     for (owner, content) in mods {
         for (block, vanilla) in &content.behaves_like {
@@ -49,6 +51,7 @@ pub fn install(mods: &[(&'static str, Content)]) {
         }
         minecart_speed.extend(content.minecart_speed.iter().map(|hook| Hook { owner, hook: hook.clone(), failed: AtomicBool::new(false) }));
         rail_push.extend(content.rail_push.iter().map(|hook| Hook { owner, hook: hook.clone(), failed: AtomicBool::new(false) }));
+        player_damage.extend(content.player_damage.iter().map(|hook| Hook { owner, hook: hook.clone(), failed: AtomicBool::new(false) }));
         if let Some(rules) = &content.orb_rules {
             match &orb_rules {
                 Some(first) => log::warn(&format!("The mod {owner} has experience orb rules too, but those of {} apply", first.owner)),
@@ -56,7 +59,7 @@ pub fn install(mods: &[(&'static str, Content)]) {
             }
         }
     }
-    let _ = INSTALLED.set(Installed { like, minecart_speed, rail_push, orb_rules });
+    let _ = INSTALLED.set(Installed { like, minecart_speed, rail_push, orb_rules, player_damage });
 }
 
 /// The vanilla block a modded one stands in for, or the block itself.
@@ -78,6 +81,10 @@ pub fn orb_rules() -> Option<&'static Hook<Arc<dyn ExperienceOrbRules>>> {
 
 pub fn rail_push_hooks() -> &'static [Hook<RailPushHook>] {
     INSTALLED.get().map_or(&[], |installed| &installed.rail_push)
+}
+
+pub fn player_damage_hooks() -> &'static [Hook<PlayerDamageHook>] {
+    INSTALLED.get().map_or(&[], |installed| &installed.player_damage)
 }
 
 impl<T> Hook<T> {

@@ -39,6 +39,11 @@ impl LevelWeather {
         lerp(1.0, self.old_thunder, self.thunder) * self.rain_level()
     }
 
+    /// `getRainLevel(0)` and `getThunderLevel(0)`: how it was a tick ago.
+    pub fn before(&self) -> (f32, f32) {
+        (self.old_rain, self.old_thunder * self.old_rain)
+    }
+
     pub fn is_raining(&self) -> bool {
         self.can_have_weather && f64::from(self.rain_level()) > RAINING_LEVEL
     }

@@ -76,6 +76,9 @@ fn load_reloadable_resources(
             if crate::modded::friendsandfoes::present() {
                 crate::modded::friendsandfoes::moobloom_variants::load(resources, thread);
             }
+            if crate::modded::aircraft::present() {
+                crate::modded::aircraft::data::load(resources, thread);
+            }
             loaded.recipes
         }
         Err(mut errors) => {
@@ -140,15 +143,23 @@ impl Game {
                 player.reload_advancements(&self.shared);
             }
         }
-        for (id, player) in self.in_game() {
-            if let Some(packet) = crate::modded::recipe_sync::packet(&player.serializers) {
-                send(&self.peers[&id].commands, packet);
-            }
-        }
         if crate::modded::friendsandfoes::present() {
             let packet = crate::modded::friendsandfoes::moobloom_variants::sync_packet();
             for (id, _) in self.in_game() {
                 send(&self.peers[&id].commands, packet.clone());
+            }
+        }
+        if crate::modded::aircraft::present() {
+            let packets = crate::modded::aircraft::messages::sync_packets();
+            for (id, _) in self.in_game() {
+                for packet in &packets {
+                    send(&self.peers[&id].commands, packet.clone());
+                }
+            }
+        }
+        for (id, player) in self.in_game() {
+            if let Some(packet) = crate::modded::recipe_sync::packet(&player.serializers) {
+                send(&self.peers[&id].commands, packet);
             }
         }
         match play::update_tags(&tags()) {

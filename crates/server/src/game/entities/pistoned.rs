@@ -33,6 +33,7 @@ fn piston_physique(entity: &Entity, rails: [Option<[i32; 3]>; 2]) -> Physique {
     match &entity.behavior {
         Behavior::Mob(_) => mob::physique(entity),
         Behavior::Boat(_) => boat::physique(entity),
+        Behavior::Aircraft(_) => super::aircraft::physique(entity),
         Behavior::Minecart(_) => minecart::physique(entity, rails),
         Behavior::Item(_) => item::physique(entity),
         Behavior::Orb(_) => orb::physique(entity),

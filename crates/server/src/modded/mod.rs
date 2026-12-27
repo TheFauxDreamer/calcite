@@ -2,11 +2,25 @@
 //! its mobs, biomes and structures. A build without the mod skips all of it.
 
 pub mod aether;
+pub mod aircraft;
+pub mod backpacks;
 pub mod conditions;
 pub mod friendsandfoes;
+mod gson;
 pub mod recipe_sync;
 
 /// The payload channels the built-in mods receive on, in the order they register them.
 pub fn channels() -> Vec<String> {
-    if aether::present() { aether::CHANNELS.map(str::to_owned).to_vec() } else { Vec::new() }
+    let (own, library) = aether::CHANNELS.split_at(aether::OWN_CHANNELS);
+    let mut channels: Vec<&str> = Vec::new();
+    if aether::present() {
+        channels.extend(own);
+    }
+    if aircraft::present() {
+        channels.extend(aircraft::messages::SERVERBOUND);
+    }
+    if aether::present() {
+        channels.extend(library);
+    }
+    channels.into_iter().map(str::to_owned).collect()
 }

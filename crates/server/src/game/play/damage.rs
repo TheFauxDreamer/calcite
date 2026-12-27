@@ -295,6 +295,7 @@ impl PlayListener {
         }
         damage = self.after_magic_absorb(source, damage, arena);
         damage = crate::modded::aether::damage::weighed(calcite_data::entity_type_id(PLAYER_TYPE).expect("vanilla has players"), |slot| self.inventory.item_by_slot(slot), source, damage);
+        damage = crate::game::mods::player_damage(self, source, damage, arena);
         let original = damage;
         let absorption = self.entity_data.absorption();
         damage = (damage - absorption).max(0.0);

@@ -6,7 +6,7 @@ use calcite_protocol::play::{self, MoveVehicle};
 use super::PlayListener;
 use super::movement::{invalid, maximum_flying_ticks};
 use crate::game::entities::controlling::controlling_player;
-use crate::game::entities::{Entities, boat, mob};
+use crate::game::entities::{Entities, aircraft, boat, mob};
 use crate::game::{Shared, translatable};
 use crate::log;
 
@@ -29,7 +29,7 @@ impl PlayListener {
 
     pub fn uncontrolled_vehicle(&self, store: &Entities) -> Option<(i32, Option<i32>)> {
         let vehicle = self.vehicle.filter(|&vehicle| !self.controls(store, vehicle))?;
-        Some((vehicle, store.get(vehicle).and_then(boat::controller)))
+        Some((vehicle, store.get(vehicle).and_then(|carrier| boat::controller(carrier).or_else(|| aircraft::pilot(carrier).map(|pilot| pilot.id)))))
     }
 
     pub fn own_known_movement(&self) -> [f64; 3] {
@@ -109,7 +109,9 @@ impl PlayListener {
             return None;
         }
         watch.above_ground_ticks += 1;
-        let gravity = if boat::state(vehicle).is_some() { boat::gravity(vehicle) } else { mob::gravity(vehicle) };
+        let gravity = if aircraft::state(vehicle).is_some() {
+            0.0
+        } else if boat::state(vehicle).is_some() { boat::gravity(vehicle) } else { mob::gravity(vehicle) };
         if watch.above_ground_ticks <= maximum_flying_ticks(gravity) {
             return None;
         }

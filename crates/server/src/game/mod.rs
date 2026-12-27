@@ -26,6 +26,7 @@ mod lance;
 mod mob_stabbing;
 mod boat_pushing;
 mod crowding;
+mod aircraft;
 mod boating;
 mod controlled_knockback;
 mod chest_vehicles;

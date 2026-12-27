@@ -1,5 +1,6 @@
 mod aether;
 mod aftermath;
+pub mod aircraft;
 mod allays;
 mod tridents;
 pub mod arrow;
@@ -176,8 +177,8 @@ use sections::{Sections, block_of, section_key};
 pub use dismount::{Alighting, Dismounted, dismount_location};
 pub use aether::parachute::{COLD_PARACHUTE, GOLDEN_PARACHUTE, Opening, is_parachute};
 pub use drop::{Dropped, dropped_item, throw_movement};
-pub use riding::{can_add_passenger, can_ride, could_accept_passenger, turned};
-pub use tnt::prime;
+pub use riding::{accepts, can_add_passenger, can_ride, could_accept_passenger, turned};
+pub use tnt::{TINY_TNT, prime};
 pub use slot_writes::SlotWritten;
 pub use crossing::{Arriving, Crossing};
 pub use crystal::{CrystalLoss, blast as crystal_blast};
@@ -515,6 +516,10 @@ pub fn create_entity(kind: usize, id: i32) -> Option<Entity> {
             let (tnt, data) = TntState::new();
             Some(Entity::new(id, kind, Behavior::Tnt(tnt), data))
         }
+        tnt::TINY_TNT => {
+            let (tnt, data) = TntState::tiny();
+            Some(Entity::new(id, kind, Behavior::Tnt(tnt), data))
+        }
         AREA_EFFECT_CLOUD => {
             let (cloud, data) = CloudState::new();
             Some(Entity::new(id, kind, Behavior::Cloud(cloud), data))
@@ -574,6 +579,7 @@ pub fn create_entity(kind: usize, id: i32) -> Option<Entity> {
             Some(Entity::new(id, kind, Behavior::Hook(Box::new(hook)), data))
         }
         _ if boat::is_boat(kind) => boat::create(id, kind),
+        _ if aircraft::is_aircraft(kind) => aircraft::create(id, kind),
         _ if minecart::is_minecart(kind) => minecart::create(id, kind),
         name => match Throwable::of(name) {
             Some(throwable) => {
@@ -752,5 +758,5 @@ impl Game {
 }
 
 fn collidable_kind(kind: usize) -> bool {
-    boat::is_boat(kind) || minecart::is_minecart(kind) || [mob::SHULKER, mob::HAPPY_GHAST].contains(&calcite_data::entity_types()[kind].name) || mob::aether::may_be_stood_on(kind)
+    boat::is_boat(kind) || minecart::is_minecart(kind) || aircraft::is_aircraft(kind) || [mob::SHULKER, mob::HAPPY_GHAST].contains(&calcite_data::entity_types()[kind].name) || mob::aether::may_be_stood_on(kind)
 }

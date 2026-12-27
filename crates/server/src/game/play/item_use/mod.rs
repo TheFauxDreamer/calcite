@@ -1,3 +1,4 @@
+mod aircraft;
 mod boat;
 mod books;
 pub(in crate::game::play) mod bundle;
@@ -323,6 +324,7 @@ impl PlayListener {
             ItemUseRule::EmptyMap => self.use_empty_map(stack, origin),
             ItemUseRule::Rocket => self.boost_with_rocket(stack, origin),
             ItemUseRule::Boat => self.place_boat(stack, origin),
+            ItemUseRule::Aircraft => self.place_aircraft(stack, origin),
             ItemUseRule::PlaceOnWater => self.place_on_water(stack, slot, origin),
             ItemUseRule::WrittenBook => self.open_written_book(stack, slot, origin),
             ItemUseRule::WritableBook => self.open_writable_book(stack, origin),
@@ -343,6 +345,7 @@ impl PlayListener {
             ItemUseRule::AetherHammer => self.throw_hammer(stack, slot, origin),
             ItemUseRule::AetherLightningKnife => self.throw_lightning_knife(stack, origin),
             ItemUseRule::EnderEye => self.throw_ender_eye(stack, slot, origin),
+            ItemUseRule::Backpack => self.open_backpack(stack, slot, origin),
             _ => self.item_use(stack, slot, &mut origin.context()),
         };
         match result {

@@ -130,6 +130,7 @@ impl Game {
                     return;
                 }
                 self.sync_vehicle_movement(id);
+                self.note_aboard(id);
                 let obstacles = self.disk_obstacles(id);
                 let colliders = match &packet {
                     Serverbound::MovePlayer(request) => self.player_colliders(id, request.position),

@@ -244,6 +244,7 @@ impl Game {
                     }
                 }
                 Effect::Dealt(player, stat, amount) => self.award_dealt(player, stat, amount),
+                Effect::Award(player, stat, amount) => self.award_named(player, stat, amount),
                 Effect::OpenChest(opener) => {
                     if let Some(connection) = self.player_by_profile(opener) {
                         self.open_chest_vehicle(level, id, connection);

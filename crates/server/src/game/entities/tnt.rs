@@ -12,6 +12,7 @@ use crate::game::value_input::Input;
 use super::tick::Effect;
 use crate::game::explosion::{Explosion, Interaction, Source};
 use crate::game::play::body::Place;
+use crate::modded::aircraft::config::config;
 use crate::world::World;
 use crate::world::explosion::Calculator;
 use crate::world::tnt::{DEFAULT_FUSE, Primed};
@@ -25,6 +26,10 @@ const LANDING_DAMPING: [f64; 3] = [0.7, -0.5, 0.7];
 const DEFAULT_POWER: f32 = 4.0;
 const MAX_POWER: f32 = 128.0;
 const TNT: &str = "minecraft:tnt";
+/// Immersive Aircraft's, from a bomb bay.
+pub const TINY_TNT: &str = "immersive_aircraft:tiny_tnt";
+const TINY_AIR_DRAG: f64 = 0.98;
+const TINY_LANDED_FUSE: i32 = 5;
 /// The Aether's `TntPresent`, a primed TNT with a small blast and no block to show.
 pub const TNT_PRESENT: &str = "aether:tnt_present";
 const PRESENT_FUSE: i32 = 10;
@@ -38,6 +43,7 @@ pub struct TntState {
     owner: Option<u128>,
     requires_precise_position: bool,
     used_portal: bool,
+    tiny: bool,
     present: bool,
 }
 
@@ -51,15 +57,21 @@ impl TntState {
             owner: None,
             requires_precise_position: false,
             used_portal: false,
+            tiny: false,
             present: false,
         };
         (state, data)
     }
 
+    pub fn tiny() -> (TntState, SynchedData) {
+        let (state, data) = TntState::new();
+        (TntState { tiny: true, ..state }, data)
+    }
+
     pub fn present() -> (TntState, SynchedData) {
         let mut data = SynchedData::base();
         data.define(EntityValue::Int(DEFAULT_FUSE));
-        let state = TntState { explosion_power: PRESENT_POWER, owner: None, requires_precise_position: false, used_portal: false, present: true };
+        let state = TntState { explosion_power: PRESENT_POWER, owner: None, requires_precise_position: false, used_portal: false, tiny: false, present: true };
         (state, data)
     }
 
@@ -164,6 +176,9 @@ fn state(entity: &mut Entity) -> &mut TntState {
 }
 
 pub fn tick(entity: &mut Entity, world: &mut World, level: usize) -> Vec<Effect> {
+    if state(entity).tiny {
+        return tick_tiny(entity, world, level);
+    }
     let mut effects = Vec::new();
     let present = state(entity).present;
     if !present {
@@ -194,6 +209,29 @@ pub fn tick(entity: &mut Entity, world: &mut World, level: usize) -> Vec<Effect>
     }
     let [vertical, horizontal] = entity.body.collisions();
     state(entity).requires_precise_position = !present && (horizontal || vertical);
+    effects
+}
+
+/// `TinyTNT.tick`, which knows no portals, block effects or explosion rule.
+fn tick_tiny(entity: &mut Entity, world: &World, level: usize) -> Vec<Effect> {
+    let mut effects = Vec::new();
+    entity.apply_gravity(entity.gravity(GRAVITY));
+    let (size, physique, delta) = (entity.size(), physique(entity), entity.body.delta);
+    entity.body.move_by(&Place { world, level, size }, &physique, delta);
+    entity.body.delta = entity.body.delta.map(|value| value * TINY_AIR_DRAG);
+    let landed = entity.body.on_ground;
+    if landed {
+        entity.body.delta = [0, 1, 2].map(|axis| entity.body.delta[axis] * LANDING_DAMPING[axis]);
+    }
+    let fuse = entity.data.int(FUSE) - if landed { TINY_LANDED_FUSE } else { 1 };
+    entity.data.set(FUSE, EntityValue::Int(fuse));
+    if fuse <= 0 {
+        effects.push(Effect::Discard);
+        let interaction = if config().weapons_are_destructive { Interaction::Tnt } else { Interaction::Inert };
+        effects.push(Effect::Explode(Box::new(Explosion { radius: DEFAULT_POWER, calculator: Calculator::Default, interaction, ..explosion(entity) })));
+    } else {
+        entity.update_fluid_interaction(&world.levels[level], &mut effects);
+    }
     effects
 }
 
