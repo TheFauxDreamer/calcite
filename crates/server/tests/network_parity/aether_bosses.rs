@@ -17,6 +17,7 @@ use calcite_protocol::play;
 
 use super::aether::{EMPTY_SLOT, MOB_SETTLE, hex_of, leave_nothing, payload, summon, sweep, use_on};
 use super::commands::{run, step_ticks_at_once};
+use super::{fabric, passive_shield};
 use super::join::Session;
 use super::players::OPERATOR;
 use super::scenario::compare_scenarios;
@@ -166,11 +167,20 @@ pub fn compare_queen(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
 
 /// Beat a boss a login ago, so the mod's one message about its supporters comes now.
 fn thanked(session: &mut Session) {
+    asks_for_help(session);
+}
+
+/// `/help`, without the command of Passive Shield's library, which isn't ported.
+fn asks_for_help(session: &mut Session) {
     run(session, &["help"]);
+    if fabric::runnable(passive_shield::GROUP) {
+        let line: String = format!("/{} ", passive_shield::LIBRARY_COMMAND).bytes().map(|byte| format!("{byte:02x}")).collect();
+        session.transcript.packets.retain(|packet| !packet.contains(&line));
+    }
 }
 
 fn not_again(session: &mut Session) {
-    run(session, &["help"]);
+    asks_for_help(session);
 }
 
 fn answer(session: &mut Session, label: &str, queen: i32, choice: u8) {
