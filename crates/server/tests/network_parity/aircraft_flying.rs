@@ -6,7 +6,7 @@ use calcite_protocol::play;
 
 use super::aircraft::{END, FLIGHT, KINDS, SETTLE, STATE, look, start, summon};
 use super::boats::use_on;
-use super::commands::{run, step_ticks_at_once};
+use super::commands::{run, step_ticks_at_once, step_ticks_in_phase, synced_command};
 use super::join::Session;
 use super::players::OPERATOR;
 use super::scenario::{Script, compare_scattered_scenarios};
@@ -60,6 +60,8 @@ fn rolling(session: &mut Session) {
     }
     run(session, &["fill 8 -61 -4 19 -57 4 air", "fill 8 -62 -4 19 -61 4 grass_block"]);
     run(session, &["weather rain"]);
+    // Until it rains at full strength, which is told each tick.
+    step_ticks_at_once(session, 120);
     for kind in ["biplane", "airship"] {
         summon(session, kind, "4.5 -30 0.5", ",Motion:[0.3d,0.0d,0.0d]");
         let rider = rider(session);
@@ -186,8 +188,8 @@ fn wings(session: &mut Session) {
         for shot in ["arrow", "trident", "snowball", "small_fireball", "immersive_aircraft:bullet", "llama_spit"] {
             for at in places {
                 summon(session, kind, "10.5 -60 0.5", ",Rotation:[90f,0f]");
-                run(session, &[&format!("summon {shot} {at} {{Motion:[1.5d,0.0d,0.0d],Tags:[\"shot\"]}}")]);
-                step_ticks_at_once(session, 5);
+                let summoned = synced_command(session, &format!("summon {shot} {at} {{Motion:[1.5d,0.0d,0.0d],Tags:[\"shot\"]}}"), STEP);
+                step_ticks_in_phase(session, summoned, 5);
                 look(session, &["VehicleHealth", "Pos"]);
                 run(session, &["data get entity @e[tag=shot,limit=1] Pos", CLEAR]);
             }

@@ -38,11 +38,6 @@ impl Interpolated {
     pub fn now(&self) -> f32 {
         self.last + (self.value - self.last)
     }
-
-    /// Starts the follower at a value, as if it had been there for long.
-    pub fn settle(&mut self, value: f32) {
-        (self.value, self.last, self.smooth, self.last_smooth) = (value, value, value, value);
-    }
 }
 
 #[cfg(test)]

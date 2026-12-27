@@ -57,7 +57,7 @@ fn rider(entity: &Entity, id: i32) -> Option<&Rider> {
 }
 
 /// `getSeatIndex`.
-pub fn seat_of(entity: &Entity, id: i32) -> Option<usize> {
+fn seat_of(entity: &Entity, id: i32) -> Option<usize> {
     let rider = rider(entity, id)?;
     assigned(&own(entity).seats, rider.uuid).and_then(|seat| usize::try_from(seat).ok()).filter(|seat| *seat < capacity(entity))
 }
@@ -211,7 +211,7 @@ pub fn validate_input(entity: &mut Entity, game_time: i64) {
     }
 }
 
-pub fn clear_input(entity: &mut Entity) {
+fn clear_input(entity: &mut Entity) {
     if own_mut(entity).input.take().is_some() {
         for slot in INPUT {
             entity.data.set(slot, EntityValue::Float(0.0));

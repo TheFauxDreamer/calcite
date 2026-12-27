@@ -29,9 +29,9 @@ use crate::modded::aircraft::{Model, model};
 use crate::physics::Dimensions;
 
 pub use damage::{hurt, repair};
-pub use engine::{FuelState, TARGET_FUEL, consume_fuel, engine_power, engine_target, fuel_consumption, fuel_low, set_engine_target, spin, utilization};
+pub use engine::{FuelState, TARGET_FUEL, consume_fuel, engine_power, fuel_consumption, fuel_low, set_engine_target, spin, utilization};
 pub use interpolated::Interpolated;
-pub use seats::{Rider, Turn, boarded, can_board, capacity, change_seat, clear_input, dismount_location, forget_seats, left, passenger_in, pilot, posture, receive_input, reconcile, rider_position, seat_of, turn_rider, validate_input};
+pub use seats::{Rider, Turn, boarded, can_board, capacity, change_seat, dismount_location, forget_seats, left, passenger_in, pilot, posture, receive_input, reconcile, rider_position, turn_rider, validate_input};
 pub use shapes::{additional_shapes, reach_box, shapes};
 pub use tick::{above_bubble_column, speed, tick};
 pub use weapons::{Armed, Fired, Loaded, Shot, fire, gun, mount_weapons};

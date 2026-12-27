@@ -8,7 +8,7 @@ use calcite_random::RandomSource;
 use crate::game::Game;
 use crate::game::entities::aircraft::{self, Crew, FuelState, TARGET_FUEL};
 use crate::game::entities::pushing::Pushee;
-use crate::game::entities::{Entity, mob};
+use crate::game::entities::Entity;
 use crate::game::mounting::Mount;
 use crate::modded::aircraft::Model;
 use crate::modded::aircraft::boarding::may_board;

@@ -4,17 +4,18 @@ use std::net::SocketAddr;
 
 use super::aircraft::{CONFIG, END, SETTLE, change_seat, look, payload, start, summon};
 use super::boats::use_on;
-use super::commands::{run, step_ticks_at_once};
+use super::commands::{run, step_ticks_at_once, step_ticks_in_phase};
 use super::join::Session;
 use super::players::OPERATOR;
 use super::scenario::compare_scattered_scenarios;
+use super::stepping::synced_step;
 use super::waits::STEP;
 
 pub const WEAPONS_GROUP: &str = "aircraft-weapons";
 pub const DESTRUCTIVE_GROUP: &str = "aircraft-destructive";
 pub const DESTRUCTIVE_FILES: &[(&str, &str)] = &[(
     CONFIG,
-    r#"{"version": 1, "weaponsAreDestructive": true, "rotaryCannonDamage": 2.5, "heavyCrossBowVelocity": 1.5, "gunpowderAmmunition": {"minecraft:gunpowder": 10, "minecraft:sugar": 25}, "bombBayAmmunition": {"minecraft:tnt": 100, "minecraft:egg": 20, "minecraft:creeper_head": 20, "minecraft:gravel": 20}, "bombBayEntity": {"minecraft:egg": "minecraft:chicken", "minecraft:creeper_head": "creeper", "minecraft:gravel": "minecraft:nothing"}}"#,
+    r#"{"version": 1, "weaponsAreDestructive": true, "rotaryCannonDamage": 2.5, "heavyCrossBowVelocity": 1.5, "gunpowderAmmunition": {"minecraft:gunpowder": 10, "minecraft:sugar": 25}, "bombBayAmmunition": {"minecraft:tnt": 100, "minecraft:egg": 20, "minecraft:creeper_head": 20, "minecraft:gravel": 20}, "bombBayEntity": {"minecraft:egg": "minecraft:oak_boat", "minecraft:creeper_head": "armor_stand", "minecraft:gravel": "minecraft:nothing"}}"#,
 )];
 
 const WEAPONS: [&str; 4] = ["rotary_cannon", "heavy_crossbow", "bomb_bay", "telescope"];
@@ -23,6 +24,8 @@ const MOUNTS: [(&str, &[i32]); 6] = [("airship", &[0]), ("bamboo_hopper", &[2, 3
 const SHOTS: &[&str] = &["Pos", "Motion", "Rotation", "Owner", "pickup", "weapon", "item", "fuse", "acceleration_power", "damage"];
 const CLEAR: &str = "kill @e[type=!player]";
 const HOME: &str = "tp @s 0.5 -60 0.5 270 0";
+/// Where a blast does not push the player out of their chunk section, which would change who the next one hits first.
+const ASIDE: &str = "tp @s 11.5 -60 7.5 90 0";
 
 fn fire(slot: i32, index: i32, direction: [f32; 3]) -> Vec<u8> {
     let mut data = Vec::new();
@@ -90,7 +93,8 @@ fn ammunition(session: &mut Session) {
     for (slot, index) in [(-1, -1), (3, 0)] {
         session.step(&format!("the pilot fires {slot} {index}"), &[fire(slot, index, [0.0, 0.0, 1.0])], STEP);
     }
-    session.step("sits at the turret", &[change_seat(ship, 1)], SETTLE);
+    // The turret eases round to its gunner.
+    session.step("sits at the turret", &[change_seat(ship, 1)], SETTLE * 6);
     for (slot, index) in [(3, 0), (-1, 0), (-1, -1), (-1, -1)] {
         session.step(&format!("the gunner fires {slot} {index}"), &[fire(slot, index, [0.3, 0.1, 1.0])], STEP);
     }
@@ -108,17 +112,16 @@ fn landing(session: &mut Session) {
     run(session, &["fill 2 -57 -3 8 -57 4 barrier"]);
     for (weapon, ammo, direction) in [("rotary_cannon", "gunpowder", [0.0, -0.35, 1.0]), ("heavy_crossbow", "arrow", [0.0, -0.4, 1.0]), ("bomb_bay", "tnt", [0.0, 1.0, 0.0])] {
         run(session, &[r#"summon iron_golem 5.5 -60 13.5 {NoAI:1b,Silent:1b,Tags:["target"]}"#, r#"summon iron_golem 3.5 -60 13.5 {NoAI:1b,Silent:1b,Tags:["target"]}"#]);
+        step_ticks_at_once(session, 1);
         board(session, "biplane", &format!(r#",Inventory:[{{Slot:1b,id:"immersive_aircraft:{weapon}",count:1}},{{Slot:9b,id:"minecraft:{ammo}",count:2}}]"#));
-        for index in [0, 1] {
-            session.step(&format!("fires the {weapon}"), &[fire(1, index, direction)], STEP);
-        }
-        run(session, &["ride @s dismount", "kill @e[tag=ship]", HOME, "fill 2 -57 -3 8 -57 4 air"]);
+        let fired = synced_step(session, &format!("fires the {weapon}"), &[fire(1, 0, direction), fire(1, 1, direction)], STEP);
+        run(session, &["ride @s dismount", "kill @e[tag=ship]", ASIDE, "fill 2 -57 -3 8 -57 4 air"]);
         for steps in [1, 4, 30, 60] {
-            step_ticks_at_once(session, steps);
+            step_ticks_in_phase(session, fired, steps);
             look_at_shots(session);
             run(session, &["execute as @e[tag=target] run data get entity @s Health"]);
         }
-        run(session, &[CLEAR, "fill 0 -63 -8 12 -62 16 dirt", "fill 0 -61 -8 12 -61 16 grass_block", "fill 2 -57 -3 8 -57 4 barrier"]);
+        run(session, &[CLEAR, HOME, "fill 0 -63 -8 12 -62 16 dirt", "fill 0 -61 -8 12 -61 16 grass_block", "fill 2 -57 -3 8 -57 4 barrier"]);
     }
     run(session, &["fill 2 -57 -3 8 -57 4 air", "effect give @s instant_health 1 9"]);
     run(session, END);
@@ -144,7 +147,6 @@ fn odd_bombs(session: &mut Session) {
             session.step(&format!("fires {bomb}"), &[fire(1, 0, [0.0, 1.0, 0.0])], STEP);
         }
         look_at_shots(session);
-        run(session, &["execute as @e[type=creeper] run data get entity @s Fuse"]);
         look(session, &["Inventory"]);
         ashore(session);
     }

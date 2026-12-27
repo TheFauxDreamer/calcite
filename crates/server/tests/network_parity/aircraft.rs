@@ -214,9 +214,10 @@ pub fn look(session: &mut Session, keys: &[&str]) {
     }
 }
 
-/// An aircraft's moves go out every few ticks, counted from when it came: the steps look at where it is instead.
+/// An aircraft's moves, and those of its riders, go out every few ticks, counted from when it came: the steps look at where it is instead.
 fn hide_moves(session: &mut Session) {
-    session.transcript.hidden_mover_kinds = KINDS.map(type_id).to_vec();
+    let cow = registry(ENTITY_TYPES).and_then(|types| types.id_of("minecraft:cow")).expect("vanilla has cows") as i32;
+    session.transcript.hidden_mover_kinds = KINDS.map(type_id).into_iter().chain([cow]).collect();
 }
 
 pub fn start(session: &mut Session) {

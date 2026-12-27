@@ -105,8 +105,6 @@ pub struct Matrix4 {
 }
 
 impl Matrix4 {
-    pub const IDENTITY: Matrix4 = Matrix4 { turn: Matrix3::IDENTITY, shift: [0.0; 3] };
-
     /// `translate` then `rotate` on a new matrix, which copies the rotation instead of multiplying by it.
     pub fn placed(shift: [f32; 3], turn: Quaternion) -> Matrix4 {
         Matrix4 { turn: turn.columns(), shift }

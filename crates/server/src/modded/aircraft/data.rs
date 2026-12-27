@@ -18,12 +18,12 @@ const UPGRADES: &str = "aircraft_upgrades";
 const SUFFIX: &str = ".json";
 const ITEMS: &str = "minecraft:item";
 const SLOT_SIZE: i32 = 18;
-const MENU_WIDTH: i32 = 176;
 const BOX_MARGIN: i32 = 8;
 const BOX_EXTRA: i32 = 14;
 const INGREDIENT_STACK: i32 = 64;
 
-/// `VehicleStat`.
+/// `VehicleStat`. Some only matter to the client.
+#[expect(dead_code, reason = "the packets carry every stat, by its number")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(usize)]
 pub enum Stat {
@@ -440,11 +440,6 @@ impl Vehicle {
     /// `getLastSyncIndex`: the last slot that is not cargo.
     pub fn last_sync_index(&self) -> usize {
         self.slots.iter().rposition(|slot| slot.kind != SlotKind::Inventory).unwrap_or(0)
-    }
-
-    /// `getHeight`: where the menu's own rows start.
-    pub fn menu_height(&self) -> i32 {
-        self.slots.iter().filter(|slot| (0..MENU_WIDTH).contains(&slot.x)).map(|slot| slot.y + SLOT_SIZE).fold(0, i32::max)
     }
 
     pub fn mounts_of(&self, slot: usize, kind: MountType) -> &[Mount] {

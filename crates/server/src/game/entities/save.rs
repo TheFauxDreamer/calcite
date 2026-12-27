@@ -1,6 +1,6 @@
 use calcite_nbt::{Compound, Tag};
 
-use super::data::{CUSTOM_NAME_VISIBLE, NO_GRAVITY, SILENT, TICKS_FROZEN};
+use super::data::{CUSTOM_NAME_VISIBLE, SILENT, TICKS_FROZEN};
 use super::Entities;
 use super::entity::{Behavior, Entity};
 use super::untouched::Untouched;

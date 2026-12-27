@@ -14,7 +14,6 @@ use std::sync::LazyLock;
 use calcite_data::{entity_type_id, registry};
 use calcite_items::ItemStack;
 
-pub const NAMESPACE: &str = "immersive_aircraft";
 const ITEMS: &str = "minecraft:item";
 
 /// The seven aircraft, which behave differently in the air.
