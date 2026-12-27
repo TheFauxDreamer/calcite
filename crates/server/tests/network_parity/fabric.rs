@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use super::{MANIFEST_DIR, aether, aether_bosses, aether_foes, aether_gear, aircraft, aircraft_cargo, aircraft_flying, aircraft_weapons, backpacks, chunky, clumps, copper_rails, distant_horizons, friendsandfoes, no_chat_reports, passive_shield, shulker_box_tooltip, voice_chat, xaero};
 
 /// Groups that run against the modpack's Fabric server, each with the jar its mod comes in.
-const FABRIC_GROUPS: [(&str, &str); 84] = [
+const FABRIC_GROUPS: [(&str, &str); 85] = [
     (copper_rails::GROUP, "copper_rails-"),
     (clumps::GROUP, "Clumps-"),
     (shulker_box_tooltip::GROUP, "shulkerboxtooltip-"),
@@ -83,6 +83,7 @@ const FABRIC_GROUPS: [(&str, &str); 84] = [
     (aether::WORLD_GROUP, "aether-"),
     (aether::START_GROUP, "aether-"),
     (aether::STRUCTURES_GROUP, "aether-"),
+    (aether::DUNGEONS_GROUP, "aether-"),
     (aether::WINGED_GROUP, "aether-"),
     (aether::SHEEPUFF_GROUP, "aether-"),
     (aether::AERBUNNY_GROUP, "aether-"),

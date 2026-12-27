@@ -14,6 +14,9 @@
 //!
 //! `aether-structures`: each structure and piece placed whole in the flat Overworld, with its treasure and its mobs.
 //!
+//! `aether-dungeons`: the dungeon of each kind nearest the middle of a naturally generated Aether, block by block, with
+//! the contents of its chests and what its boss knows of it.
+//!
 //! `aether-winged`: phygs and flying cows summoned, fed, bred, milked, saddled, ridden by a player and by a mob, and
 //! sinking.
 //!
@@ -41,6 +44,7 @@ use super::clicks::{click, container_clicks};
 use super::commands::{run, step_ticks_at_once, step_ticks_in_phase, synced_command};
 use super::interaction::{MAIN_HAND, Sequence, select, single, turn};
 use super::join::Session;
+use super::pair::Pair;
 use super::players::OPERATOR;
 use super::scenario::compare_scenarios;
 
@@ -48,6 +52,7 @@ pub const BLOCKS_GROUP: &str = "aether-blocks";
 pub const ITEMS_GROUP: &str = "aether-items";
 pub const WORLD_GROUP: &str = "aether-world";
 pub const STRUCTURES_GROUP: &str = "aether-structures";
+pub const DUNGEONS_GROUP: &str = "aether-dungeons";
 pub const WINGED_GROUP: &str = "aether-winged";
 pub const SHEEPUFF_GROUP: &str = "aether-sheepuff";
 pub const AERBUNNY_GROUP: &str = "aether-aerbunny";
@@ -607,7 +612,7 @@ pub fn compare_structures(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
 }
 
 /// `/place structure` draws from the level's own random, which decides the silver dungeon's chests and mimics and what
-/// grows on the gold dungeon's islands. The dungeons of [`GENERATED`] come from the world's seed.
+/// grows on the gold dungeon's islands. The dungeons of `aether-dungeons` come from the world's seed.
 pub fn placed_by_luck(dimension: &str, x: i32, z: i32) -> bool {
     dimension == "dimensions/minecraft/overworld" && (56..72).contains(&x) | (88..104).contains(&x) && (24..40).contains(&z)
 }
@@ -620,15 +625,31 @@ const GENERATED: [(&str, [i32; 2], &str, &[&str]); 3] = [
 ];
 const AROUND: i32 = 96;
 
-fn generated(session: &mut Session) {
+/// Generates the dungeons before anyone joins, in a world whose ticks are frozen (`locate::set_up`).
+pub fn set_up_dungeons(pair: &mut Pair) {
+    for (_, [x, z], _, _) in GENERATED {
+        let [west, north, east, south] = [x - AROUND, z - AROUND, x + AROUND - 1, z + AROUND - 1];
+        pair.run_console_answered(&[&format!("execute in aether:the_aether run forceload add {west} {north} {east} {south}")]);
+        for (x, z) in [(west, north), (east, north), (west, south), (east, south), (x, z)] {
+            pair.run_console_until(&format!("execute in aether:the_aether if loaded {x} 64 {z}"), "Test passed");
+        }
+    }
+}
+
+pub fn compare_dungeons(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_scenarios((fabric, None), (ours, None), DUNGEONS_GROUP, &[(OPERATOR, dungeons)])
+}
+
+fn dungeons(session: &mut Session) {
+    session.transcript.confirm_teleports = true;
     for (dungeon, [x, z], boss, kept) in GENERATED {
         let there = |command: String| format!("execute in aether:the_aether positioned {x} 64 {z} run {command}");
-        run(session, &[&there(format!("locate structure {dungeon}")), &there(format!("forceload add {} {} {} {}", x - AROUND, z - AROUND, x + AROUND - 1, z + AROUND - 1))]);
-        session.step("lets the dungeon's chunks settle", &[], SQUARE_SETTLES);
+        run(session, &[&there(format!("locate structure {dungeon}"))]);
         for part in kept {
             run(session, &[&there(format!("data get entity @e[type={boss},sort=nearest,limit=1] {part}"))]);
         }
     }
+    session.step("lets the dungeons' chunks settle", &[], SQUARE_SETTLES);
 }
 
 fn structures(session: &mut Session) {
@@ -647,7 +668,6 @@ fn structures(session: &mut Session) {
         }
     }
     run(session, &["locate structure #aether:dungeons", "execute in aether:the_aether run locate structure #aether:dungeons"]);
-    generated(session);
     session.step("lets the light settle", &[], SQUARE_SETTLES);
 }
 

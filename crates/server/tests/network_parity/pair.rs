@@ -149,7 +149,7 @@ pub fn free_port() -> u16 {
     port
 }
 
-const VIEW_DISTANCES: [(&str, u8); 29] = [
+const VIEW_DISTANCES: [(&str, u8); 30] = [
     (wild_mobs::PROTECTOR_GROUP, wild_mobs::FAR_SPAWNING_DISTANCE),
     (wild_mobs::TRADER_GROUP, wild_mobs::FAR_SPAWNING_DISTANCE),
     (wild_mobs::NOISE_SPAWNING_GROUP, wild_mobs::FAR_SPAWNING_DISTANCE),
@@ -162,6 +162,7 @@ const VIEW_DISTANCES: [(&str, u8); 29] = [
     (locate::GROUP, explorer_maps::VIEW_DISTANCE),
     (super::friendsandfoes::WORLD_GROUP, explorer_maps::VIEW_DISTANCE),
     (super::aether::WORLD_GROUP, portals::VIEW_DISTANCE),
+    (super::aether::DUNGEONS_GROUP, explorer_maps::VIEW_DISTANCE),
     (super::aether::START_GROUP, portals::VIEW_DISTANCE),
     (ender_eyes::GROUP, explorer_maps::VIEW_DISTANCE),
     (maps::NETHER_GROUP, portals::VIEW_DISTANCE),
@@ -632,7 +633,7 @@ impl Pair {
         let (vanilla, ours) = (&self.vanilla.dir, &self.ours.dir);
         if self.noise {
             let view = if self.decorated { regions::View::Decorated } else { regions::View::Generated };
-            let mut failures = regions::compare(vanilla, ours, view, self.unlit_chunks, (None, None));
+            let mut failures = regions::compare(vanilla, ours, view, self.unlit_chunks, (self.generated_dimension, self.lucky_chunks));
             if self.compares_saved {
                 failures.extend(saved::compare(vanilla, ours));
             }

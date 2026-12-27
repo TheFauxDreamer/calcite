@@ -1769,10 +1769,22 @@ const GROUPS: &[Group] = &[
         mode: Mode::Offline,
         whitelisted: &[],
         run: |pair| {
-            pair.generated_dimension = Some("dimensions/aether/the_aether");
             pair.lucky_chunks = Some(aether::placed_by_luck);
             let (fabric, ours) = pair.addresses();
             aether::compare_structures(fabric, ours)
+        },
+    },
+    Group {
+        name: aether::DUNGEONS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.noise = true;
+            pair.generated_dimension = Some("dimensions/aether/the_aether");
+            locate::set_up(pair);
+            aether::set_up_dungeons(pair);
+            let (fabric, ours) = pair.addresses();
+            aether::compare_dungeons(fabric, ours)
         },
     },
     Group {

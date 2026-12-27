@@ -2,6 +2,7 @@
 //! pieces they are made of. `place::aether` places the pieces.
 
 mod aercloud;
+pub use aercloud::kept_order;
 mod bronze;
 mod gold;
 mod portal;

@@ -82,7 +82,8 @@ fn cloud_bed(random: &mut LegacyRandom, origin: [i32; 3], direction: Direction) 
     }
     let blocks = cold_aercloud();
     cloud
-        .into_chunks()
+        .into_hashed_chunks()
+        .into_iter()
         .map(|([chunk_x, chunk_z], positions)| {
             let [x, z] = [chunk_x << 4, chunk_z << 4];
             cloud_piece(positions, blocks, BoundingBox::new(x, origin[1], z, x + 15, origin[1], z + 15), direction)

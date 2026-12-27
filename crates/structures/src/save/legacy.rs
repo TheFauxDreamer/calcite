@@ -163,7 +163,7 @@ pub fn load(kind: PieceKind, tag: &Compound) -> Option<LegacyData> {
             LegacyData::Mineshaft { mesa: int(tag, "MST") == 1, shaft: shaft(kind, tag) }
         }
         PieceKind::LargeAercloud => LegacyData::Aercloud(Aercloud {
-            positions: tag.list("Positions").unwrap_or_default().iter().filter_map(position).collect(),
+            positions: crate::aether::kept_order(tag.list("Positions").unwrap_or_default().iter().filter_map(position)),
             blocks: provider(tag.get("Blocks")?)?,
         }),
         _ => LegacyData::None,

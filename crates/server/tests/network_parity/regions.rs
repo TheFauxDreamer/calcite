@@ -41,6 +41,7 @@ pub fn compare(vanilla: &Path, ours: &Path, view: View, unlit: Option<fn(&str, i
     let mut failures = Vec::new();
     for dimension in dimension_folders(&[vanilla, ours]) {
         let dimension = dimension.as_str();
+        let natural = view != View::Saved;
         let view = if generated == Some(dimension) { View::Generated } else { view };
         let noise = view != View::Saved;
         let folder = |root: &Path| root.join("world").join(dimension).join("region");
@@ -51,6 +52,7 @@ pub fn compare(vanilla: &Path, ours: &Path, view: View, unlit: Option<fn(&str, i
         let mut differing = Vec::new();
         let mut structures = [0; 2];
         let mut decorated = [0; 3];
+        let mut kept = [0; 2];
         for (region_x, region_z) in regions {
             for local in 0..REGION_CHUNKS * REGION_CHUNKS {
                 let x = region_x * REGION_CHUNKS + local % REGION_CHUNKS;
@@ -68,6 +70,7 @@ pub fn compare(vanilla: &Path, ours: &Path, view: View, unlit: Option<fn(&str, i
                         failures.extend(block_differences([x, z], left, right));
                     }
                     let [vanilla_kept, ours_kept] = [left, right].map(block_entities);
+                    kept = [kept[0] + vanilla_kept.len(), kept[1] + ours_kept.len()];
                     if vanilla_kept != ours_kept {
                         failures.push(format!("{dimension} chunk {x},{z}: block entities differ:\n  vanilla {vanilla_kept:?}\n  ours    {ours_kept:?}"));
                     }
@@ -77,7 +80,7 @@ pub fn compare(vanilla: &Path, ours: &Path, view: View, unlit: Option<fn(&str, i
                     let chunk = normalized(read);
                     let chunk = if lucky { chunk.map(|chunk| chunk.map(|chunk| without_light(generated_view(chunk, View::Generated)))) } else { chunk };
                     let chunk = if noise { chunk.map(|chunk| chunk.map(|chunk| generated_view(chunk, view))) } else { chunk };
-                    let chunk = if generated == Some(dimension) { chunk.map(|chunk| chunk.map(without_early_heightmaps)) } else { chunk };
+                    let chunk = if generated == Some(dimension) { chunk.map(|chunk| chunk.map(|chunk| with_sorted_tunnels(without_early_heightmaps(chunk)))) } else { chunk };
                     if lightless { chunk.map(|chunk| chunk.map(without_light)) } else { chunk }
                 };
                 let left = seen(vanilla_chunk);
@@ -96,7 +99,11 @@ pub fn compare(vanilla: &Path, ours: &Path, view: View, unlit: Option<fn(&str, i
             println!("{dimension}: {} structure starts and {} chunks with references compared", structures[0], structures[1]);
         }
         if decorated[0] > 0 {
-            println!("{dimension}: {} full chunks compared, {} of them differ in {} blocks", decorated[0], decorated[1], decorated[2]);
+            println!("{dimension}: {} full chunks compared, {} of them differ in {} blocks; {} block entities against {}", decorated[0], decorated[1], decorated[2], kept[0], kept[1]);
+        }
+        // A natural world without anything to compare is a scene that missed what it was made for.
+        if natural && generated == Some(dimension) && kept[0] == 0 {
+            failures.push(format!("{dimension}: no block entities to compare"));
         }
         if differing.is_empty() {
             continue;
@@ -220,6 +227,26 @@ fn count_structures(chunk: &Compound, [starts, referencing]: &mut [usize; 2]) {
 fn without_early_heightmaps(mut chunk: Compound) -> Compound {
     if chunk.string("status").is_some_and(|status| EXACT_STATUSES.contains(&status)) {
         chunk.remove("Heightmaps");
+    }
+    chunk
+}
+
+const TUNNEL: &str = "aether:bronze_dungeon/square_tunnel";
+
+/// `BronzeDungeonBuilder` keeps the tunnels between its rooms by the identity of their pieces, so their order differs
+/// between two runs of the same server. The rooms are saved in a fixed order.
+fn with_sorted_tunnels(mut chunk: Compound) -> Compound {
+    if let Some(Tag::Compound(structures)) = chunk.get_mut("structures")
+        && let Some(Tag::Compound(starts)) = structures.get_mut("starts")
+        && let Some(Tag::Compound(dungeon)) = starts.get_mut("aether:bronze_dungeon")
+        && let Some(Tag::List(pieces)) = dungeon.get_mut("Children")
+    {
+        let tunnel = |piece: &Tag| matches!(piece, Tag::Compound(piece) if piece.string("Template") == Some(TUNNEL));
+        let mut tunnels: Vec<Tag> = pieces.iter().filter(|piece| tunnel(piece)).cloned().collect();
+        tunnels.sort_by_cached_key(Tag::to_string);
+        for (place, sorted) in pieces.iter_mut().filter(|piece| tunnel(piece)).zip(tunnels) {
+            *place = sorted;
+        }
     }
     chunk
 }
