@@ -66,14 +66,11 @@ pub fn item_data_contains(stack: &ItemStack, key: &str) -> bool {
 
 impl Level {
     pub(in crate::world) fn insert_loaded(&mut self, position: (i32, i32), mut chunk: Arc<Chunk>, imposter: bool) {
-        let (tags, planned, saved) = match Arc::get_mut(&mut chunk) {
-            Some(chunk) => (
-                mem::take(&mut chunk.block_entities),
-                chunk.kept.planned_ticks.take(),
-                [chunk.kept.block_ticks.take(), chunk.kept.fluid_ticks.take()],
-            ),
-            None => (Vec::new(), None, [None, None]),
-        };
+        // The level takes these out of its own chunk; whoever else holds it keeps theirs.
+        let own = Arc::make_mut(&mut chunk);
+        let tags = mem::take(&mut own.block_entities);
+        let planned = own.kept.planned_ticks.take();
+        let saved = [own.kept.block_ticks.take(), own.kept.fluid_ticks.take()];
         self.check_poi_consistency(position, &chunk);
         match planned {
             Some(planned) => self.add_planned_ticks(position, *planned),
