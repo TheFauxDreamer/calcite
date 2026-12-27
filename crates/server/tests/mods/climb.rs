@@ -14,7 +14,7 @@ use super::{ANSWER, Player, Server, entity_position, free_port_in, packet_id, sc
 const AETHER: &str = "aether:the_aether";
 const OVERWORLD: &str = "minecraft:overworld";
 const CLIMB: f64 = 400.0;
-const ARRIVAL: f64 = 48.0;
+const ARRIVAL: f64 = 64.0;
 const FALL: f64 = 320.0;
 const TICK: Duration = Duration::from_millis(50);
 /// Long enough for whatever bounces to have bounced.

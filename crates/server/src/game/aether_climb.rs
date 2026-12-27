@@ -14,7 +14,7 @@ use crate::physics::Aabb;
 
 const FILE: &str = "config/aether-climb.toml";
 const DEFAULT_CLIMB: i32 = 400;
-const DEFAULT_ARRIVAL: i32 = 48;
+const DEFAULT_ARRIVAL: i32 = 64;
 /// What falls out of the Aether comes in at the top of the Overworld. The climb starts at least this far above it, so
 /// nothing goes straight back up.
 const ABOVE_THE_TOP: i32 = 16;
@@ -61,7 +61,7 @@ impl Config {
              climb_height = {}\n\
              \n\
              # The height in the Aether at which they arrive, or the first above it with nothing in the way. From {} to {}.\n\
-             # An airship sinks about 15 blocks while its engine starts again, and a warship about 30.\n\
+             # An airship sinks about 20 blocks while its engine starts again, and a warship about 40.\n\
              arrival_height = {}\n",
             self.enabled,
             OVERWORLD_TOP + ABOVE_THE_TOP,
