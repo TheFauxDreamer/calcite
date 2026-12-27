@@ -89,7 +89,7 @@ pub fn can_board(entity: &Entity, player: bool) -> bool {
     entity.passengers.len() < capacity && !entity.eye_in_water() && (first_seat(player)..capacity).any(|seat| passenger_in(entity, seat).is_none())
 }
 
-fn set_seats(entity: &mut Entity, seats: Compound) {
+pub(super) fn set_seats(entity: &mut Entity, seats: Compound) {
     let value = seats_value(entity.kind, &seats);
     own_mut(entity).seats = seats;
     entity.data.set(SEATS, value);

@@ -198,3 +198,20 @@ cargo test --release -p calcite-server --features mods --test mods
 | [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) 2.6.28+26.4.1 (server side) | `mods/voice_chat` | the voice server on UDP (AES-GCM per player, authentication, connection checks, keep-alives, time-outs and reconnects, outside pings), proximity, whispers, spectators, normal, open and isolated groups, `/voicechat` with `help`, `test`, `invite`, `join` and `leave`, the `voicechat.*` permission nodes, `force_voice_chat` and the packet rate limit; reads and rewrites the original `config/voicechat/` files. The `voicechat` and `voicechat-config` parity groups play the mod's client on UDP and match the Fabric server, console and config files included. Not ported: the plugin API, vanish mods, ViaVersion mappings |
 | [Chunky](https://modrinth.com/mod/chunky) 1.5.120 | `mods/chunky` | every `/chunky` command, in Chunky's 28 languages; reads and writes the original `config/chunky/` (config, tasks, `tasks.log`); chunks load through the server's chunk system with a ticket of their own. The `chunky` parity group matches the Fabric server, the generated chunks and the `debug map` images included. Of the API other mods call, `onGenerationProgress` is the `chunky:generation_progress` signal (`Progress::signal_args`), which Distant Horizons listens for. Not ported: ChunkyBorder's `border` commands (a separate mod) and the rest of the Java API |
 | [Distant Horizons](https://modrinth.com/mod/distanthorizons) 3.5.0 (server side) | `mods/distant_horizons` | the handshake, session configs, level keys; LODs built from loaded, saved and on-disk chunks into DH's own `DistantHorizons.sqlite`, served with splits, rate limits, bandwidth limits and sync on load; real-time updates; the original `config/DistantHorizons.toml`, read and rewritten as DH writes it; `/dh` (config, help, debug, pregen); its Chunky support. Five `distant-horizons` parity groups match the Fabric server. Runs every generator mode as `PRE_EXISTING_ONLY`: terrain nobody generated stays out (`docs/DH-SERVER-PLAN.md`) |
+
+### Flying up into the Aether
+
+In neither mod: Calcite's own, in builds with both the Aether and Immersive Aircraft (gliding needs only the Aether).
+It is all on the server, so clients need nothing more. The code is `crates/server/src/game/aether_climb.rs`, and
+`game/entities/aircraft/crossing.rs` for what an aircraft keeps.
+
+- A ridden aircraft, or a player gliding on an elytra, at Y 400 or higher in the Overworld goes to the Aether at the
+  same X and Z, with its riders, seats, rotation and speed. Flying below the Aether still puts it at the top of the
+  Overworld, as the Aether does.
+- It arrives at Y 64, or the first height above with room for the whole aircraft. The pilot's client starts the engine
+  again from nothing, whatever the server sends, so aircraft sink first: on a real client a biplane 5 blocks, an
+  airship 20 and a warship 41.
+- The throttle is kept both ways. Immersive Aircraft does not save it, so on Fabric the engine stops at a crossing.
+- An empty aircraft does not climb, and one that falls out of the Aether is lost, as with the Aether on Fabric.
+- `config/aether-climb.toml` has `enabled`, `climb_height` (at least 336, so that nothing bounces off the top of the
+  Overworld) and `arrival_height` (16 to 256). A value outside its range gets a warning in the log and the default.

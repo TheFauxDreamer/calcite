@@ -133,7 +133,7 @@ impl Game {
                         };
                         prepared = moved;
                     }
-                    if starting && matches!(next, Stage::Ticked(_)) && self.player_falls_from_aether(id) {
+                    if starting && matches!(next, Stage::Ticked(_)) && (self.player_falls_from_aether(id) || self.player_climbs_to_aether(id)) {
                         let Some(moved) = self.prepare_player_tick(id) else {
                             continue 'peers;
                         };

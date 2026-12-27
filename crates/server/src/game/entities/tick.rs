@@ -103,7 +103,7 @@ impl Game {
                 }
                 self.entities[level].stop_riding(id);
             }
-            if self.entity_falls_from_aether(level, id) {
+            if self.entity_falls_from_aether(level, id) || self.aircraft_climbs_to_aether(level, id) {
                 sighted.valid = false;
                 continue;
             }

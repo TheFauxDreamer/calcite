@@ -6,6 +6,7 @@ mod aether_players;
 mod aerbunnies;
 mod aether_shots;
 mod cloud_minions;
+pub(crate) mod aether_climb;
 mod aether_travel;
 mod attacking;
 mod limbs;
