@@ -143,11 +143,6 @@ impl Game {
                 player.reload_advancements(&self.shared);
             }
         }
-        for (id, player) in self.in_game() {
-            if let Some(packet) = crate::modded::recipe_sync::packet(&player.serializers) {
-                send(&self.peers[&id].commands, packet);
-            }
-        }
         if crate::modded::friendsandfoes::present() {
             let packet = crate::modded::friendsandfoes::moobloom_variants::sync_packet();
             for (id, _) in self.in_game() {
@@ -160,6 +155,11 @@ impl Game {
                 for packet in &packets {
                     send(&self.peers[&id].commands, packet.clone());
                 }
+            }
+        }
+        for (id, player) in self.in_game() {
+            if let Some(packet) = crate::modded::recipe_sync::packet(&player.serializers) {
+                send(&self.peers[&id].commands, packet);
             }
         }
         match play::update_tags(&tags()) {

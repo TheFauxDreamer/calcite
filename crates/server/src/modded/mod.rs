@@ -11,12 +11,16 @@ pub mod recipe_sync;
 
 /// The payload channels the built-in mods receive on, in the order they register them.
 pub fn channels() -> Vec<String> {
-    let mut channels = Vec::new();
+    let (own, library) = aether::CHANNELS.split_at(aether::OWN_CHANNELS);
+    let mut channels: Vec<&str> = Vec::new();
     if aether::present() {
-        channels.extend(aether::CHANNELS.map(str::to_owned));
+        channels.extend(own);
     }
     if aircraft::present() {
-        channels.extend(aircraft::messages::SERVERBOUND.map(str::to_owned));
+        channels.extend(aircraft::messages::SERVERBOUND);
     }
-    channels
+    if aether::present() {
+        channels.extend(library);
+    }
+    channels.into_iter().map(str::to_owned).collect()
 }
