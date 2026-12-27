@@ -183,10 +183,12 @@ PARITY_ONLY=aether-<group> CALCITE_MODPACK=$PWD/.modpacks/aether CARGO_TARGET_DI
 
 - Milestone 1 (blocks, items, menus) and 2 (the dimension) are committed. Generated chunks match Fabric's in 356 of 361;
   the other five differ by 124 blocks in all, which is accepted.
-- Milestones 4 to 8 are written: every mob and boss, mounts, projectiles, weapons, armor and tools, accessories on players,
+- Milestones 3 to 8 are done, and each of the groups below matches Fabric's server (2026-12-27): the structures, every mob and boss, mounts, projectiles, weapons, armor and tools, accessories on players,
   mobs and armor stands, the effects, the Sun Altar, what the cold biomes forbid, dispensers and cauldrons.
 - Groups: `aether-blocks`, `-items`, `-world`, `-start`, `-structures`, `-winged`, `-sheepuff`, `-aerbunny`, `-moa`,
   `-aerwhale`, `-weapons`, `-monsters`, `-valkyrie`, `-slider`, `-queen`, `-sun-spirit`, `-gear`, `-worn`.
+- Still to do for milestone 9: the vanilla regression groups and unit tests on this branch, and every group together on
+  `.modpacks/serverside-aether`.
 - Left out on purpose: Patreon perks (Moa skins, halos and the developer glow), which need the Aether Team's servers.
 - The portal test failures seen on this branch were save timing in the test, fixed by `mod-api`'s 50c94cf (cherry-picked).
 - Found while comparing with the Fabric server:
