@@ -10,8 +10,26 @@ use super::{COMMANDS, Ctx, Executor, Vanilla, arguments};
 
 pub const EXECUTORS: &[(&str, Executor)] = &[("help", help), ("help command", help_command)];
 
+/// Whether the source may use a command. A mod's command can have a permission of its own.
+#[cfg(feature = "mods")]
+fn permitted(game: &Game, context: &Ctx, node: usize) -> bool {
+    super::mod_commands::permitted(game, &context.source, node)
+}
+
+#[cfg(not(feature = "mods"))]
+fn permitted(_: &Game, _: &Ctx, _: usize) -> bool {
+    true
+}
+
+/// The usage of each command under a node that the source may use.
+fn usage(game: &Game, context: &Ctx, node: usize) -> Vec<(usize, String)> {
+    let mut usage = smart_usage::<Vanilla>(&COMMANDS.tree, node, &context.source);
+    usage.retain(|(command, _)| permitted(game, context, *command));
+    usage
+}
+
 fn help(game: &mut Game, context: &Ctx) -> Result<i32, CommandError> {
-    let usage = smart_usage::<Vanilla>(&COMMANDS.tree, ROOT, &context.source);
+    let usage = usage(game, context, ROOT);
     for (_, line) in &usage {
         game.send_success(&context.source, || Tag::String(format!("/{line}")), false);
     }
@@ -28,7 +46,10 @@ fn help_command(game: &mut Game, context: &Ctx) -> Result<i32, CommandError> {
     let Some(last) = parse.context.nodes.last() else {
         return Err(failure("commands.help.failed", Vec::new()));
     };
-    let usage = smart_usage::<Vanilla>(&COMMANDS.tree, last.node, &context.source);
+    if !parse.context.nodes.iter().all(|parsed| permitted(game, context, parsed.node)) {
+        return Err(failure("commands.help.failed", Vec::new()));
+    }
+    let usage = usage(game, context, last.node);
     for (_, line) in &usage {
         game.send_success(
             &context.source,

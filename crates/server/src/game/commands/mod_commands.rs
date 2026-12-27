@@ -122,6 +122,21 @@ pub(in crate::game) fn suggest(game: &Game, node: usize, builder: &super::sugges
     Some(offset.build())
 }
 
+/// Whether a source has the permission a mod's command needs. The tree doesn't know it: a node with one is open to all.
+pub(in crate::game) fn permitted(game: &Game, source: &super::Source, node: usize) -> bool {
+    let Some((permission, default_level)) = ROUTES.get().and_then(|routes| routes.get(&node)).and_then(|route| route.permission.as_ref()) else {
+        return true;
+    };
+    let player = match source.entity {
+        Some(Target::Player(id)) => game.player(id),
+        _ => None,
+    };
+    match player {
+        Some(player) => game.mods_permitted(player.uuid(), &player.profile.name, permission, *default_level),
+        None => source.permission >= *default_level,
+    }
+}
+
 fn execute(game: &mut Game, context: &Ctx) -> Result<i32, CommandError> {
     let routes = ROUTES.get().ok_or_else(unknown)?;
     let node = context.command.ok_or_else(unknown)?;
@@ -132,17 +147,8 @@ fn execute(game: &mut Game, context: &Ctx) -> Result<i32, CommandError> {
         Some(Target::Player(id)) => game.player(id).map(|player| (player.uuid(), player.profile.name.clone())),
         _ => None,
     };
-    for parsed in context.nodes.iter() {
-        let Some((permission, default_level)) = routes.get(&parsed.node).and_then(|route| route.permission.as_ref()) else {
-            continue;
-        };
-        let allowed = match &player {
-            Some((uuid, name)) => game.mods_permitted(*uuid, name, permission, *default_level),
-            None => source.permission >= *default_level,
-        };
-        if !allowed {
-            return Err(unknown());
-        }
+    if !context.nodes.iter().all(|parsed| permitted(game, source, parsed.node)) {
+        return Err(unknown());
     }
     let mut arguments = Vec::new();
     for parsed in context.nodes.iter() {
