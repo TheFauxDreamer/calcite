@@ -1,5 +1,8 @@
 use calcite_parity::{compare_lines, double_bits, run_java};
 
+/// `calcite_math` matches HotSpot on x86-64. HotSpot on other processors rounds more sines and cosines differently.
+const TRIG_ALLOWED_PER_MILLION: usize = if cfg!(target_arch = "x86_64") { 1_500 } else { 100_000 };
+
 fn matches_vanilla(name: &str, function: fn(f64) -> f64, allowed_per_million: usize) {
     let vanilla = run_java(
         env!("CARGO_MANIFEST_DIR"),
@@ -38,12 +41,12 @@ fn log_matches_vanilla() {
 
 #[test]
 fn sin_matches_vanilla() {
-    matches_vanilla("sin", calcite_math::sin, 1_500);
+    matches_vanilla("sin", calcite_math::sin, TRIG_ALLOWED_PER_MILLION);
 }
 
 #[test]
 fn cos_matches_vanilla() {
-    matches_vanilla("cos", calcite_math::cos, 1_500);
+    matches_vanilla("cos", calcite_math::cos, TRIG_ALLOWED_PER_MILLION);
 }
 
 #[test]
