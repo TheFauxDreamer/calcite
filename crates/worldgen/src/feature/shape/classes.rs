@@ -1,5 +1,6 @@
 use calcite_data::Block;
 
+use crate::feature::betterend::BetterEnd;
 use crate::feature::traits::survive_rule;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -82,6 +83,7 @@ pub enum ShapeClass {
     NetherPortal,
     Repeater,
     RedstoneWire,
+    BetterEnd(BetterEnd),
 }
 
 pub fn shape_classes(block: Block) -> &'static [ShapeClass] {

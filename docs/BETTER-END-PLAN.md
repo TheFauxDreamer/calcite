@@ -1,7 +1,7 @@
 # Better End on Calcite: plan
 
-**Status (2026-12-28): started at Paul's request on branch `better-end`, cut from `mod-api` (which has the Aether now). Milestone
-1 is done; see "Progress" at the end.** The work is in its own worktree, `~/Documents/GitHub/calcite-better-end`, with its own
+**Status (2026-12-28): started at Paul's request on branch `better-end`, cut from `mod-api` (which has the Aether now). Milestones
+1 and 2 are done; see "Progress" at the end.** The work is in its own worktree, `~/Documents/GitHub/calcite-better-end`, with its own
 `.vanilla` and `.modpacks`. 26.401.4 is still the newest matching set of the four mods.
 
 ## Context
@@ -107,7 +107,30 @@ running alongside. On that pace Better End is about 30 to 36 hours elapsed. Worl
   registration 200 KB, structures 153 KB, biomes 87 KB, entities 72 KB.
 - **The estimate stands** at roughly 30 to 36 hours elapsed. No system of Better End's was added or dropped.
 
-What the build still refuses, which starts milestone 2:
+### Milestone 2: blocks (2026-12-28)
 
-- `calcite-worldgen`: 32 classes with their own `canSurvive` and 30 with their own `updateShape`.
-- `calcite-data`: stops at the End Veil effect and at picking up water from `vent_bubble_column`. More will show once those are covered.
+- **All block families and the classes with code of their own**: placing, surviving, growing, ageing, bone meal, breaking, drops,
+  tools, pedestals, flower pots, pallidium, silk moth hives and nests, umbrella clusters, the respawn obelisk, menger sponges, anvils,
+  furnaces, and what plants and ice do to who touches them.
+- **BCLib's furniture** came forward from milestone 7: chairs, bar stools and taburets each have a hidden seat (`bclib:chair`), which
+  players use and mobs that walk into it take.
+- **WunderLib's join check.** While a player joins, the server and the game compare their WunderLib block and item definitions, and
+  a player whose game has others, or cannot answer, is turned away with the mod's own message. The definitions are extracted from
+  the Fabric server (`fabric/wunder_definitions.txt`).
+- **Done early**, as the server would not start without them: World Weaver's world generation types are read, the libraries' alloying,
+  anvil and infusion recipes are read and synced, mobs have their spawn rules. The End still generates as vanilla's until milestone 3.
+- **Recipes a mod adds with code** (Better End's three potion mixes, through WunderLib) are extracted as files into the lowest mod pack.
+- **Compared with Fabric**: `betterend-placing`, `-2` and `-3` place every block item in five ways and then take its support away;
+  `betterend-blocks` uses the blocks with code of their own.
+- **Left out**: World Weaver's `/wover` command. It is for that library's story system, which Better End does not use. The parity
+  harness leaves it out of the command list.
+- **Nothing to port**: the hydrothermal vent's block entity only acts on clients.
+- **For milestone 7**: the eternal pedestal's active state and its ritual, infusion rituals, End portals, the guidebook, and what
+  uses the alloying and anvil recipes. For milestone 8: the libraries' own changes to vanilla.
+
+### What milestone 3 needs (found in the decompiled sources)
+
+- **By default the End keeps vanilla's terrain shape.** World Weaver's End settings have `generator_version: vanilla` and
+  `map_type: hex`: biomes are laid out on a hex map, with surfaces, carvers and cave biomes of their own, over vanilla's islands.
+- Better End's own floating islands (`generator_version: paulevs`) only come with a changed setting or data pack. They are ported
+  after the default.

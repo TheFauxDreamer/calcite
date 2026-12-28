@@ -1,5 +1,8 @@
 use calcite_data::{Block, BlockState, Direction};
 
+// Only named by the tables of a build that has the mod.
+#[allow(unused_imports)]
+use crate::feature::betterend::{BetterEnd, BetterEndSurvive};
 use crate::feature::shape::ShapeClass;
 use crate::feature::survive::SurviveClass;
 
@@ -14,8 +17,18 @@ const COLLISION_TOP: u32 = 1 << 24;
 const COLLISION_FULL: u32 = 1 << 25;
 const FLAMMABLE: u32 = 1 << 31;
 
+/// The ground WunderLib's `survives_on` trait gives a block.
+#[derive(Clone, Copy, Debug)]
+pub enum Ground {
+    Tag(&'static str),
+    Blocks(&'static [&'static str]),
+    /// `wunder:decoration_support`, which only a level can answer.
+    Decoration,
+}
+
 pub struct SurviveRule {
     pub survive: SurviveClass,
+    pub ground: Option<Ground>,
     pub place_on: &'static str,
     pub support: &'static str,
     pub double_plant: bool,

@@ -87,8 +87,9 @@ mod mob_use;
 mod omens;
 pub(in crate::game) mod packet_report;
 mod menu;
+mod better_end;
 mod mining;
-pub(in crate::game) use mining::Tool;
+pub(crate) use mining::Tool;
 mod movement;
 #[cfg(feature = "mods")]
 mod mods;

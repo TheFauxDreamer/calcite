@@ -66,6 +66,7 @@ impl PlayListener {
             (UseItemRule::Shelf, _) => self.use_on_shelf(state, hit, slot, commands, shared),
             (UseItemRule::Vault, Some(stack)) => self.use_on_vault(state, hit.pos, slot, stack, commands, shared, scores),
             (UseItemRule::TreasureChest, held) => self.use_on_treasure_chest(hit.pos, slot, held, commands, shared, scores),
+            (UseItemRule::BetterEnd(class), held) => self.use_on_better_end_block((class, state, hit.pos), slot, held, commands, shared),
             _ => BlockUse::TryEmptyHand,
         }
     }

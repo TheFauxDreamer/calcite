@@ -1,7 +1,7 @@
 use crate::outbox::Outbox;
 use crate::world::block_entities::ReleaseStatus;
 use calcite_data::game_rule_ids::BLOCK_DROPS;
-use calcite_data::{BlockState, DestroyRule, PlayerDestroyRule, WillDestroyRule, registry, tagged};
+use calcite_data::{BetterEndBlock, BlockState, DestroyRule, PlayerDestroyRule, WillDestroyRule, registry, tagged};
 use calcite_items::{EquipmentSlot, ItemStack, Patch, Value, item_tag};
 
 
@@ -158,6 +158,8 @@ impl PlayListener {
                     let melted = state.block().melts_into().expect("an ice block melts into a state");
                     self.signal(Signal::MeltBrokenIce(pos, melted));
                 }
+                PlayerDestroyRule::BetterEnd(BetterEndBlock::EmeraldIceBlock) if melts => self.signal(Signal::MeltBrokenEmeraldIce(pos)),
+                PlayerDestroyRule::BetterEnd(BetterEndBlock::UpDownPlantBlock) => self.signal(Signal::TellBlockBelow(pos)),
                 PlayerDestroyRule::AetherBerryBush if leaves_stem => self.signal(Signal::BushHarvested(pos, adjusted)),
                 PlayerDestroyRule::TurtleEgg | PlayerDestroyRule::CrabEgg => self.signal(Signal::CrackEgg(pos, Some(adjusted))),
                 _ => {}

@@ -9,6 +9,8 @@ use super::PlayListener;
 
 const TOOL: &str = "minecraft:tool";
 const UNBREAKABLE_TIME: f32 = -1.0;
+/// Better End's pedestal that no mining gets through, though its destroy time is that of stone.
+const ETERNAL_PEDESTAL: &str = "betterend:eternal_pedestal";
 /// The Aether's treasure chests can be mined once their lock is open.
 const UNLOCKED_TREASURE_TIME: f32 = 3.0;
 const CORRECT_TOOL_DIVISOR: f32 = 30.0;
@@ -119,7 +121,7 @@ impl PlayListener {
             Some(treasure) if !treasure.locked => UNLOCKED_TREASURE_TIME,
             _ => state.block().destroy_time(),
         };
-        if time == UNBREAKABLE_TIME {
+        if time == UNBREAKABLE_TIME || state.block().name() == ETERNAL_PEDESTAL {
             return 0.0;
         }
         let divisor = if self.has_correct_tool_for_drops(state) { CORRECT_TOOL_DIVISOR } else { WRONG_TOOL_DIVISOR };

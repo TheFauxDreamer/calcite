@@ -1,3 +1,4 @@
+use super::betterend;
 use super::float_providers::{FLOAT_PROVIDER, FloatProvider, NON_NEGATIVE_FLOAT_PROVIDER};
 use super::height_providers::HEIGHT_PROVIDER;
 use super::int_providers::NON_NEGATIVE_INT_PROVIDER;
@@ -46,5 +47,7 @@ pub static CARVER_DIRECT: Schema = Schema::Dispatch(Dispatch {
                 required("shape", &SHAPE),
             ]),
         ),
+        case("betterend:end_round_cave", &betterend::ROUND_CAVE),
+        case("betterend:end_tunnel_cave", &betterend::TUNNEL_CAVE),
     ],
 });

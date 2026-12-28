@@ -389,6 +389,7 @@ impl Game {
         }
         let pushees = &self.sight(level, sighting).pushees;
         self.push_from_boat(level, id, pushees);
+        self.seat_on_chair(level, id, pushees);
         self.finish_aircraft_tick(level, id, pushees);
         self.push_from_cart(level, id, pushees);
         self.finish_cart_tick(level, id);
@@ -599,6 +600,7 @@ fn tick_entity(
             let size = entity.size();
             super::aether::tick(entity, &crate::game::play::body::Place { world, level, size }, &mut effects);
         }
+        Behavior::Chair => super::chair::tick(entity, &world.levels[level], &mut effects),
         Behavior::ItemSpawner(_) => effects = super::ominous_spawner::tick(entity, world, level),
         Behavior::Eye(_) => effects = super::eye::tick(entity, world, level),
         Behavior::Frame(_) | Behavior::Painting(_) => effects = super::hanging::tick(entity, world, level, store, entity_drops),
@@ -745,7 +747,7 @@ fn lodged_last_tick(behavior: &Behavior) -> bool {
 fn portals_at_base_tick(behavior: &Behavior) -> bool {
     matches!(
         behavior,
-        Behavior::Item(_) | Behavior::Orb(_) | Behavior::Projectile(_) | Behavior::Arrow(_) | Behavior::Cloud(_) | Behavior::Hook(_) | Behavior::Lightning(_) | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Aircraft(_) | Behavior::Eye(_) | Behavior::Fnf(_) | Behavior::Aether(_)
+        Behavior::Item(_) | Behavior::Orb(_) | Behavior::Projectile(_) | Behavior::Arrow(_) | Behavior::Cloud(_) | Behavior::Hook(_) | Behavior::Lightning(_) | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Aircraft(_) | Behavior::Eye(_) | Behavior::Fnf(_) | Behavior::Aether(_) | Behavior::Chair
     )
 }
 

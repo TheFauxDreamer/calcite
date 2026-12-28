@@ -7,6 +7,7 @@ use super::placement::{in_block_tag, is_valid_spawn};
 use super::space::{SpawnSpace, SpawnView};
 use super::state::SpawnPlayer;
 use super::tuning::{Rule, RuleKind, tuning};
+use crate::game::entities::Entities;
 use crate::game::entities::mob::SpawnReason;
 use crate::world::Level;
 
@@ -43,6 +44,8 @@ pub fn sample(count: SpawnCount, random: &mut impl RandomSource) -> i32 {
 pub struct RuleContext<'a, S: SpawnSpace> {
     pub level: &'a mut S,
     pub players: &'a [SpawnPlayer],
+    /// The level's entities, or none while its chunk is being generated.
+    pub entities: Option<&'a Entities>,
     pub peaceful: bool,
     pub reason: SpawnReason,
 }
@@ -291,6 +294,10 @@ fn apply<S: SpawnSpace>(rule: &Rule, context: &mut RuleContext<S>, kind: usize, 
         RuleKind::Swet => super::aether::swet(context, pos),
         RuleKind::Whirlwind => super::aether::whirlwind(context, kind, pos),
         RuleKind::AechorPlant => super::aether::aechor_plant(context, pos),
+        RuleKind::EndFlying => super::betterend::flying(context, kind, pos),
+        RuleKind::EndSwimming => super::betterend::swimming(context, kind, pos),
+        RuleKind::EndSlime => super::betterend::end_slime(context, kind, pos),
+        RuleKind::ShadowWalker => super::betterend::shadow_walker(context, kind, pos),
         RuleKind::Rascal => super::modded::rascal(level, context.reason, pos),
     })
 }

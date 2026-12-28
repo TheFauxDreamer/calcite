@@ -27,7 +27,7 @@ const NORMAL_SPEED: f32 = 1.0;
 
 pub fn cooking_kind(block_entity: u16) -> Option<CookingKind> {
     match type_name(block_entity) {
-        "minecraft:furnace" => Some(CookingKind::Smelting),
+        "minecraft:furnace" | "bclib:furnace" => Some(CookingKind::Smelting),
         "minecraft:blast_furnace" => Some(CookingKind::Blasting),
         "minecraft:smoker" => Some(CookingKind::Smoking),
         "aether:altar" => Some(CookingKind::Altar),

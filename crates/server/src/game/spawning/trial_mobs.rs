@@ -80,7 +80,7 @@ impl Game {
         let block = at.map(|axis| axis.floor() as i32);
         let players = self.spawn_players(level);
         let here = &mut self.shared.world.levels[level];
-        let mut context = RuleContext { level: here, players: &players, peaceful, reason: SpawnReason::TrialSpawner };
+        let mut context = RuleContext { level: here, players: &players, entities: Some(&self.entities[level]), peaceful, reason: SpawnReason::TrialSpawner };
         if check_spawn_rules(&mut context, kind, block) != Some(true) {
             return None;
         }

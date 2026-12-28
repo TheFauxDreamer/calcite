@@ -20,6 +20,7 @@ mod copper_golems;
 mod zombie_villagers;
 mod crossing;
 mod crystal;
+pub mod chair;
 pub mod cushion;
 pub mod display;
 mod cube_offspring;
@@ -546,6 +547,7 @@ pub fn create_entity(kind: usize, id: i32) -> Option<Entity> {
         aether::parachute::COLD_PARACHUTE | aether::parachute::GOLDEN_PARACHUTE => {
             Some(Entity::new(id, kind, Behavior::Aether(Box::new(aether::AetherEntity::Parachute(Default::default()))), SynchedData::of_type(kind)?))
         }
+        chair::CHAIR => Some(Entity::new(id, kind, Behavior::Chair, SynchedData::of_type(kind)?)),
         name if mob::friendsandfoes::FnfEntity::of_type(name) => mob::friendsandfoes::ice_chunk::create(kind, id),
         fangs::EVOKER_FANGS => {
             let (fangs, data) = fangs::FangsState::new();

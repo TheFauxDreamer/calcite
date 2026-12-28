@@ -1,8 +1,8 @@
 use calcite_registries::value::Value;
 
 use crate::chunk::HeightmapKind;
-use crate::feature::defs::ModifierDef;
-use crate::tables::features::blocks::{offset, predicate};
+use crate::feature::defs::{EveryLayerDef, FindInDirectionDef, ModifierDef};
+use crate::tables::features::blocks::{direction, offset, predicate};
 use crate::tables::leak;
 use crate::tables::values::{height_def, int_def};
 
@@ -21,7 +21,7 @@ pub fn heightmap(value: &Value) -> HeightmapKind {
     }
 }
 
-fn modifier(value: &Value) -> ModifierDef {
+pub fn modifier(value: &Value) -> ModifierDef {
     let (kind, body) = value.case();
     match kind {
         0 => ModifierDef::Filter(predicate(body.at(0))),
@@ -50,6 +50,19 @@ fn modifier(value: &Value) -> ModifierDef {
         19 => ModifierDef::AetherDungeonBlacklist,
         20 => ModifierDef::AetherHoliday,
         21 => ModifierDef::AetherImprovedLayer { heightmap: heightmap(body.at(0)), count: int_def(body.at(1)), vertical_bounds: body.at(2).int() },
+        22 => ModifierDef::WoverEveryLayer(EveryLayerDef { min: body.at(0).int(), max: body.at(1).int(), top: body.at(2).boolean() }),
+        23 => ModifierDef::WoverIs { predicate: predicate(body.at(0)), offset: body.field(1).map_or([0; 3], offset) },
+        24 => ModifierDef::WoverFindInDirection(FindInDirectionDef {
+            directions: leak::slice(body.at(0).items().iter().map(direction).collect()),
+            distance: body.at(1).int(),
+            random_select: body.at(2).boolean(),
+            offset: body.at(3).int(),
+            surface: predicate(body.at(4)),
+        }),
+        25 => ModifierDef::WoverInBiome {
+            negate: body.at(0).boolean(),
+            biomes: leak::slice(body.at(1).items().iter().map(|biome| leak::text(biome.text())).collect()),
+        },
         _ => ModifierDef::Fixed(leak::slice(body.at(0).items().iter().map(offset).collect())),
     }
 }

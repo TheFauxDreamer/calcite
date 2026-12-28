@@ -62,6 +62,19 @@ public class RandomTicks {
     static final int BLOCK_TICKING = 1;
     static final int FLUID_TICKING = 2;
 
+    /** The class's simple name, or the full one of a mod's class that shares its simple name with a vanilla block class. */
+    static String ruleName(Class<?> type) {
+        String name = type.getSimpleName();
+        if (!type.getName().startsWith("net.minecraft.")) {
+            try {
+                Class.forName("net.minecraft.world.level.block." + name, false, type.getClassLoader());
+                return type.getName();
+            } catch (ClassNotFoundException own) {
+            }
+        }
+        return name;
+    }
+
     static Object field(Object owner, Class<?> type, String name) throws ReflectiveOperationException {
         Field field = type.getDeclaredField(name);
         field.setAccessible(true);
@@ -78,7 +91,7 @@ public class RandomTicks {
         for (Class<?> current = type; current != null; current = current.getSuperclass()) {
             try {
                 current.getDeclaredMethod(name, parameters);
-                return current.getSimpleName();
+                return ruleName(current);
             } catch (NoSuchMethodException missing) {
             }
         }
@@ -115,6 +128,31 @@ public class RandomTicks {
         Method method = TallGrassBlock.class.getDeclaredMethod("getGrownBlock", BlockState.class);
         method.setAccessible(true);
         return BuiltInRegistries.BLOCK.getId((Block) method.invoke(null, block.defaultBlockState()));
+    }
+
+    /** What Better End's libraries keep in their blocks' fields: a vine's lengths, a terrain block's other blocks. */
+    static void addModNumbers(Block block, List<Integer> numbers) throws ReflectiveOperationException {
+        for (Class<?> type = block.getClass(); type != Block.class; type = type.getSuperclass()) {
+            switch (type.getName()) {
+                case "org.betterx.bclib.blocks.AbstractVineBlock" -> {
+                    for (String length : List.of("maxGrowLength", "spaceBeneath", "growChance")) {
+                        numbers.add((Integer) field(block, type, length));
+                    }
+                }
+                case "de.ambertation.wunderlib.block.api.terrain.BaseTerrainBlock" -> {
+                    numbers.add(BuiltInRegistries.BLOCK.getId((Block) block.getClass().getMethod("getBaseBlock").invoke(block)));
+                    Block path = (Block) field(block, type, "pathBlock");
+                    numbers.add(path == null ? -1 : BuiltInRegistries.BLOCK.getId(path));
+                    numbers.add((Boolean) field(block, type, "spreads") ? 1 : 0);
+                    Object next = block.getClass().getSimpleName().equals("PallidiumBlock") ? field(block, block.getClass(), "nextLevel") : null;
+                    numbers.add(next == null ? -1 : BuiltInRegistries.BLOCK.getId((Block) next.getClass().getMethod("block").invoke(next)));
+                }
+                case "org.betterx.betterend.blocks.EndPathBlock" ->
+                    numbers.add(BuiltInRegistries.BLOCK.getId((Block) field(block, type, "source")));
+                default -> {
+                }
+            }
+        }
     }
 
     static List<Field> growerFields() {
@@ -251,6 +289,8 @@ public class RandomTicks {
                 name = "speleothem";
             } else if (block instanceof IceBlock) {
                 numbers.add(Block.BLOCK_STATE_REGISTRY.getId(((IceBlock) block).meltsInto()));
+            } else {
+                addModNumbers(block, numbers);
             }
             if (id > 0) {
                 blocks.append(',');

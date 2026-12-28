@@ -29,12 +29,13 @@ const CONTAINERS: &[(&str, &str, &str)] = &[
     ("SmaragdantCrystalShardBlock", "SmaragdantCrystalShardBlock", "Swallows"),
     ("SulphurCrystalBlock", "SulphurCrystalBlock", "Swallows"),
 ];
-const PICKUPS: [(&str, &str); 5] = [
+const PICKUPS: [(&str, &str); 6] = [
     ("LiquidBlock", "Liquid"),
     ("SimpleWaterloggedBlock", "Waterlogged"),
     ("BarrierBlock", "Barrier"),
     ("BubbleColumnBlock", "BubbleColumn"),
     ("PowderSnowBlock", "PowderSnow"),
+    ("VentBubbleColumnBlock", "BubbleColumn"),
 ];
 const BUCKETS: [(&str, &str); 2] = [("BucketItem", "Plain"), ("MobBucketItem", "Mob")];
 

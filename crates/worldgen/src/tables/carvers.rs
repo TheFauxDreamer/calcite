@@ -66,6 +66,7 @@ fn carver(value: &Value) -> CarverDef {
             start_vertical_radius_multiplier: float_def(body.at(8)),
             floor_level: float_def(body.at(9)),
         }),
+        "betterend:end_round_cave" | "betterend:end_tunnel_cave" => CarverDef::BetterEndPending,
         _ => {
             let shape = body.at(3);
             CarverDef::Canyon(CanyonDef {

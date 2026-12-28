@@ -173,7 +173,7 @@ impl Game {
             Some(limits) if (!friendly(kind) && peaceful) || !lit_within(limits, here, block) => return SpawnerTry::Skipped,
             Some(_) => {}
             None => {
-                let mut context = RuleContext { level: here, players, peaceful, reason: SpawnReason::Spawner };
+                let mut context = RuleContext { level: here, players, entities: Some(&self.entities[level]), peaceful, reason: SpawnReason::Spawner };
                 if check_spawn_rules(&mut context, kind, block) != Some(true) {
                     return SpawnerTry::Skipped;
                 }

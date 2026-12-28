@@ -15,6 +15,11 @@ pub use structure::{map_entries, pair};
 pub trait Context {
     fn text<'a>(&self, tag: &'a Tag) -> DataResult<'a, Tag>;
     fn snbt(&self, text: &str) -> Result<Tag, String>;
+
+    /// Whether a tag no data pack fills is an empty set rather than an error.
+    fn allows_unfilled_tags(&self) -> bool {
+        false
+    }
 }
 
 pub struct Stored;
@@ -26,6 +31,24 @@ impl Context for Stored {
 
     fn snbt(&self, text: &str) -> Result<Tag, String> {
         text::parse_snbt(text)
+    }
+}
+
+/// The components items are registered with. Those name their tags in code, before any data pack is read, so a tag
+/// without a file (World Weaver's `wunder:mineable/sword`) stays an empty set.
+pub struct BuiltIn;
+
+impl Context for BuiltIn {
+    fn text<'a>(&self, tag: &'a Tag) -> DataResult<'a, Tag> {
+        Stored.text(tag)
+    }
+
+    fn snbt(&self, text: &str) -> Result<Tag, String> {
+        Stored.snbt(text)
+    }
+
+    fn allows_unfilled_tags(&self) -> bool {
+        true
     }
 }
 
@@ -46,7 +69,7 @@ pub fn decode<'a>(context: &dyn Context, schema: &Schema, tag: &'a Tag) -> DataR
         Schema::Item => references::item(tag),
         Schema::Reference { registry, .. } => references::reference(registry, tag),
         Schema::Holder { registry, inline } => references::holder(context, registry, inline, tag),
-        Schema::HolderSet { registry } => references::holder_set(registry, tag),
+        Schema::HolderSet { registry } => references::holder_set(context, registry, tag),
         Schema::Enum(names, _) => enumerated(crate::schema::present(names), tag),
         Schema::List(shape) => structure::list(context, shape, tag),
         Schema::CompactList(shape) => structure::compact_list(context, shape, tag),

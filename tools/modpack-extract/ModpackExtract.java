@@ -48,6 +48,11 @@ import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackCompatibility;
 import net.minecraft.server.packs.repository.PackSource;
 import io.netty.buffer.Unpooled;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.advancements.Advancement;
+import com.mojang.serialization.JsonOps;
+import com.google.gson.JsonElement;
 import net.minecraft.locale.Language;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -74,10 +79,12 @@ public final class ModpackExtract implements ModInitializer {
             try {
                 reports(server, pack);
                 modPacks(server, pack);
+                runtimeEntries(server, pack);
                 modTranslations(pack);
                 registryEntries(server, pack);
                 syncedRegistries(pack);
                 channels(pack);
+                wunderDefinitions(pack);
                 featureOrder(server, pack);
                 extract(pack, System.getProperty("calcite.extract.classpath", ""));
                 status = "ok\n";
@@ -203,6 +210,38 @@ public final class ModpackExtract implements ModInitializer {
         }
         Files.writeString(root.resolve("index.tsv"), index.toString());
         Files.writeString(root.resolve("builtin.tsv"), String.join("", builtIn));
+    }
+
+    /**
+     * The recipes and advancements a mod adds with code while data packs load, which no pack has a file for (Better End's
+     * potions, through WunderLib). They go into the lowest mod pack as files, since any pack may define them itself.
+     */
+    private static void runtimeEntries(MinecraftServer server, Path pack) throws IOException {
+        var context = server.registryAccess().createSerializationContext(JsonOps.INSTANCE);
+        Map<Identifier, JsonElement> added = new java.util.TreeMap<>();
+        for (net.minecraft.world.item.crafting.RecipeHolder<?> recipe : server.getRecipeManager().getRecipes()) {
+            Recipe<?> value = recipe.value();
+            Identifier file = recipe.id().identifier().withPath(path -> "recipe/" + path + ".json");
+            if (server.getResourceManager().getResource(file).isEmpty()) {
+                added.put(file, Recipe.DIRECT_CODEC.encodeStart(context, value).getOrThrow());
+            }
+        }
+        for (var advancement : server.getAdvancements().getAllAdvancements()) {
+            Identifier file = advancement.id().withPath(path -> "advancement/" + path + ".json");
+            if (server.getResourceManager().getResource(file).isEmpty()) {
+                added.put(file, Advancement.CODEC.encodeStart(context, advancement.value()).getOrThrow());
+            }
+        }
+        if (added.isEmpty()) {
+            return;
+        }
+        String index = Files.readString(pack.resolve("packs/index.tsv"));
+        Path data = pack.resolve("packs").resolve(index.substring(0, index.indexOf('\t'))).resolve("data");
+        for (var entry : added.entrySet()) {
+            Path file = data.resolve(entry.getKey().getNamespace()).resolve(entry.getKey().getPath());
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, entry.getValue().toString());
+        }
     }
 
     /**
@@ -398,6 +437,30 @@ public final class ModpackExtract implements ModInitializer {
         byte[] body = new byte[buffer.readableBytes()];
         buffer.readBytes(body);
         Files.write(pack.resolve("fabric/mod_protocol_request.bin"), body);
+    }
+
+    /**
+     * WunderLib's block and item definitions as its join check compares them ({@code DefinitionDigest}), in
+     * {@code fabric/wunder_definitions.txt}: a line with a definition's key and canonical JSON, then a line starting
+     * with a tab for each of its fields. The JSON escapes tabs and line ends.
+     */
+    private static void wunderDefinitions(Path pack) throws Exception {
+        Path file = pack.resolve("fabric/wunder_definitions.txt");
+        Files.deleteIfExists(file);
+        Class<?> type;
+        try {
+            type = Class.forName("de.ambertation.wunderlib.block.impl.join.DefinitionDigest");
+        } catch (ClassNotFoundException absent) {
+            return;
+        }
+        Object digest = type.getMethod("loaded").invoke(null);
+        StringBuilder lines = new StringBuilder();
+        for (Object key : ((Map<?, ?>) type.getMethod("idHashes").invoke(digest)).keySet()) {
+            lines.append(key).append('\t').append(type.getMethod("canonicalOf", String.class).invoke(digest, key)).append('\n');
+            Map<?, ?> fields = (Map<?, ?>) type.getMethod("fields", String.class).invoke(digest, key);
+            fields.forEach((path, value) -> lines.append('\t').append(path).append('\t').append(value).append('\n'));
+        }
+        Files.writeString(file, lines.toString());
     }
 
     private static void check(String id, String what, boolean holds) {

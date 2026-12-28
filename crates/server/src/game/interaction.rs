@@ -18,6 +18,7 @@ enum Deferred {
     Nothing,
     Sign,
     Bed(BedRest),
+    Chair,
 }
 
 impl Game {
@@ -49,6 +50,7 @@ impl Game {
         match self.use_item_on_staged(id, request, now, None) {
             Deferred::Sign => self.use_sign(id, request, now),
             Deferred::Bed(rest) => self.lie_down_from_vehicle(id, request, now, rest),
+            Deferred::Chair => self.sit_on_chair(id, request, now),
             Deferred::Nothing => {}
         }
     }
@@ -94,6 +96,7 @@ impl Game {
         let pickables = self.brush_pickables(id);
         let lectern_book = self.lectern_book(id, request.hand, request.hit.pos);
         let store_facts = self.store_facts(id, None, true);
+        let free_chair = self.free_chair(level, request.hit.pos);
         let mut nearby = Nearby {
             players: &players,
             monsters: &monsters,
@@ -106,6 +109,8 @@ impl Game {
             bed_villagers: &bed_villagers,
             kicked: None,
             bed_rest: None,
+            free_chair,
+            sits: false,
         };
         if let Some(peer) = self.peers.get_mut(&id)
             && let Listener::Play(player) = &mut peer.listener
@@ -127,6 +132,7 @@ impl Game {
         }
         let deferred = match nearby.bed_rest.take() {
             Some(rest) => Deferred::Bed(rest),
+            None if nearby.sits => Deferred::Chair,
             None if nearby.sign => Deferred::Sign,
             None => Deferred::Nothing,
         };

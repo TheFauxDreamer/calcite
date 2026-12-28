@@ -2,11 +2,12 @@ use calcite_registries::codecs::features::FEATURE_DIRECT;
 use calcite_registries::value::Value;
 
 use crate::feature::defs::{
-    AercloudDef, AetherLakeDef, BlockColumnDef, DiskDef, FeatureDef, LakeDef, MultifaceDef, MushroomDef, OreDef, PlacedId, Replacement, SculkPatchDef, ShelfDef, SpikeDef, SpringDef,
+    AercloudDef, AetherLakeDef, BlockColumnDef, DiskDef, FeatureDef, LakeDef, MultifaceDef, MushroomDef, OreDef, PlacedId, RandomPatchDef, Replacement, SculkPatchDef, ShelfDef, SpikeDef, SpringDef,
 };
 use crate::feature::traits::FluidKind;
 use crate::tables::features::Features;
 use crate::tables::features::blocks::{block, block_set, direction, offset, predicate, rule_test, state_id};
+use crate::tables::features::placements::modifier;
 use crate::tables::leak;
 use crate::tables::values::{float_def, int_def};
 
@@ -15,12 +16,35 @@ impl Features<'_, '_> {
         let (index, body) = value.case();
         let kind = FEATURE_DIRECT.case_name(index);
         let kind = kind.strip_prefix("minecraft:").unwrap_or(kind);
+        if let Some(kind) = kind.strip_prefix("wover:") {
+            return self.wover(kind, body);
+        }
+        if kind.starts_with("betterend:") {
+            return FeatureDef::BetterEndPending;
+        }
         self.selector(kind, body)
             .or_else(|| self.plants(kind, body))
             .or_else(|| self.caves(kind, body))
             .or_else(|| self.nether(kind, body))
             .or_else(|| self.templates(kind, body))
             .unwrap_or_else(|| self.ground(kind, body))
+    }
+
+    /// World Weaver's features.
+    fn wover(&mut self, kind: &str, body: &Value) -> FeatureDef {
+        match kind {
+            "condition" => FeatureDef::WoverCondition {
+                filter: leak::value(modifier(body.at(0))),
+                pass: self.placed(body.at(1)),
+                fail: body.field(2).map(|placed| self.placed(placed)),
+            },
+            _ => FeatureDef::WoverRandomPatch(RandomPatchDef {
+                tries: body.at(0).int(),
+                xz_spread: body.at(1).int(),
+                y_spread: body.at(2).int(),
+                feature: self.placed(body.at(3)),
+            }),
+        }
     }
 
     fn selector(&mut self, kind: &str, body: &Value) -> Option<FeatureDef> {

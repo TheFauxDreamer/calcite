@@ -29,6 +29,7 @@ mod templates;
 mod vegetation;
 
 use crate::feature::aether::kinds as aether;
+use crate::feature::betterend;
 use crate::feature::defs::{FeatureDef, FeatureId, feature_def};
 use sculk::SculkLevel;
 use crate::template::TemplateLevel;
@@ -61,6 +62,9 @@ pub fn place_on_any_level<L: SculkLevel + TemplateLevel>(feature: FeatureId, lev
         FeatureDef::AetherShelf(def) => aether::shelf(def, level, random, origin),
         FeatureDef::AetherCrystalIsland { tree } => aether::crystal_island(*tree, level, random, origin),
         FeatureDef::NoOp => true,
+        FeatureDef::BetterEndPending => false,
+        FeatureDef::WoverCondition { filter, pass, fail } => betterend::placement::condition((filter, *pass, *fail), level, random, origin),
+        FeatureDef::WoverRandomPatch(def) => betterend::placement::random_patch(def, level, random, origin),
         FeatureDef::Ore(def) => ore::place(def, level, random, origin),
         FeatureDef::ScatteredOre(def) => ore::place_scattered(def, level, random, origin),
         FeatureDef::FreezeTopLayer => freeze::place(level, random, origin),

@@ -40,6 +40,7 @@ pub fn carve(
             for (index, carver) in biome_carvers(&biome_def(biome).carvers, &tags).enumerate() {
                 set_large_feature_seed(&mut random, seed.wrapping_add(index as i64), source);
                 match &carvers()[usize::from(carver)] {
+                    CarverDef::BetterEndPending => {}
                     CarverDef::Cave(def) => {
                         if random.next_float() <= def.probability {
                             cave::carve(def, generation, &mut random, chunk, source, &mut mask);

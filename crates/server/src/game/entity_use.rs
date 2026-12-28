@@ -4,7 +4,7 @@ use calcite_protocol::play::InteractRequest;
 
 use super::commands::Target;
 use super::enchanted_effects::Wielded;
-use super::entities::{Behavior, Effect, Member, aircraft, boat, cushion, interaction, minecart, vehicle};
+use super::entities::{Behavior, Effect, Member, aircraft, boat, chair, cushion, interaction, minecart, vehicle};
 use super::entities::hanging::frame;
 use super::entities::mob::{self, Held, Interacted, Interactor, Swing, held_is};
 use super::leash_use::Leasher;
@@ -45,7 +45,7 @@ impl Game {
         if player.is_item_on_cooldown(&player.held_in(request.hand)) {
             return;
         }
-        if !matches!(entity.behavior, Behavior::Mob(_) | Behavior::Knot(_) | Behavior::Frame(_) | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Aircraft(_) | Behavior::Cushion(_) | Behavior::Interaction(_))
+        if !matches!(entity.behavior, Behavior::Mob(_) | Behavior::Knot(_) | Behavior::Frame(_) | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Aircraft(_) | Behavior::Cushion(_) | Behavior::Interaction(_) | Behavior::Chair)
         {
             return;
         }
@@ -54,6 +54,7 @@ impl Game {
         let cart = matches!(entity.behavior, Behavior::Minecart(_));
         let flying = matches!(entity.behavior, Behavior::Aircraft(_));
         let cushioned = matches!(entity.behavior, Behavior::Cushion(_));
+        let seat = chair::is_chair(entity);
         let clicked = matches!(entity.behavior, Behavior::Interaction(_));
         let game_master = player.can_use_game_master_blocks(&self.shared);
         let aboard = player.vehicle() == Some(request.entity);
@@ -100,6 +101,8 @@ impl Game {
             self.interact_with_aircraft(origin, level, request.entity)
         } else if cushioned {
             self.sit_on_cushion(origin, level, request.entity, interactor.secondary)
+        } else if seat {
+            self.use_chair(origin, request.entity, interactor.secondary)
         } else if clicked {
             let Some(entity) = self.entities[level].get_mut(request.entity) else {
                 return;

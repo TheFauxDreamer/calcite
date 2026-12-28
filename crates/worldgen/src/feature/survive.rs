@@ -1,6 +1,7 @@
 use calcite_data::{BlockState, Direction};
 use calcite_physics::SupportType;
 
+use crate::feature::betterend::{self, BetterEndSurvive};
 use crate::feature::blocks::{HORIZONTAL, above, below, block, property, tag};
 use crate::feature::level::LevelReader;
 use crate::feature::shape::{has_vine_faces, vine_state};
@@ -79,13 +80,14 @@ pub enum SurviveClass {
     DiodeBlock,
     RedstoneWireBlock,
     ScaffoldingBlock,
+    BetterEnd(BetterEndSurvive),
 }
 
-fn has(state: BlockState, name: &'static str) -> bool {
+pub(super) fn has(state: BlockState, name: &'static str) -> bool {
     tag(name).contains(state.block())
 }
 
-fn facing(state: BlockState) -> Direction {
+pub(super) fn facing(state: BlockState) -> Direction {
     property(state, "facing").and_then(Direction::from_name).expect("the block faces a direction")
 }
 
@@ -291,6 +293,7 @@ pub fn can_survive<L: LevelReader + ?Sized>(state: BlockState, level: &L, positi
         SurviveClass::DiodeBlock => sturdy(level, below(position), Direction::Up, SupportType::Rigid),
         SurviveClass::RedstoneWireBlock => crate::feature::shape::wire::can_survive_on(level, below(position)),
         SurviveClass::ScaffoldingBlock => scaffolding_distance(level, position) < UNSTABLE_SCAFFOLDING,
+        SurviveClass::BetterEnd(class) => betterend::can_survive(class, state, level, position),
     }
 }
 
@@ -373,10 +376,14 @@ fn chorus_flower<L: LevelReader + ?Sized>(level: &L, position: [i32; 3]) -> bool
     one_neighbor
 }
 
-fn may_place_on<L: LevelReader + ?Sized>(state: BlockState, level: &L, position: [i32; 3]) -> bool {
+pub(super) fn may_place_on<L: LevelReader + ?Sized>(state: BlockState, level: &L, position: [i32; 3]) -> bool {
     let rule = survive_rule(state.block());
     let ground = level.block(position);
     match rule.place_on {
+        "PottableCropBlock" if rule.support != "-" => rule.support.split(',').any(|name| ground.block() == block(name)),
+        // WunderLib's mixin asks a block's own trait first.
+        "VegetationBlock" | "PottableCropBlock" if let Some(own) = rule.ground => betterend::is_ground(own, level, position, ground),
+        "PottableCropBlock" => has(ground, "minecraft:supports_vegetation"),
         "VegetationBlock" => has(ground, "minecraft:supports_vegetation"),
         "AetherBushBlock" => has(ground, "aether:aether_dirt") || has(ground, "minecraft:supports_vegetation"),
         "AzaleaBlock" => has(ground, "minecraft:supports_azalea"),

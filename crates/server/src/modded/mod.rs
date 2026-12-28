@@ -4,10 +4,12 @@
 pub mod aether;
 pub mod aircraft;
 pub mod backpacks;
+pub mod betterend;
 pub mod conditions;
 pub mod friendsandfoes;
 mod gson;
 pub mod recipe_sync;
+pub mod wunder_join;
 
 /// The payload channels the built-in mods receive on, in the order they register them.
 pub fn channels() -> Vec<String> {
@@ -21,6 +23,12 @@ pub fn channels() -> Vec<String> {
     }
     if aether::present() {
         channels.extend(library);
+    }
+    // World Weaver's story system and WunderLib's disco lights. Nothing here answers them, as nothing of Better End's
+    // does, but Fabric's server lists them.
+    if betterend::present() {
+        let (_, play, _) = calcite_data::fabric_channels();
+        channels.extend(play.iter().filter(|channel| channel.starts_with("wover:") || channel.starts_with("wunder:")));
     }
     channels.into_iter().map(str::to_owned).collect()
 }

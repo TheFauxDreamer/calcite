@@ -83,6 +83,7 @@ impl Level {
             Kind::Jukebox => Ok(stack.component(JUKEBOX_PLAYABLE).is_some() && (slot != 0 || self.jukebox_record(pos).is_none())),
             Kind::Bookshelf if !item_tag(BOOKSHELF_BOOKS).is_some_and(|books| books.contains(&stack.item)) => Ok(false),
             Kind::Bookshelf if inside => Ok(is_vacant(&items()[slot])),
+            Kind::Pedestal => Ok(items().iter().all(is_vacant)),
             Kind::Shelf if inside => Ok(items()[slot].as_ref().is_none_or(|current| current.is_empty() || current.count < SHELF_MAX_STACK_SIZE.min(stack.max_stack_size()))),
             Kind::Bookshelf | Kind::Shelf => past_end,
             _ => Ok(true),

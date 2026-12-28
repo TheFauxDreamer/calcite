@@ -118,10 +118,14 @@ const OPTIONS: &[(&str, &Schema)] = &[
     ("minecraft:current_down", &CURRENT_DOWN),
 ];
 
+/// Mods' particles with options, which a build has when its registry names them.
+const MOD_OPTIONS: &[(&str, &Schema)] = &[("betterend:infusion", &ITEM)];
+
 fn options(particle: u32) -> &'static Schema {
     let name = registries::name_of(PARTICLE_TYPES, particle);
     OPTIONS
         .iter()
+        .chain(MOD_OPTIONS)
         .find(|(candidate, _)| *candidate == name)
         .map_or(&SIMPLE, |(_, schema)| schema)
 }
@@ -238,6 +242,11 @@ fn full_state(tag: &Tag) -> DataResult<'_, BlockState> {
 /// it, with its default components.
 pub fn write_item_particle(item: u32, out: &mut Vec<u8>) {
     let particle = registries::id_of(PARTICLE_TYPES, "minecraft:item").expect("vanilla has item particles") as u32;
+    write_particle_of_item(particle, item, out);
+}
+
+/// A particle whose only option is an item.
+pub fn write_particle_of_item(particle: u32, item: u32, out: &mut Vec<u8>) {
     let stack = crate::ItemStack::new(item, 1, crate::Patch::default());
     write_particle(particle, &Value::Record(vec![stack.to_value()]), out);
 }

@@ -88,6 +88,8 @@ pub enum Effect {
     Infest(Pos),
     BlockExperience(Pos, i32),
     Hatch(Box<crate::world::hatching::Hatchling>),
+    /// A chair of BCLib's was placed, which needs its seat.
+    Chair(Pos, BlockState),
     PortalSpawn(Pos),
     Golem(Box<crate::world::golem_building::BuiltGolem>),
     ReleaseGolem(Box<crate::world::golem_building::ReleasedGolem>),

@@ -31,6 +31,7 @@ use calcite_worldgen::{
 
 const MULTI_NOISE: &str = "minecraft:multi_noise";
 const THE_END: &str = "minecraft:the_end";
+const WOVER_END: &str = "wover:end_biome_source";
 const FIXED: &str = "minecraft:fixed";
 const CHECKERBOARD: &str = "minecraft:checkerboard";
 const BIOME_REGISTRY: &str = "minecraft:worldgen/biome";
@@ -110,7 +111,7 @@ impl Worldgen {
         let kind = noise.source.string("type").ok_or("the biome source has no type")?;
         let biomes = match kind {
             MULTI_NOISE => Biomes::MultiNoise(super::multi_noise::parameter_list(noise.source)?),
-            THE_END => Biomes::TheEnd,
+            THE_END | WOVER_END => Biomes::TheEnd,
             FIXED => {
                 let name = noise.source.string("biome").ok_or("the fixed biome source has no biome")?;
                 Biomes::Fixed(biome_id(name)?)

@@ -191,7 +191,7 @@ use chunk_map::{ChunkMap, ChunkRules, Readiness};
 use containers::Containers;
 use drops::{Drops, SharedSequences};
 use fluids::LevelFluids;
-use generation::{FLAT, Generator, NOISE, WorldgenEntities, encoded_stem};
+use generation::{BETTERX, FLAT, Generator, NOISE, WorldgenEntities, encoded_stem};
 pub use generation::{GenerationHooks, OriginalSpawn, SpawnedMobs, Worldgen};
 use proto::{Draft, Proto};
 use redstone::Redstone;
@@ -462,7 +462,7 @@ impl World {
             let sea_level = match dimension.generator.as_str() {
                 FLAT => FLAT_SEA_LEVEL,
                 DEBUG => DEBUG_SEA_LEVEL,
-                NOISE => generation::noise_settings(dimension)
+                NOISE | BETTERX => generation::noise_settings(dimension)
                     .map(|settings| settings.sea_level)
                     .ok_or_else(|| format!("{} uses unknown noise settings", dimension.name))?,
                 other => return Err(format!("{} uses unknown generator {other}", dimension.name)),

@@ -1,4 +1,5 @@
 pub mod aether;
+pub mod betterend;
 pub(crate) mod blocks;
 mod bone_meal;
 mod cave_defs;

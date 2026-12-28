@@ -13,6 +13,7 @@ use crate::tables::materials::Materials;
 
 const QUANTIZATION: f32 = 10000.0;
 const NOISE: &str = "minecraft:noise";
+const BETTERX: &str = "wover:betterx";
 const INLINE: &str = "inline/";
 
 pub fn noise_settings(registry: &LoadedRegistry, density: &mut Density, materials: &mut Materials) -> Vec<SettingsDef> {
@@ -46,7 +47,7 @@ fn noise_settings_of(stem: &Value) -> Option<&Value> {
         panic!("chunk generators are dispatched by type");
     };
     let (index, generator) = stem.at(1).case();
-    (generators.cases[index as usize].name == NOISE).then(|| generator.at(1))
+    [NOISE, BETTERX].contains(&generators.cases[index as usize].name).then(|| generator.at(1))
 }
 
 fn settings(name: &str, value: &Value, density: &mut Density, materials: &mut Materials) -> SettingsDef {

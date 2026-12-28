@@ -20,6 +20,19 @@ import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 public class RedstoneBlocks {
     static final int DEPENDS_ON_LEVEL = -1;
 
+    /** The class's simple name, or the full one of a mod's class that shares its simple name with a vanilla block class. */
+    static String ruleName(Class<?> type) {
+        String name = type.getSimpleName();
+        if (!type.getName().startsWith("net.minecraft.")) {
+            try {
+                Class.forName("net.minecraft.world.level.block." + name, false, type.getClassLoader());
+                return type.getName();
+            } catch (ClassNotFoundException own) {
+            }
+        }
+        return name;
+    }
+
     static Object field(Object owner, Class<?> type, String name) throws ReflectiveOperationException {
         Field field = type.getDeclaredField(name);
         field.setAccessible(true);
@@ -55,7 +68,7 @@ public class RedstoneBlocks {
                 if (current != block.getClass()) {
                     blocks.append(',');
                 }
-                blocks.append('"').append(current.getSimpleName()).append('"');
+                blocks.append('"').append(ruleName(current)).append('"');
             }
             blocks.append(']');
             int pressedTicks = 0;

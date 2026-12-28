@@ -39,7 +39,7 @@ static CHARGING_SOUND: Schema = Schema::Record(&[optional("start", &SOUND_EVENT)
 static CHARGING_SOUNDS: Schema = list(&CHARGING_SOUND);
 static SOUNDS: Schema = list(&SOUND_EVENT);
 
-pub static EFFECT_COMPONENTS: [Case; 31] = [
+pub static EFFECT_COMPONENTS: [Case; 32] = [
     case("minecraft:damage_protection", &DAMAGE_VALUES),
     case("minecraft:damage_immunity", &DAMAGE_IMMUNITIES),
     case("minecraft:damage", &DAMAGE_VALUES),
@@ -71,6 +71,7 @@ pub static EFFECT_COMPONENTS: [Case; 31] = [
     case("minecraft:prevent_equipment_drop", &Schema::Unit),
     case("minecraft:prevent_armor_change", &Schema::Unit),
     case("minecraft:trident_spin_attack_strength", &VALUE_EFFECT),
+    case("betterend:end_veil", &Schema::Unit),
 ];
 
 static EFFECTS: Schema = Schema::Custom(&Keyed { registry: "minecraft:enchantment_effect_component_type", cases: &EFFECT_COMPONENTS });

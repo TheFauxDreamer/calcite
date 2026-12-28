@@ -102,6 +102,7 @@ impl Level {
             BonemealRule::ShelfMushroom => number(state, AGE) < SHELF_MUSHROOM_MAX_AGE,
             BonemealRule::SmallDripleaf => self.small_dripleaf_has_other_half(state, pos),
             BonemealRule::FlowerBed | BonemealRule::ShortDryGrass => true,
+            BonemealRule::BetterEnd(class) => self.end_plant_takes_bone_meal(class, state, pos),
             BonemealRule::None => false,
         })
     }
@@ -123,6 +124,7 @@ impl Level {
     fn bonemeal_success(&mut self, rule: BonemealRule, state: BlockState) -> bool {
         match rule {
             BonemealRule::Mushroom => self.mushroom_succeeds(),
+            BonemealRule::BetterEnd(class) => self.end_plant_answers_bone_meal(class),
             BonemealRule::BerryBushStem => self.berry_bush_stem_takes_bonemeal(),
             BonemealRule::Fungus => f64::from(self.random.next_float()) < FUNGUS_ODDS,
             BonemealRule::Propagule if is_true(state, HANGING) => !propagule_grown(state),
@@ -132,6 +134,9 @@ impl Level {
     }
 
     pub(super) fn perform_bonemeal(&mut self, rule: BonemealRule, state: BlockState, pos: Pos) {
+        if let BonemealRule::BetterEnd(class) = rule {
+            return self.end_plant_grows(class, state, pos);
+        }
         let block = state.block();
         let age = number(state, AGE);
         let grown = match rule {

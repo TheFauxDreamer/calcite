@@ -176,6 +176,8 @@ fn block(value: &Value) -> String {
         panic!("an extracted block is [random tick class, tick class, precipitation class, numbers, chance, name, bonemeal class, crop increase class, grown block]");
     };
     let bonemeal = match text(bonemeal) {
+        // BCLib's sapling grows a feature through a vanilla sapling's own method.
+        "SaplingBlock" if text(random) == "FeatureSaplingBlock" => crate::unmapped::mapped(BONEMEAL_RULES, "performBonemeal", "FeatureSaplingBlock"),
         "CropBlock" => crate::unmapped::mapped(CROP_INCREASES, "getBonemealAgeIncrease", text(increase)),
         class => crate::unmapped::mapped(BONEMEAL_RULES, "performBonemeal", class),
     };

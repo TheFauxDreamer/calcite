@@ -55,7 +55,7 @@ impl Game {
         if !is_spawn_position_ok(&*place, kind, spot) {
             return None;
         }
-        let mut context = RuleContext { level: place, players, peaceful: self.shared.world.difficulty == 0, reason: SpawnReason::Reinforcement };
+        let mut context = RuleContext { level: place, players, entities: Some(&self.entities[level]), peaceful: self.shared.world.difficulty == 0, reason: SpawnReason::Reinforcement };
         (check_spawn_rules(&mut context, kind, spot) == Some(true)).then_some(spot)
     }
 

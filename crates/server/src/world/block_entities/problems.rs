@@ -74,6 +74,8 @@ const SKULL: &[Read] = &[
     Read::Decoded("note_block_sound", resource_key),
     Read::Name("custom_name"),
 ];
+const PEDESTAL: &[Read] = &[Read::Decoded("active_item", record_item)];
+const END_FLOWER_POT: &[Read] = &[Read::Decoded("plant", resource_key), Read::Decoded("soil", resource_key)];
 const JUKEBOX: &[Read] = &[Read::Decoded("RecordItem", record_item), Read::Number("ticks_since_song_started")];
 const SPAWNER: &[Read] = &[
     Read::Number("Delay"),
@@ -103,6 +105,8 @@ fn reads(family: Family) -> &'static [Read] {
         Family::Sign => SIGN,
         Family::Skull => SKULL,
         Family::Jukebox => JUKEBOX,
+        Family::Pedestal { .. } => PEDESTAL,
+        Family::EndFlowerPot => END_FLOWER_POT,
         Family::Spawner => SPAWNER,
         _ => &[],
     }

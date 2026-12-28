@@ -69,7 +69,7 @@ fn ticker(kind: u16, state: BlockState) -> Option<Ticker> {
         "minecraft:piston" => Some(Ticker::MovingPiston),
         "minecraft:hopper" => Some(Ticker::Hopper),
         "minecraft:shulker_box" => Some(Ticker::ShulkerBox),
-        "minecraft:furnace" | "minecraft:blast_furnace" | "minecraft:smoker" | "aether:altar" | "aether:freezer" => Some(Ticker::Furnace),
+        "minecraft:furnace" | "minecraft:blast_furnace" | "minecraft:smoker" | "aether:altar" | "aether:freezer" | "bclib:furnace" => Some(Ticker::Furnace),
         "minecraft:brewing_stand" => Some(Ticker::Brewing),
         "minecraft:beacon" => Some(Ticker::Beacon),
         "minecraft:crafter" => Some(Ticker::Crafter),

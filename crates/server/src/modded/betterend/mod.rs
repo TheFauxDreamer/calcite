@@ -1,0 +1,13 @@
+//! Better End 26.401.4, for a modpack build that has it: what the mod does inside the game, where a mod against the mod
+//! API cannot reach. Its blocks are in `world/modded/betterend`. Each part names the classes it ports.
+
+pub mod end_tags;
+pub mod pottable;
+
+use std::sync::LazyLock;
+
+/// Whether this build has Better End.
+pub fn present() -> bool {
+    static PRESENT: LazyLock<bool> = LazyLock::new(|| calcite_data::Block::from_name("betterend:infusion_pedestal").is_some());
+    *PRESENT
+}

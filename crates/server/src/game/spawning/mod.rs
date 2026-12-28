@@ -1,5 +1,6 @@
 mod aether;
 mod attempts;
+mod betterend;
 mod custom;
 mod debug_grid;
 mod generation;

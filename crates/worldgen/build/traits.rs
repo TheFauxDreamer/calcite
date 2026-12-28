@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 use std::fs;
 use std::path::Path;
@@ -72,7 +72,42 @@ const SURVIVE_CLASSES: [&str; 64] = [
     "RedstoneWireBlock",
     "ScaffoldingBlock",
 ];
-const SHAPE_CLASSES: [(&str, &str); 114] = [
+/// Better End's own survival rules, `feature::betterend::survive`.
+const BETTEREND_SURVIVE: [&str; 32] = [
+    "AbstractVineBlock",
+    "BaseAttachedBlock",
+    "BaseChair",
+    "BaseDoublePlantBlock",
+    "BasePlantBlock",
+    "BaseWallPlantBlock",
+    "BlueVineLanternBlock",
+    "BulbVineBlock",
+    "BulbVineSeedBlock",
+    "CavePumpkinVineBlock",
+    "EndLanternBlock",
+    "EndLilyBlock",
+    "EndLotusLeafBlock",
+    "EndUnderwaterWallPlantBlock",
+    "FeatureSaplingBlock",
+    "GlowingPillarLuminophorBlock",
+    "HydraluxBlock",
+    "HydrothermalVentBlock",
+    "LanceleafBlock",
+    "LargeAmaranitaBlock",
+    "LumecornBlock",
+    "MossyDragonBoneBlock",
+    "MossyObsidian",
+    "NeonCactusPlantBlock",
+    "RespawnObeliskBlock",
+    "SmallJellyshroomBlock",
+    "SmaragdantCrystalShardBlock",
+    "StalactiteBlock",
+    "SulphurCrystalBlock",
+    "UnderwaterPlantBlock",
+    "UpDownPlantBlock",
+    "VentBubbleColumnBlock",
+];
+const SHAPE_CLASSES: [(&str, &str); 144] = [
     ("SlabBlock", "Waterlogged"),
     ("TrapDoorBlock", "Waterlogged"),
     ("EnderChestBlock", "Waterlogged"),
@@ -188,7 +223,41 @@ const SHAPE_CLASSES: [(&str, &str); 114] = [
     ("ChestMimicBlock", "Waterlogged"),
     ("FloatingBlock", "Falling"),
     ("TreasureChestBlock", "Waterlogged"),
+    // Better End's, and its libraries'.
+    ("AbstractVineBlock", "BetterEnd(BetterEnd::Vine)"),
+    ("BaseAttachedBlock", "Survives"),
+    ("BaseChair", "BetterEnd(BetterEnd::Chair)"),
+    ("BaseDoublePlantBlock", "BetterEnd(BetterEnd::DoublePlant)"),
+    ("BasePlantBlock", "Survives"),
+    ("BaseWallPlantBlock", "Survives"),
+    ("BlueVineLanternBlock", "Survives"),
+    ("CavePumpkinVineBlock", "BetterEnd(BetterEnd::CavePumpkinVine)"),
+    ("CrystalMossCoverBlock", "Waterlogged"),
+    ("EndLanternBlock", "BetterEnd(BetterEnd::Lantern)"),
+    ("EndLilyBlock", "BetterEnd(BetterEnd::Lily)"),
+    ("EndLotusStemBlock", "Waterlogged"),
+    ("org.betterx.betterend.blocks.EndPortalBlock", "BetterEnd(BetterEnd::Portal)"),
+    ("EternalPedestal", "BetterEnd(BetterEnd::EternalPedestal)"),
+    ("FeatureSaplingBlock", "Survives"),
+    ("FurBlock", "BetterEnd(BetterEnd::Fur)"),
+    ("GlowingPillarLuminophorBlock", "Survives"),
+    ("HydrothermalVentBlock", "BetterEnd(BetterEnd::Vent)"),
+    ("LanceleafBlock", "Survives"),
+    ("LargeAmaranitaBlock", "BetterEnd(BetterEnd::LargeAmaranita)"),
+    ("LumecornBlock", "Survives"),
+    ("MengerSpongeBlock", "BetterEnd(BetterEnd::MengerSponge)"),
+    ("NeonCactusPlantBlock", "BetterEnd(BetterEnd::NeonCactus)"),
+    ("PedestalBlock", "BetterEnd(BetterEnd::Pedestal)"),
+    ("RespawnObeliskBlock", "BetterEnd(BetterEnd::Obelisk)"),
+    ("SilkMothNestBlock", "BetterEnd(BetterEnd::SilkMothNest)"),
+    ("StalactiteBlock", "BetterEnd(BetterEnd::Stalactite)"),
+    ("UnderwaterPlantBlock", "TickUnlessSurvives"),
+    ("UpDownPlantBlock", "Survives"),
+    ("VentBubbleColumnBlock", "BetterEnd(BetterEnd::VentBubbles)"),
 ];
+/// The WunderLib traits this build reads nothing from: what they change is the client's, or comes from another extractor.
+const OTHER_TRAITS: [&str; 6] =
+    ["wunder:chest_renderer", "wunder:description", "wunder:flammable", "wunder:stripable", "wunder:tint", "wunder:valid_block_entity"];
 
 pub fn generate(manifest_dir: &Path, vanilla: &Vanilla, out_dir: &Path) {
     let extracted = out_dir.join("block_traits.txt");
@@ -199,17 +268,24 @@ pub fn generate(manifest_dir: &Path, vanilla: &Vanilla, out_dir: &Path) {
     let mut states = Vec::new();
     let mut fire = Vec::new();
     let mut unmapped = BTreeSet::new();
+    let mut grounds = BTreeMap::new();
     for line in text.lines() {
         let fields: Vec<&str> = line.split(' ').collect();
         match fields[..] {
-            ["block", _, class, place_on, tag, double, shape] => {
+            ["trait", block, "wunder:survives_on", predicate] => {
+                grounds.insert(block.to_owned(), ground(predicate));
+            }
+            ["trait", _, other, ..] if OTHER_TRAITS.contains(&other) => {}
+            ["block", block, class, place_on, tag, double, shape] => {
                 let double_plant = double == "1";
-                if !SURVIVE_CLASSES.contains(&class) {
+                let survive_class = if BETTEREND_SURVIVE.contains(&class) { format!("BetterEnd(BetterEndSurvive::{class})") } else { class.to_owned() };
+                if !SURVIVE_CLASSES.contains(&class) && !BETTEREND_SURVIVE.contains(&class) {
                     unmapped.insert(format!("canSurvive from {class}"));
                 }
+                let ground = grounds.get(block).map_or("None", String::as_str);
                 let shape: Vec<String> = if shape == "-" { Vec::new() } else { shape.split(',').map(|class| shape_class(class, &mut unmapped)).collect() };
                 survive.push(format!(
-                    "SurviveRule {{ survive: SurviveClass::{class}, place_on: {place_on:?}, support: {tag:?}, double_plant: {double_plant}, shape: &[{}] }}",
+                    "SurviveRule {{ survive: SurviveClass::{survive_class}, ground: {ground}, place_on: {place_on:?}, support: {tag:?}, double_plant: {double_plant}, shape: &[{}] }}",
                     shape.join(",")
                 ));
             }
@@ -236,6 +312,27 @@ pub fn generate(manifest_dir: &Path, vanilla: &Vanilla, out_dir: &Path) {
     assert_eq!(fire.len(), survive.len(), "{EXTRACTOR} writes fire odds for every block");
     writeln!(out, "pub static BLOCK_FIRE: [(u8, u8, bool); {}] = [{}];", fire.len(), fire.join(",")).unwrap();
     fs::write(out_dir.join("traits.rs"), out).expect("cannot write traits.rs");
+}
+
+/// The ground of WunderLib's `survives_on` trait, a block predicate it writes without spaces.
+fn ground(predicate: &str) -> String {
+    let inner = predicate
+        .strip_prefix("{\"predicate\":{")
+        .and_then(|rest| rest.strip_suffix("}}"))
+        .unwrap_or_else(|| panic!("{predicate} isn't a survives_on trait"));
+    let (value, kind) = inner.rsplit_once("\"type\":").expect("a predicate names its type");
+    let value = value.strip_suffix(',').unwrap_or(value);
+    match kind {
+        "\"minecraft:matching_block_tag\"" => format!("Some(Ground::Tag({}))", value.strip_prefix("\"tag\":").expect("a tag predicate names its tag")),
+        "\"minecraft:matching_blocks\"" => {
+            let blocks = value.strip_prefix("\"blocks\":").expect("a block predicate names its blocks");
+            assert!(!blocks.contains('#'), "{predicate} mixes tags and blocks");
+            let list = if blocks.starts_with('[') { blocks.to_owned() } else { format!("[{blocks}]") };
+            format!("Some(Ground::Blocks(&{list}))")
+        }
+        "\"wunder:decoration_support\"" => "Some(Ground::Decoration)".to_owned(),
+        _ => panic!("the survives_on predicate {predicate} isn't one this reads"),
+    }
 }
 
 fn shape_class(class: &str, unmapped: &mut BTreeSet<String>) -> String {

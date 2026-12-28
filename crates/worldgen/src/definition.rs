@@ -335,6 +335,8 @@ pub struct CanyonDef {
 }
 
 pub enum CarverDef {
+    /// Better End's carvers that are not ported yet, which carve nothing.
+    BetterEndPending,
     Cave(CaveDef),
     Canyon(CanyonDef),
 }

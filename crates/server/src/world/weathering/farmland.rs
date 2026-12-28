@@ -43,7 +43,7 @@ impl Level {
         self.turn_into(state, pos, named(DIRT));
     }
 
-    fn turn_into(&mut self, state: BlockState, pos: Pos, base: Block) {
+    pub(in crate::world) fn turn_into(&mut self, state: BlockState, pos: Pos, base: Block) {
         self.push_entities_up(state, base.default_state(), pos);
         self.set_block(pos, base.default_state(), UPDATE_ALL);
         self.block_game_event(BLOCK_CHANGE, pos, Context::of(None, Some(base.default_state())));

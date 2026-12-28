@@ -217,6 +217,10 @@ impl Game {
                     self.pop_block_experience(level, pos, amount);
                     continue;
                 }
+                Effect::Chair(pos, state) => {
+                    self.create_chair(level, pos, state);
+                    continue;
+                }
                 Effect::Hatch(hatchling) => {
                     self.spawn_hatchling(level, &hatchling);
                     continue;

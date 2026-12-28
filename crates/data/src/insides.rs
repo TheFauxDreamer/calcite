@@ -1,3 +1,4 @@
+use crate::better_end::BetterEndBlock;
 use crate::generated::{BLOCK_INSIDES, INSIDE_BOXES};
 use crate::{Block, BlockState};
 
@@ -36,6 +37,8 @@ pub enum InsideRule {
     AetherBerryBush,
     /// The Aether's `AetherPortalBlock`.
     AetherPortal,
+    /// A Better End class, in the server's `modded` modules.
+    BetterEnd(BetterEndBlock),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,6 +55,8 @@ pub enum StepRule {
     BrittleIce,
     /// The Aether's `TrappedBlock`.
     Trapped,
+    /// A Better End class, in the server's `modded` modules.
+    BetterEnd(BetterEndBlock),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -41,6 +41,19 @@ public class FluidRules {
     static final int REPLACEABLE_BY_FLUID = 2;
     static final int LIQUID = 4;
 
+    /** The class's simple name, or the full one of a mod's class that shares its simple name with a vanilla block class. */
+    static String ruleName(Class<?> type) {
+        String name = type.getSimpleName();
+        if (!type.getName().startsWith("net.minecraft.")) {
+            try {
+                Class.forName("net.minecraft.world.level.block." + name, false, type.getClassLoader());
+                return type.getName();
+            } catch (ClassNotFoundException own) {
+            }
+        }
+        return name;
+    }
+
     static LevelReader level(boolean fastLava) {
         EnvironmentAttributeReader attributes = (EnvironmentAttributeReader) Proxy.newProxyInstance(
             FluidRules.class.getClassLoader(),
@@ -86,7 +99,7 @@ public class FluidRules {
     }
 
     static String declaring(Block block, String name, Class<?>... parameters) throws ReflectiveOperationException {
-        return block.getClass().getMethod(name, parameters).getDeclaringClass().getSimpleName();
+        return ruleName(block.getClass().getMethod(name, parameters).getDeclaringClass());
     }
 
     static int fluidId(Fluid fluid) {

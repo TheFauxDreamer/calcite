@@ -13,6 +13,7 @@ use calcite_worldgen::feature::shape::{connections_from_neighbours, fire_state, 
 
 use super::super::Level;
 use super::super::blocks::{Pos, UPDATE_CLIENTS};
+use super::super::modded::betterend;
 use calcite_items::{ItemStack, Value};
 use crate::physics::Aabb;
 use super::rules::candles;
@@ -130,6 +131,7 @@ pub fn state_for_placement(level: &Level, block: Block, context: &PlaceContext) 
         PlaceRule::GrowingPlant => growing::growing_plant(level, default, context),
         PlaceRule::Kelp => return Ok(growing::kelp(level, default, context)),
         PlaceRule::Coral => default,
+        PlaceRule::BetterEnd(class) => return Ok(betterend::state_for_placement(level, class, block, context)),
         PlaceRule::PotentSulfur => potent_sulfur_state(level, default, pos).0,
         PlaceRule::CreakingHeart => level.creaking_heart_state(with(default, "axis", axis_name(context.face())), pos),
         rule => facing::state(level, rule, default, context)?,

@@ -35,6 +35,7 @@ pub fn find_generation_point<'g>(def: &'static StructureDef, ctx: &mut Context) 
         StructureKind::OceanMonument => ocean_monument(ctx),
         StructureKind::EndCity => end_city(ctx),
         StructureKind::WoodlandMansion => woodland_mansion(ctx),
+        StructureKind::BetterEnd(_) => None,
         StructureKind::Aether(structure) => aether::find_generation_point(structure, ctx),
         StructureKind::Jigsaw(jigsaw) => {
             let height = ctx.dimension.sample_height(&jigsaw.start_height, &mut ctx.random);

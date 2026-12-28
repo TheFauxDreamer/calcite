@@ -222,7 +222,7 @@ impl Level {
         let Some(crate::world::chunk_slots::Kept { chunk, entities, packet, unsaved, .. }) = self.chunks.kept_mut(&key) else {
             return self.mark_block_entity_changed(pos);
         };
-        if !valid || matches!(entities.get(pos).map(|entity| &entity.data), Some(Data::Shelf(_) | Data::Beehive(_))) {
+        if !valid || matches!(entities.get(pos).map(|entity| &entity.data), Some(Data::Shelf(_) | Data::Beehive(_) | Data::Pedestal(_) | Data::EndFlowerPot(_))) {
             return self.block_entity_changed_slowly(pos);
         }
         *packet = None;
@@ -238,6 +238,8 @@ impl Level {
     fn block_entity_changed_slowly(&mut self, pos: Pos) {
         match self.block_entity(pos).map(|entity| &entity.data) {
             Some(Data::Shelf(_)) => return self.shelf_set_changed(pos),
+            Some(Data::Pedestal(_)) => return self.pedestal_set_changed(pos),
+            Some(Data::EndFlowerPot(_)) => return self.end_flower_pot_set_changed(pos),
             Some(Data::Beehive(_)) => self.release_hive_beside_fire(pos),
             _ => {}
         }
@@ -438,7 +440,8 @@ pub(super) fn block_pos([x, y, z]: Pos) -> String {
     format!("BlockPos{{x={x}, y={y}, z={z}}}")
 }
 
-pub(super) fn state_name(state: BlockState) -> String {
+/// `BlockState.toString`.
+pub fn state_name(state: BlockState) -> String {
     let block = state.block();
     let properties: Vec<String> = block
         .properties()

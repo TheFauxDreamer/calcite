@@ -1,3 +1,4 @@
+use crate::better_end::BetterEndBlock;
 use crate::generated::{BLOCK_RULES, STATE_RULES};
 use crate::tag_flags;
 use crate::{Block, BlockState};
@@ -96,6 +97,8 @@ pub enum ShapeRule {
     PitcherCrop,
     PotentSulfur,
     SmallDripleaf,
+    /// A Better End class, in the server's `modded` modules.
+    BetterEnd(BetterEndBlock),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

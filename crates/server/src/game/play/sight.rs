@@ -118,6 +118,10 @@ pub enum Signal {
     /// A berry bush of The Aether's broken by a player, whose stem stays.
     BushHarvested(Pos, calcite_data::BlockState),
     MeltBrokenIce(Pos, calcite_data::BlockState),
+    /// Better End's emerald ice, broken without Silk Touch.
+    MeltBrokenEmeraldIce(Pos),
+    /// A long plant of Better End's broken by a player, of which it tells the blocks around the one below.
+    TellBlockBelow(Pos),
     Geyser(crate::world::potent_sulfur::Geyser),
     Bell(crate::world::bell::BellCall),
     PushUp(Box<calcite_physics::VoxelShape>),
@@ -125,6 +129,7 @@ pub enum Signal {
     Infest(Pos),
     BlockExperience(Pos, i32),
     Hatch(Box<crate::world::hatching::Hatchling>),
+    Chair(Pos, calcite_data::BlockState),
     PortalSpawn(crate::world::blocks::Pos),
     Golem(Box<crate::world::golem_building::BuiltGolem>),
     ReleaseGolem(Box<crate::world::golem_building::ReleasedGolem>),

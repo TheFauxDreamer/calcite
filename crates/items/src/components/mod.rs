@@ -4,6 +4,7 @@ mod basics;
 mod contents;
 pub(crate) mod dispensing;
 mod equipment;
+mod library;
 mod predicates;
 pub mod shared;
 mod variants;
@@ -203,10 +204,21 @@ static CAT_SOUND_VARIANT: Schema = crate::schema::reference("minecraft:cat_sound
 static POTTERY_PATTERN: Schema = crate::schema::reference("minecraft:decorated_pot_pattern");
 
 /// Components mods register, which a build has when its registry names them.
-static MOD_TYPES: [ComponentType; 2] = [
+static MOD_TYPES: [ComponentType; 12] = [
     // The Aether: whether a treasure chest is locked, and the dungeon a key or chest belongs to.
     synced("aether:locked", &BOOL),
     synced("aether:dungeon_kind", &IDENTIFIER),
+    // Better End's libraries: how worn an anvil is, then what stories and disco lamps put on items.
+    synced("bclib:anvil_entity_data", &COMPOUND),
+    synced("wover:entangled_target", &library::ENTANGLED_TARGET),
+    unsynced("wover:home_for", &library::HOME_FOR),
+    unsynced("wover:story_invitation", &library::STORY_INVITATION),
+    synced("wover:story_pointer", &library::STORY_POINTER),
+    synced("wover:story_vessel_faded", &BOOL),
+    synced("wover:story_vessel_generation", &INT),
+    synced("wover:story_vessel_npc", &IDENTIFIER),
+    synced("wunder:cushion/pattern", &IDENTIFIER),
+    synced("wunder:disco_frames", &library::DISCO_FRAMES),
 ];
 
 /// The mods' components in this build, in registry order: ids after vanilla's.

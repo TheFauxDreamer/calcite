@@ -1,5 +1,5 @@
 use super::vibration_source;
-use calcite_data::effect_ids::{POISON, WEAVING};
+use calcite_data::effect_ids::{BLINDNESS, POISON, WEAVING};
 use calcite_data::damage_type_ids::LAVA;
 use calcite_data::game_rule_ids::MOB_GRIEFING;
 use calcite_data::{FluidType, ShapeRule, tags};
@@ -392,6 +392,10 @@ impl Insider for EntityInsider<'_> {
             Behavior::Aircraft(_) => false,
             _ => true,
         }
+    }
+
+    fn blinded(&self) -> bool {
+        mob::state(self.entity).is_some_and(|mob| mob.living.effects.has(BLINDNESS))
     }
 
     fn weaving(&self) -> bool {

@@ -3,6 +3,7 @@ mod aether;
 mod aether_bosses;
 mod aether_foes;
 mod aether_gear;
+mod betterend;
 mod aircraft;
 mod aircraft_cargo;
 mod aircraft_flying;
@@ -1744,6 +1745,42 @@ const GROUPS: &[Group] = &[
         run: |pair| {
             let (fabric, ours) = pair.addresses();
             friendsandfoes::compare_structures(fabric, ours)
+        },
+    },
+    Group {
+        name: betterend::PLACING_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            betterend::compare_placing(fabric, ours)
+        },
+    },
+    Group {
+        name: betterend::PLACING_2_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            betterend::compare_placing_2(fabric, ours)
+        },
+    },
+    Group {
+        name: betterend::PLACING_3_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            betterend::compare_placing_3(fabric, ours)
+        },
+    },
+    Group {
+        name: betterend::BLOCKS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            betterend::compare_blocks(fabric, ours)
         },
     },
     Group {

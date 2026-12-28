@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use calcite_data::library_recipes::{AlloyingRecipe, AnvilRecipe, InfusionRecipe};
 use calcite_data::block_recipes::{BlockConversion, Incubation, PlacementBan};
 use calcite_data::{
     BrewingRecipe, CookingRecipe, CraftingRule, RecipeData, RecipeDefinition, SmithingRecipe, StonecutterRecipe, entry_id,
@@ -181,6 +182,9 @@ fn station_parts(data: &mut RecipeData, recipe: u16, station: Station) -> Crafti
         Station::Conversion(conversion) => data.mods.conversions.push(BlockConversion { recipe, ..conversion }),
         Station::Ban(ban) => data.mods.bans.push(PlacementBan { recipe, ..ban }),
         Station::Incubation(incubation) => data.mods.incubations.push(Incubation { recipe, ..incubation }),
+        Station::Alloying(alloying) => data.mods.alloying.push(AlloyingRecipe { recipe, ..alloying }),
+        Station::Anvil(anvil) => data.mods.anvil.push(AnvilRecipe { recipe, ..anvil }),
+        Station::Infusion(infusion) => data.mods.infusion.push(InfusionRecipe { recipe, ..infusion }),
         Station::Stonecutting { .. } => {}
     }
     CraftingRule::None

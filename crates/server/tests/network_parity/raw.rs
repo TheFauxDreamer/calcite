@@ -60,6 +60,8 @@ pub struct Flags {
     pub unsettled_end_light: bool,
     #[serde(default)]
     pub drop_repeats: Option<usize>,
+    #[serde(default)]
+    pub burst_outcomes: bool,
 }
 
 #[derive(Clone, Serialize, Deserialize)]

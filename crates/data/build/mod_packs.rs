@@ -11,6 +11,7 @@
 //!   entries, when the mods add any,
 //! - `<modpack>/fabric/configuration_channels.txt` and `play_channels.txt`, the channels the Fabric server receives on,
 //!   and `mod_protocol_request.bin`, the body of its mod protocol request, for Fabric's configuration handshake,
+//! - `<modpack>/fabric/wunder_definitions.txt`, what WunderLib's join check compares, in packs with WunderLib,
 //! - `<modpack>/fabric/synced_registries.txt`, the registries Fabric's registry sync sends, in its order.
 
 use std::fmt::Write;
@@ -97,6 +98,12 @@ pub fn generate(out: &mut String) {
             writeln!(out, "pub static FABRIC_MOD_PROTOCOL_REQUEST: &[u8] = include_bytes!({:?});", path.display().to_string()).unwrap();
         }
         None => out.push_str("pub static FABRIC_MOD_PROTOCOL_REQUEST: &[u8] = &[];\n"),
+    }
+    // Only packs with WunderLib have it.
+    let definitions = modpack.as_ref().map(|dir| dir.join("fabric/wunder_definitions.txt")).filter(|file| file.is_file());
+    match definitions {
+        Some(file) => writeln!(out, "pub static WUNDER_DEFINITIONS: Option<&str> = Some(include_str!({:?}));", file.display().to_string()).unwrap(),
+        None => out.push_str("pub static WUNDER_DEFINITIONS: Option<&str> = None;\n"),
     }
     let entries = modpack.map(|dir| dir.join("fabric/registry_entries.dat")).filter(|file| file.is_file());
     match entries {

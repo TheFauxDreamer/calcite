@@ -11,7 +11,8 @@
 //! 2. a Fabric client answers with its own `minecraft:register`; a vanilla client only answers the ping, and is
 //!    disconnected with Fabric's message;
 //! 3. the early tasks (`BEFORE_CONFIGURE`): the mod protocol request, then `fabric:registry/sync`, which the client
-//!    answers once it has renumbered its registries;
+//!    answers once it has renumbered its registries, then WunderLib's join check (`modded::wunder_join`), which turns
+//!    away clients that cannot take it;
 //! 4. vanilla's configuration starts: brand, links and enabled features;
 //! 5. the tasks added on `CONFIGURE`, ahead of vanilla's, in the order the Fabric server runs them: the accepted
 //!    attachments request, `c:version`, `c:register` with the server's play channels, the custom ingredient protocol,
@@ -25,8 +26,10 @@ use std::sync::LazyLock;
 use calcite_nbt::{Compound, Tag};
 use calcite_protocol::configuration::{self, Serverbound};
 use calcite_protocol::custom_payload::{self, Payload};
-use calcite_protocol::{Component, write_utf, write_varint};
+use calcite_protocol::{Component, DecodeError, Reader, write_utf, write_varint};
+use tokio::time::Instant;
 
+use crate::modded::wunder_join::{self, Outcome};
 use crate::modded::aether;
 
 const REGISTER: &str = "minecraft:register";
@@ -46,6 +49,10 @@ const PLAY_PROTOCOL: &str = "play";
 const CUSTOM_INGREDIENT_PROTOCOL: i32 = 1;
 /// The ping id Fabric API's server sends after its channel registration.
 const PING_ID: i32 = 16_430_876;
+/// The pieces of a packet too large for one, which a Fabric client only sends on channels made for that.
+const SPLIT: &str = "fabric:split";
+/// The largest packet put together again: `JoinCheckPayloads.MAX_BYTES`, the only such channels'.
+const MAX_MERGED: usize = 4_194_304;
 const MAX_UTF: usize = 32767;
 /// Namespaces the refusal names before it counts the rest.
 const NAMESPACES_SHOWN: usize = 4;
@@ -77,8 +84,10 @@ impl Packet {
 
 struct Plan {
     opening: [Vec<u8>; 2],
-    /// `BEFORE_CONFIGURE`: the mod protocol request, then the registry sync.
+    /// `BEFORE_CONFIGURE`: the mod protocol request, the registry sync, then WunderLib's join check.
     early: Vec<Task>,
+    /// The channels WunderLib starts to listen on once the client has registered its own.
+    announced: Vec<Vec<u8>>,
     /// `CONFIGURE`, in the order the Fabric server runs them.
     late: Vec<Task>,
     /// The mods' namespaces, sorted, for the refusal.
@@ -90,7 +99,8 @@ struct Plan {
 static PLAN: LazyLock<Option<Plan>> = LazyLock::new(|| {
     let plan = plan()?;
     let answers = plan.early.iter().chain(&plan.late).filter_map(|task| task.answer).map(str::to_owned);
-    custom_payload::keep_configuration_channels(std::iter::once(REGISTER.to_owned()).chain(answers).chain([crate::modded::recipe_sync::SUPPORTED.to_owned()]).collect());
+    let others = [crate::modded::recipe_sync::SUPPORTED, wunder_join::FIELDS, SPLIT].map(str::to_owned);
+    custom_payload::keep_configuration_channels(std::iter::once(REGISTER.to_owned()).chain(answers).chain(others).collect());
     Some(plan)
 });
 
@@ -103,6 +113,19 @@ pub(super) struct Handshake {
     current: Option<&'static Task>,
     queue: VecDeque<&'static Task>,
     started: bool,
+    join_check: Option<wunder_join::Exchange>,
+    /// When the client must have answered the join check.
+    deadline: Option<Instant>,
+    /// The split packet being put together, and its size.
+    merging: Option<(usize, Vec<u8>)>,
+    player: Player,
+}
+
+/// Who joins, for what mods log about them.
+#[derive(Default)]
+pub(super) struct Player {
+    pub name: String,
+    pub thread: String,
 }
 
 /// What the connection does for a packet the handshake took.
@@ -114,6 +137,8 @@ pub(super) enum Out {
     Finish,
     /// Disconnect the client with this reason.
     Refuse(Component),
+    /// The client sent something unreadable.
+    Fail(DecodeError),
 }
 
 /// The packets that start the handshake, or `None` when the build has nothing Fabric would sync.
@@ -122,6 +147,77 @@ pub(super) fn opening() -> Option<&'static [Vec<u8>; 2]> {
 }
 
 impl Handshake {
+    pub(super) fn of(player: Player) -> Handshake {
+        Handshake { player, ..Handshake::default() }
+    }
+
+    pub(super) fn deadline(&self) -> Option<Instant> {
+        self.deadline
+    }
+
+    /// The client let the deadline pass.
+    pub(super) fn time_out(&mut self) -> Option<Component> {
+        self.deadline = None;
+        self.join_check.as_mut().map(|check| check.time_out(&self.player.name, &self.player.thread))
+    }
+
+    /// `FabricPacketMerger`: the first piece starts with the whole packet's size.
+    fn merge(&mut self, piece: &[u8]) -> Result<Option<Serverbound>, DecodeError> {
+        let (size, mut merged) = match self.merging.take() {
+            Some(merging) => merging,
+            None => {
+                let mut reader = Reader::new(piece);
+                let size = usize::try_from(reader.varint()?).map_err(|_| DecodeError::TooLarge)?;
+                if size > MAX_MERGED {
+                    return Err(DecodeError::TooLarge);
+                }
+                let first = reader.rest();
+                return self.grow(size, Vec::new(), first);
+            }
+        };
+        merged.reserve(piece.len());
+        self.grow(size, merged, piece)
+    }
+
+    fn grow(&mut self, size: usize, mut merged: Vec<u8>, piece: &[u8]) -> Result<Option<Serverbound>, DecodeError> {
+        merged.extend_from_slice(piece);
+        if merged.len() > size {
+            return Err(DecodeError::TooLarge);
+        }
+        if merged.len() < size {
+            self.merging = Some((size, merged));
+            return Ok(None);
+        }
+        let mut reader = Reader::new(&merged);
+        reader.varint()?;
+        let channel = reader.identifier()?.to_string();
+        Ok([wunder_join::REPLY, wunder_join::FIELDS].contains(&channel.as_str()).then(|| Serverbound::CustomPayload(Payload::Kept { channel, data: reader.rest().to_vec() })))
+    }
+
+    fn check_answer(&mut self, plan: &'static Plan, channel: &str, data: &[u8]) -> Vec<Out> {
+        let Some(check) = &mut self.join_check else {
+            return Vec::new();
+        };
+        let outcome = match check.answer(channel, data, &self.player.name, &self.player.thread) {
+            Ok(outcome) => outcome,
+            Err(error) => return vec![Out::Fail(error)],
+        };
+        let sent = |packet: Option<Vec<u8>>| packet.map(|packet| Out::Send(Cow::Owned(packet)));
+        match outcome {
+            Outcome::Passed => {
+                (self.join_check, self.deadline) = (None, None);
+                self.next(plan)
+            }
+            Outcome::Wait(packet) => {
+                if packet.is_some() {
+                    self.deadline = Some(Instant::now() + check.patience());
+                }
+                sent(packet).into_iter().collect()
+            }
+            Outcome::Refused(packet, reason) => sent(packet).into_iter().chain([Out::Refuse(reason)]).collect(),
+        }
+    }
+
     /// What to do for a configuration packet, or `None` when it is not the handshake's and goes on as usual.
     pub(super) fn receive(&mut self, packet: &Serverbound) -> Option<Vec<Out>> {
         let Some(plan) = PLAN.as_ref() else {
@@ -140,9 +236,17 @@ impl Handshake {
                 if plan.syncs && !registered.iter().any(|channel| channel == SYNC) {
                     return Some(vec![Out::Refuse(refusal(self.brand.as_deref(), &plan.namespaces))]);
                 }
-                self.queue = plan.early.iter().filter(|task| sendable(&registered, task)).collect();
+                self.queue = plan.early.iter().filter(|task| task.channel == wunder_join::HELLO || sendable(&registered, task)).collect();
                 self.registered = Some(registered);
-                Some(self.next(plan))
+                Some(self.begin(plan))
+            }
+            Serverbound::CustomPayload(Payload::Kept { channel, data }) if channel == SPLIT => Some(match self.merge(data) {
+                Ok(Some(merged)) => return self.receive(&merged),
+                Ok(None) => Vec::new(),
+                Err(error) => vec![Out::Fail(error)],
+            }),
+            Serverbound::CustomPayload(Payload::Kept { channel, data }) if [wunder_join::REPLY, wunder_join::FIELDS].contains(&channel.as_str()) => {
+                Some(self.check_answer(plan, channel, data))
             }
             Serverbound::CustomPayload(Payload::Kept { channel, .. }) => {
                 if self.current.is_some_and(|task| task.answer == Some(channel.as_str())) {
@@ -155,10 +259,15 @@ impl Handshake {
             Serverbound::Pong if self.registered.is_none() && plan.syncs => Some(vec![Out::Refuse(refusal(self.brand.as_deref(), &plan.namespaces))]),
             Serverbound::Pong if self.registered.is_none() => {
                 self.registered = Some(Vec::new());
-                Some(self.next(plan))
+                Some(self.begin(plan))
             }
             _ => None,
         }
+    }
+
+    /// Fabric announces the channels WunderLib listens on for this one connection, then come the tasks.
+    fn begin(&mut self, plan: &'static Plan) -> Vec<Out> {
+        plan.announced.iter().map(|packet| Out::Send(Cow::Borrowed(packet.as_slice()))).chain(self.next(plan)).collect()
     }
 
     /// Starts the next task. After the early ones vanilla's configuration starts and the late ones follow; after those
@@ -173,6 +282,14 @@ impl Handshake {
         }
         self.current = None;
         while let Some(task) = self.queue.pop_front() {
+            if task.channel == wunder_join::HELLO {
+                if !sendable(self.registered.as_deref().unwrap_or_default(), task) {
+                    out.push(Out::Refuse(wunder_join::Exchange::refuse(&self.player.name, &self.player.thread)));
+                    return out;
+                }
+                let check = self.join_check.insert(wunder_join::Exchange::default());
+                self.deadline = Some(Instant::now() + check.patience());
+            }
             out.push(Out::Send(task.packet.bytes()));
             if task.answer.is_some() {
                 self.current = Some(task);
@@ -245,10 +362,17 @@ fn plan() -> Option<Plan> {
         Task { channel: COMMON_VERSION, also: Some(COMMON_REGISTER), packet: payload(COMMON_REGISTER, &register), answer: Some(COMMON_REGISTER) },
         Task { channel: CUSTOM_INGREDIENT, also: None, packet: payload(CUSTOM_INGREDIENT, &ingredients), answer: Some(CUSTOM_INGREDIENT) },
     ];
+    let mut announced = Vec::new();
+    if let Some(hello) = wunder_join::hello() {
+        for channel in [wunder_join::REPLY, wunder_join::FIELDS] {
+            announced.push(configuration::custom_payload(REGISTER, channel.as_bytes()).expect("the channel name is short"));
+        }
+        early.push(Task { channel: wunder_join::HELLO, also: None, packet: payload(wunder_join::HELLO, &hello), answer: Some(wunder_join::REPLY) });
+    }
     if aether::present() {
         late.push(Task { channel: aether::config::SYNC, also: None, packet: Packet::Now(aether_settings), answer: None });
     }
-    Some(Plan { opening, early, late, namespaces, syncs })
+    Some(Plan { opening, early, announced, late, namespaces, syncs })
 }
 
 fn aether_settings() -> Vec<u8> {
@@ -386,9 +510,9 @@ mod tests {
                 for _ in 0..reader.varint().unwrap() {
                     let entry_namespace = unoptimized(reader.utf(MAX_UTF).unwrap());
                     for _ in 0..reader.varint().unwrap() {
-                        let diff = reader.varint().unwrap() as usize;
+                        let diff = reader.varint().unwrap() as isize;
                         let size = reader.varint().unwrap() as usize;
-                        let mut current = last + diff;
+                        let mut current = last.checked_add_signed(diff).unwrap();
                         for index in 0..size {
                             if index > 0 {
                                 current += 1;
@@ -409,9 +533,11 @@ mod tests {
     fn the_payload_lists_every_entry_at_its_raw_id() {
         let blocks = calcite_data::registry("minecraft:block").unwrap();
         let payload = sync_payload(&[blocks]);
-        let decoded = read(&payload);
+        let mut decoded = read(&payload);
         assert_eq!(decoded.len(), 1);
         assert_eq!(decoded[0].0, "minecraft:block");
+        // Mods that register blocks in turns have theirs grouped by namespace.
+        decoded[0].1.sort_unstable_by_key(|&(_, id)| id);
         let expected: Vec<(String, usize)> = blocks.entries.iter().enumerate().map(|(id, entry)| ((*entry).to_owned(), id)).collect();
         assert_eq!(decoded[0].1, expected);
     }
@@ -439,6 +565,8 @@ mod tests {
     fn shown(outs: Option<Vec<Out>>) -> Vec<String> {
         outs.expect("the handshake took the packet")
             .into_iter()
+            // The channels WunderLib adds are announced ahead of the tasks.
+            .filter(|out| !matches!(out, Out::Send(packet) if PLAN.as_ref().is_some_and(|plan| plan.announced.iter().any(|known| known.as_slice() == &**packet))))
             .map(|out| match out {
                 Out::Send(packet) => {
                     let mut reader = calcite_protocol::Reader::new(&packet);
@@ -448,6 +576,7 @@ mod tests {
                 Out::Start => "start".to_owned(),
                 Out::Finish => "finish".to_owned(),
                 Out::Refuse(_) => "refuse".to_owned(),
+                Out::Fail(_) => "fail".to_owned(),
             })
             .collect()
     }
@@ -458,10 +587,18 @@ mod tests {
             return;
         }
         let mut handshake = Handshake::default();
-        let client = [SYNC, COMMON_VERSION, COMMON_REGISTER, CUSTOM_INGREDIENT, MOD_PROTOCOL_REQUEST, ACCEPTED_ATTACHMENTS];
+        let client = [SYNC, COMMON_VERSION, COMMON_REGISTER, CUSTOM_INGREDIENT, MOD_PROTOCOL_REQUEST, ACCEPTED_ATTACHMENTS, wunder_join::HELLO];
         assert_eq!(shown(handshake.receive(&register(&client))), [MOD_PROTOCOL_REQUEST]);
         assert_eq!(shown(handshake.receive(&answer(MOD_PROTOCOL_RESPONSE))), [SYNC]);
-        assert_eq!(shown(handshake.receive(&answer(COMPLETE))), ["start", ACCEPTED_ATTACHMENTS]);
+        let mut after_sync = shown(handshake.receive(&answer(COMPLETE)));
+        if let Some(mut same) = wunder_join::hello() {
+            assert_eq!(after_sync, [wunder_join::HELLO]);
+            assert!(handshake.deadline().is_some());
+            same.push(0);
+            after_sync = shown(handshake.receive(&Serverbound::CustomPayload(Payload::Kept { channel: wunder_join::REPLY.to_owned(), data: same })));
+            assert!(handshake.deadline().is_none());
+        }
+        assert_eq!(after_sync, ["start", ACCEPTED_ATTACHMENTS]);
         assert_eq!(shown(handshake.receive(&answer(ACCEPTED_ATTACHMENTS))), [COMMON_VERSION]);
         assert_eq!(shown(handshake.receive(&answer(COMMON_VERSION))), [COMMON_REGISTER]);
         assert_eq!(shown(handshake.receive(&answer(COMMON_REGISTER))), [CUSTOM_INGREDIENT]);
@@ -477,7 +614,26 @@ mod tests {
         let mut handshake = Handshake::default();
         assert_eq!(shown(handshake.receive(&register(&[SYNC]))), [SYNC]);
         assert_eq!(shown(handshake.receive(&answer(COMMON_VERSION))), Vec::<String>::new(), "not its task");
-        assert_eq!(shown(handshake.receive(&answer(COMPLETE))), ["start", "finish"]);
+        let after = shown(handshake.receive(&answer(COMPLETE)));
+        if wunder_join::hello().is_some() { assert_eq!(after, ["refuse"]) } else { assert_eq!(after, ["start", "finish"]) }
+    }
+
+    #[test]
+    fn split_packets_are_put_together_again() {
+        let mut whole = Vec::new();
+        write_varint(&mut whole, 7);
+        write_utf(&mut whole, wunder_join::FIELDS, MAX_UTF).unwrap();
+        whole.extend_from_slice(&[1, 2, 3, 4]);
+        let mut first = Vec::new();
+        write_varint(&mut first, whole.len() as i32);
+        first.extend_from_slice(&whole[..10]);
+        let mut handshake = Handshake::default();
+        assert!(handshake.merge(&first).unwrap().is_none());
+        let Some(Serverbound::CustomPayload(Payload::Kept { channel, data })) = handshake.merge(&whole[10..]).unwrap() else {
+            panic!("the last piece completes the packet");
+        };
+        assert_eq!((channel.as_str(), data), (wunder_join::FIELDS, vec![1, 2, 3, 4]));
+        assert!(handshake.merge(&[255, 255, 255, 127]).is_err(), "too large");
     }
 
     #[test]

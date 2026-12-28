@@ -375,6 +375,10 @@ impl ShapeLevel for Region<'_> {
         Region::has_block_tick(self, position, block)
     }
 
+    fn set_without_update(&mut self, position: [i32; 3], state: BlockState) {
+        Region::set_block(self, position, state, 18);
+    }
+
     fn reset_geyser_countdown(&mut self, position: [i32; 3]) {
         if let Some(BlockEntity::Loaded { data, .. }) = self.block_entity(position) {
             data.insert("countdown".to_owned(), Tag::Int(-1));

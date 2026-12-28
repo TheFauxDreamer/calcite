@@ -18,7 +18,7 @@ use calcite_worldgen::template::{Bystanders, Nobody};
 use calcite_worldgen::{Biome, HeightmapKind};
 
 use super::block_entities::{Data, LootTable};
-use super::blocks::{Pos, UPDATE_LIMIT};
+use super::blocks::{Pos, UPDATE_CLIENTS, UPDATE_KNOWN_SHAPE, UPDATE_LIMIT};
 use super::interaction::Effect;
 use super::proto::Heightmap as Primed;
 use super::templates::TemplateEffect;
@@ -153,6 +153,18 @@ impl ShapeLevel for Level {
 
     fn release_bees(&mut self, pos: Pos) {
         self.empty_hive(pos);
+    }
+
+    fn set_without_update(&mut self, pos: Pos, state: BlockState) {
+        self.set_block(pos, state, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE);
+    }
+
+    fn sponge_absorbs(&mut self, pos: Pos) -> bool {
+        self.menger_sponge_absorbs(pos)
+    }
+
+    fn move_pedestal_item(&mut self, pos: Pos, state: BlockState) {
+        self.move_stored_stack(pos, state);
     }
 }
 

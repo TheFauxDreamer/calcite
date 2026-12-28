@@ -47,6 +47,8 @@ pub enum Kind {
     Bookshelf,
     Pot,
     Shelf,
+    /// Better End's pedestals, which take one item when they are empty.
+    Pedestal,
     Composter { state: BlockState, changed: bool },
     Entity(i32),
 }
@@ -117,6 +119,7 @@ impl Level {
             Data::Bookshelf(_) => Kind::Bookshelf,
             Data::Pot(_) => Kind::Pot,
             Data::Shelf(_) => Kind::Shelf,
+            Data::Pedestal(_) => Kind::Pedestal,
             data @ (Data::Container(_) | Data::Hopper(_) | Data::Crafter(_)) => {
                 match data {
                     Data::Hopper(_) => Kind::Hopper,
@@ -209,7 +212,7 @@ impl Level {
 
     pub(in crate::world) fn container_set_item(&mut self, inventory: Inventory, slot: usize, stack: ItemStack) {
         match inventory.kind {
-            Kind::Furnace(_) | Kind::Incubator => self.put_inventory_item(inventory, slot, stack),
+            Kind::Furnace(_) | Kind::Incubator | Kind::Pedestal => self.put_inventory_item(inventory, slot, stack),
             Kind::Bookshelf if is_book(&stack) => self.set_book(inventory.first, slot, Some(stack)),
             Kind::Bookshelf if !stack.is_empty() => {}
             _ => self.set_inventory_item(inventory, slot, Some(stack)),
@@ -269,6 +272,7 @@ impl Level {
                     self.block_entity_changed(pos);
                 }
             }
+            Kind::Pedestal => self.set_pedestal_item(pos, Some(stack)),
             Kind::Hopper | Kind::Composter { .. } | Kind::Entity(_) | Kind::Jukebox | Kind::Bookshelf | Kind::Pot => self.set_inventory_item(inventory, slot, Some(stack)),
             Kind::Plain | Kind::Treasure | Kind::ShulkerBox | Kind::Brewing | Kind::Crafter | Kind::Shelf => {
                 self.set_inventory_item(inventory, slot, Some(stack));
@@ -280,7 +284,7 @@ impl Level {
     pub(super) fn removed_from(&mut self, inventory: Inventory, slot: usize) {
         match inventory.kind {
             Kind::Hopper | Kind::Composter { .. } | Kind::Entity(_) | Kind::Jukebox | Kind::Bookshelf | Kind::Pot => {}
-            Kind::Plain | Kind::Treasure | Kind::ShulkerBox | Kind::Furnace(_) | Kind::Incubator | Kind::Brewing | Kind::Crafter | Kind::Shelf => {
+            Kind::Plain | Kind::Treasure | Kind::ShulkerBox | Kind::Furnace(_) | Kind::Incubator | Kind::Brewing | Kind::Crafter | Kind::Shelf | Kind::Pedestal => {
                 if let Some((pos, _)) = self.slot_location(inventory, slot) {
                     self.block_entity_changed(pos);
                 }
@@ -320,6 +324,7 @@ impl Level {
             Kind::Entity(id) => self.entity_chest(id).is_none_or(|chest| chest.aircraft.is_none_or(|aircraft| slots::may_place(aircraft, slot, stack, &chest.items))),
             Kind::Jukebox => self.accepts_record(inventory.first, stack),
             Kind::Bookshelf => is_book(stack) && room_in_slot(items().get(slot), stack, inventory.max_stack_size()),
+            Kind::Pedestal => items().iter().all(|item| item.as_ref().is_none_or(ItemStack::is_empty)),
             Kind::Shelf => room_in_slot(items().get(slot), stack, inventory.max_stack_size()),
             Kind::ShulkerBox => !is_shulker_box_item(stack),
             Kind::Furnace(kind) => furnace_can_place(kind, items(), slot, stack),
@@ -349,7 +354,7 @@ impl Level {
             Kind::Brewing => brewing_can_take_through_face(slot, stack),
             Kind::Composter { state, changed } => !changed && composter::gives(state, stack, face),
             Kind::Entity(id) => self.entity_chest(id).is_none_or(|chest| chest.aircraft.is_none_or(|aircraft| slots::may_take(aircraft, slot))),
-            Kind::Plain | Kind::ShulkerBox | Kind::Hopper | Kind::Crafter | Kind::Pot | Kind::Shelf => true,
+            Kind::Plain | Kind::ShulkerBox | Kind::Hopper | Kind::Crafter | Kind::Pot | Kind::Shelf | Kind::Pedestal => true,
         }
     }
 

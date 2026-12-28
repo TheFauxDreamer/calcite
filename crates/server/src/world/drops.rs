@@ -281,6 +281,9 @@ impl Level {
 
     pub fn block_loot(&mut self, state: BlockState, pos: Pos, tool: &ItemStack, breaker: LootBreaker<'_>, block_entity: Option<&EntityLoot>) -> Result<Vec<ItemStack>, Escaped> {
         let state = self.dropped_state(state, pos);
+        if let Some(drops) = self.own_drops(state, tool, block_entity) {
+            return Ok(drops);
+        }
         match calcite_loot::block_loot_table(state.block()) {
             Some(table) => self.roll_loot(&table, (state, pos), tool, breaker, block_entity),
             None => Ok(Vec::new()),
@@ -289,6 +292,9 @@ impl Level {
 
     pub fn block_loot_at(&mut self, state: BlockState, origin: [f64; 3], tool: &ItemStack, breaker: LootBreaker<'_>) -> Vec<ItemStack> {
         let state = self.dropped_state(state, origin.map(|axis| axis.floor() as i32));
+        if let Some(drops) = self.own_drops(state, tool, None) {
+            return drops;
+        }
         match calcite_loot::block_loot_table(state.block()) {
             Some(table) => crate::uncaught::uncaught(self.roll_with(&table, (state, origin), tool, breaker, None, None)),
             None => Vec::new(),
@@ -303,12 +309,23 @@ impl Level {
 
     pub fn explosion_loot(&mut self, state: BlockState, pos: Pos, breaker: LootBreaker<'_>, radius: Option<f32>) -> Vec<ItemStack> {
         let state = self.dropped_state(state, pos);
+        let tool = ItemStack::new(NO_ITEM, 0, Patch::default());
+        let block_entity = self.block_entity(pos).map(BlockEntity::loot);
+        if let Some(drops) = self.own_drops(state, &tool, block_entity.as_ref()) {
+            return drops;
+        }
         let Some(table) = calcite_loot::block_loot_table(state.block()) else {
             return Vec::new();
         };
-        let tool = ItemStack::new(NO_ITEM, 0, Patch::default());
-        let block_entity = self.block_entity(pos).map(BlockEntity::loot);
         crate::uncaught::uncaught(self.roll_with(&table, (state, center(pos)), &tool, breaker, block_entity.as_ref(), radius))
+    }
+
+    /// The drops of a block that doesn't ask its loot table.
+    fn own_drops(&self, state: BlockState, tool: &ItemStack, block_entity: Option<&EntityLoot>) -> Option<Vec<ItemStack>> {
+        match state.block().drops_rule() {
+            DropsRule::BetterEnd(class) => self.better_end_drops(class, state, tool, block_entity),
+            _ => None,
+        }
     }
 
     fn dropped_state(&self, state: BlockState, pos: Pos) -> BlockState {
@@ -445,7 +462,7 @@ impl Level {
         }
     }
 
-    fn queue_drop(&mut self, drop: ItemDrop) {
+    pub(in crate::world) fn queue_drop(&mut self, drop: ItemDrop) {
         let after = self.blocks.effect_count();
         self.drops.queued.push((after, drop));
     }

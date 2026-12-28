@@ -124,6 +124,31 @@ pub enum ModifierDef {
     AetherDungeonBlacklist,
     AetherHoliday,
     AetherImprovedLayer { heightmap: HeightmapKind, count: IntDef, vertical_bounds: i32 },
+    WoverEveryLayer(EveryLayerDef),
+    WoverIs { predicate: PredicateDef, offset: [i32; 3] },
+    WoverFindInDirection(FindInDirectionDef),
+    WoverInBiome { biomes: &'static [&'static str], negate: bool },
+}
+
+pub struct EveryLayerDef {
+    pub min: i32,
+    pub max: i32,
+    pub top: bool,
+}
+
+pub struct FindInDirectionDef {
+    pub directions: &'static [Direction],
+    pub distance: i32,
+    pub random_select: bool,
+    pub offset: i32,
+    pub surface: PredicateDef,
+}
+
+pub struct RandomPatchDef {
+    pub tries: i32,
+    pub xz_spread: i32,
+    pub y_spread: i32,
+    pub feature: PlacedId,
 }
 
 pub struct BiomeFeatures {
@@ -241,6 +266,10 @@ pub struct GeodeDef {
 }
 
 pub enum FeatureDef {
+    /// Better End's features that are not ported yet, which place nothing.
+    BetterEndPending,
+    WoverCondition { filter: &'static ModifierDef, pass: PlacedId, fail: Option<PlacedId> },
+    WoverRandomPatch(RandomPatchDef),
     Ore(OreDef),
     ScatteredOre(OreDef),
     FreezeTopLayer,

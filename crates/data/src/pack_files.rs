@@ -122,6 +122,12 @@ pub fn fabric_channels() -> (&'static [&'static str], &'static [&'static str], &
     (crate::generated::FABRIC_CONFIGURATION_CHANNELS, crate::generated::FABRIC_PLAY_CHANNELS, crate::generated::FABRIC_MOD_PROTOCOL_REQUEST)
 }
 
+/// WunderLib's block and item definitions as the modpack's Fabric server lists them for its join check. `None` in a
+/// build without WunderLib.
+pub fn wunder_definitions() -> Option<&'static str> {
+    crate::generated::WUNDER_DEFINITIONS
+}
+
 /// The registries Fabric API's registry sync sends a client, in the order it sends them: those marked synced, mods' own
 /// included, that have modded entries. Empty without a modpack, or when the mods add none.
 pub fn fabric_synced_registries() -> &'static [&'static str] {

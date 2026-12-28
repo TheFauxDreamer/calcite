@@ -29,7 +29,7 @@ const DOUBLE_CHEST_TITLE: &str = "container.chestDouble";
 const ENDER_CHEST_TITLE: &str = "container.enderchest";
 const CRAFTING_TITLE: &str = "container.crafting";
 const SPECTATOR_CANT_OPEN: &str = "container.spectatorCantOpen";
-const DEFAULT_TITLES: [(&str, &str); 15] = [
+const DEFAULT_TITLES: [(&str, &str); 16] = [
     ("minecraft:chest", "container.chest"),
     ("minecraft:trapped_chest", "container.chest"),
     ("minecraft:barrel", "container.barrel"),
@@ -42,11 +42,12 @@ const DEFAULT_TITLES: [(&str, &str); 15] = [
     ("minecraft:hopper", "container.hopper"),
     ("minecraft:brewing_stand", "container.brewing"),
     ("minecraft:crafter", "container.crafter"),
+    ("bclib:furnace", "container.furnace"),
     ("aether:altar", "menu.aether.altar"),
     ("aether:freezer", "menu.aether.freezer"),
     ("aether:incubator", "menu.aether.incubator"),
 ];
-const OPEN_STATS: [(&str, &str); 12] = [
+const OPEN_STATS: [(&str, &str); 13] = [
     ("minecraft:chest", "minecraft:open_chest"),
     ("aether:treasure_chest", "minecraft:open_chest"),
     ("minecraft:trapped_chest", "minecraft:trigger_trapped_chest"),
@@ -55,6 +56,7 @@ const OPEN_STATS: [(&str, &str); 12] = [
     ("minecraft:dispenser", "minecraft:inspect_dispenser"),
     ("minecraft:dropper", "minecraft:inspect_dropper"),
     ("minecraft:furnace", "minecraft:interact_with_furnace"),
+    ("bclib:furnace", "minecraft:interact_with_furnace"),
     ("minecraft:blast_furnace", "minecraft:interact_with_blast_furnace"),
     ("minecraft:smoker", "minecraft:interact_with_smoker"),
     ("minecraft:hopper", "minecraft:inspect_hopper"),

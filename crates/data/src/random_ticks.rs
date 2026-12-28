@@ -1,3 +1,4 @@
+use crate::better_end::BetterEndBlock;
 use crate::generated::{RANDOM_TICK_BLOCKS, RANDOM_TICK_STATES, TREE_GROWERS};
 use crate::{Block, BlockState, Direction};
 
@@ -55,6 +56,8 @@ pub enum RandomTickRule {
     BerryBushStem,
     /// The Aether's `UnstableObsidianBlock`.
     UnstableObsidian,
+    /// A Better End class, in the server's `modded` modules.
+    BetterEnd(BetterEndBlock),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -102,6 +105,8 @@ pub enum BonemealRule {
     AetherGrass,
     /// The Aether's `BerryBushStemBlock`.
     BerryBushStem,
+    /// A Better End class, in the server's `modded` modules.
+    BetterEnd(BetterEndBlock),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -228,6 +233,20 @@ impl Block {
 
     fn numbered_block(self, index: usize) -> Option<Block> {
         Block::from_id(u16::try_from(*self.random_ticks().numbers.get(index)?).ok()?)
+    }
+
+    /// `AbstractVineBlock`'s longest length, the space it keeps beneath and one over its chance to grow.
+    pub fn vine_growth(self) -> Option<[i32; 3]> {
+        self.random_ticks().numbers.try_into().ok()
+    }
+
+    /// The blocks a WunderLib terrain block turns into: its base, its path, and the next pallidium. A Better End path has only a base.
+    pub fn terrain_blocks(self) -> [Option<Block>; 3] {
+        [self.numbered_block(0), self.numbered_block(1), self.numbered_block(3)]
+    }
+
+    pub fn terrain_spreads(self) -> bool {
+        self.random_ticks().numbers.get(2) == Some(&1)
     }
 
     pub fn random_tick_chance(self) -> f64 {

@@ -158,7 +158,8 @@ impl Connection<'_> {
         self.phase = Phase::Configuration;
         let state = self.state;
         if let Some(opening) = super::fabric::opening() {
-            self.fabric = Some(super::fabric::Handshake::default());
+            let player = super::fabric::Player { name: self.requested_name.clone().unwrap_or_default(), thread: crate::log::network_thread(self.id) };
+            self.fabric = Some(super::fabric::Handshake::of(player));
             for packet in opening {
                 self.send(packet);
             }
