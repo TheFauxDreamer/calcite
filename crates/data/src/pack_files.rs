@@ -57,13 +57,24 @@ pub struct ModPack {
 #[derive(Debug)]
 pub struct ModBuiltInPack {
     pub id: &'static str,
-    /// Translation keys.
+    /// A translation key, or plain text for a pack registered through Fabric API.
     pub title: &'static str,
+    /// A translation key.
     pub description: &'static str,
     /// Whether worlds that don't know the pack enable it.
     pub automatic: bool,
+    /// The mod, for a pack registered through Fabric API (`ResourceLoader.registerBuiltinPack`).
+    pub fabric: Option<FabricBuiltIn>,
     /// Sorted by namespace, then path.
     pub files: &'static [ModFile],
+}
+
+/// The mod behind a pack registered through Fabric API, which names it as the pack's source.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FabricBuiltIn {
+    pub mod_name: &'static str,
+    /// The mod's version, which clients see in the pack's known-pack entry.
+    pub version: &'static str,
 }
 
 #[derive(Debug)]

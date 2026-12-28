@@ -78,6 +78,7 @@ impl TemplateLevel for Region<'_> {
             LiquidContainer::Waterlogged => waterlog(self, position, state, fluid, false),
             LiquidContainer::Slab => value(state, "type") != Some("double") && waterlog(self, position, state, fluid, false),
             LiquidContainer::Unlit => waterlog(self, position, state, fluid, true),
+            LiquidContainer::Swallows => value(state, "waterlogged") != Some("true"),
         }
     }
 

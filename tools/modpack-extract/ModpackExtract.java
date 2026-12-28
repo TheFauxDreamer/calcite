@@ -119,7 +119,7 @@ public final class ModpackExtract implements ModInitializer {
      * "<name>"}, describes it with the mod id, hides it from {@code /datapack} and enables it right after vanilla. Calcite
      * rebuilds those parts itself, so this stops on any pack that differs from them. Packs a mod offers beside its own,
      * which players can turn on and off, go to {@code packs/builtin.tsv} as id, title key, description key and whether
-     * new worlds enable them.
+     * new worlds enable them; those registered through Fabric API add the mod's name and version, and their title is text.
      */
     private static void modPacks(MinecraftServer server, Path pack) throws IOException {
         Path root = pack.resolve("packs");
@@ -145,6 +145,10 @@ public final class ModpackExtract implements ModInitializer {
                 check(id, "without features", available.getRequestedFeatures().isEmpty());
                 check(id, "not a known pack", available.location().knownPackInfo().isEmpty());
                 packData(available, root);
+                continue;
+            }
+            if (source.getClass().getName().equals("net.fabricmc.fabric.impl.resource.pack.BuiltinModPackSource")) {
+                builtIn.add(fabricBuiltIn(available, root) + "\n");
                 continue;
             }
             Component expected = Component.translatable("pack.nameAndSource", Component.literal(id), Component.translatable("pack.source.fabricmod"));
@@ -199,6 +203,40 @@ public final class ModpackExtract implements ModInitializer {
         }
         Files.writeString(root.resolve("index.tsv"), index.toString());
         Files.writeString(root.resolve("builtin.tsv"), String.join("", builtIn));
+    }
+
+    /**
+     * A pack a mod registered through Fabric API's {@code ResourceLoader.registerBuiltinPack}, as its line in
+     * {@code packs/builtin.tsv}: the usual four fields, then the mod's name and version. Fabric titles it with its own id,
+     * names the mod as its source, and turns it on in worlds that don't know it only if the mod asked for that.
+     */
+    private static String fabricBuiltIn(Pack available, Path root) throws IOException {
+        String id = available.getId();
+        String mod;
+        boolean automatic;
+        try {
+            Object source = available.getPackSource();
+            mod = (String) source.getClass().getMethod("modId").invoke(source);
+            try (Stream<PackResources> resources = available.open()) {
+                PackResources opened = resources.findFirst().orElseThrow();
+                Object activation = opened.getClass().getMethod("getActivationType").invoke(opened);
+                automatic = (boolean) activation.getClass().getMethod("isEnabledByDefault").invoke(activation);
+            }
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException("pack " + id + " is not one Fabric API made", failure);
+        }
+        String title = id.replaceFirst(":", "/");
+        check(id, "titled with its id", available.getTitle().equals(Component.literal(title)));
+        check(id, "optional", !available.isRequired());
+        check(id, "listed", !hidden(available));
+        check(id, "not fixed in place", !available.isFixedPosition());
+        check(id, "placed at the top", available.getDefaultPosition() == Pack.Position.TOP);
+        check(id, "compatible", available.getCompatibility() == PackCompatibility.COMPATIBLE);
+        check(id, "without features", available.getRequestedFeatures().isEmpty());
+        KnownPack known = available.location().knownPackInfo().orElseThrow(() -> new IllegalStateException("pack " + id + " is not a known pack"));
+        check(id, "known by its id", known.namespace().equals("vanilla") && known.id().equals(id));
+        packData(available, root);
+        return String.join("\t", id, title, key(id, available.getDescription()), String.valueOf(automatic), mod, known.version());
     }
 
     /** The translation key a pack's title or description is made of. */

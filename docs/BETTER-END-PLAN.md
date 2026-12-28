@@ -1,15 +1,8 @@
 # Better End on Calcite: plan
 
-**Status (2026-12-27): saved for later at Paul's request. Not started: no branch, downloads or code exist yet.**
-
-When picking this up:
-
-1. Check whether newer 26.4 builds of Better End, BCLib, World Weaver and WunderLib are out (Modrinth: `betterend`,
-   `bclib`, `worldweaver`, `wunderlib`), and whether the server is still on Minecraft 26.4.1. Pin one matching set.
-2. Check whether `aether` has reached `mod-api`. If so, cut `better-end` from `mod-api` instead.
-3. Bring this file onto the new branch if it isn't there, and start milestone 1.
-
-The jar is `~/Downloads/better-end-26.401.4-fabric.jar`. It can be downloaded again from Modrinth if it is gone.
+**Status (2026-12-28): started at Paul's request on branch `better-end`, cut from `mod-api` (which has the Aether now). Milestone
+1 is done; see "Progress" at the end.** The work is in its own worktree, `~/Documents/GitHub/calcite-better-end`, with its own
+`.vanilla` and `.modpacks`. 26.401.4 is still the newest matching set of the four mods.
 
 ## Context
 
@@ -38,8 +31,7 @@ running alongside. On that pace Better End is about 30 to 36 hours elapsed. Worl
 
 ## Approach
 
-- New branch `better-end`, cut from `aether`, not `mod-api`: it needs the Aether's tooling (own tree growers in the
-  extraction, modded features and structures), which `mod-api` doesn't have yet.
+- Branch `better-end`, cut from `mod-api` at 5689c7d.
 - Own state: `.modpacks/better-end`, `CARGO_TARGET_DIR=target/modpack-better-end`, parity groups `betterend-*`.
 - Reference: a Fabric 26.4.1 server with the mod and its libraries at 26.401.4, all on Modrinth. The public source stops
   at `release/26.3`, so read that and decompile the 26.4 jars for the differences.
@@ -50,7 +42,7 @@ running alongside. On that pace Better End is about 30 to 36 hours elapsed. Worl
 1. **Reference and scope.** Download the three libraries, start the Fabric server, extract the modpack. List the library
    code and mixins actually reached. Go/no-go: revise the estimate here.
 2. **The build passes; blocks.** The block families, then the ~100 classes of their own (pedestals, vents, crops, vines).
-3. **The End's terrain and biomes.** World Weaver's End biome source and hex/square biome maps, the island density and
+3. **The End's terrain and biomes, and the Nether's biomes.** World Weaver's End biome source and hex/square biome maps, the island density and
    OpenSimplex noise, surface rules, cave biomes, 3 carvers. Compared chunk by chunk. **Highest risk.**
 4. **Features.** Trees, bushes, lakes, geysers, crystals, stalactites, cave decoration.
 5. **Structures.** The 14 coded ones (mountains, lakes, bridges, caves, eternal portal), then jigsaw villages and the rest.
@@ -73,7 +65,7 @@ running alongside. On that pace Better End is about 30 to 36 hours elapsed. Worl
 ## Risks
 
 - **Paul's existing End.** New chunks use different terrain, so expect hard borders beside explored ones. How the mod treats
-  an existing world is not checked yet; milestone 1 tests it on a copy. Keeping or resetting the End is Paul's decision
+  an existing world is under "Progress", milestone 1. The Nether gets hard biome borders in the same way. Keeping or resetting the End is Paul's decision
   before the switch, not before the work.
 - **Beta mod.** All its 26.4 builds are betas, so an update may change the reference mid-port. Pin 26.401.4.
 - **Overlap.** BCLib and World Weaver touch recipes, loot, anvils and registries that every other mod shares.
@@ -86,3 +78,31 @@ running alongside. On that pace Better End is about 30 to 36 hours elapsed. Worl
 - Generated End chunks compared block by block with Fabric's, over several seeds and distances.
 - All existing Fabric groups, the unit tests and the vanilla regression groups still pass.
 - A real client with the four jars joins, crosses the End, and completes a ritual and the dragon fight.
+
+## Progress
+
+### Milestone 1: reference and scope (2026-12-28)
+
+- **Reference server.** Fabric 26.4.1 starts with Fabric API 0.170.1 and the four jars, and the extraction completes into
+  `.modpacks/better-end`. It also starts together with the 18 jars of `.modpacks/serverside-aether`: Better End and Aether biomes
+  are both found by `/locate`. That is a start-up check only, not a test of the mods playing together.
+- **Existing worlds are converted**, tried on a throwaway vanilla world, not on Paul's. At the first start World Weaver finds no settings
+  of its own (`data/wover-generator.nbt`), takes the preset `wover:normal`, and logs "Enforcing Correct Generator" for the End **and
+  the Nether**. BCLib's region repair ran too and rewrote 0 chunks and 0 files.
+- **The Nether is in scope**, which the plan had missed. `wover:normal` replaces its biome layout too: `wover:nether_biome_source`
+  (hex map, biomes stacked vertically).
+- **New worlds** need `level-type=wover:normal`. With a vanilla preset the mod leaves its End terrain, cave biomes and structures
+  off, and only its biomes appear. The parity harness must create its worlds with `wover:normal`.
+- **Tooling:** the extraction and the build carry packs registered through Fabric API (Better End offers four, all off by default),
+  attributes without a range, saplings without a vanilla tree grower, and blocks that refuse or swallow water.
+- **Libraries reached:** World Weaver's feature, biome, surface, structure and generator parts, by Better End itself. Its story system
+  (1.4 MB, the largest part) and portal builder are not used by it, bar one file for the look of portals. Their Mixins are still to be
+  checked. WunderLib's block sets and block behaviour are used throughout.
+- **Size of Better End's own server code**, decompiled and without imports: 1.4 MB. Largest: features 264 KB, blocks 262 KB,
+  registration 200 KB, structures 153 KB, biomes 87 KB, entities 72 KB.
+- **The estimate stands** at roughly 30 to 36 hours elapsed. The Nether adds to milestone 3. No other system was added or dropped.
+
+What the build still refuses, which starts milestone 2:
+
+- `calcite-worldgen`: 32 classes with their own `canSurvive` and 30 with their own `updateShape`.
+- `calcite-data`: stops at the End Veil effect and at picking up water from `vent_bubble_column`. More will show once those are covered.

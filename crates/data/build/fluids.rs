@@ -8,7 +8,7 @@ use crate::extractor::Extraction;
 use crate::read_json;
 
 pub const EXTRACTION: Extraction = Extraction { source: "build/FluidRules.java", outputs: &["fluid_rules.json"] };
-const CONTAINERS: [(&str, &str, &str); 10] = [
+const CONTAINERS: &[(&str, &str, &str)] = &[
     ("SimpleWaterloggedBlock", "SimpleWaterloggedBlock", "Waterlogged"),
     ("SimpleWaterloggedBlock", "BarrierBlock", "Barrier"),
     ("SlabBlock", "SlabBlock", "Slab"),
@@ -19,6 +19,15 @@ const CONTAINERS: [(&str, &str, &str); 10] = [
     ("KelpPlantBlock", "KelpPlantBlock", "Refuses"),
     ("SeagrassBlock", "SeagrassBlock", "Refuses"),
     ("TallSeagrassBlock", "TallSeagrassBlock", "Refuses"),
+    // Better End and its libraries.
+    ("EndLanternBlock", "EndLanternBlock", "Refuses"),
+    ("EndUnderwaterWallPlantBlock", "EndUnderwaterWallPlantBlock", "Refuses"),
+    ("HydrothermalVentBlock", "HydrothermalVentBlock", "Refuses"),
+    ("StalactiteBlock", "StalactiteBlock", "Refuses"),
+    ("UnderwaterPlantBlock", "UnderwaterPlantBlock", "Refuses"),
+    ("VentBubbleColumnBlock", "VentBubbleColumnBlock", "Refuses"),
+    ("SmaragdantCrystalShardBlock", "SmaragdantCrystalShardBlock", "Swallows"),
+    ("SulphurCrystalBlock", "SulphurCrystalBlock", "Swallows"),
 ];
 const PICKUPS: [(&str, &str); 5] = [
     ("LiquidBlock", "Liquid"),

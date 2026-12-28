@@ -147,7 +147,8 @@ public class RandomTicks {
         for (Block block : BuiltInRegistries.BLOCK) {
             if (block instanceof SaplingBlock) {
                 Object grower = field(block, SaplingBlock.class, "treeGrower");
-                if (known.stream().noneMatch(other -> other == grower)) {
+                // WunderLib's FeatureSaplingBlock has no grower: it grows a feature of its own.
+                if (grower != null && known.stream().noneMatch(other -> other == grower)) {
                     known.add(grower);
                     modded.put(BuiltInRegistries.BLOCK.getKey(block).toString(), grower);
                 }
@@ -226,7 +227,8 @@ public class RandomTicks {
             } else if (block instanceof LayeredCauldronBlock) {
                 name = ((Biome.Precipitation) field(block, LayeredCauldronBlock.class, "precipitationType")).getSerializedName();
             } else if (block instanceof SaplingBlock) {
-                name = growerName(field(block, SaplingBlock.class, "treeGrower"));
+                Object grower = field(block, SaplingBlock.class, "treeGrower");
+                name = grower == null ? "" : growerName(grower);
             } else if (block instanceof CoralBlock || block instanceof CoralPlantBlock || block instanceof CoralFanBlock || block instanceof CoralWallFanBlock) {
                 numbers.add(BuiltInRegistries.BLOCK.getId((Block) field(block, block.getClass(), "deadBlock")));
             } else if (block instanceof NyliumBlock) {

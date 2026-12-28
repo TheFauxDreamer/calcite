@@ -24,6 +24,9 @@ pub fn known_pack(pack: &Pack, names: &KnownPackNames) -> Option<KnownPack> {
         PackSource::BuiltIn => names.core.clone(),
         PackSource::Feature => pack.id.clone(),
         PackSource::World | PackSource::ModBuiltIn { .. } => return None,
+        PackSource::FabricBuiltIn { fabric, .. } => {
+            return Some(KnownPack { namespace: MOD_KNOWN_PACK_NAMESPACE.to_owned(), id: pack.id.clone(), version: fabric.version.to_owned() });
+        }
         PackSource::Mod => {
             let Contents::Mod(contents) = pack.contents else {
                 return None;

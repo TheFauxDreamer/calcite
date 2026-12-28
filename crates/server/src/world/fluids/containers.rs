@@ -24,6 +24,7 @@ pub fn can_place_liquid(state: BlockState, fluid: FluidState, creative: bool) ->
         LiquidContainer::Waterlogged | LiquidContainer::Campfire | LiquidContainer::Candle | LiquidContainer::DriedGhast => {
             takes_water
         }
+        LiquidContainer::Swallows => !is_true(state, WATERLOGGED),
     }
 }
 
@@ -34,6 +35,9 @@ fn is_water_source(fluid: FluidState) -> bool {
 impl Level {
     pub fn place_liquid(&mut self, pos: Pos, state: BlockState, fluid: FluidState) -> bool {
         let rule = state.block().liquid_container();
+        if rule == LiquidContainer::Swallows {
+            return !is_true(state, WATERLOGGED);
+        }
         let accepts = match rule {
             LiquidContainer::None | LiquidContainer::Refuses => false,
             LiquidContainer::Slab => value(state, TYPE) != Some(DOUBLE),

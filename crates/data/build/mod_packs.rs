@@ -3,7 +3,8 @@
 //! - the mods' data packs, to `<modpack>/packs/`: `index.tsv` lists each pack as id, mod name, mod version and
 //!   description (then `key` when that is a translation key), in the order of Fabric's default `initial-enabled-packs`, and `<id>/data/` holds its files,
 //! - the packs a mod offers beside its own, listed in `<modpack>/packs/builtin.tsv` as id, title key, description key
-//!   and whether new worlds enable them, with their files in `<id>/data/` too,
+//!   and whether new worlds enable them, with their files in `<id>/data/` too; those registered through Fabric API have
+//!   the mod's name and version after that, and plain text for a title,
 //! - the mods' English text, to `<modpack>/language/en_us.json`, as `[key, text]` pairs in the order Fabric adds them to
 //!   the server's language,
 //! - `<modpack>/fabric/registry_entries.dat`, the file Fabric writes into each world listing its modded registry
@@ -45,10 +46,16 @@ pub fn generate(out: &mut String) {
         let text = if index.exists() { fs::read_to_string(&index).unwrap_or_else(|error| panic!("{}: {error}", index.display())) } else { String::new() };
         for line in text.lines().filter(|line| !line.is_empty()) {
             let fields: Vec<&str> = line.split('\t').collect();
-            let [id, title, description, automatic @ ("true" | "false")] = fields[..] else {
-                panic!("{} has a line that isn't a pack: {line:?}", index.display());
+            let (id, title, description, automatic, fabric) = match fields[..] {
+                [id, title, description, automatic @ ("true" | "false")] => (id, title, description, automatic, None),
+                [id, title, description, automatic @ ("true" | "false"), name, version] => (id, title, description, automatic, Some((name, version))),
+                _ => panic!("{} has a line that isn't a pack: {line:?}", index.display()),
             };
-            writeln!(out, "    crate::ModBuiltInPack {{ id: {id:?}, title: {title:?}, description: {description:?}, automatic: {automatic}, files: &[").unwrap();
+            let fabric = match fabric {
+                Some((name, version)) => format!("Some(crate::FabricBuiltIn {{ mod_name: {name:?}, version: {version:?} }})"),
+                None => "None".to_owned(),
+            };
+            writeln!(out, "    crate::ModBuiltInPack {{ id: {id:?}, title: {title:?}, description: {description:?}, automatic: {automatic}, fabric: {fabric}, files: &[").unwrap();
             pack_files(out, &root.join(id).join("data"));
             out.push_str("    ] },\n");
         }
