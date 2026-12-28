@@ -54,22 +54,28 @@ impl Features<'_, '_> {
                 carvable: predicate(body.at(12)),
                 barrier: predicate(body.at(13)),
             })),
-            "vegetation_patch" | "waterlogged_vegetation_patch" => FeatureDef::VegetationPatch(leak::value(PatchDef {
-                waterlogged: kind == "waterlogged_vegetation_patch",
-                replaceable: block_set(body.at(0)),
-                ground: self.providers.provider(body.at(1)),
-                vegetation: self.placed(body.at(2)),
-                ceiling: body.at(3).text() == "ceiling",
-                depth: int_def(body.at(4)),
-                extra_bottom: body.at(5).float(),
-                vertical_range: body.at(6).int(),
-                vegetation_chance: body.at(7).float(),
-                xz_radius: int_def(body.at(8)),
-                extra_edge: body.at(9).float(),
-            })),
+            "vegetation_patch" => FeatureDef::VegetationPatch(leak::value(self.patch(body, false, false))),
+            "waterlogged_vegetation_patch" => FeatureDef::VegetationPatch(leak::value(self.patch(body, true, false))),
             "root_system" => FeatureDef::RootSystem(leak::value(self.root_system(body))),
             _ => return None,
         })
+    }
+
+    pub(super) fn patch(&mut self, body: &Value, waterlogged: bool, only_in_caves: bool) -> PatchDef {
+        PatchDef {
+            waterlogged,
+            only_in_caves,
+            replaceable: block_set(body.at(0)),
+            ground: self.providers.provider(body.at(1)),
+            vegetation: self.placed(body.at(2)),
+            ceiling: body.at(3).text() == "ceiling",
+            depth: int_def(body.at(4)),
+            extra_bottom: body.at(5).float(),
+            vertical_range: body.at(6).int(),
+            vegetation_chance: body.at(7).float(),
+            xz_radius: int_def(body.at(8)),
+            extra_edge: body.at(9).float(),
+        }
     }
 
     fn root_system(&mut self, body: &Value) -> RootSystemDef {

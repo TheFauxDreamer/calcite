@@ -59,6 +59,8 @@ pub struct Flags {
     #[serde(default)]
     pub unsettled_end_light: bool,
     #[serde(default)]
+    pub hide_light: bool,
+    #[serde(default)]
     pub drop_repeats: Option<usize>,
     #[serde(default)]
     pub burst_outcomes: bool,

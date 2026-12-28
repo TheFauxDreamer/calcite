@@ -62,7 +62,7 @@ pub fn place_on_any_level<L: SculkLevel + TemplateLevel>(feature: FeatureId, lev
         FeatureDef::AetherShelf(def) => aether::shelf(def, level, random, origin),
         FeatureDef::AetherCrystalIsland { tree } => aether::crystal_island(*tree, level, random, origin),
         FeatureDef::NoOp => true,
-        FeatureDef::BetterEndPending => false,
+        FeatureDef::BetterEnd(def) => def.place(level, random, origin),
         FeatureDef::WoverCondition { filter, pass, fail } => betterend::placement::condition((filter, *pass, *fail), level, random, origin),
         FeatureDef::WoverRandomPatch(def) => betterend::placement::random_patch(def, level, random, origin),
         FeatureDef::Ore(def) => ore::place(def, level, random, origin),

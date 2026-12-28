@@ -5,6 +5,7 @@ mod aether_foes;
 mod aether_gear;
 mod betterend;
 mod betterend_end;
+mod betterend_growth;
 mod aircraft;
 mod aircraft_cargo;
 mod aircraft_flying;
@@ -1785,6 +1786,26 @@ const GROUPS: &[Group] = &[
         },
     },
     Group {
+        name: betterend_growth::PLACED_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.unlit_chunks = Some(betterend_growth::is_unlit);
+            let (fabric, ours) = pair.addresses();
+            betterend_growth::compare_placed(fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_growth::GROWING_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.unlit_chunks = Some(betterend_growth::is_unlit);
+            let (fabric, ours) = pair.addresses();
+            betterend_growth::compare_growing(fabric, ours)
+        },
+    },
+    Group {
         name: betterend_end::GROUP,
         mode: Mode::Offline,
         whitelisted: &[],
@@ -1838,6 +1859,17 @@ const GROUPS: &[Group] = &[
             pair.run_console_answered(&["save-all flush"]);
             failures.extend(betterend_end::compare_generators(&pair.vanilla.dir, &pair.ours.dir));
             failures
+        },
+    },
+    Group {
+        name: betterend_end::FEATURES_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.generated_dimension = Some(betterend_end::END);
+            betterend_end::set_up(pair);
+            pair.run_console_answered(&["save-all flush"]);
+            Vec::new()
         },
     },
     Group {

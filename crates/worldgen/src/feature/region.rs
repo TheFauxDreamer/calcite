@@ -59,6 +59,7 @@ pub struct Region<'a> {
     legacy: bool,
     level_random: Option<AnyRandom>,
     blacklisted: Vec<[[i32; 3]; 2]>,
+    has_structures: [bool; 9],
     aether_terrain: bool,
     gen_depth: i32,
     errors: Vec<String>,
@@ -90,6 +91,7 @@ impl<'a> Region<'a> {
             legacy: shape.legacy_random_source,
             level_random: None,
             blacklisted: Vec::new(),
+            has_structures: [false; 9],
             aether_terrain: false,
             gen_depth: shape.height,
             errors: Vec::new(),
@@ -199,6 +201,16 @@ impl<'a> Region<'a> {
     pub fn with_blacklisted(mut self, boxes: Vec<[[i32; 3]; 2]>) -> Region<'a> {
         self.blacklisted = boxes;
         self
+    }
+
+    /// Which of the chunks have structures in them.
+    pub fn with_structures(mut self, has_structures: [bool; 9]) -> Region<'a> {
+        self.has_structures = has_structures;
+        self
+    }
+
+    pub(super) fn has_structures(&self, position: [i32; 3]) -> bool {
+        self.index(position).is_some_and(|index| self.has_structures[index])
     }
 
     /// Whether the terrain is made with The Aether's own noise settings.

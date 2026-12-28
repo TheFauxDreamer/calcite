@@ -30,6 +30,7 @@ public class BlockTraits {
     static final int REPLACEABLE = 2;
     static final int SOURCE = 4;
     static final int LIQUID = 8;
+    static final int PLANT = 1 << 6;
     static final int OCCLUDES = 1 << 12;
     static final int CENTER = 1 << 18;
     static final int COLLISION_TOP = 1 << 24;
@@ -118,6 +119,34 @@ public class BlockTraits {
         }
     }
 
+    /** The part of BCLib's {@code BlocksHelper.replaceableOrPlant} that no tag and no {@code canBeReplaced} decides. */
+    static java.util.function.Predicate<BlockState> plants() throws ReflectiveOperationException {
+        ClassLoader loader = BlockTraits.class.getClassLoader();
+        if (loader.getResource("org/betterx/bclib/util/BlocksHelper.class") == null) {
+            return state -> false;
+        }
+        String classify = "de.ambertation.wunderlib.block.api.classify.";
+        java.lang.reflect.Method classification = loader.loadClass(classify + "Classifications").getMethod("of", Block.class);
+        java.lang.reflect.Method has = loader.loadClass(classify + "RuntimeClassification").getMethod("has", loader.loadClass(classify + "Flag"));
+        Object plantLike = loader.loadClass("de.ambertation.wunderlib.block.api.classify.Flags").getField("PLANT_LIKE").get(null);
+        var sounds = java.util.Set.of(
+            net.minecraft.world.level.block.sounds.BlockSoundSets.GRASS, net.minecraft.world.level.block.sounds.BlockSoundSets.WET_GRASS,
+            net.minecraft.world.level.block.sounds.BlockSoundSets.CROP, net.minecraft.world.level.block.sounds.BlockSoundSets.CAVE_VINES);
+        return state -> {
+            Block block = state.getBlock();
+            try {
+                java.util.Optional<?> classified = (java.util.Optional<?>) classification.invoke(null, block);
+                if (classified.isPresent() && (boolean) has.invoke(classified.get(), plantLike)) {
+                    return true;
+                }
+            } catch (ReflectiveOperationException error) {
+                throw new IllegalStateException(error);
+            }
+            boolean popped = state.getPistonPushReaction() == net.minecraft.world.level.material.PushReaction.POPPED;
+            return popped && block.defaultDestroyTime() == 0.0F || state.getSounds().filter(sounds::contains).isPresent();
+        };
+    }
+
     public static void main(String[] args) throws Exception {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
@@ -140,6 +169,7 @@ public class BlockTraits {
             }
             java.lang.reflect.Method igniteOdds = net.minecraft.world.level.block.FireBlock.class.getDeclaredMethod("getIgniteOdds", BlockState.class);
             igniteOdds.setAccessible(true);
+            java.util.function.Predicate<BlockState> plants = plants();
             for (int id = 0; id < Block.BLOCK_STATE_REGISTRY.size(); id++) {
                 BlockState state = Block.BLOCK_STATE_REGISTRY.byId(id);
                 FluidState fluid = state.getFluidState();
@@ -164,6 +194,9 @@ public class BlockTraits {
                 }
                 if ((int) igniteOdds.invoke(net.minecraft.world.level.block.Blocks.FIRE, state) > 0) {
                     flags |= FLAMMABLE;
+                }
+                if (plants.test(state)) {
+                    flags |= PLANT;
                 }
                 if (!fluid.isEmpty() && fluid.isSource()) {
                     flags |= SOURCE;

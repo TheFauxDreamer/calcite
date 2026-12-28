@@ -9,9 +9,12 @@ mod square;
 use std::collections::HashMap;
 use std::fmt;
 
+use calcite_data::BlockState;
 use calcite_nbt::{Compound, Tag};
 use calcite_registries::LoadedRegistry;
-use calcite_registries::codecs::betterend::{BIOME_DATA, BiomeData};
+use calcite_registries::codecs::block_states::state;
+use calcite_registries::codecs::betterend::{BIOME_DATA, BIOME_DATA_ENTRY, BiomeData};
+use calcite_registries::value::Value;
 
 use crate::biome::{Biome, biome, biome_name, biome_names};
 use crate::biome_manager::obfuscate_seed;
@@ -44,6 +47,22 @@ const LARGEST_BIOME: i32 = 8192;
 const HIGHEST_CAVES: i32 = 256;
 const LARGEST_JITTER: i32 = 16;
 
+/// Better End's kinds of cave biome (`EndCaveBiome`), by what they do to a cave's walls and ceiling.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CaveKind {
+    Plain,
+    LushAurora,
+    Jade,
+}
+
+fn cave_kind(data_type: &str) -> Option<CaveKind> {
+    match data_type.strip_prefix("betterend:")? {
+        "lush_aurora_cave_biome" => Some(CaveKind::LushAurora),
+        "jade_cave_biome" => Some(CaveKind::Jade),
+        other => other.ends_with("cave_biome").then_some(CaveKind::Plain),
+    }
+}
+
 /// What World Weaver knows of a biome beyond the biome itself (`wover:worldgen/biome_data`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct EndBiomeData {
@@ -56,6 +75,9 @@ pub struct EndBiomeData {
     pub has_caves: bool,
     /// How rough the islands' tops are, for a biome the library made.
     pub terrain_height: Option<f32>,
+    /// The blocks its ground has at the top and under it (`SurfaceMaterialProvider`).
+    pub surface: Option<[BlockState; 2]>,
+    pub cave: Option<CaveKind>,
     /// Whether the biome has no data file, which `BiomeData.tempOf` makes up for.
     pub made_up: bool,
 }
@@ -71,6 +93,8 @@ impl EndBiomeData {
             intended_placement: None,
             has_caves: true,
             terrain_height: None,
+            surface: None,
+            cave: None,
             made_up: true,
         }
     }
@@ -82,7 +106,7 @@ pub fn biome_data(registries: &[LoadedRegistry]) -> Vec<EndBiomeData> {
         return Vec::new();
     };
     let named = |name: Option<&str>| name.filter(|name| biome_names().contains(name)).map(biome);
-    let entry = |value| {
+    let entry = |value: &Value| {
         let data = BiomeData::of(value);
         Some(EndBiomeData {
             biome: named(Some(data.biome()))?,
@@ -93,6 +117,8 @@ pub fn biome_data(registries: &[LoadedRegistry]) -> Vec<EndBiomeData> {
             intended_placement: data.intended_placement().map(str::to_owned),
             has_caves: data.has_caves().unwrap_or(true),
             terrain_height: data.terrain_height(),
+            surface: data.surface().map(|[top, under, _]| [state(top), state(under)]),
+            cave: cave_kind(BIOME_DATA_ENTRY.case_name(value.case().0)),
             made_up: false,
         })
     };

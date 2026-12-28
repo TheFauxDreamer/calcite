@@ -11,12 +11,15 @@ const DIMENSIONS: &str = "dimensions";
 const REGION_CHUNKS: i32 = 32;
 const MASKED: [&str; 2] = ["LastUpdate", "InhabitedTime"];
 const SHOWN: usize = 3;
+/// The data pack that takes a dimension's decoration out, so that every block has to match.
+pub const UNDECORATED: &str = "datapacks/undecorated";
 const FULL: &str = "minecraft:full";
 /// How many blocks of a generated chunk the order its neighbours were decorated in may change.
 /// Loading the same chunks in the opposite order changed 259 in one of Calcite's own.
-/// The dimension that a data pack takes the decoration out of, so that every block has to match.
-const UNDECORATED: &str = "dimensions/minecraft/the_end";
 const DECORATION_DIFFERENCES: usize = 512;
+/// A world with this data pack has big features that meet across chunks: there, one chunk in this many may differ however much.
+pub const THINNED: &str = "datapacks/thinned";
+const MEETING_CHUNKS: usize = 50;
 /// The block entity of a flower, which goes where decoration puts the flower.
 const DECORATIONS: &str = "aether:flower";
 const EXACT_STATUSES: [&str; 6] = [
@@ -43,6 +46,8 @@ pub fn compare(vanilla: &Path, ours: &Path, view: View, unlit: Option<fn(&str, i
     let mut failures = Vec::new();
     for dimension in dimension_folders(&[vanilla, ours]) {
         let dimension = dimension.as_str();
+        let undecorated = vanilla.join("world").join(UNDECORATED).exists();
+        let thinned = vanilla.join("world").join(THINNED).exists();
         let natural = view != View::Saved;
         let view = if generated == Some(dimension) { View::Generated } else { view };
         let noise = view != View::Saved;
@@ -66,17 +71,20 @@ pub fn compare(vanilla: &Path, ours: &Path, view: View, unlit: Option<fn(&str, i
                     && let (Ok(Some(left)), Ok(Some(right))) = (&vanilla_chunk, &our_chunk)
                     && [left, right].iter().all(|chunk| chunk.string("status") == Some(FULL))
                 {
-                    let count = count_block_differences(left, right);
+                    let changes = block_changes([x, z], left, right);
+                    let count = changes.len();
                     decorated = [decorated[0] + 1, decorated[1] + usize::from(count > 0), decorated[2] + count];
-                    let allowed = if dimension == UNDECORATED { 0 } else { DECORATION_DIFFERENCES };
+                    let allowed = if undecorated { 0 } else if thinned { usize::MAX } else { DECORATION_DIFFERENCES };
                     if count > allowed {
                         failures.push(format!("{dimension} chunk {x},{z}: {count} blocks differ"));
-                        failures.extend(block_differences([x, z], left, right));
+                        failures.extend(described(&changes));
                     }
                     for (seen, holder) in seen_kinds.iter_mut().zip(["block_states", "biomes"]) {
                         seen.extend(palette_names(left, holder));
                     }
-                    let [vanilla_kept, ours_kept] = [left, right].map(block_entities);
+                    // Where the blocks may differ, only a block entity whose block is the same on both sides says anything.
+                    let moved = if thinned { changes.into_iter().map(|(place, _)| place).collect() } else { BTreeSet::new() };
+                    let [vanilla_kept, ours_kept] = [left, right].map(|chunk| block_entities(chunk, &moved));
                     kept = [kept[0] + vanilla_kept.len(), kept[1] + ours_kept.len()];
                     if vanilla_kept != ours_kept {
                         failures.push(format!("{dimension} chunk {x},{z}: block entities differ:\n  vanilla {vanilla_kept:?}\n  ours    {ours_kept:?}"));
@@ -107,11 +115,14 @@ pub fn compare(vanilla: &Path, ours: &Path, view: View, unlit: Option<fn(&str, i
         }
         if decorated[0] > 0 {
             println!("{dimension}: {} full chunks compared, {} of them differ in {} blocks; {} block entities against {}", decorated[0], decorated[1], decorated[2], kept[0], kept[1]);
+            if thinned && decorated[1] * MEETING_CHUNKS > decorated[0] {
+                failures.push(format!("{dimension}: {} of {} chunks differ", decorated[1], decorated[0]));
+            }
             let [blocks, biomes] = &seen_kinds;
             println!("  with {} kinds of blocks and {} biomes: {biomes:?}, {blocks:?}", blocks.len(), biomes.len());
         }
         // A natural world without anything to compare is a scene that missed what it was made for.
-        if natural && generated == Some(dimension) && kept[0] == 0 && dimension != UNDECORATED {
+        if natural && generated == Some(dimension) && kept[0] == 0 && !undecorated {
             failures.push(format!("{dimension}: no block entities to compare"));
         }
         if differing.is_empty() {
@@ -133,7 +144,7 @@ pub fn compare(vanilla: &Path, ours: &Path, view: View, unlit: Option<fn(&str, i
             };
             failures.push(difference(&format!("{dimension} chunk {x},{z}"), &dump(left), &dump(right)));
             if let (Ok(Some(left)), Ok(Some(right))) = (left, right) {
-                failures.extend(block_differences([*x, *z], left, right));
+                failures.extend(described(&block_changes([*x, *z], left, right)));
             }
         }
     }
@@ -373,26 +384,29 @@ fn is_dark_layer_below_world(section: &Tag, below_world: Option<i32>) -> bool {
         && section.byte_array("SkyLight").is_some_and(|light| light.iter().all(|&level| level == 0))
 }
 
+const GATEWAY: &str = "minecraft:end_gateway";
 const SHOWN_BLOCKS: usize = 12;
 const SECTION_BLOCKS: usize = 4096;
 
-/// The block entities of a chunk in the order of their places.
-fn block_entities(chunk: &Compound) -> Vec<String> {
-    let mut entities: Vec<String> = chunk.list("block_entities").into_iter().flatten().filter(|entity| !matches!(entity, Tag::Compound(entity) if entity.string("id") == Some(DECORATIONS))).map(Tag::to_string).collect();
+/// The block entities of a chunk in the order of their places, without how long a gateway has been ticking, and without
+/// those at the places left out.
+fn block_entities(chunk: &Compound, left_out: &BTreeSet<[i32; 3]>) -> Vec<String> {
+    let place = |entity: &Compound| ["x", "y", "z"].map(|axis| entity.int(axis).unwrap_or_default());
+    let listed = chunk.list("block_entities").into_iter().flatten();
+    let listed = listed.filter(|entity| !matches!(entity, Tag::Compound(entity) if left_out.contains(&place(entity))));
+    let mut entities: Vec<String> = listed
+        .filter_map(|entity| match entity {
+            Tag::Compound(entity) if entity.string("id") == Some(DECORATIONS) => None,
+            Tag::Compound(entity) if entity.string("id") == Some(GATEWAY) => {
+                let mut entity = entity.clone();
+                entity.remove("Age");
+                Some(Tag::Compound(entity).to_string())
+            }
+            entity => Some(entity.to_string()),
+        })
+        .collect();
     entities.sort_unstable();
     entities
-}
-
-fn count_block_differences(left: &Compound, right: &Compound) -> usize {
-    let (Some(left), Some(right)) = (left.list("sections"), right.list("sections")) else {
-        return 0;
-    };
-    let blocks = |section: &Tag| Some((section_y(section)?, section_blocks(section)?));
-    let others: Vec<_> = right.iter().filter_map(blocks).collect();
-    left.iter()
-        .filter_map(blocks)
-        .filter_map(|(y, vanilla)| others.iter().find(|(other, _)| *other == y).map(|(_, ours)| vanilla.iter().zip(ours).filter(|(vanilla, ours)| vanilla != ours).count()))
-        .sum()
 }
 
 /// The names in a chunk's palettes, of its blocks or its biomes.
@@ -413,7 +427,12 @@ fn palette_names(chunk: &Compound, holder: &str) -> BTreeSet<String> {
     names
 }
 
-fn block_differences([x, z]: [i32; 2], left: &Compound, right: &Compound) -> Vec<String> {
+fn described(changes: &[([i32; 3], [String; 2])]) -> impl Iterator<Item = String> {
+    changes.iter().take(SHOWN_BLOCKS).map(|(place, [vanilla, ours])| format!("  block {place:?} vanilla {vanilla} ours {ours}"))
+}
+
+/// The places where the blocks of a chunk differ, with both blocks.
+fn block_changes([x, z]: [i32; 2], left: &Compound, right: &Compound) -> Vec<([i32; 3], [String; 2])> {
     let (Some(left), Some(right)) = (left.list("sections"), right.list("sections")) else {
         return Vec::new();
     };
@@ -427,9 +446,9 @@ fn block_differences([x, z]: [i32; 2], left: &Compound, right: &Compound) -> Vec
             continue;
         };
         for index in 0..SECTION_BLOCKS {
-            if vanilla[index] != ours[index] && out.len() < SHOWN_BLOCKS {
+            if vanilla[index] != ours[index] {
                 let position = [(x << 4) + (index & 15) as i32, i32::from(y) * 16 + (index >> 8) as i32, (z << 4) + (index >> 4 & 15) as i32];
-                out.push(format!("  block {position:?} vanilla {} ours {}", vanilla[index], ours[index]));
+                out.push((position, [vanilla[index].clone(), ours[index].clone()]));
             }
         }
     }

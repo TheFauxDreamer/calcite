@@ -1,7 +1,7 @@
 # Better End on Calcite: plan
 
 **Status (2026-12-28): started at Paul's request on branch `better-end`, cut from `mod-api` (which has the Aether now). Milestones
-1 to 3 are done; see "Progress" at the end.** The work is in its own worktree, `~/Documents/GitHub/calcite-better-end`, with its own
+1 to 4 are done; see "Progress" at the end.** The work is in its own worktree, `~/Documents/GitHub/calcite-better-end`, with its own
 `.vanilla` and `.modpacks`. 26.401.4 is still the newest matching set of the four mods.
 
 ## Context
@@ -146,3 +146,22 @@ running alongside. On that pace Better End is about 30 to 36 hours elapsed. Worl
   that stays vanilla's) and `betterend-new-world` (a world the servers make themselves).
 - **Differences left:** another dimension that uses the settings `minecraft:end` would get the floating islands too on Fabric. In a
   modification file, `in_dimension` goes by the biome tags instead of by the dimension's own generator. No file of the mod uses it.
+
+### Milestone 4: trees, lakes, plants and terrain features (2026-12-28)
+
+- **Every feature of the mod is in**, with the libraries' way of building shapes: the ten kinds of trees and giant mushrooms, bushes,
+  plants on the ground, on walls, on logs, in water and hanging in caves, lakes, sulphur springs, geysers, vents, crystals, ice stars,
+  spires, arches, pillars, islands, stalactites, ore layers, and the moss that cave biomes coat their caves with.
+- **Growing uses the same code:** bone meal and time turn saplings, seeds and small mushrooms into what the features place.
+- **Compared with Fabric, block for block:**
+  - `betterend-placed`: each feature on its own, placed by command on dry ground, in a cave and in a lake. Nothing may differ.
+  - `betterend-growing`: every sapling, seed, crop and small mushroom, fed with bone meal by dispensers. Nothing may differ.
+  - `betterend-features`: 2448 chunks of the End as the servers generate it, with one in twelve of the features kept.
+- **What may differ in a generated world:** where features of two neighbouring chunks meet, the result depends on which chunk is
+  decorated first, and neither server fixes that. Fabric differs from itself there too, from one run to the next. `betterend-features`
+  therefore lets one chunk in fifty differ. In `betterend-placed`, where nothing meets, nothing may differ.
+  With every feature kept (`PARITY_KEPT=1`) about 330 chunks differ from Fabric, and two runs of Fabric differ from each other in as
+  many (24 runs compared), so that setting always fails the limit.
+- **A fault in the Rust compiler to know about:** with optimisation on, rustc 1.100.1 works out `a + (0.0 / 0.0) * c` as `a` where it
+  should be NaN, if it can see the zeroes. Better End leans on that NaN (a glowshroom whose stem has a single segment builds nothing),
+  so `spline.rs` writes the NaN out.

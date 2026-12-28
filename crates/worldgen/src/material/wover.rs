@@ -1,6 +1,8 @@
 //! World Weaver's material rules and conditions (`de.ambertation.wover.surface.impl`), and the numbers that Better End
 //! picks its ground blocks by (`org.betterx.betterend.world.surface`).
 
+use std::sync::LazyLock;
+
 use calcite_random::{LegacyRandom, RandomSource};
 
 use crate::feature::defs::FloatDef;
@@ -89,6 +91,22 @@ fn rough_patches(noise: &OpenSimplexNoise, position: [i32; 3], seed: i32) -> f64
     noise.eval_2d(x * 0.03, z * 0.03) + noise.eval_2d(x * 0.1, z * 0.1) * 0.3 + (-RANDOM_SPREAD + random.next_double() * (RANDOM_SPREAD - -RANDOM_SPREAD))
 }
 
+fn umbra_patch(noise: &OpenSimplexNoise, position: [i32; 3]) -> i32 {
+    match rough_patches(noise, position, UMBRA_SEED) {
+        value if value > 0.4 => 0,
+        value if value > 0.15 => 1,
+        value if value > -0.15 => 2,
+        value if value > -0.4 => 3,
+        _ => 4,
+    }
+}
+
+/// `UmbraValleyBiome.getDepth`: which of the valley's five kinds of ground a column has.
+pub fn umbra_depth(x: i32, z: i32) -> i32 {
+    static NOISE: LazyLock<OpenSimplexNoise> = LazyLock::new(|| OpenSimplexNoise::new(UMBRA_NOISE));
+    umbra_patch(&NOISE, [x, 0, z])
+}
+
 impl Selector {
     pub fn random(range: i32) -> Selector {
         Selector::Random { range, seed: hash_one(range) }
@@ -139,13 +157,7 @@ impl Selector {
                 value if value < 0.5 => 2,
                 _ => 3,
             },
-            Selector::Umbra(noise) => match rough_patches(noise, position, UMBRA_SEED) {
-                value if value > 0.4 => 0,
-                value if value > 0.15 => 1,
-                value if value > -0.15 => 2,
-                value if value > -0.4 => 3,
-                _ => 4,
-            },
+            Selector::Umbra(noise) => umbra_patch(noise, position),
             Selector::VerticalBand { noise, offset_scale, band_scale, xz_scale, y_scale } => {
                 let sampler = context.system.condition_noise(*noise);
                 let offset = f64::from(sampler.get(x * xz_scale, y * y_scale * 10.0, z * xz_scale)) * offset_scale;

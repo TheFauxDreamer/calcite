@@ -285,6 +285,10 @@ impl LevelReader for Growing<'_> {
         LevelReader::height(&*self.at(), kind, x, z)
     }
 
+    fn has_structure_references(&self, [x, _, z]: Pos) -> bool {
+        self.at().structures.references((x >> 4, z >> 4)).is_some_and(|references| !references.is_empty())
+    }
+
     fn set_chunk_block(&mut self, pos: Pos, state: BlockState) {
         let level = self.level.get_mut();
         level.load_chunk_at(pos);
@@ -357,8 +361,16 @@ impl FeatureLevel for Growing<'_> {
         random.next_boolean()
     }
 
+    fn next_level_int(&mut self, random: &mut LegacyRandom, bound: i32) -> i32 {
+        random.next_int_bounded(bound)
+    }
+
     fn place_feature(&mut self, random: &mut LegacyRandom, feature: FeatureId, origin: Pos) -> bool {
         place_on_any_level(feature, self, random, origin)
+    }
+
+    fn notify_grown(&mut self, random: &mut LegacyRandom, placed: &[Pos]) {
+        self.with_random(random, |level| level.notify_neighbours_of(placed));
     }
 
     fn mark_for_post_processing(&mut self, [x, y, z]: Pos, kind: PosKind) {

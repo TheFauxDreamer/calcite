@@ -18,6 +18,7 @@ pub use crate::feature::cave_defs::{
 };
 pub use crate::feature::template_defs::{FossilDef, TemplateEntryDef, TemplateFeatureDef};
 pub use crate::feature::nether_defs::{ColumnsDef, FungusDef, NeighborSpreadDef, PatchySquareDef, PillarDef};
+pub use crate::feature::betterend::BetterEndDef;
 pub use crate::feature::tree::defs::{
     DecoratorDef, FallenTreeDef, FoliageDef, FoliageKind, RootsDef, SizeDef, TreeDef, TrunkDef, TrunkKind,
 };
@@ -267,8 +268,7 @@ pub struct GeodeDef {
 }
 
 pub enum FeatureDef {
-    /// Better End's features that are not ported yet, which place nothing.
-    BetterEndPending,
+    BetterEnd(&'static BetterEndDef),
     WoverCondition { filter: &'static ModifierDef, pass: PlacedId, fail: Option<PlacedId> },
     WoverRandomPatch(RandomPatchDef),
     Ore(OreDef),

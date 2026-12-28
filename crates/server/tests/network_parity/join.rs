@@ -106,6 +106,8 @@ pub struct Transcript {
     pub pulsing_kinds: Vec<i32>,
     pub attributes_last: bool,
     pub unsettled_end_light: bool,
+    /// Leaves out the light that changes in chunks already sent: it comes when the light engine gets to it.
+    pub hide_light: bool,
     /// Leaves out what has been shown since this many packets, a sound whatever its pitch: for what a server goes on
     /// sending on its ticks, so that the step ends all the same.
     pub drop_repeats: Option<usize>,
@@ -255,6 +257,7 @@ impl Transcript {
             exact_pitches: self.exact_pitches,
             exact_items: self.exact_items,
             unsettled_end_light: self.unsettled_end_light,
+            hide_light: self.hide_light,
             drop_repeats: self.drop_repeats,
         }
     }
@@ -292,6 +295,7 @@ impl Transcript {
         self.exact_pitches = flags.exact_pitches;
         self.exact_items = flags.exact_items;
         self.unsettled_end_light = flags.unsettled_end_light;
+        self.hide_light = flags.hide_light;
         self.drop_repeats = flags.drop_repeats;
     }
 
@@ -372,7 +376,7 @@ impl Transcript {
     }
 
     fn unsettled_light(&self, position: (i32, i32)) -> bool {
-        self.unsettled_end_light && crate::portals::unsettled_end_light(&self.dimension, position.0, position.1)
+        self.hide_light || self.unsettled_end_light && crate::portals::unsettled_end_light(&self.dimension, position.0, position.1)
     }
 
     fn drop_unsettled_light(&self, mut reader: Reader) -> bool {
@@ -437,8 +441,13 @@ impl Session {
     }
 
     pub fn burst(&mut self, label: &str, packets: &[Vec<u8>]) {
+        self.long_burst(label, packets, STEP);
+    }
+
+    /// A burst whose answers can be further apart than usual.
+    pub fn long_burst(&mut self, label: &str, packets: &[Vec<u8>], quiet: Duration) {
         self.transcript.begin_burst();
-        self.exchange(label, packets, STEP, STEP);
+        self.exchange(label, packets, quiet, quiet);
         self.transcript.end_burst();
     }
 
@@ -553,6 +562,13 @@ impl Session {
             self.receive_until(label, &Window::new(quiet, quiet, 1), None, true);
         }
         self.transcript.stepping.disarm();
+    }
+
+    /// A burst that steps the frozen ticks, over when they have all run.
+    pub fn burst_ticks(&mut self, label: &str, packets: &[Vec<u8>]) {
+        self.transcript.begin_burst();
+        self.step_ticks(label, packets);
+        self.transcript.end_burst();
     }
 
     pub fn listen_for_sync(&mut self, wanted: u64, limit: Duration) -> bool {

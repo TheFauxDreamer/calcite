@@ -1,4 +1,8 @@
+mod map;
+mod remove;
 mod tree;
+
+pub use map::PosMap;
 
 pub(super) const NIL: u32 = u32::MAX;
 const DEFAULT_CAPACITY: usize = 16;
@@ -34,6 +38,19 @@ fn spread([x, y, z]: [i32; 3]) -> i32 {
 impl PosSet {
     pub fn is_empty(&self) -> bool {
         self.size == 0
+    }
+
+    /// `HashSet.clear`, which keeps the table as large as it has grown.
+    pub fn clear(&mut self) {
+        self.table.fill(NIL);
+        self.nodes.clear();
+        self.size = 0;
+    }
+
+    /// Which insertion put a position in, counted from the last `clear`.
+    fn index(&self, pos: [i32; 3]) -> Option<usize> {
+        let node = self.find(pos, spread(pos));
+        (node != NIL).then_some(node as usize)
     }
 
     fn bucket(&self, hash: i32) -> usize {
@@ -194,6 +211,11 @@ impl PosSet {
     }
 
     pub fn iter(&self) -> impl Iterator<Item = [i32; 3]> + '_ {
+        self.order().map(move |node| self.nodes[node].pos)
+    }
+
+    /// The indices of the nodes in the order Java's iterator meets them.
+    fn order(&self) -> impl Iterator<Item = usize> + '_ {
         self.table
             .iter()
             .flat_map(move |&first| {
@@ -201,7 +223,7 @@ impl PosSet {
                     Some(self.nodes[node as usize].next).filter(|&next| next != NIL)
                 })
             })
-            .map(move |node| self.nodes[node as usize].pos)
+            .map(|node| node as usize)
     }
 
     pub fn to_vec(&self) -> Vec<[i32; 3]> {

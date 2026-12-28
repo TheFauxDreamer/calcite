@@ -99,6 +99,11 @@ pub trait LevelReader {
         None
     }
 
+    /// Whether the chunk holding the position has any structure in it (`getAllStructuresAt`).
+    fn has_structure_references(&self, _position: [i32; 3]) -> bool {
+        false
+    }
+
     /// Whether this is a generation region with The Aether's own terrain, whose surface rule its processors ask for.
     fn has_aether_terrain(&self) -> bool {
         false
@@ -179,7 +184,12 @@ pub trait FeatureLevel: LevelReader {
 
     fn next_level_boolean(&mut self, random: &mut Self::Random) -> bool;
 
+    fn next_level_int(&mut self, random: &mut Self::Random, bound: i32) -> i32;
+
     fn place_feature(&mut self, random: &mut Self::Random, feature: FeatureId, origin: [i32; 3]) -> bool;
+
+    /// `GrowthPlacer.notifyNeighbours`: only a world that is running tells the neighbours of what grew.
+    fn notify_grown(&mut self, _random: &mut Self::Random, _placed: &[[i32; 3]]) {}
 
     fn mark_for_post_processing(&mut self, position: [i32; 3], kind: PosKind);
 
@@ -345,6 +355,10 @@ impl LevelReader for Region<'_> {
         Some(self.in_blacklisted(position))
     }
 
+    fn has_structure_references(&self, position: [i32; 3]) -> bool {
+        self.has_structures(position)
+    }
+
     fn has_aether_terrain(&self) -> bool {
         self.aether_terrain()
     }
@@ -475,6 +489,10 @@ impl FeatureLevel for Region<'_> {
 
     fn next_level_boolean(&mut self, _random: &mut WorldgenRandom) -> bool {
         self.level_random().next_boolean()
+    }
+
+    fn next_level_int(&mut self, _random: &mut WorldgenRandom, bound: i32) -> i32 {
+        self.level_random().next_int_bounded(bound)
     }
 
     fn place_feature(&mut self, random: &mut WorldgenRandom, feature: FeatureId, origin: [i32; 3]) -> bool {

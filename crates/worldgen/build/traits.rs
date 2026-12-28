@@ -297,7 +297,7 @@ pub fn generate(manifest_dir: &Path, vanilla: &Vanilla, out_dir: &Path) {
                 let flags: u32 = flags.parse().expect("flags are a number");
                 let fluid: u32 = fluid.parse().expect("the fluid is a number");
                 let amount: u32 = amount.parse().expect("the amount is a number");
-                assert!(fluid < 3 && amount <= 8 && flags & 0xFF0 == 0, "an extracted state is out of range");
+                assert!(fluid < 3 && amount <= 8 && flags & 0xFB0 == 0, "an extracted state is out of range");
                 states.push(flags | fluid << 4 | amount << 8);
             }
             _ => panic!("{EXTRACTOR} wrote the unexpected line {line}"),

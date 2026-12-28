@@ -369,7 +369,7 @@ impl Worldgen {
         &self,
         level: usize,
         chunks: &mut [ProtoChunk],
-        (references, light): (References, &dyn RegionLight),
+        (references, has_structures, light): (References, [bool; 9], &dyn RegionLight),
         starts: &mut dyn StartStore,
         conditions: Conditions,
     ) -> Vec<SpawnedEntity> {
@@ -385,7 +385,7 @@ impl Worldgen {
         let blacklisted = aether_dungeons(&references, starts);
         let mut placer = ChunkPlacer::new(self.seed, references, starts, self.finalize.under(conditions));
         let uncached_biome = |block: [i32; 3]| self.uncached_biome(level, block) as Biome;
-        let mut region = Region::new(self.seed, shape, chunks).with_light(light).with_uncached_biome(&uncached_biome).with_blacklisted(blacklisted).with_aether_terrain(self.has_aether_terrain());
+        let mut region = Region::new(self.seed, shape, chunks).with_light(light).with_uncached_biome(&uncached_biome).with_blacklisted(blacklisted).with_structures(has_structures).with_aether_terrain(self.has_aether_terrain());
         self.decorator.decorate_with_structures(&mut region, &mut |step, region, random, seed| {
             placer.place_step(step, region, random, seed);
         });

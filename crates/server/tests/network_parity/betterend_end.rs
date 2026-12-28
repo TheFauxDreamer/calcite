@@ -8,6 +8,9 @@
 //!
 //! `betterend-vanilla-end`: the same in an End that is vanilla's, as a world has that was made with vanilla's preset.
 //!
+//! `betterend-features`: the End with its decoration, of which most is left out by chance. A chunk's neighbours may be
+//! decorated in any order, so what is left has to be too sparse to overlap often.
+//!
 //! `betterend-new-world`: a world that the servers make themselves with the mod's preset. Its End and its overworld have
 //! to be stored alike; its Nether stays vanilla's here, which the mod's preset changes on Fabric.
 
@@ -28,6 +31,7 @@ use serde_json::{Value, json};
 use super::join::Session;
 use super::pair::Pair;
 use super::players::OPERATOR;
+use super::regions::{THINNED, UNDECORATED};
 use super::scenario::compare_scenarios;
 use super::normalize::hex;
 use super::waits::STEP;
@@ -37,8 +41,9 @@ pub const GROUP_2: &str = "betterend-end-2";
 pub const ISLANDS_GROUP: &str = "betterend-islands";
 pub const VANILLA_GROUP: &str = "betterend-vanilla-end";
 pub const NEW_GROUP: &str = "betterend-new-world";
+pub const FEATURES_GROUP: &str = "betterend-features";
 pub const NEW_PROPERTIES: &str = "level-type=wover\\:normal\nlevel-seed=-60221407\ngenerate-structures=false\n";
-pub const GROUPS: [&str; 5] = [GROUP, GROUP_2, ISLANDS_GROUP, VANILLA_GROUP, NEW_GROUP];
+pub const GROUPS: [&str; 6] = [GROUP, GROUP_2, ISLANDS_GROUP, VANILLA_GROUP, FEATURES_GROUP, NEW_GROUP];
 const GENERATORS_FILE: &str = "data/wover-generator.nbt";
 const SETTINGS_FILE: &str = "data/minecraft/world_gen_settings.dat";
 pub const END: &str = "dimensions/minecraft/the_end";
@@ -50,7 +55,7 @@ const ADDED_FEATURES: [&str; 4] = ["cave_surface_coat", "flavolite_layer", "thal
 const VANILLA_END: [&str; 5] = ["the_end", "end_barrens", "end_midlands", "end_highlands", "small_end_islands"];
 
 /// The middles of the squares that are generated: on the middle island, at the edge of the ring around it, and beyond.
-const SQUARES: [[i32; 2]; 16] = [
+const SQUARES: [[i32; 2]; 17] = [
     [160, 160],
     [-160, 32],
     [1056, 48],
@@ -67,8 +72,12 @@ const SQUARES: [[i32; 2]; 16] = [
     [-6416, -5200],
     [9008, 7008],
     [-15008, 12_016],
+    [4000, -4000],
 ];
 const HALF: i32 = 56;
+/// One in so many chunks keeps a feature, for `betterend-features`. `PARITY_KEPT` sets another number.
+const KEPT: i32 = 12;
+const RARITY: &str = "minecraft:rarity_filter";
 const SEARCH_LIMIT: Duration = Duration::from_secs(120);
 
 fn biome_files(modpack: &Path) -> Vec<(String, String)> {
@@ -86,13 +95,42 @@ fn biome_files(modpack: &Path) -> Vec<(String, String)> {
     files
 }
 
+/// Makes each feature that the mod's biomes have rarer by the same chance, unless it is rare already.
+fn thin_out(modpack: &Path, pack: &Path) {
+    let folder = pack.join("data/betterend/worldgen/placed_feature");
+    fs::create_dir_all(&folder).expect("writable");
+    fs::write(pack.join("pack.mcmeta"), json!({"pack": {"description": "Little decoration in the End", "min_format": 121, "max_format": 9999}}).to_string()).expect("writable");
+    let mut names: Vec<String> = ADDED_FEATURES.map(str::to_owned).to_vec();
+    for (_, text) in biome_files(modpack) {
+        let biome: Value = serde_json::from_str(&text).expect("a biome is JSON");
+        let steps = biome["features"].as_array().expect("a biome lists its features by step").clone();
+        names.extend(steps.iter().flat_map(|step| step.as_array().expect("a step is a list")).filter_map(|name| Some(name.as_str()?.strip_prefix("betterend:")?.to_owned())));
+    }
+    names.sort();
+    names.dedup();
+    let kept = std::env::var("PARITY_KEPT").map_or(KEPT, |kept| kept.parse().expect("a whole number"));
+    for name in names {
+        let path = modpack.join(format!("packs/betterend/data/betterend/worldgen/placed_feature/{name}.json"));
+        let mut placed: Value = serde_json::from_str(&fs::read_to_string(&path).expect("a biome's feature is in the pack")).expect("a feature is JSON");
+        let placement = placed["placement"].as_array_mut().expect("a feature lists its placement");
+        if placement.iter().all(|modifier| modifier["type"] != RARITY) {
+            placement.insert(0, json!({"type": RARITY, "chance": kept}));
+            fs::write(folder.join(format!("{name}.json")), placed.to_string()).expect("writable");
+        }
+    }
+}
+
 /// Makes the group's world before either server starts.
 pub fn prepare_world(group: &str, world: &Path) {
     if !GROUPS.contains(&group) {
         return;
     }
     let modpack = calcite_vanilla::modpack_dir().expect("a Fabric group runs on a modpack build");
-    let pack = world.join("datapacks/undecorated");
+    if group == FEATURES_GROUP {
+        thin_out(&modpack, &world.join(THINNED));
+        return;
+    }
+    let pack = world.join(UNDECORATED);
     let write = |path: &str, text: String| {
         let target = pack.join(path);
         fs::create_dir_all(target.parent().expect("a pack's file is in the pack")).expect("writable");

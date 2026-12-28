@@ -93,7 +93,8 @@ impl Level {
             Class::TwistedUmbrellaMossBlock => self.grow_umbrella_moss("betterend:twisted_umbrella_moss_tall", pos),
             Class::UmbrellaMossBlock => self.grow_umbrella_moss("betterend:umbrella_moss_tall", pos),
             Class::FeatureSaplingBlock => self.advance_end_sapling(state, pos),
-            Class::SmallAmaranitaBlock | Class::SmallJellyshroomBlock => self.grow_end_feature(state, pos),
+            Class::SmallAmaranitaBlock => self.grow_small_amaranita(pos),
+            Class::SmallJellyshroomBlock => self.grow_small_jellyshroom(pos),
             _ => {}
         }
     }
@@ -102,7 +103,7 @@ impl Level {
         if age(state) < RIPE {
             self.set_block(pos, aged(state, age(state) + 1), UPDATE_ALL);
         } else {
-            self.grow_adult(state, pos);
+            self.grow_end_adult(state, pos);
         }
     }
 
@@ -113,7 +114,7 @@ impl Level {
         if value(state, STAGE) == Some("0") {
             self.set_block(pos, with(state, STAGE, "1"), UPDATE_INVISIBLE);
         } else {
-            self.grow_end_feature(state, pos);
+            self.grow_end_sapling(state, pos);
         }
     }
 
@@ -175,17 +176,15 @@ impl Level {
         for &(pos, state) in blocks {
             self.set_block(pos, state, super::WITHOUT_UPDATE);
         }
-        self.notify_grown(blocks.iter().map(|&(pos, _)| pos));
+        let placed: Vec<Pos> = blocks.iter().map(|&(pos, _)| pos).collect();
+        self.notify_neighbours_of(&placed);
     }
 
-    pub(super) fn notify_grown(&mut self, placed: impl Iterator<Item = Pos>) {
-        for pos in placed {
+    pub(in crate::world) fn notify_neighbours_of(&mut self, placed: &[Pos]) {
+        for &pos in placed {
             let state = self.block(pos);
             self.update_neighbors_at(pos, state.block());
             self.update_neighbour_shapes(state, pos, UPDATE_CLIENTS, super::super::super::blocks::UPDATE_LIMIT);
         }
     }
-
-    /// The features plants grow into, which are placed once the mod's features are.
-    pub(super) fn grow_end_feature(&mut self, _state: BlockState, _pos: Pos) {}
 }

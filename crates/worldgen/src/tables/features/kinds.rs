@@ -19,8 +19,11 @@ impl Features<'_, '_> {
         if let Some(kind) = kind.strip_prefix("wover:") {
             return self.wover(kind, body);
         }
-        if kind.starts_with("betterend:") {
-            return FeatureDef::BetterEndPending;
+        if kind == "betterend:cave_vegetation_patch" {
+            return FeatureDef::VegetationPatch(leak::value(self.patch(body, false, true)));
+        }
+        if let Some(kind) = kind.strip_prefix("betterend:") {
+            return FeatureDef::BetterEnd(leak::value(self.betterend(kind, body)));
         }
         self.selector(kind, body)
             .or_else(|| self.plants(kind, body))
