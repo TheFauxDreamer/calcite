@@ -62,6 +62,8 @@ pub enum Behavior {
     /// Friends & Foes' entities that are no mobs.
     Fnf(Box<super::mob::friendsandfoes::FnfEntity>),
     Aether(Box<super::aether::AetherEntity>),
+    /// Sit's.
+    Seat,
 }
 
 #[repr(C)]

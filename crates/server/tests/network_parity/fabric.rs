@@ -8,10 +8,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
 
-use super::{MANIFEST_DIR, aether, aether_bosses, aether_foes, aether_gear, aircraft, aircraft_cargo, aircraft_flying, aircraft_weapons, backpacks, chunky, clumps, copper_rails, distant_horizons, friendsandfoes, no_chat_reports, passive_shield, shulker_box_tooltip, voice_chat, xaero};
+use super::{MANIFEST_DIR, aether, aether_bosses, aether_foes, aether_gear, aircraft, aircraft_cargo, aircraft_flying, aircraft_weapons, backpacks, chunky, clumps, copper_rails, distant_horizons, friendsandfoes, no_chat_reports, passive_shield, shulker_box_tooltip, sit, voice_chat, xaero};
 
 /// Groups that run against the modpack's Fabric server, each with the jar its mod comes in.
-const FABRIC_GROUPS: [(&str, &str); 85] = [
+const FABRIC_GROUPS: [(&str, &str); 94] = [
     (copper_rails::GROUP, "copper_rails-"),
     (clumps::GROUP, "Clumps-"),
     (shulker_box_tooltip::GROUP, "shulkerboxtooltip-"),
@@ -97,6 +97,15 @@ const FABRIC_GROUPS: [(&str, &str); 85] = [
     (aether_bosses::SUN_SPIRIT_GROUP, "aether-"),
     (aether_gear::GEAR_GROUP, "aether-"),
     (aether_gear::WORN_GROUP, "aether-"),
+    (sit::GROUP, "sit-fabric-"),
+    (sit::CONDITIONS_GROUP, "sit-fabric-"),
+    (sit::STANDING_GROUP, "sit-fabric-"),
+    (sit::BREAKING_GROUP, "sit-fabric-"),
+    (sit::PAIR_GROUP, "sit-fabric-"),
+    (sit::REJOIN_GROUP, "sit-fabric-"),
+    (sit::CONFIG_GROUP, "sit-fabric-"),
+    (sit::FAR_GROUP, "sit-fabric-"),
+    (sit::ODD_GROUP, "sit-fabric-"),
 ];
 pub const GROUPS: [&str; FABRIC_GROUPS.len()] = {
     let mut names = [""; FABRIC_GROUPS.len()];

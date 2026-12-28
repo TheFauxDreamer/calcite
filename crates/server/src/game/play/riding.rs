@@ -92,6 +92,7 @@ impl PlayListener {
             size: self.dimensions(shared),
             poses,
             right_handed: self.entity_data.right_handed(),
+            player: true,
             context: self.collision_context(),
         }
     }

@@ -134,6 +134,7 @@ impl Game {
                 Signal::RidingJump(amount) => self.start_riding_jump(level, id, amount),
                 Signal::Minions(order) => self.order_minions(level, id, order),
                 Signal::Parachute(opening) => self.open_parachute(level, id, &opening),
+                Signal::SeatBroken(pos) => self.seat_broken(level, pos),
                 Signal::LeftVehicle(vehicle) => self.left_vehicle(level, id, vehicle),
                 Signal::OpenVehicleInventory => self.open_vehicle_inventory(level, id),
                 Signal::Experience(experience) => self.pop_recipe_experience(level, experience.position, experience.count, experience.experience),

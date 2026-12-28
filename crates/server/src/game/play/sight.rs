@@ -89,6 +89,8 @@ pub enum Signal {
     },
     Removed,
     LeftVehicle(i32),
+    /// The block of one of Sit's seats, broken by a player.
+    SeatBroken(Pos),
     Parachute(Box<crate::game::entities::Opening>),
     Minions(crate::game::cloud_minions::MinionOrder),
     GameEvent(calcite_data::GameEvent, [f64; 3], crate::world::game_events::Context),

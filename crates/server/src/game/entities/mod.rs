@@ -21,6 +21,7 @@ mod zombie_villagers;
 mod crossing;
 mod crystal;
 pub mod cushion;
+mod sit;
 pub mod display;
 mod cube_offspring;
 mod cube_strikes;
@@ -546,6 +547,7 @@ pub fn create_entity(kind: usize, id: i32) -> Option<Entity> {
         aether::parachute::COLD_PARACHUTE | aether::parachute::GOLDEN_PARACHUTE => {
             Some(Entity::new(id, kind, Behavior::Aether(Box::new(aether::AetherEntity::Parachute(Default::default()))), SynchedData::of_type(kind)?))
         }
+        crate::modded::sit::SEAT => Some(Entity::new(id, kind, Behavior::Seat, SynchedData::of_type(kind)?)),
         name if mob::friendsandfoes::FnfEntity::of_type(name) => mob::friendsandfoes::ice_chunk::create(kind, id),
         fangs::EVOKER_FANGS => {
             let (fangs, data) = fangs::FangsState::new();
@@ -727,6 +729,7 @@ impl Game {
         }
         self.stop_entity_riding(level, id);
         self.eject_passengers(level, id);
+        self.free_seat(level, id);
         let leaving = self.leaving_waypoint(level, id);
         self.entities[level].forget(id);
         self.sync_frame(level, id);

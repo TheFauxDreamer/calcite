@@ -129,6 +129,9 @@ pub async fn run(mut properties: ServerProperties, config: &Config, options: &Op
     if crate::modded::aircraft::present() {
         crate::modded::aircraft::config::load(std::path::Path::new("."));
     }
+    if crate::modded::sit::present() {
+        crate::modded::sit::load(std::path::Path::new("."));
+    }
     if crate::modded::aether::present() {
         crate::modded::aether::install();
         crate::game::aether_climb::load(std::path::Path::new("."));

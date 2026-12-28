@@ -88,6 +88,7 @@ impl Game {
         dismount(&mut self.entities[level], &self.shared, player, commands);
         self.ghast_riders_changed(level, vehicle, None);
         self.flush_leaver_moves(id, player);
+        self.clear_seat(level, vehicle);
         if alone {
             self.unload_tree(level, root);
         }

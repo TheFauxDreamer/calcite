@@ -47,6 +47,9 @@ pub fn payload(file: &str, name: &str, entries: &[Entry], table: &Table) -> Vec<
 /// What each present mod's synced file tells a joining client, in the order of `ConfigSync.syncAllConfigs`' hash map.
 pub fn synced() -> Vec<fn() -> Vec<u8>> {
     let mut files: Vec<fn() -> Vec<u8>> = Vec::new();
+    if super::sit::present() {
+        files.push(super::sit::synced);
+    }
     if super::aether::present() {
         files.push(super::aether::config::synced);
     }

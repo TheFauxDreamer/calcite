@@ -135,6 +135,9 @@ impl PlayListener {
         }
         level.drain_events(&mut effects);
         self.apply_effects(commands, effects);
+        if changed && shared.world.seats.occupied(self.level, pos) {
+            self.signal(Signal::SeatBroken(pos));
+        }
         if instabuild {
             return true;
         }

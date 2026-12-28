@@ -115,7 +115,12 @@ impl Game {
         let Listener::Play(player) = &mut peer.listener else {
             return None;
         };
-        alight(&mut self.entities[player.level_index()], player, &peer.commands)
+        let level = player.level_index();
+        let left = alight(&mut self.entities[level], player, &peer.commands);
+        if let Some(vehicle) = left {
+            self.clear_seat(level, vehicle);
+        }
+        left
     }
 
     fn leave_vehicle(&mut self, origin: ConnectionId) {
@@ -141,6 +146,7 @@ impl Game {
     }
 
     pub(super) fn stop_player_riding(&mut self, origin: ConnectionId) {
+        let vehicle = self.player(origin).and_then(PlayListener::vehicle);
         self.get_up_from(origin);
         self.leave_vehicle(origin);
         let Some(peer) = self.peers.get_mut(&origin) else {
@@ -152,8 +158,12 @@ impl Game {
         let Some(spot) = dismount_spot(&mut self.entities[player.level_index()], &self.shared, player, &peer.commands) else {
             return;
         };
+        let level = player.level_index();
         player.take_seat(spot.position);
         self.flush_signals(origin);
+        if let Some(vehicle) = vehicle {
+            self.clear_seat(level, vehicle);
+        }
         if let Some(peer) = self.peers.get_mut(&origin)
             && let Listener::Play(player) = &mut peer.listener
         {
@@ -228,8 +238,9 @@ impl Game {
         let size = entity.size();
         let right_handed = !crate::game::entities::mob::left_handed(&entity.data);
         let context = entity.collision_context();
-        let alighting = Alighting { position: entity.body.position, yaw: entity.body.rotation[0], size, poses: &[((), size)], right_handed, context };
+        let alighting = Alighting { position: entity.body.position, yaw: entity.body.rotation[0], size, poses: &[((), size)], right_handed, player: false, context };
         let dismounted = dismount_location(&self.shared.world, level, self.entities[level].member_or_limb(vehicle), &alighting);
+        self.clear_seat(level, vehicle);
         let Some(entity) = self.entities[level].get_mut(rider) else {
             return;
         };
@@ -390,6 +401,7 @@ impl Game {
             self.entities[level].alight(rider, vehicle);
         }
         self.ghast_rider_left_sounded(level, vehicle);
+        self.clear_seat(level, vehicle);
     }
 
     pub(in crate::game) fn post_riding_event(&mut self, level: usize, rider: u128, mounting: bool, vehicle: i32) {
