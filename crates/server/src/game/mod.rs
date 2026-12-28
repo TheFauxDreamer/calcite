@@ -596,6 +596,11 @@ impl Game {
             let notice = crate::management::dto::player(player.profile.id, &player.profile.name);
             self.shared.notifier.notify("players/joined", Some(notice));
         }
+        // The end of placeNewPlayer, where mods inject to greet the player.
+        self.send_own_accessories(id);
+        self.start_in_aether(id);
+        self.mods_placed(id);
+        // Then PrepareSpawnTask brings back the player's ender pearls and vehicle.
         let described = self.player(id).map(|player| player.described(&self.shared)).unwrap_or_default();
         let mut tree = Problems::new(&described);
         for problem in problems {
@@ -605,10 +610,6 @@ impl Game {
         self.load_pearls(&mut saved);
         self.load_parent_vehicle(id, &mut saved);
         entities::report_problems(SPAWN_LOGGER, &tree);
-        // The end of placeNewPlayer, where mods inject to greet the player.
-        self.send_own_accessories(id);
-        self.start_in_aether(id);
-        self.mods_placed(id);
     }
 
     fn send_system_chat(&self, id: ConnectionId, chat: &SystemChat) {
