@@ -1,34 +1,19 @@
 //! The Aether's settings (`AetherConfig`), as Forge Config API Port reads and writes them: `config/aether-common.toml`
 //! and `config/aether-server.toml`. Read once at startup; a file that is missing, or lacks a setting, is written again
-//! with every setting and its comment. The client's and the start-up settings do nothing on a server.
+//! with every setting and its comment. The client's and the start-up settings do nothing on a server. A client has no
+//! settings of its own for `aether-server.toml`, and fails in the Aether until the server sends them.
 
-use std::fmt::Write as _;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{PoisonError, RwLock};
 
 use toml::{Table, Value};
 
+use crate::modded::synced_config::{Default, Entry, complete, payload, read, write};
+
 const COMMON_FILE: &str = "config/aether-common.toml";
 const SERVER_FILE: &str = "config/aether-server.toml";
 const SERVER_FILE_NAME: &str = "aether-server.toml";
-/// The channel Forge Config API Port gives clients the server's settings on (`ConfigFilePayload`). A client has none of
-/// its own for `aether-server.toml`, and fails in the Aether without them.
-pub const SYNC: &str = "forgeconfigapiport:config_file";
-
-enum Default {
-    Flag(bool),
-    Int(i64),
-    Text(&'static str),
-    Texts(&'static [&'static str]),
-}
-
-struct Entry {
-    section: &'static str,
-    comment: &'static str,
-    key: &'static str,
-    default: Default,
-}
 
 const COMMON: &[Entry] = &[
     Entry { section: "Gameplay", comment: "Use the default Accessories menu instead of the Aether's Accessories Menu. WARNING: Do not enable this without emptying your equipped accessories", key: "Use default Accessories' menu", default: Default::Flag(false) },
@@ -151,12 +136,7 @@ pub fn set_sun_altar_whitelist(on: bool) {
 
 /// `ConfigFilePayload` of the server's settings, as their file has them.
 pub fn synced() -> Vec<u8> {
-    let contents = std::fs::read(SERVER_FILE).unwrap_or_else(|_| written(&arranged(SERVER, ""), &files().server).into_bytes());
-    let mut data = Vec::with_capacity(contents.len() + 32);
-    calcite_protocol::write_utf(&mut data, SERVER_FILE_NAME, 32767).expect("the name is short");
-    calcite_protocol::write_varint(&mut data, contents.len() as i32);
-    data.extend_from_slice(&contents);
-    data
+    payload(SERVER_FILE, SERVER_FILE_NAME, SERVER, &files().server)
 }
 
 /// The settings to tell the players at the end of a tick in which a command changed them, `syncPendingConfigs`.
@@ -179,14 +159,6 @@ fn put(table: &mut Table, section: &str, key: &str, on: bool) {
     }
 }
 
-fn write(file: &Path, entries: &[Entry], table: &Table) {
-    let before = std::fs::read_to_string(file).unwrap_or_default();
-    let result = file.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(file, written(&arranged(entries, &before), table)));
-    if let Err(error) = result {
-        crate::log::warn(&format!("Couldn't write {}: {error}", file.display()));
-    }
-}
-
 /// A setting by its path, `[Loot, Golden Feather in loot]`: `ConfigSerializationUtil.deserialize`, which looks in the
 /// server's settings, then the common ones.
 pub fn flag(path: &str) -> Option<bool> {
@@ -194,103 +166,6 @@ pub fn flag(path: &str) -> Option<bool> {
     let (section, key) = path.split_once(", ")?;
     let files = files();
     [&files.server, &files.common].into_iter().find_map(|table| table.get(section)?.get(key)?.as_bool())
-}
-
-impl Entry {
-    fn value(&self) -> Value {
-        match self.default {
-            Default::Flag(flag) => Value::Boolean(flag),
-            Default::Int(int) => Value::Integer(int),
-            Default::Text(text) => Value::String(text.to_owned()),
-            Default::Texts(texts) => Value::Array(texts.iter().map(|text| Value::String((*text).to_owned())).collect()),
-        }
-    }
-
-    fn takes(&self, value: &Value) -> bool {
-        match self.default {
-            Default::Flag(_) => value.is_bool(),
-            Default::Int(_) => value.is_integer(),
-            Default::Text(_) => value.is_str(),
-            Default::Texts(_) => value.as_array().is_some_and(|list| list.iter().all(Value::is_str)),
-        }
-    }
-}
-
-/// `ModConfigSpec.correct`: every setting, from the file where it has a fitting one; and whether the file had them all.
-fn complete(entries: &[Entry], read: &Table) -> (Table, bool) {
-    let mut table = Table::new();
-    let mut whole = true;
-    for entry in entries {
-        let found = read.get(entry.section).and_then(|section| section.get(entry.key)).filter(|value| entry.takes(value)).cloned();
-        whole &= found.is_some();
-        let section = table.entry(entry.section).or_insert_with(|| Value::Table(Table::new()));
-        if let Value::Table(section) = section {
-            section.insert(entry.key.to_owned(), found.unwrap_or_else(|| entry.value()));
-        }
-    }
-    (table, whole)
-}
-
-/// The settings in the order the file keeps: those it had stay where they were, and the rest follow in their own order.
-fn arranged<'a>(entries: &'a [Entry], before: &str) -> Vec<&'a Entry> {
-    let bare = |name: &str| name.trim().trim_matches('"').to_owned();
-    let mut sections: Vec<String> = Vec::new();
-    let mut keys: Vec<(String, String)> = Vec::new();
-    for line in before.lines().map(str::trim) {
-        if let Some(name) = line.strip_prefix('[').and_then(|name| name.strip_suffix(']')) {
-            sections.push(bare(name));
-        } else if let (Some(section), Some((key, _)), false) = (sections.last(), line.split_once('='), line.starts_with('#')) {
-            keys.push((section.clone(), bare(key)));
-        }
-    }
-    let mut known: Vec<&str> = Vec::new();
-    for entry in entries {
-        if !known.contains(&entry.section) {
-            known.push(entry.section);
-        }
-    }
-    let place = |entry: &Entry| {
-        let section = sections.iter().position(|section| section == entry.section);
-        let own = known.iter().position(|section| *section == entry.section);
-        let key = keys.iter().position(|(section, key)| section == entry.section && key == entry.key);
-        (section.is_none(), section.or(own), key.is_none(), key)
-    };
-    let mut arranged: Vec<&Entry> = entries.iter().collect();
-    arranged.sort_by_key(|entry| place(entry));
-    arranged
-}
-
-fn written(entries: &[&Entry], table: &Table) -> String {
-    let mut out = String::new();
-    let mut section = "";
-    for entry in entries {
-        if entry.section != section {
-            if !section.is_empty() {
-                out.push('\n');
-            }
-            section = entry.section;
-            let quoted = if section.contains(' ') { format!("\"{section}\"") } else { section.to_owned() };
-            let _ = writeln!(out, "[{quoted}]");
-        }
-        let value = table.get(entry.section).and_then(|section| section.get(entry.key)).cloned().unwrap_or_else(|| entry.value());
-        let _ = writeln!(out, "\t#{}\n\t\"{}\" = {value}", entry.comment, entry.key);
-    }
-    out
-}
-
-fn read(file: &Path, entries: &[Entry]) -> Table {
-    let found = std::fs::read_to_string(file).ok().and_then(|text| match text.parse::<Table>() {
-        Ok(table) => Some(table),
-        Err(error) => {
-            crate::log::warn(&format!("Couldn't read {}: {error}", file.display()));
-            None
-        }
-    });
-    let (table, whole) = complete(entries, found.as_ref().unwrap_or(&Table::new()));
-    if !whole {
-        write(file, entries, &table);
-    }
-    table
 }
 
 pub fn load(directory: &Path) {
@@ -353,6 +228,7 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::modded::synced_config::arranged;
 
     #[test]
     fn a_file_keeps_the_order_it_had() {

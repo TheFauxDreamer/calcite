@@ -112,7 +112,7 @@ impl Game {
         if let Some(settings) = present().then(crate::modded::aether::config::take_changed).flatten() {
             let everyone: Vec<ConnectionId> = self.in_game().map(|(id, _)| id).collect();
             for id in everyone {
-                self.send_aether(id, payload(crate::modded::aether::config::SYNC, &settings));
+                self.send_aether(id, payload(crate::modded::synced_config::SYNC, &settings));
             }
         }
     }

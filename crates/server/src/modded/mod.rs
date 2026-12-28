@@ -8,6 +8,7 @@ pub mod conditions;
 pub mod friendsandfoes;
 mod gson;
 pub mod recipe_sync;
+pub mod synced_config;
 
 /// The payload channels the built-in mods receive on, in the order they register them.
 pub fn channels() -> Vec<String> {
