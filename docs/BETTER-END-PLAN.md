@@ -42,7 +42,7 @@ running alongside. On that pace Better End is about 30 to 36 hours elapsed. Worl
 1. **Reference and scope.** Download the three libraries, start the Fabric server, extract the modpack. List the library
    code and mixins actually reached. Go/no-go: revise the estimate here.
 2. **The build passes; blocks.** The block families, then the ~100 classes of their own (pedestals, vents, crops, vines).
-3. **The End's terrain and biomes, and the Nether's biomes.** World Weaver's End biome source and hex/square biome maps, the island density and
+3. **The End's terrain and biomes.** World Weaver's End biome source and hex/square biome maps, the island density and
    OpenSimplex noise, surface rules, cave biomes, 3 carvers. Compared chunk by chunk. **Highest risk.**
 4. **Features.** Trees, bushes, lakes, geysers, crystals, stalactites, cave decoration.
 5. **Structures.** The 14 coded ones (mountains, lakes, bridges, caves, eternal portal), then jigsaw villages and the rest.
@@ -65,7 +65,7 @@ running alongside. On that pace Better End is about 30 to 36 hours elapsed. Worl
 ## Risks
 
 - **Paul's existing End.** New chunks use different terrain, so expect hard borders beside explored ones. How the mod treats
-  an existing world is under "Progress", milestone 1. The Nether gets hard biome borders in the same way. Keeping or resetting the End is Paul's decision
+  an existing world is under "Progress", milestone 1. The Nether stays vanilla (Paul's decision, below). Keeping or resetting the End is Paul's decision
   before the switch, not before the work.
 - **Beta mod.** All its 26.4 builds are betas, so an update may change the reference mid-port. Pin 26.401.4.
 - **Overlap.** BCLib and World Weaver touch recipes, loot, anvils and registries that every other mod shares.
@@ -89,10 +89,15 @@ running alongside. On that pace Better End is about 30 to 36 hours elapsed. Worl
 - **Existing worlds are converted**, tried on a throwaway vanilla world, not on Paul's. At the first start World Weaver finds no settings
   of its own (`data/wover-generator.nbt`), takes the preset `wover:normal`, and logs "Enforcing Correct Generator" for the End **and
   the Nether**. BCLib's region repair ran too and rewrote 0 chunks and 0 files.
-- **The Nether is in scope**, which the plan had missed. `wover:normal` replaces its biome layout too: `wover:nether_biome_source`
-  (hex map, biomes stacked vertically).
+- **The Nether stays vanilla** (Paul's decision, 2026-12-28), which differs from the mod on Fabric. The change to it comes from World
+  Weaver, which Better End needs, not from Better End: its preset `wover:normal` also gives the Nether a biome layout of its own
+  (`wover:nether_biome_source`: hex map, biomes stacked vertically), made for its sister mod BetterNether. Better End itself adds
+  nothing to the Nether. So Calcite leaves out that biome source and never converts the Nether of an existing world.
+- **The parity reference** gets the same through a data pack with a world preset of its own: `wover:normal` with vanilla's Nether.
+  Tried on the Fabric server with seed 12345: three Nether biomes are at the same x and z as on Fabric without the mod, and the End
+  is still Better End's.
 - **New worlds** need `level-type=wover:normal`. With a vanilla preset the mod leaves its End terrain, cave biomes and structures
-  off, and only its biomes appear. The parity harness must create its worlds with `wover:normal`.
+  off, and only its biomes appear. The parity harness uses the preset above.
 - **Tooling:** the extraction and the build carry packs registered through Fabric API (Better End offers four, all off by default),
   attributes without a range, saplings without a vanilla tree grower, and blocks that refuse or swallow water.
 - **Libraries reached:** World Weaver's feature, biome, surface, structure and generator parts, by Better End itself. Its story system
@@ -100,7 +105,7 @@ running alongside. On that pace Better End is about 30 to 36 hours elapsed. Worl
   checked. WunderLib's block sets and block behaviour are used throughout.
 - **Size of Better End's own server code**, decompiled and without imports: 1.4 MB. Largest: features 264 KB, blocks 262 KB,
   registration 200 KB, structures 153 KB, biomes 87 KB, entities 72 KB.
-- **The estimate stands** at roughly 30 to 36 hours elapsed. The Nether adds to milestone 3. No other system was added or dropped.
+- **The estimate stands** at roughly 30 to 36 hours elapsed. No system of Better End's was added or dropped.
 
 What the build still refuses, which starts milestone 2:
 
