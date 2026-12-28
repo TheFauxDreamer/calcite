@@ -4,6 +4,7 @@ mod aether_bosses;
 mod aether_foes;
 mod aether_gear;
 mod betterend;
+mod betterend_end;
 mod aircraft;
 mod aircraft_cargo;
 mod aircraft_flying;
@@ -1781,6 +1782,74 @@ const GROUPS: &[Group] = &[
         run: |pair| {
             let (fabric, ours) = pair.addresses();
             betterend::compare_blocks(fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_end::GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.generated_dimension = Some(betterend_end::END);
+            betterend_end::set_up(pair);
+            let (fabric, ours) = pair.addresses();
+            let mut failures = betterend_end::compare(fabric, ours, betterend_end::GROUP);
+            pair.run_console_answered(&["save-all flush"]);
+            failures.extend(betterend_end::compare_generators(&pair.vanilla.dir, &pair.ours.dir));
+            failures
+        },
+    },
+    Group {
+        name: betterend_end::GROUP_2,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.generated_dimension = Some(betterend_end::END);
+            betterend_end::set_up(pair);
+            let (fabric, ours) = pair.addresses();
+            let mut failures = betterend_end::compare(fabric, ours, betterend_end::GROUP_2);
+            pair.run_console_answered(&["save-all flush"]);
+            failures.extend(betterend_end::compare_generators(&pair.vanilla.dir, &pair.ours.dir));
+            failures
+        },
+    },
+    Group {
+        name: betterend_end::ISLANDS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.generated_dimension = Some(betterend_end::END);
+            betterend_end::set_up(pair);
+            let (fabric, ours) = pair.addresses();
+            let mut failures = betterend_end::compare(fabric, ours, betterend_end::ISLANDS_GROUP);
+            pair.run_console_answered(&["save-all flush"]);
+            failures.extend(betterend_end::compare_generators(&pair.vanilla.dir, &pair.ours.dir));
+            failures
+        },
+    },
+    Group {
+        name: betterend_end::VANILLA_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.generated_dimension = Some(betterend_end::END);
+            betterend_end::set_up(pair);
+            let (fabric, ours) = pair.addresses();
+            let mut failures = betterend_end::compare(fabric, ours, betterend_end::VANILLA_GROUP);
+            pair.run_console_answered(&["save-all flush"]);
+            failures.extend(betterend_end::compare_generators(&pair.vanilla.dir, &pair.ours.dir));
+            failures
+        },
+    },
+    Group {
+        name: betterend_end::NEW_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.noise = true;
+            pair.generated_dimension = Some(betterend_end::END);
+            betterend_end::set_up(pair);
+            pair.run_console_answered(&["save-all flush"]);
+            betterend_end::compare_generators(&pair.vanilla.dir, &pair.ours.dir)
         },
     },
     Group {

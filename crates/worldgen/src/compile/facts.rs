@@ -35,7 +35,7 @@ impl Compiler<'_> {
                 ..
             } => Interval::encapsulating_values(f32::from_bits(*from_value), f32::from_bits(*to_value)),
             Ir::BlendAlpha => Interval::of(0.0, 1.0),
-            Ir::BlendOffset | Ir::Beardifier => Interval::INFINITE,
+            Ir::BlendOffset | Ir::Beardifier | Ir::BetterEndIslands(_) => Interval::INFINITE,
             Ir::Unary(unary, input) => {
                 let input = range(*input);
                 match unary {
@@ -132,7 +132,7 @@ impl Compiler<'_> {
                 own | axes(shift[0]) | axes(shift[1]) | axes(shift[2])
             }
             Ir::ShiftA(_) | Ir::ShiftB(_) | Ir::EndIslands | Ir::BlendAlpha | Ir::BlendOffset => 5,
-            Ir::Shift(_) | Ir::Distance(..) | Ir::Beardifier | Ir::OldBlendedNoise(_) => 7,
+            Ir::Shift(_) | Ir::Distance(..) | Ir::Beardifier | Ir::BetterEndIslands(_) | Ir::OldBlendedNoise(_) => 7,
             Ir::Gradient { axis, .. } => axis.bit(),
             Ir::Unary(_, input)
             | Ir::Clamp { input, .. }

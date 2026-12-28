@@ -44,7 +44,12 @@ pub fn select_startup_packs((world_dir, validator): (&Path, DirectoryValidator),
     };
     let features = stored.as_ref().and_then(|data| data.enabled_features.clone());
     let packs = Packs::configure((world_dir, validator), lists.as_ref(), features.as_deref(), (!has_world_data, options.has("safeMode")));
-    match load_startup_registries(packs, configuration) {
+    let origin = if has_world_data {
+        WorldOrigin::Saved(world_dir)
+    } else {
+        WorldOrigin::New(if options.has("demo") { creation::DEMO_PRESET } else { &properties.level_type })
+    };
+    match load_startup_registries(packs, configuration, origin) {
         Ok(startup_packs) => Some(startup_packs),
         Err(errors) => {
             log::warn_from(MAIN_THREAD, &load_failure(&errors));
@@ -64,7 +69,13 @@ fn mod_biome_tags(resources: &Resources, world: &[calcite_registries::LoadedRegi
     super::tags::build_tags_reporting(&builders, |id, _| registry.entries.iter().position(|entry| entry.id == id), |_| {})
 }
 
-pub fn load_startup_registries(packs: Packs, configuration: &Configuration) -> Result<StartupPacks, RegistryErrors> {
+/// The world the registries are loaded for: one in a folder, or a new one of a level type.
+pub enum WorldOrigin<'a> {
+    Saved(&'a Path),
+    New(&'a str),
+}
+
+pub fn load_startup_registries(packs: Packs, configuration: &Configuration, origin: WorldOrigin) -> Result<StartupPacks, RegistryErrors> {
     let names = KnownPackNames { namespace: configuration.known_pack_namespace.clone(), core: configuration.known_pack_id.clone() };
     let selected = packs.repository.selected();
     let resources = Resources::open(&selected, Some(MAIN_THREAD));
@@ -79,6 +90,15 @@ pub fn load_startup_registries(packs: Packs, configuration: &Configuration) -> R
         let biome_tags = mod_biome_tags(&resources, &world);
         crate::modded::friendsandfoes::biomes::modify(&mut world, &biome_tags);
         crate::modded::friendsandfoes::villages::modify(&mut world);
+    }
+    if crate::modded::betterend::present() {
+        use crate::modded::betterend::{end_generator, end_tags};
+        let is_enforced = match origin {
+            WorldOrigin::Saved(dir) => end_generator::saved_is_enforced(&dir.join(creation::DATA_FOLDER)),
+            WorldOrigin::New(level_type) => end_generator::created_is_enforced(&world, level_type),
+        };
+        let biome_tags = mod_biome_tags(&resources, &world);
+        end_tags::prepare(&mut world, biome_tags, is_enforced);
     }
     calcite_registries::install(&world);
     let offered = selected.iter().filter_map(|pack| known_pack(pack, &names)).collect();

@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use calcite_java::ReportedException;
 use calcite_nbt::{Compound, Tag};
@@ -22,8 +22,11 @@ use calcite_worldgen::definition::settings;
 use calcite_worldgen::density_samplers::CornerSamplers;
 use calcite_worldgen::spawn_finder::find_spawn_position;
 use calcite_worldgen::debug::{BARRIER_HEIGHT, DEBUG_SHAPE, STATE_HEIGHT, debug_state};
+use calcite_worldgen::fabric_end::FabricEnd;
 use calcite_worldgen::flat::FLAT_SHAPE;
 use calcite_worldgen::seeding::AnyRandom;
+use calcite_worldgen::tables::tables;
+use calcite_worldgen::wover_end::{EndConfig, WoverEnd};
 use calcite_worldgen::feature::{Decorator, Region, RegionLight};
 use calcite_worldgen::{
     Biome, BiomeSource, CarverBiomes, FlatTerrain, GeneratorShape, LastResult, NoiseGenerator, ParameterList, ProtoChunk, RandomState,
@@ -46,6 +49,8 @@ const GENERATING_CHUNK: &str = "Exception generating new chunk";
 enum Biomes {
     MultiNoise(ParameterList),
     TheEnd,
+    WoverEnd(Arc<WoverEnd>),
+    FabricEnd(Box<FabricEnd>),
     Fixed(Biome),
     Checkerboard(Vec<Biome>, u32),
 }
@@ -111,7 +116,9 @@ impl Worldgen {
         let kind = noise.source.string("type").ok_or("the biome source has no type")?;
         let biomes = match kind {
             MULTI_NOISE => Biomes::MultiNoise(super::multi_noise::parameter_list(noise.source)?),
-            THE_END | WOVER_END => Biomes::TheEnd,
+            THE_END if tables().end_biomes.is_empty() => Biomes::TheEnd,
+            THE_END => Biomes::FabricEnd(Box::new(FabricEnd::new(setup.seed, &tables().end_biomes))),
+            WOVER_END => Biomes::WoverEnd(Arc::new(wover_end(setup.seed, noise.source, settings.height))),
             FIXED => {
                 let name = noise.source.string("biome").ok_or("the fixed biome source has no biome")?;
                 Biomes::Fixed(biome_id(name)?)
@@ -123,7 +130,11 @@ impl Worldgen {
         let generator = NoiseGenerator::new(settings);
         let [level_min_y, level_height] = setup.level_height;
         let anchors = generator.shape().generation(level_min_y, level_height);
-        let terrain = NoiseTerrain { state: RandomState::for_level(setup.seed, settings, anchors), generator, biomes };
+        let islands = match &biomes {
+            Biomes::WoverEnd(end) if end.has_islands() => Some(Arc::clone(end)),
+            _ => None,
+        };
+        let terrain = NoiseTerrain { state: RandomState::for_level(setup.seed, settings, anchors, islands), generator, biomes };
         Ok(Some(Worldgen::build(setup, Terrain::Noise(Box::new(terrain)), decorator)))
     }
 
@@ -415,9 +426,20 @@ fn source_of(biomes: &Biomes) -> BiomeSource<'_> {
     match biomes {
         Biomes::MultiNoise(list) => BiomeSource::MultiNoise(list),
         Biomes::TheEnd => BiomeSource::the_end(),
+        Biomes::WoverEnd(end) => BiomeSource::WoverEnd(end),
+        Biomes::FabricEnd(fabric) => BiomeSource::fabric_end(fabric),
         Biomes::Fixed(biome) => BiomeSource::Fixed(*biome),
         Biomes::Checkerboard(biomes, shift) => BiomeSource::Checkerboard(Checkerboard { biomes, shift: *shift }),
     }
+}
+
+fn wover_end(seed: i64, source: &Compound, max_height: i32) -> WoverEnd {
+    let tags = calcite_data::tags();
+    let tagged = |tag: &str| {
+        let biomes = tags.get(BIOME_REGISTRY, tag).unwrap_or(&[]).iter().map(|&id| id as Biome);
+        biomes.filter(|&biome| !crate::modded::betterend::end_tags::is_excluded(tag, biome_names()[usize::from(biome)])).collect()
+    };
+    WoverEnd::new(seed, EndConfig::read(source.compound("config")), &tagged, &tables().end_biomes, (&crate::modded::betterend::config::config().islands, max_height))
 }
 
 fn biome_id(name: &str) -> Result<Biome, String> {

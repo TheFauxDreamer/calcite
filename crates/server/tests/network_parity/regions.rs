@@ -14,6 +14,8 @@ const SHOWN: usize = 3;
 const FULL: &str = "minecraft:full";
 /// How many blocks of a generated chunk the order its neighbours were decorated in may change.
 /// Loading the same chunks in the opposite order changed 259 in one of Calcite's own.
+/// The dimension that a data pack takes the decoration out of, so that every block has to match.
+const UNDECORATED: &str = "dimensions/minecraft/the_end";
 const DECORATION_DIFFERENCES: usize = 512;
 /// The block entity of a flower, which goes where decoration puts the flower.
 const DECORATIONS: &str = "aether:flower";
@@ -53,6 +55,7 @@ pub fn compare(vanilla: &Path, ours: &Path, view: View, unlit: Option<fn(&str, i
         let mut structures = [0; 2];
         let mut decorated = [0; 3];
         let mut kept = [0; 2];
+        let mut seen_kinds: [BTreeSet<String>; 2] = Default::default();
         for (region_x, region_z) in regions {
             for local in 0..REGION_CHUNKS * REGION_CHUNKS {
                 let x = region_x * REGION_CHUNKS + local % REGION_CHUNKS;
@@ -65,9 +68,13 @@ pub fn compare(vanilla: &Path, ours: &Path, view: View, unlit: Option<fn(&str, i
                 {
                     let count = count_block_differences(left, right);
                     decorated = [decorated[0] + 1, decorated[1] + usize::from(count > 0), decorated[2] + count];
-                    if count > DECORATION_DIFFERENCES {
+                    let allowed = if dimension == UNDECORATED { 0 } else { DECORATION_DIFFERENCES };
+                    if count > allowed {
                         failures.push(format!("{dimension} chunk {x},{z}: {count} blocks differ"));
                         failures.extend(block_differences([x, z], left, right));
+                    }
+                    for (seen, holder) in seen_kinds.iter_mut().zip(["block_states", "biomes"]) {
+                        seen.extend(palette_names(left, holder));
                     }
                     let [vanilla_kept, ours_kept] = [left, right].map(block_entities);
                     kept = [kept[0] + vanilla_kept.len(), kept[1] + ours_kept.len()];
@@ -100,9 +107,11 @@ pub fn compare(vanilla: &Path, ours: &Path, view: View, unlit: Option<fn(&str, i
         }
         if decorated[0] > 0 {
             println!("{dimension}: {} full chunks compared, {} of them differ in {} blocks; {} block entities against {}", decorated[0], decorated[1], decorated[2], kept[0], kept[1]);
+            let [blocks, biomes] = &seen_kinds;
+            println!("  with {} kinds of blocks and {} biomes: {biomes:?}, {blocks:?}", blocks.len(), biomes.len());
         }
         // A natural world without anything to compare is a scene that missed what it was made for.
-        if natural && generated == Some(dimension) && kept[0] == 0 {
+        if natural && generated == Some(dimension) && kept[0] == 0 && dimension != UNDECORATED {
             failures.push(format!("{dimension}: no block entities to compare"));
         }
         if differing.is_empty() {
@@ -384,6 +393,24 @@ fn count_block_differences(left: &Compound, right: &Compound) -> usize {
         .filter_map(blocks)
         .filter_map(|(y, vanilla)| others.iter().find(|(other, _)| *other == y).map(|(_, ours)| vanilla.iter().zip(ours).filter(|(vanilla, ours)| vanilla != ours).count()))
         .sum()
+}
+
+/// The names in a chunk's palettes, of its blocks or its biomes.
+fn palette_names(chunk: &Compound, holder: &str) -> BTreeSet<String> {
+    let mut names = BTreeSet::new();
+    for section in chunk.list("sections").into_iter().flatten() {
+        let Tag::Compound(section) = section else {
+            continue;
+        };
+        for entry in section.compound(holder).and_then(|states| states.list("palette")).into_iter().flatten() {
+            match entry {
+                Tag::String(name) => names.insert(name.clone()),
+                Tag::Compound(state) => names.insert(state.string("Name").unwrap_or_default().to_owned()),
+                _ => false,
+            };
+        }
+    }
+    names
 }
 
 fn block_differences([x, z]: [i32; 2], left: &Compound, right: &Compound) -> Vec<String> {

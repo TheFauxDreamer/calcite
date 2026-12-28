@@ -1,4 +1,5 @@
 use crate::aether::{MOA_TYPE, MOA_TYPES};
+use crate::codecs::betterend::{BIOME_DATA, BIOME_DATA_ENTRY, BIOME_MODIFICATION, BIOME_MODIFICATIONS, SURFACE_RULE, SURFACE_RULES};
 use crate::codecs::biome::{BIOME, BIOME_NETWORK};
 use crate::codecs::feature_domain::validate_biomes;
 use crate::codecs::carvers::CARVER_DIRECT;
@@ -62,7 +63,7 @@ const fn sounds(name: &'static str, element: &'static Schema) -> RegistryData {
     RegistryData { name, element, network: None, validator: Validator::NonEmpty, synced: true }
 }
 
-pub static WORLD_REGISTRIES: [RegistryData; 55] = [
+pub static WORLD_REGISTRIES: [RegistryData; 58] = [
     RegistryData { name: "minecraft:worldgen/biome", element: &BIOME, network: Some(&BIOME_NETWORK), validator: Validator::Custom(validate_biomes), synced: true },
     ported("minecraft:chat_type", &CHAT_TYPE),
     ported("minecraft:trim_pattern", &TRIM_PATTERN),
@@ -118,6 +119,9 @@ pub static WORLD_REGISTRIES: [RegistryData; 55] = [
     unsynced("minecraft:worldgen/multi_noise_biome_source_parameter_list", &PARAMETER_LIST_DIRECT),
     unsynced("minecraft:dimension", &LEVEL_STEM),
     ported(MOA_TYPES, &MOA_TYPE),
+    unsynced(BIOME_DATA, &BIOME_DATA_ENTRY),
+    unsynced(SURFACE_RULES, &SURFACE_RULE),
+    unsynced(BIOME_MODIFICATIONS, &BIOME_MODIFICATION),
 ];
 
 pub static RELOADABLE: [&str; 3] = [

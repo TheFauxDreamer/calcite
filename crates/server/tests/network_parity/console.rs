@@ -47,6 +47,7 @@ const AUTHENTICATOR_PREFIX: &str = "[User Authenticator #";
 const HARNESS_FOLDER: &str = "/crates/server/tests/network_parity/";
 const REPOSITORY: &str = "<repository>";
 const POOLED_THREADS: [&str; 2] = ["[Worker-Main-", "[Chat-Filter-Worker-"];
+const LOCATING: &str = "Locating element ";
 const CONTEXT_KEYS: &str = " in context [";
 
 pub fn compare(vanilla: &Path, ours: &Path) -> Vec<String> {
@@ -259,8 +260,18 @@ fn normalize(record: &str) -> String {
         rest = &rest[digits..];
     }
     masked.push_str(rest);
+    let masked = masked_locate_time(&masked);
     let timed = super::voice_chat::masked_console(&super::profiling::masked_profiling(&masked));
     sorted_context_keys(&sorted_rule_choices(&super::debug_trace::masked_trace_name(&masked_game_time(&masked_worker(&masked_identity(&masked_repository(&timed)))))))
+}
+
+/// `/locate` says how many milliseconds its search took.
+fn masked_locate_time(record: &str) -> String {
+    let Some(start) = record.find(LOCATING) else { return record.to_owned() };
+    let Some((name, _)) = record[start..].rsplit_once(" took ").filter(|(_, rest)| rest.trim_end().ends_with(" ms")) else {
+        return record.to_owned();
+    };
+    format!("{}{name} took some ms", &record[..start])
 }
 
 fn sorted_context_keys(record: &str) -> String {

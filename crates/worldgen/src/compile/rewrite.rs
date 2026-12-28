@@ -2,6 +2,7 @@ use crate::compile::ir::{Ir, IrId, SplineIr, SplinePointIr};
 use crate::compile::{ALL_AXES, Compiler, Prepared};
 use crate::definition::{Axis, defs, density_functions, Def, DefId, GradientCoordinate, SplineDef};
 use crate::interval::Interval;
+use crate::wover_end::IslandShape;
 
 impl Compiler<'_> {
     pub(super) fn inline(&mut self, def: DefId) -> IrId {
@@ -117,7 +118,17 @@ impl Compiler<'_> {
                 }
             }
             Def::BlendDensity(input) => Ir::BlendDensity(self.inline(*input)),
-            Def::Upscale { input, axes } => Ir::Upscale { input: self.inline(*input), axes: *axes },
+            Def::Upscale { input, axes } => {
+                let input = match self.islands {
+                    Some(islands) => {
+                        let shape = IslandShape { cell_size: [axes[0].cell_size, axes[1].cell_size], ..islands };
+                        self.island_shape.get_or_insert(shape);
+                        self.intern(Ir::BetterEndIslands(shape))
+                    }
+                    None => self.inline(*input),
+                };
+                Ir::Upscale { input, axes: *axes }
+            }
             Def::DomainWarp { input, offsets } => {
                 let input = self.inline(*input);
                 Ir::DomainWarp { input, offsets: offsets.map(|offset| self.inline(offset)) }

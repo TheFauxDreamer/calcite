@@ -28,7 +28,7 @@ pub use features::{Features, hash_set_order};
 pub use resources::Resources;
 pub use selection::Packs;
 pub use reload::{LoadedResources, load_startup_resources};
-pub use startup::{LOAD_FAILED, StartupPacks, failure_with, load_startup_registries, select_startup_packs};
+pub use startup::{LOAD_FAILED, StartupPacks, WorldOrigin, failure_with, load_startup_registries, select_startup_packs};
 pub use tags::{build_tags, load_tags, tags_dir};
 
 const NAME_AND_SOURCE: &str = "pack.nameAndSource";

@@ -5,10 +5,12 @@ pub mod aether;
 pub mod aircraft;
 pub mod backpacks;
 pub mod betterend;
+pub mod biome_changes;
 pub mod conditions;
 pub mod friendsandfoes;
 mod gson;
 pub mod recipe_sync;
+mod wunder_config;
 pub mod wunder_join;
 
 /// The payload channels the built-in mods receive on, in the order they register them.

@@ -1,15 +1,22 @@
 //! What Better End's world generation data holds (`org.betterx.betterend.world`), and World Weaver's types it uses
 //! (`de.ambertation.wover`).
 
+use super::attribute_values::SPAWNERS;
 use super::block_predicates::{BLOCK_PREDICATE, MATCHING_BLOCK_TAG};
 use super::block_states::BLOCK_STATE;
+use super::climate::PARAMETER_POINT;
 use super::features::{FEATURE, PLACED_FEATURE};
+use super::float_providers::FLOAT_PROVIDER;
 use super::height_providers::HEIGHT_PROVIDER;
 use super::int_providers::INT_PROVIDER;
+use super::materials::MATERIAL_RULE;
 use super::placements::{CHANCE, PLACEMENT_MODIFIER};
 use super::positions::{DIRECTION, VEC3I, ZERO};
 use super::state_providers::BLOCK_STATE_PROVIDER;
-use crate::schema::{FLOAT, INT, POSITIVE_INT, Preset, Schema, always, codec_int_range, defaulted, list, non_empty_list, optional, required};
+use crate::schema::{
+    DOUBLE, Dispatch, FLOAT, Field, INT, Kinds, POSITIVE_INT, Preset, Schema, always, by_name, case, codec_int_range, defaulted, inline, list, non_empty_list,
+    optional, required,
+};
 use crate::value::Value;
 
 const BLOCKS: Schema = Schema::HolderSet("minecraft:block");
@@ -125,3 +132,209 @@ pub static END_BIOME_SOURCE: Schema =
     Schema::Record(&[required("seed", &Schema::Long), always("config", &END_CONFIG, Preset::Built(|| defaults(&END_CONFIG)))]);
 pub static NETHER_BIOME_SOURCE: Schema =
     Schema::Record(&[required("seed", &Schema::Long), always("config", &NETHER_CONFIG, Preset::Built(|| defaults(&NETHER_CONFIG)))]);
+
+const DEFAULT_PRIORITY: i32 = 1000;
+pub const SURFACE_RULES: &str = "wover:wover/worldgen/surface_rules";
+/// `AssignedSurfaceRuleImpl`: what covers the ground of one biome.
+pub static SURFACE_RULE: Schema = Schema::Record(&[
+    required("ruleSource", &MATERIAL_RULE),
+    required("biome", &Schema::Identifier),
+    always("priority", &INT, Preset::Int(DEFAULT_PRIORITY)),
+]);
+
+/// `NumericProvider`: picks one of a switch rule's rules.
+pub static NUMERIC_PROVIDER: Schema = Schema::Dispatch(Dispatch {
+    key: "type",
+    kinds: Kinds::Registry("wover:wover/numeric_provider"),
+    cases: &[
+        case("wover:rnd_int", &Schema::Record(&[required("range", &INT)])),
+        case("wover:nether_noise", &Schema::Record(&[required("nether_noise", &INT)])),
+        case("betterend:sulphuric_surf", &Schema::Record(&[required("sulphuric_surf", &INT)])),
+        case(
+            "betterend:vertical_band",
+            &Schema::Record(&[
+                required("noise", &Schema::Identifier),
+                always("offset_scale", &DOUBLE, Preset::Double(4.0)),
+                always("band_scale", &DOUBLE, Preset::Double(4.0)),
+                always("xz_scale", &DOUBLE, Preset::Double(6.0)),
+                always("y_scale", &DOUBLE, Preset::Double(1.3)),
+            ]),
+        ),
+        case("betterend:split_noise", &Schema::Record(&[required("split_noise", &INT)])),
+        case("betterend:umbra_srf", &Schema::Record(&[required("umbra_srf", &INT)])),
+    ],
+});
+pub static SWITCH_RULE: Schema = Schema::Record(&[required("selector", &NUMERIC_PROVIDER), required("collection", &list(&MATERIAL_RULE))]);
+
+/// `ConstantFloat.of(0.0F)`.
+const SMOOTH: Preset = Preset::Built(|| Value::Case(0, Box::new(Value::Record(vec![Some(Value::Float(0.0))]))));
+pub static THRESHOLD: Schema = Schema::Record(&[
+    required("seed", &Schema::Long),
+    always("threshold", &DOUBLE, Preset::Double(0.0)),
+    always("roughness", &FLOAT_PROVIDER, SMOOTH),
+    always("scale_x", &DOUBLE, Preset::Double(0.1)),
+    always("scale_z", &DOUBLE, Preset::Double(0.1)),
+]);
+pub static VOLUME_THRESHOLD: Schema = Schema::Record(&[
+    required("seed", &Schema::Long),
+    always("threshold", &DOUBLE, Preset::Double(0.0)),
+    always("roughness", &FLOAT_PROVIDER, SMOOTH),
+    always("scale_x", &DOUBLE, Preset::Double(0.1)),
+    always("scale_y", &DOUBLE, Preset::Double(0.1)),
+    always("scale_z", &DOUBLE, Preset::Double(0.1)),
+]);
+pub static ROUGH_NOISE: Schema = Schema::Record(&[
+    required("noise", &Schema::Identifier),
+    required("min_threshold", &DOUBLE),
+    always("max_threshold", &DOUBLE, Preset::Double(f64::MAX)),
+    required("roughness", &FLOAT_PROVIDER),
+]);
+
+pub const BIOME_DATA: &str = "wover:wover/worldgen/biome_data";
+static GENERATION_DATA: Schema =
+    Schema::Record(&[defaulted("parameter_points", &list(&PARAMETER_POINT), Preset::EmptyList), optional("intended_placement", &Schema::Identifier)]);
+const NO_GENERATION_DATA: Preset = Preset::Built(|| Value::Record(vec![Some(Value::List(Vec::new())), None]));
+/// `BiomeData`.
+static PLAIN_BIOME: Schema = Schema::Record(&PLAIN_FIELDS);
+const PLAIN_FIELDS: [Field; 3] = [
+    defaulted("fogDensity", &FLOAT, Preset::Float(1.0)),
+    required("biome", &Schema::Identifier),
+    defaulted("generation_data", &GENERATION_DATA, NO_GENERATION_DATA),
+];
+/// `WoverBiomeData`.
+static WOVER_BIOME: Schema = Schema::Record(&[
+    inline(&PLAIN_BIOME),
+    defaulted("terrainHeight", &FLOAT, Preset::Float(0.1)),
+    defaulted("genChance", &FLOAT, Preset::Float(1.0)),
+    defaulted("edgeSize", &INT, Preset::Int(0)),
+    defaulted("vertical", &Schema::Bool, Preset::Bool(false)),
+    optional("edge", &Schema::Identifier),
+    optional("parent", &Schema::Identifier),
+]);
+static SURFACE_MATERIAL: Schema =
+    Schema::Record(&[required("top", &BLOCK_STATE), required("under", &BLOCK_STATE), required("alt", &BLOCK_STATE), required("floor_rule", &Schema::Bool)]);
+/// `EndBiome`.
+static END_BIOME: Schema =
+    Schema::Record(&[inline(&WOVER_BIOME), always("has_caves", &Schema::Bool, Preset::Bool(true)), optional("surface", &SURFACE_MATERIAL)]);
+
+/// What World Weaver knows of a biome beyond the biome itself.
+pub static BIOME_DATA_ENTRY: Schema = Schema::Dispatch(Dispatch {
+    key: "type",
+    kinds: Kinds::Registry("wover:wover/biome_codec"),
+    cases: &[
+        case("wover:vanilla_data", &PLAIN_BIOME),
+        case("wover:wover_data", &WOVER_BIOME),
+        case("betterend:biome", &END_BIOME),
+        case("betterend:cave_biome", &END_BIOME),
+        case("betterend:empty_end_cave_biome", &END_BIOME),
+        case("betterend:empty_smaragdant_cave_biome", &END_BIOME),
+        case("betterend:lush_smaragdant_cave_biome", &END_BIOME),
+        case("betterend:empty_aurora_cave_biome", &END_BIOME),
+        case("betterend:lush_aurora_cave_biome", &END_BIOME),
+        case("betterend:jade_cave_biome", &END_BIOME),
+    ],
+});
+
+/// An entry of [`BIOME_DATA`], its layers taken apart.
+pub struct BiomeData<'v> {
+    plain: &'v Value,
+    wover: Option<&'v Value>,
+    end: Option<&'v Value>,
+}
+
+impl<'v> BiomeData<'v> {
+    pub fn of(entry: &'v Value) -> BiomeData<'v> {
+        let (index, body) = entry.case();
+        match BIOME_DATA_ENTRY.case_name(index) {
+            "wover:vanilla_data" => BiomeData { plain: body, wover: None, end: None },
+            "wover:wover_data" => BiomeData { plain: body.at(0), wover: Some(body), end: None },
+            _ => BiomeData { plain: body.at(0).at(0), wover: Some(body.at(0)), end: Some(body) },
+        }
+    }
+
+    pub fn biome(&self) -> &'v str {
+        self.plain.at(1).text()
+    }
+
+    pub fn intended_placement(&self) -> Option<&'v str> {
+        self.plain.at(2).field(1).map(Value::text)
+    }
+
+    pub fn terrain_height(&self) -> Option<f32> {
+        self.wover.map(|wover| wover.at(1).float())
+    }
+
+    pub fn gen_chance(&self) -> f32 {
+        self.wover.map_or(1.0, |wover| wover.at(2).float())
+    }
+
+    pub fn edge_size(&self) -> i32 {
+        self.wover.map_or(0, |wover| wover.at(3).int())
+    }
+
+    pub fn edge(&self) -> Option<&'v str> {
+        self.wover.and_then(|wover| wover.field(5)).map(Value::text)
+    }
+
+    pub fn parent(&self) -> Option<&'v str> {
+        self.wover.and_then(|wover| wover.field(6)).map(Value::text)
+    }
+
+    pub fn has_caves(&self) -> Option<bool> {
+        self.end.map(|end| end.at(1).boolean())
+    }
+
+    /// The top, under and alternative top blocks (`SurfaceMaterialProvider`), none for plain end stone.
+    pub fn surface(&self) -> Option<[&'v Value; 3]> {
+        self.end.and_then(|end| end.field(2)).map(|surface| [surface.at(0), surface.at(1), surface.at(2)])
+    }
+}
+
+/// World Weaver's changes to biomes (`BiomeModification`).
+pub const BIOME_MODIFICATIONS: &str = "wover:wover/worldgen/biome_modifications";
+
+static BIOME_PREDICATES: Schema = Schema::Record(&[required("predicates", &list(&BIOME_PREDICATE))]);
+static NAMED_FEATURE: Schema = Schema::Record(&[required("feature_key", &Schema::Identifier)]);
+
+pub static BIOME_PREDICATE: Schema = Schema::Dispatch(Dispatch {
+    key: "type",
+    kinds: Kinds::Registry("wover:wover/biome_predicates"),
+    cases: &[
+        case("wover:not", &Schema::Record(&[required("predicate", &BIOME_PREDICATE)])),
+        case("wover:and", &BIOME_PREDICATES),
+        case("wover:or", &BIOME_PREDICATES),
+        case("wover:is_biome", &Schema::Record(&[required("biome_key", &Schema::Identifier)])),
+        case("wover:has_tag", &Schema::Record(&[required("biome_tag", &Schema::Identifier)])),
+        case("wover:in_dimension", &Schema::Record(&[required("dimension_key", &Schema::Identifier)])),
+        case("wover:is_namespace", &Schema::Record(&[required("namespace", &Schema::String)])),
+        case("wover:location_path_contains", &Schema::Record(&[required("needle", &Schema::String)])),
+        case("wover:spawns", &Schema::Record(&[required("entity_type", &by_name("minecraft:entity_type"))])),
+        case("wover:has_structure", &Schema::Record(&[required("structure_key", &Schema::Identifier)])),
+        case("wover:has_placed_feature", &NAMED_FEATURE),
+        case("wover:has_feature", &NAMED_FEATURE),
+        case(
+            "wover:config_is",
+            &Schema::Record(&[
+                required("config_file", &Schema::Identifier),
+                required("path", &Schema::String),
+                required("key", &Schema::String),
+                required("value", &Schema::String),
+            ]),
+        ),
+        case("wover:all", &Schema::Unit),
+    ],
+});
+
+pub static BIOME_MODIFICATION: Schema = Schema::Record(&[
+    required("predicate", &BIOME_PREDICATE),
+    defaulted("features", &list(&list(&PLACED_FEATURE)), Preset::EmptyList),
+    defaulted("feature_position", &Schema::Enum(&["append", "prepend"]), Preset::Str("append")),
+    defaulted("biome_tags", &list(&Schema::Identifier), Preset::EmptyList),
+    defaulted("spawns", &SPAWNERS, Preset::EmptyList),
+]);
+
+pub const REGISTRIES: [&str; 3] = [BIOME_DATA, SURFACE_RULES, BIOME_MODIFICATIONS];
+
+pub fn present() -> bool {
+    calcite_data::entry_id("minecraft:worldgen/biome_source", "wover:end_biome_source").is_some()
+}

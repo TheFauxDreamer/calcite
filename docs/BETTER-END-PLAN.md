@@ -1,7 +1,7 @@
 # Better End on Calcite: plan
 
 **Status (2026-12-28): started at Paul's request on branch `better-end`, cut from `mod-api` (which has the Aether now). Milestones
-1 and 2 are done; see "Progress" at the end.** The work is in its own worktree, `~/Documents/GitHub/calcite-better-end`, with its own
+1 to 3 are done; see "Progress" at the end.** The work is in its own worktree, `~/Documents/GitHub/calcite-better-end`, with its own
 `.vanilla` and `.modpacks`. 26.401.4 is still the newest matching set of the four mods.
 
 ## Context
@@ -128,9 +128,21 @@ running alongside. On that pace Better End is about 30 to 36 hours elapsed. Worl
 - **For milestone 7**: the eternal pedestal's active state and its ritual, infusion rituals, End portals, the guidebook, and what
   uses the alloying and anvil recipes. For milestone 8: the libraries' own changes to vanilla.
 
-### What milestone 3 needs (found in the decompiled sources)
+### Milestone 3: the End's terrain and biomes (2026-12-28)
 
 - **By default the End keeps vanilla's terrain shape.** World Weaver's End settings have `generator_version: vanilla` and
   `map_type: hex`: biomes are laid out on a hex map, with surfaces, carvers and cave biomes of their own, over vanilla's islands.
-- Better End's own floating islands (`generator_version: paulevs`) only come with a changed setting or data pack. They are ported
-  after the default.
+  The mod's own floating islands (`generator_version: paulevs`) and the square map (`map_type: square`) come with a changed setting.
+  All of these are ported.
+- **Which End a world has.** World Weaver keeps the generators of a world in `data/wover-generator.nbt`. A saved world without that
+  file gets the mod's End at its first start, and its Nether and overworld are left alone. A new world gets the mod's End with
+  `level-type=wover:normal`; with a vanilla preset it keeps vanilla's End, with the mod's biomes among vanilla's (Fabric API's way).
+- **Biome tags and biome modifications** are applied as the world starts: the End's biomes join the highlands' tag, and World Weaver's
+  modification files give vanilla's End biomes Better End's ores and cave coat. The features themselves come with milestone 4.
+- **Settings:** `config/betterend/generator.json` is read and completed as the mod does. A data pack's `wover/config/biome_config.json`
+  can keep biomes out of the End; a change to it counts from the next start (Fabric also applies it on `/reload`).
+- **Compared with Fabric**, 2304 chunks each, with the decoration taken out so that every block has to match: `betterend-end` and
+  `-2` (a world from before the mod, two seeds), `betterend-islands` (floating islands, square map), `betterend-vanilla-end` (an End
+  that stays vanilla's) and `betterend-new-world` (a world the servers make themselves).
+- **Differences left:** another dimension that uses the settings `minecraft:end` would get the floating islands too on Fabric. In a
+  modification file, `in_dimension` goes by the biome tags instead of by the dimension's own generator. No file of the mod uses it.

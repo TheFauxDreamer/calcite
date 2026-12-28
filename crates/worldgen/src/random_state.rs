@@ -1,8 +1,8 @@
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use crate::compile::{Compiler, Function};
+use crate::compile::{Compiler, DEFAULT_ISLAND_CELL, Function};
 use crate::context::{BufferPool, SamplerContext};
 use crate::definition::SettingsDef;
 use crate::material::MaterialSystem;
@@ -12,6 +12,7 @@ use crate::sampler::{CornerColumns, NodeId, Program, SharedCorners};
 use crate::seeding::{Positional, Seeding};
 use crate::sampler::YGate;
 use crate::volume::Volume;
+use crate::wover_end::{IslandShape, WoverEnd};
 
 pub struct SpawnBound {
     pub function: Function,
@@ -32,6 +33,7 @@ pub struct RandomState {
     corners: SharedCorners,
     column_levels: Mutex<HashMap<(NodeId, i64), i32>>,
     usage: Mutex<Usage>,
+    islands: Option<(Arc<WoverEnd>, IslandShape)>,
 }
 
 #[derive(Default)]
@@ -41,6 +43,7 @@ struct Usage {
 }
 
 const AQUIFER_RANDOM: &str = "minecraft:aquifer";
+const EROSION: usize = 3;
 const CHUNK_SURFACE_LEVEL: usize = 6;
 const FINAL_DENSITY: usize = 7;
 const MAX_BUFFER_POOLS: usize = 16;
@@ -50,15 +53,22 @@ const IDLE_TRIM: Duration = Duration::from_secs(30);
 impl RandomState {
     pub fn new(seed: i64, settings: &SettingsDef) -> RandomState {
         let anchors = Generation { min_y: settings.min_y, depth: settings.height, sea_level: settings.sea_level };
-        RandomState::for_level(seed, settings, anchors)
+        RandomState::for_level(seed, settings, anchors, None)
     }
 
-    pub fn for_level(seed: i64, settings: &SettingsDef, anchors: Generation) -> RandomState {
+    /// `end` is the End whose own islands the terrain is made of.
+    pub fn for_level(seed: i64, settings: &SettingsDef, anchors: Generation, end: Option<Arc<WoverEnd>>) -> RandomState {
         let seeding = Seeding::new(seed, settings.legacy_random_source);
         let mut compiler = Compiler::new(&seeding, anchors);
         let mut compile = |def| compiler.compile(def);
-        let router = settings.router.map(&mut compile);
+        let mut router = settings.router.map(&mut compile);
         let aquifers = settings.aquifers.map(|aquifers| aquifers.map(&mut compile));
+        let islands = end.map(|end| {
+            let [min_y, height] = [settings.min_y, settings.height];
+            let (density, shape) = compiler.compile_with_islands(settings.router[FINAL_DENSITY], Arc::clone(&end), router[EROSION], [min_y, height]);
+            router[FINAL_DENSITY] = density;
+            (end, shape.unwrap_or(IslandShape { cell_size: DEFAULT_ISLAND_CELL, min_y, height }))
+        });
         let materials = MaterialSystem::new(&seeding, &mut compiler, settings, router[CHUNK_SURFACE_LEVEL]);
         let spawn_target = settings
             .spawn_target
@@ -78,6 +88,7 @@ impl RandomState {
             corners: SharedCorners::default(),
             column_levels: Mutex::new(HashMap::new()),
             usage: Mutex::new(Usage::default()),
+            islands,
         }
     }
 
@@ -140,6 +151,16 @@ impl RandomState {
 
     pub fn climate(&self) -> [Function; 6] {
         [0, 1, 2, 3, 4, 5].map(|index| self.router[index])
+    }
+
+    /// The top of Better End's islands in a column, if the terrain is made of them.
+    pub(crate) fn island_surface(&self, column: [i32; 2]) -> Option<i32> {
+        let (end, shape) = self.islands.as_ref()?;
+        Some(end.island_surface(&mut self.program.erosion_sampler(self.router[EROSION].node), column, shape))
+    }
+
+    pub(crate) fn erosion(&self, ctx: &mut SamplerContext, [x, y, z]: [i32; 3]) -> f32 {
+        self.sample(ctx, self.router[EROSION], x, y, z)
     }
 
     pub fn final_density(&self) -> Function {

@@ -1,6 +1,7 @@
 mod bands;
 mod context;
 mod rules;
+pub mod wover;
 
 pub(crate) use context::Context;
 
@@ -13,6 +14,7 @@ use crate::definition::{
 };
 use crate::noise::NoiseStack;
 use crate::seeding::{Positional, Seeding};
+use wover::{ROUGHNESS, Selector};
 
 const CLAY_BANDS_RANDOM: &str = "minecraft:clay_bands";
 const ORE_RANDOM: &str = "minecraft:ore";
@@ -49,6 +51,8 @@ pub struct MaterialSystem {
     pub(crate) extensions: ExtensionNoises,
     condition_noises: Vec<Option<NoiseStack>>,
     gradient_randoms: Vec<Option<Positional>>,
+    /// Where World Weaver's rough noises take their roughness from, anew in each chunk.
+    roughness_random: Option<Positional>,
     ore_random: Positional,
     ore_veins: Vec<OreVein>,
 }
@@ -90,6 +94,7 @@ impl MaterialSystem {
             },
             condition_noises: Vec::new(),
             gradient_randoms: (0..material_conditions().len()).map(|_| None).collect(),
+            roughness_random: None,
             ore_random: seeding.random_factory(ORE_RANDOM),
             ore_veins: Vec::new(),
         };
@@ -108,6 +113,14 @@ impl MaterialSystem {
             RuleDef::Condition { if_true, then_run } => {
                 self.prepare_condition(seeding, *if_true);
                 self.prepare_rule(seeding, compiler, *then_run);
+            }
+            RuleDef::Switch { selector, rules } => {
+                if let Selector::VerticalBand { noise, .. } = selector {
+                    self.prepare_noise(seeding, *noise);
+                }
+                for &child in *rules {
+                    self.prepare_rule(seeding, compiler, child);
+                }
             }
             RuleDef::OreVein(def) => {
                 if self.ore_veins.iter().any(|vein| vein.def == *def) {
@@ -130,14 +143,10 @@ impl MaterialSystem {
 
     fn prepare_condition(&mut self, seeding: &Seeding, condition: ConditionId) {
         match &material_conditions()[usize::from(condition)] {
-            ConditionDef::NoiseThreshold { noise, .. } => {
-                let noise = usize::from(*noise);
-                if self.condition_noises.len() <= noise {
-                    self.condition_noises.resize_with(noise + 1, || None);
-                }
-                if self.condition_noises[noise].is_none() {
-                    self.condition_noises[noise] = Some(seeding.named_noise(noise as u16));
-                }
+            ConditionDef::NoiseThreshold { noise, .. } => self.prepare_noise(seeding, *noise),
+            ConditionDef::RoughNoise { noise, .. } => {
+                self.prepare_noise(seeding, *noise);
+                self.roughness_random = Some(seeding.random_factory(ROUGHNESS));
             }
             ConditionDef::VerticalGradient { random, .. } => {
                 self.gradient_randoms[usize::from(condition)] = Some(seeding.random_factory(random));
@@ -145,6 +154,20 @@ impl MaterialSystem {
             ConditionDef::Not(inner) => self.prepare_condition(seeding, *inner),
             _ => {}
         }
+    }
+
+    fn prepare_noise(&mut self, seeding: &Seeding, noise: u16) {
+        let index = usize::from(noise);
+        if self.condition_noises.len() <= index {
+            self.condition_noises.resize_with(index + 1, || None);
+        }
+        if self.condition_noises[index].is_none() {
+            self.condition_noises[index] = Some(seeding.named_noise(noise));
+        }
+    }
+
+    fn condition_noise(&self, noise: u16) -> &NoiseStack {
+        self.condition_noises[usize::from(noise)].as_ref().expect("every reachable noise is prepared")
     }
 
     fn ore_vein(&self, def: u16) -> usize {

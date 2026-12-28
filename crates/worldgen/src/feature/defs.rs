@@ -52,6 +52,7 @@ pub struct Weighted<T: 'static> {
 
 pub use calcite_random::IntProvider as IntDef;
 
+#[derive(Debug)]
 pub enum FloatDef {
     Constant(f32),
     Uniform { min: f32, max: f32 },

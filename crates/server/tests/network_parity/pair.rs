@@ -198,7 +198,7 @@ pub fn settings(group: &str) -> String {
     format!("{}|{:?}|{:?}|{managed}|{filtered}", view_distance(group), group_setting(group).map(|(_, properties, files)| (properties, files)), fabric::mod_files(group, own))
 }
 type GroupSetting = (&'static str, &'static str, &'static [(&'static str, &'static str)]);
-const GROUP_SETTINGS: [GroupSetting; 42] = [
+const GROUP_SETTINGS: [GroupSetting; 43] = [
     (aircraft_cargo::CONFIG_GROUP, "", aircraft_cargo::CONFIG_FILES),
     (aircraft_cargo::CLOSED_GROUP, "", aircraft_cargo::CLOSED_FILES),
     (aircraft_weapons::DESTRUCTIVE_GROUP, "", aircraft_weapons::DESTRUCTIVE_FILES),
@@ -233,6 +233,7 @@ const GROUP_SETTINGS: [GroupSetting; 42] = [
     (backpacks::KEEP_GROUP, "", backpacks::KEEP_FILES),
     (backpacks::SPILL_GROUP, "", backpacks::SPILL_FILES),
     (backpacks::CONFIG_GROUP, "", backpacks::CONFIG_FILES),
+    (super::betterend_end::NEW_GROUP, super::betterend_end::NEW_PROPERTIES, &[]),
     (super::aether::START_GROUP, "gamemode=creative\n", super::aether::START_FILES),
     (voice_chat::GROUP, "", voice_chat::FILES),
     (voice_chat::CONFIG_GROUP, "", voice_chat::CONFIG_FILES),
@@ -342,6 +343,7 @@ impl Side {
         prepare(&dir, port, setup, name, &services.base);
         datapacks::install(name, &dir.join("world"));
         super::friendsandfoes::configure(name, &dir);
+        super::betterend_end::prepare_world(name, &dir.join("world"));
         light::prepare_world(name, &dir.join("world"));
         demo::prepare_world(name, &dir.join("world"));
         hardcore::prepare_world(name, &dir.join("world"));

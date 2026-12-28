@@ -53,7 +53,8 @@ pub fn load_startup_resources(packs: &Packs, world: &[LoadedRegistry], function_
     let previous = tags();
     let mut loaded = load_registry_tags(&resources, None, WORKER_THREAD);
     if crate::modded::betterend::present() {
-        crate::modded::betterend::end_tags::add_end_biomes(&mut loaded);
+        crate::modded::betterend::end_tags::add(&mut loaded);
+        crate::modded::betterend::end_tags::load_exclusions(&resources);
     }
     install_tags(loaded);
     calcite_worldgen::tables::install(world);

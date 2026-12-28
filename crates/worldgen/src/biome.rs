@@ -5,9 +5,12 @@ use crate::chunk::{ProtoChunk, SECTION_BIOMES, SECTION_QUARTS};
 use crate::climate::{LastResult, ParameterList, target};
 use crate::context::SamplerContext;
 use crate::definition::{BiomeDef, biome_defs};
+use crate::fabric_end::FabricEnd;
 use crate::random_state::RandomState;
 use crate::retrogen::retrogen_biome;
+use crate::carver::EndCaves;
 use crate::volume::Volume;
+use crate::wover_end::WoverEnd;
 
 const BIOME_REGISTRY: &str = "minecraft:worldgen/biome";
 const QUART_SIZE: i32 = 4;
@@ -45,11 +48,11 @@ pub fn biome_def(biome: Biome) -> &'static BiomeDef {
 }
 
 pub struct EndBiomes {
-    center: Biome,
-    highlands: Biome,
-    midlands: Biome,
-    islands: Biome,
-    barrens: Biome,
+    pub(crate) center: Biome,
+    pub(crate) highlands: Biome,
+    pub(crate) midlands: Biome,
+    pub(crate) islands: Biome,
+    pub(crate) barrens: Biome,
 }
 
 pub struct Checkerboard<'a> {
@@ -62,17 +65,17 @@ pub enum BiomeSource<'a> {
     TheEnd(EndBiomes),
     Fixed(Biome),
     Checkerboard(Checkerboard<'a>),
+    WoverEnd(&'a WoverEnd),
+    FabricEnd(EndBiomes, &'a FabricEnd),
 }
 
 impl BiomeSource<'_> {
     pub fn the_end() -> BiomeSource<'static> {
-        BiomeSource::TheEnd(EndBiomes {
-            center: biome("minecraft:the_end"),
-            highlands: biome("minecraft:end_highlands"),
-            midlands: biome("minecraft:end_midlands"),
-            islands: biome("minecraft:small_end_islands"),
-            barrens: biome("minecraft:end_barrens"),
-        })
+        BiomeSource::TheEnd(EndBiomes::vanilla())
+    }
+
+    pub fn fabric_end(fabric: &FabricEnd) -> BiomeSource<'_> {
+        BiomeSource::FabricEnd(EndBiomes::vanilla(), fabric)
     }
 
     pub fn possible_biomes(&self) -> Vec<Biome> {
@@ -80,6 +83,11 @@ impl BiomeSource<'_> {
             BiomeSource::MultiNoise(list) => list.possible_biomes().to_vec(),
             BiomeSource::TheEnd(end) => end.all().to_vec(),
             BiomeSource::Fixed(biome) => vec![*biome],
+            BiomeSource::WoverEnd(end) => end.possible_biomes().to_vec(),
+            BiomeSource::FabricEnd(end, fabric) => {
+                let added = fabric.added().iter().copied().filter(|biome| !end.all().contains(biome));
+                end.all().into_iter().chain(added).collect()
+            }
             BiomeSource::Checkerboard(checkerboard) => {
                 let mut distinct = Vec::new();
                 for biome in checkerboard.biomes {
@@ -89,6 +97,13 @@ impl BiomeSource<'_> {
                 }
                 distinct
             }
+        }
+    }
+
+    pub(crate) fn end_caves(&self) -> Option<&EndCaves> {
+        match self {
+            BiomeSource::WoverEnd(end) => Some(end.carving()),
+            _ => None,
         }
     }
 
@@ -116,6 +131,11 @@ impl BiomeSource<'_> {
                 fill(chunk, min_quart, blender, |quart| biomes.at(state, &mut ctx, quart));
             }
             BiomeSource::Fixed(biome) => fill(chunk, min_quart, blender, |_| *biome),
+            BiomeSource::FabricEnd(biomes, fabric) => fill(chunk, min_quart, blender, |quart| {
+                let vanilla = biomes.at(state, &mut ctx, quart);
+                fabric.pick(biomes, vanilla, [quart[0], quart[2]])
+            }),
+            BiomeSource::WoverEnd(end) => fill(chunk, min_quart, blender, |quart| end.at(&mut |block| state.erosion(&mut ctx, block), quart)),
             BiomeSource::Checkerboard(checkerboard) => fill(chunk, min_quart, blender, |quart| checkerboard.at(quart)),
         }
     }
@@ -131,6 +151,8 @@ impl BiomeSource<'_> {
             }
             BiomeSource::TheEnd(biomes) => biomes.at(state, &mut ctx, [x, y, z]),
             BiomeSource::Fixed(biome) => *biome,
+            BiomeSource::FabricEnd(biomes, fabric) => fabric.pick(biomes, biomes.at(state, &mut ctx, [x, y, z]), [x, z]),
+            BiomeSource::WoverEnd(end) => end.at(&mut |block| state.erosion(&mut ctx, block), [x, y, z]),
             BiomeSource::Checkerboard(checkerboard) => checkerboard.at([x, y, z]),
         }
     }
@@ -145,6 +167,16 @@ impl Checkerboard<'_> {
 }
 
 impl EndBiomes {
+    pub(crate) fn vanilla() -> EndBiomes {
+        EndBiomes {
+            center: biome("minecraft:the_end"),
+            highlands: biome("minecraft:end_highlands"),
+            midlands: biome("minecraft:end_midlands"),
+            islands: biome("minecraft:small_end_islands"),
+            barrens: biome("minecraft:end_barrens"),
+        }
+    }
+
     pub(crate) fn all(&self) -> [Biome; 5] {
         [self.center, self.highlands, self.midlands, self.islands, self.barrens]
     }
