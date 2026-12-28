@@ -1,7 +1,7 @@
 use std::sync::{Once, OnceLock};
 
 use calcite_data::{
-    DamageScaling, DamageTypeData, DeathMessageType, VERSION_ID, install_attribute_defaults, install_biome_attributes, install_chat_types, install_damage_types, install_block_transformers, install_dimension_types, install_enchantments, install_timelines, install_instruments, install_jukebox_songs, install_sulfur_cube_archetypes, install_synchronized, install_variants, tags,
+    DamageScaling, DamageTypeData, DeathMessageType, NamedTag, RegistryTagSet, TagSet, VERSION_ID, install_attribute_defaults, install_biome_attributes, install_chat_types, install_damage_types, install_block_transformers, install_dimension_types, install_enchantments, install_timelines, install_instruments, install_jukebox_songs, install_sulfur_cube_archetypes, install_synchronized, install_tags, install_variants, synchronized_entries, tags,
 };
 
 use crate::fast_items::{chat_types, instruments, jukebox_songs};
@@ -120,9 +120,30 @@ pub fn vanilla_registries() -> &'static [LoadedRegistry] {
     })
 }
 
+/// The built-in tags, renumbered for vanilla's own registries: a modpack build numbers their members with the mods'
+/// entries among vanilla's. Only valid before the registries are installed, while the built-in entries can still be read.
+fn vanilla_tags(registries: &[LoadedRegistry]) -> TagSet {
+    let renumbered = |set: &RegistryTagSet| -> Option<RegistryTagSet> {
+        let built_in = synchronized_entries(set.registry)?;
+        let loaded = &registries.iter().find(|registry| registry.data.name == set.registry)?.entries;
+        let ids: Vec<Option<u32>> = built_in.iter().map(|name| loaded.iter().position(|entry| entry.id == *name).map(|id| id as u32)).collect();
+        let tags = set
+            .tags
+            .iter()
+            .map(|tag| NamedTag { name: tag.name.clone(), entries: tag.entries.iter().filter_map(|&id| ids[id as usize]).collect() })
+            .collect();
+        Some(RegistryTagSet { registry: set.registry, tags })
+    };
+    TagSet::new(TagSet::built_in().registries().iter().map(|set| renumbered(set).unwrap_or_else(|| set.clone())).collect())
+}
+
 pub fn install_vanilla() {
     static INSTALLED: Once = Once::new();
-    INSTALLED.call_once(|| install(vanilla_registries()));
+    INSTALLED.call_once(|| {
+        let registries = vanilla_registries();
+        install_tags(vanilla_tags(registries));
+        install(registries);
+    });
 }
 
 pub fn registry<'r>(registries: &'r [LoadedRegistry], name: &str) -> &'r LoadedRegistry {
