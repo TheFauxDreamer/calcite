@@ -29,7 +29,7 @@ use crate::modded::aircraft::data::{Registry, SlotKind, Stat, Vehicle, current};
 use crate::modded::aircraft::{Model, model};
 use crate::physics::Dimensions;
 
-pub use crossing::{resume, underway};
+pub use crossing::{Underway, keep_running, keep_seats, underway};
 pub use damage::{hurt, repair};
 pub use engine::{FuelState, TARGET_FUEL, consume_fuel, engine_power, fuel_consumption, fuel_low, set_engine_target, spin, utilization};
 pub use interpolated::Interpolated;

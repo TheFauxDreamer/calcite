@@ -41,7 +41,7 @@ struct Room {
     above: f64,
 }
 
-/// An aircraft sinks while its engine starts again on the pilot's screen, and balloons reach above their hulls.
+/// An aircraft sinks where the pilot's jar, an older one, starts its engine again from nothing, and balloons reach above their hulls.
 const AIRCRAFT_ROOM: Room = Room { around: 2.0, below: 24.0, above: 6.0 };
 const GLIDER_ROOM: Room = Room { around: 2.0, below: 8.0, above: 2.0 };
 
@@ -61,7 +61,7 @@ impl Config {
              climb_height = {}\n\
              \n\
              # The height in the Aether at which they arrive, or the first above it with nothing in the way. From {} to {}.\n\
-             # An airship sinks about 20 blocks while its engine starts again, and a warship about 40.\n\
+             # With an Immersive Aircraft jar from before 2026-12-29 an airship sinks about 20 blocks first, and a warship about 40.\n\
              arrival_height = {}\n",
             self.enabled,
             OVERWORLD_TOP + ABOVE_THE_TOP,
@@ -240,9 +240,9 @@ impl Game {
         if let Some(underway) = &underway {
             crossing.delta = Some(underway.speed);
         }
-        let moved = self.move_entity_across(from, id, &crossing);
+        let moved = self.move_underway_across(from, id, &crossing, underway.as_ref());
         if let (Some(underway), Some(entity)) = (underway, moved.and_then(|id| self.entities[crossing.level].get_mut(id))) {
-            aircraft::resume(entity, underway);
+            aircraft::keep_seats(entity, &underway);
         }
     }
 }

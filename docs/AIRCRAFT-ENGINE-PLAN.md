@@ -72,3 +72,15 @@ The new jar changes no packets or registries, so old jars can still join and beh
 
 Ask Paul before merging into `mod-api` or replacing anything in `calcite-final`. Friends then need the new
 `immersive_aircraft` jar to get the instant engine.
+
+## Results (2026-12-29)
+
+- **Reproduced on `mod-api` 921ae4c with a real client:** a biplane at 0.6 throttle, key released, kept 0.6 both ways. Only
+  its power restarted from 0. So an engine that stays off comes from a server without a6d03b8.
+- **After the change, with the new jar:** biplane, gyrodyne, airship and warship kept their throttle both ways and had full
+  power from the first tick they flew. The warship sank 0.4 blocks over the next 30 ticks, the airship the same.
+- **Old jar on the new server:** joins, keeps its throttle, and restarts its power from 0 as before.
+- A gyrodyne below 100% winds down by itself while nobody pedals. That is the mod's own behaviour, crossing or not.
+- **The race described above cannot hit the pilot:** a player who has just arrived is told of the aircraft only after its
+  throttle is set. The server change gives two other things: the first data has the fuel too (it read 0 for a tick or two),
+  and players who are in the Aether already are told of an aircraft with its engine on.
