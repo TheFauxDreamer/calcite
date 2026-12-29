@@ -130,6 +130,7 @@ pub enum Signal {
     BlockExperience(Pos, i32),
     Hatch(Box<crate::world::hatching::Hatchling>),
     Chair(Pos, calcite_data::BlockState),
+    SilkMoth(Pos, calcite_data::BlockState),
     PortalSpawn(crate::world::blocks::Pos),
     Golem(Box<crate::world::golem_building::BuiltGolem>),
     ReleaseGolem(Box<crate::world::golem_building::ReleasedGolem>),

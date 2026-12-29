@@ -129,6 +129,10 @@ fn own_physique(entity: &Entity) -> Physique {
     match &mob.kind {
         MobKind::HappyGhast(_) => physique.ignoring_falls(),
         MobKind::Aether(aether) if aether.flies() => physique.ignoring_falls(),
+        MobKind::BetterEnd(_) if super::betterend::flies(entity) => {
+            let physique = physique.emitting_events();
+            if entity.body.on_ground { physique } else { physique.omnidirectional() }
+        }
         // F&F's glare overrides `checkFallDamage` with nothing: it gathers fall distance it never lands.
         MobKind::Fnf(fnf) if fnf.is_glare() => physique.ignoring_falls(),
         // F&F's barnacle moves with `MovementEmission.EVENTS`: game events, but no swim or step sounds.

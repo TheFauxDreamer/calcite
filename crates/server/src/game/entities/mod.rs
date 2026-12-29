@@ -23,6 +23,7 @@ mod crystal;
 pub mod chair;
 pub mod cushion;
 pub mod display;
+mod silk_moths;
 mod cube_offspring;
 mod cube_strikes;
 mod data;

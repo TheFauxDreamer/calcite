@@ -90,6 +90,8 @@ pub enum Effect {
     Hatch(Box<crate::world::hatching::Hatchling>),
     /// A chair of BCLib's was placed, which needs its seat.
     Chair(Pos, BlockState),
+    /// A silk moth may leave its nest or hive.
+    SilkMoth(Pos, BlockState),
     PortalSpawn(Pos),
     Golem(Box<crate::world::golem_building::BuiltGolem>),
     ReleaseGolem(Box<crate::world::golem_building::ReleasedGolem>),

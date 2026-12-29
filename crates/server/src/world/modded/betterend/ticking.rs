@@ -10,7 +10,7 @@ use calcite_worldgen::feature::survive::can_survive;
 use super::super::super::Level;
 use super::super::super::blocks::{Pos, UPDATE_ALL};
 use super::super::super::drops::center;
-use super::super::super::interaction::{Effect, ParticleEffect, is_true, with, with_bool};
+use super::super::super::interaction::{Effect, ParticleEffect, facing, is_true, with, with_bool};
 use super::aging::{age, aged};
 use super::{WITHOUT_UPDATE, above, below, block, is, state as named_state};
 
@@ -73,12 +73,25 @@ impl Level {
             Class::BrimstoneBlock => self.brimstone_tick(state, pos),
             Class::BuddingSmaragdantCrystalBlock => self.budding_crystal_tick(pos),
             Class::NeonCactusPlantBlock => self.grow_feature(|level, random| neon_cactus_random_tick(level, random, state, pos)),
+            Class::SilkMothNestBlock => {
+                if is_true(state, ACTIVE) && !self.random.next_boolean() {
+                    self.silk_moth_tick(state, pos);
+                }
+            }
+            Class::SilkMothHiveBlock => self.silk_moth_tick(state, pos),
             Class::UmbrellaTreeClusterEmptyBlock => {
                 if is_true(state, NATURAL) && self.random.next_int_bounded(SLOW_CHANCE) == 0 {
                     self.set_block(pos, with_bool(named_state("betterend:umbrella_tree_cluster"), NATURAL, true), UPDATE_ALL);
                 }
             }
             _ => {}
+        }
+    }
+
+    /// A silk moth comes out where there is air before its home.
+    fn silk_moth_tick(&mut self, state: BlockState, pos: Pos) {
+        if facing(state).is_some_and(|facing| self.block(facing.relative(pos)).is_air()) {
+            self.queue_effect(Effect::SilkMoth(pos, state));
         }
     }
 

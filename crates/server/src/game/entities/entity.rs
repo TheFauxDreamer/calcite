@@ -304,7 +304,7 @@ impl Entity {
     }
 
     pub fn no_gravity(&self) -> bool {
-        self.data.boolean(NO_GRAVITY) || super::mob::aether::always_weightless(self) || matches!(self.behavior, Behavior::Aircraft(_))
+        self.data.boolean(NO_GRAVITY) || super::mob::aether::always_weightless(self) || super::mob::betterend::flies(self) || matches!(self.behavior, Behavior::Aircraft(_))
     }
 
     pub fn gravity(&self, default: f64) -> f64 {

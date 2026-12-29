@@ -64,7 +64,7 @@ impl PlayListener {
                 Some((Behavior::Orb(_), _)) => orbs.push(id),
                 Some((Behavior::Item(_), false)) => self.touch_item(id, reach, toucher),
                 Some((Behavior::Arrow(_), false)) => self.touch_arrow(id, reach, toucher),
-                Some((Behavior::Mob(_), false)) if reach.entities.get(id).is_some_and(crate::game::entities::mob::is_pufferfish) => {
+                Some((Behavior::Mob(_), false)) if reach.entities.get(id).is_some_and(crate::game::entities::mob::stings) => {
                     self.signal(super::sight::Signal::PufferTouch(id, self.movement.body.position));
                 }
                 Some((Behavior::Mob(_), false)) if reach.entities.get(id).is_some_and(crate::game::entities::mob::sulfur_swallowed) => {

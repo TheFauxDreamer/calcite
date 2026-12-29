@@ -1,6 +1,6 @@
 mod aether;
 mod attempts;
-mod betterend;
+pub(crate) mod betterend;
 mod custom;
 mod debug_grid;
 mod generation;

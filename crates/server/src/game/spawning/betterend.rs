@@ -26,6 +26,11 @@ const SLIME_NEARBY: (usize, i32) = (6, 32);
 const WALKER_NEARBY: (usize, i32) = (8, 64);
 const SWIMMING_NEARBY: (usize, i32) = (16, 16);
 
+/// The name of a biome by its id in the registry.
+pub fn biome_name(id: u32) -> Option<&'static str> {
+    biome_names().get(id as usize).copied()
+}
+
 /// `maxNearby`: counted over the level's whole height. A chunk being generated knows of no entities.
 fn few_nearby<S: SpawnSpace>(context: &RuleContext<S>, kind: usize, pos: [i32; 3], (most, side): (usize, i32)) -> bool {
     let Some(entities) = context.entities else {
@@ -65,7 +70,7 @@ pub fn end_slime<S: SpawnSpace>(context: &mut RuleContext<S>, kind: usize, pos: 
     if !in_block_tag(END_STONES, level.block(below(pos))) {
         return false;
     }
-    let biome = level.biome_id(pos).and_then(|id| biome_names().get(id as usize).copied());
+    let biome = level.biome_id(pos).and_then(biome_name);
     if biome.is_some_and(|name| SLIME_BIOMES.contains(&name)) {
         return level.random().next_int_bounded(SLIME_BIOME_ONE_IN) == 0;
     }

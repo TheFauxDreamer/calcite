@@ -206,6 +206,7 @@ impl Game {
                     let state = broken.unwrap_or_else(|| self.shared.world.levels[level].block(pos));
                     self.crack_turtle_egg(level, pos, state);
                 }
+                Signal::SilkMoth(pos, state) => self.silk_moth_leaves(level, pos, state),
                 Signal::Chair(pos, state) => {
                     self.create_chair(level, pos, state);
                 }

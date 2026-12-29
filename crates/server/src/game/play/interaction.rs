@@ -188,6 +188,7 @@ impl PlayListener {
                 Effect::Infest(pos) => self.signal(Signal::Infest(pos)),
                 Effect::BlockExperience(pos, amount) => self.signal(Signal::BlockExperience(pos, amount)),
                 Effect::Hatch(hatchling) => self.signal(Signal::Hatch(hatchling)),
+                Effect::SilkMoth(pos, state) => self.signal(Signal::SilkMoth(pos, state)),
                 Effect::Chair(pos, state) => {
                     self.defer_own_packets();
                     self.signal(Signal::Chair(pos, state));

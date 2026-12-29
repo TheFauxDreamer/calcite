@@ -1,7 +1,7 @@
 # Better End on Calcite: plan
 
 **Status (2026-12-29): started at Paul's request on branch `better-end`, cut from `mod-api` (which has the Aether now). Milestones
-1 to 5 are done; see "Progress" at the end.** The work is in its own worktree, `~/Documents/GitHub/calcite-better-end`, with its own
+1 to 6 are done; see "Progress" at the end.** The work is in its own worktree, `~/Documents/GitHub/calcite-better-end`, with its own
 `.vanilla` and `.modpacks`. 26.401.4 is still the newest matching set of the four mods.
 
 ## Context
@@ -190,3 +190,25 @@ running alongside. On that pace Better End is about 30 to 36 hours elapsed. Worl
 - **Not needed:** World Weaver's changes to structures only matter for a kind of village part (`wover:sdf`) that Better End has none of.
   Two kinds of pieces that this version never makes (`CavePiece`, `NBTPiece`) load and build if an old world has them.
 - **For milestone 7:** the end stone smelter's block entity does not save its progress yet, and the comparison leaves that out.
+
+### Milestone 6: mobs (2026-12-29)
+
+- **All six mobs are in**: End slimes, dragonflies, silk moths, shadow walkers, end fish and cubozoa. They spawn, move, fight, make
+  sounds, breed, drop and save as the mod's do.
+- **What sets each apart:** End slimes and both water mobs take their look from the biome; end fish and cubozoa come in 16 sizes and
+  go into buckets; a cubozoa stings whoever touches it; a shadow walker's hit blinds; silk moths let themselves be tempted, bred and
+  led, fly home to their nest or hive and fill it with silk, and come out of it again.
+- **Compared with Fabric**, with every mob's luck following its id, so each movement, sound and drop has to be the same:
+  - `betterend-mobs-slimes`: three sizes at a player, an iron golem and in water, splitting, and eggs in five biomes.
+  - `betterend-mobs-fliers`: dragonflies and moths about and high up, moths on their way home, tempted, bred and led, and a nest and
+    a hive that let them out.
+  - `betterend-mobs-walkers`: shadow walkers about and at a player.
+  - `betterend-mobs-fish`: a shoal in water and on land, buckets, stings, and eggs in two biomes.
+  - `betterend-mobs-drops`: what each leaves by hand, with Looting 1 and 3, with Fire Aspect, in fire and by no one's hand.
+- **What may differ:** if a player has hurt a moth or a slime and something else kills it, its drop is drawn after its experience and
+  not before. The chances are the same. A player whom a mob touches also loses hunger one tick later, which was so before.
+- **As in the mod:** a fish let go from its bucket is a new one of another size and look, since the mod never reads back what it wrote
+  on the bucket.
+- **Found and fixed on the way, for every world:** a mob whose size was changed (the `scale` attribute) took it on in the middle of
+  its tick, before it moved, and not at the end.
+- **A fault of the mod that Calcite does not have:** Fabric stops if a moth's hive is taken away while it is right in front of it.

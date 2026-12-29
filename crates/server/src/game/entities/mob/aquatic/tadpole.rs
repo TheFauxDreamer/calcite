@@ -104,7 +104,7 @@ fn tadpole_mut(entity: &mut Entity) -> Option<&mut Tadpole> {
     match &mut mob.kind {
         MobKind::Aquatic(Aquatic::Fish(fish)) => match &mut fish.kind {
             FishKind::Tadpole(tadpole) => Some(tadpole),
-            FishKind::Cod | FishKind::Salmon | FishKind::Pufferfish | FishKind::TropicalFish => None,
+            FishKind::Cod | FishKind::Salmon | FishKind::Pufferfish | FishKind::TropicalFish | FishKind::EndFish | FishKind::Cubozoa => None,
         },
         _ => None,
     }

@@ -34,7 +34,10 @@ pub enum Effect {
     /// A Friends & Foes glare ate the glow berry left in the item entity, which goes without a pickup.
     GlareAte(i32),
     /// What a Friends & Foes glare left of a stack it ate from, dropped anew at the place, at once collectable.
-    GlareDropped(calcite_items::ItemStack, [f64; 3]),
+    /// A new item where a mob is, at once collectable (`new ItemEntity(level, x, y, z, stack)`).
+    NewItem(calcite_items::ItemStack, [f64; 3]),
+    /// What one of Better End's mobs drops, by how the player who hurt it last is armed.
+    EndSlain(mob::betterend::Slain, [f64; 3]),
     /// `ServerLevel.sendParticles` of an item's particles: one, at the place, with the spread and speed given.
     ItemParticles(Box<calcite_items::ItemStack>, [f64; 3], [f32; 3], f32),
     /// `ServerLevel.sendParticles` of a block's particles: one, at the place, with the spread and speed given.

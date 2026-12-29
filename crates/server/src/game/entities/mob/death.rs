@@ -102,6 +102,7 @@ fn class_name(kind: &MobKind) -> &'static str {
         MobKind::Moobloom(_) => "MoobloomEntity",
         MobKind::Fnf(fnf) => fnf.class_name(),
         MobKind::Aether(aether) => aether.class_name(),
+        MobKind::BetterEnd(own) => own.class_name(),
         MobKind::Sheep(_) => "Sheep",
         MobKind::Chicken(_) => "Chicken",
         MobKind::Rabbit(_) => "Rabbit",
@@ -139,12 +140,14 @@ fn base_experience(mob: &MobState, random: &mut impl RandomSource) -> i32 {
             0 => 0,
             reward => equipment_experience(mob, reward, random),
         },
+        MobKind::BetterEnd(own) if own.animal().is_none() => equipment_experience(mob, super::monster::EXPERIENCE, random),
         MobKind::Pig(_)
         | MobKind::Cow(_)
         | MobKind::Mooshroom(_)
         | MobKind::Moobloom(_)
         | MobKind::Fnf(_)
         | MobKind::Aether(_)
+        | MobKind::BetterEnd(_)
         | MobKind::Sheep(_)
         | MobKind::Chicken(_)
         | MobKind::Rabbit(_)
@@ -319,7 +322,8 @@ fn drop_all_death_loot(entity: &mut Entity, source: &DamageSource, place: &Place
     let drops = mob_drops && (mob.kind.monster() || !mob.baby());
     let always_experience = matches!(&mob.kind, MobKind::Nether(nether) if nether.always_drops_experience());
     let experience_drops = mob_drops && (mob.kind.monster() || always_experience || !mob.baby());
-    if drops && let Some(table) = death_table(entity) {
+    if drops && !super::betterend::drop_loot(entity, source, killed_by_player, effects) && let Some(table) = death_table(entity) {
+        let mob = super::state(entity).expect("only mobs die as mobs");
         let attacking_player = mob.combat.hurt_by_player.filter(|_| killed_by_player).map(|player| player.uuid);
         effects.push(Effect::Loot(Box::new(DeathLoot {
             table,

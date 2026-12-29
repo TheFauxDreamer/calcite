@@ -164,7 +164,7 @@ pub fn implicit_components(fish: &Fish, data: &SynchedData) -> Vec<(u16, Value)>
                 .flatten()
                 .collect()
         }
-        FishKind::Cod | FishKind::Pufferfish | FishKind::Tadpole(_) => Vec::new(),
+        FishKind::Cod | FishKind::Pufferfish | FishKind::Tadpole(_) | FishKind::EndFish | FishKind::Cubozoa => Vec::new(),
     }
 }
 
@@ -196,6 +196,6 @@ pub fn apply_components(fish: &Fish, data: &mut SynchedData, stack: &ItemStack) 
                 }
             }
         }
-        FishKind::Cod | FishKind::Pufferfish | FishKind::Tadpole(_) => {}
+        FishKind::Cod | FishKind::Pufferfish | FishKind::Tadpole(_) | FishKind::EndFish | FishKind::Cubozoa => {}
     }
 }

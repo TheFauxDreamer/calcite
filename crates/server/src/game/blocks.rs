@@ -221,6 +221,10 @@ impl Game {
                     self.create_chair(level, pos, state);
                     continue;
                 }
+                Effect::SilkMoth(pos, state) => {
+                    self.silk_moth_leaves(level, pos, state);
+                    continue;
+                }
                 Effect::Hatch(hatchling) => {
                     self.spawn_hatchling(level, &hatchling);
                     continue;

@@ -307,6 +307,7 @@ fn finish_after_thought(
     super::golem::copper_tick_end(entity, &mut effects);
     super::nautilus::tick_end(entity, players, &world.levels[level], &mut effects);
     super::aether::tick_end(entity, &place, players, &mut effects);
+    super::betterend::tick_end(entity, &world.levels[level]);
     effects
 }
 
@@ -613,7 +614,7 @@ fn act_step(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[P
     if mob.baby() != was_baby {
         super::villager::age_boundary_reached(mob, &entity.data, &mut entity.random);
     }
-    crate::game::entities::resize::refit(entity, &world.levels[level], size);
+    crate::game::entities::resize::refit_if_changed(entity, &world.levels[level], size);
     if let Some(MobKind::Goat(_)) = super::state(entity).map(|mob| &mob.kind) {
         super::goat::follow_age(entity);
     }

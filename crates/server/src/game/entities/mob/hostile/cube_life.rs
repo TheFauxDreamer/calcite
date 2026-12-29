@@ -1,4 +1,5 @@
 use calcite_data::attribute_ids::ATTACK_DAMAGE;
+use calcite_protocol::play::EntityValue;
 use calcite_random::RandomSource;
 
 use super::super::ageable::baby_start_age;
@@ -6,12 +7,13 @@ use super::super::living::{no_ai, set_health};
 use super::super::spawn::{Circumstances, finalize_mob};
 use super::super::{MobKind, MobState};
 use super::Hostile;
-use super::cube::{ATTACK_SOUND, Cube, SIZE};
+use super::cube::{ATTACK_SOUND, Cube, END_VARIANT, SIZE};
 use super::super::voice::sound_id;
 use crate::game::entities::data::SILENT;
 use crate::game::entities::entity::{Behavior, Entity};
 use crate::game::entities::tick::Effect;
 use crate::game::play::body::{Footstep, Physique, Place};
+use crate::game::spawning::betterend::biome_name;
 
 const Y: usize = 1;
 const SPLASH_CHANCE: i32 = 20;
@@ -113,7 +115,22 @@ pub fn finalize_cube(entity: &mut Entity, spawn: &Circumstances, random: &mut im
     let size = Cube::spawn_size(random, spawn.hazard.special());
     let mut effects = Vec::new();
     set_size(entity, size, true, &mut effects);
+    if cube(entity).is_some_and(Cube::end)
+        && let Some(variant) = spawn.biome.and_then(end_variant)
+    {
+        entity.data.set(END_VARIANT, EntityValue::Int(variant));
+    }
     true
+}
+
+/// The look a biome gives an end slime, where it has one: mossy, of the lakes or amber.
+fn end_variant(biome: u32) -> Option<i32> {
+    match biome_name(biome)? {
+        "betterend:foggy_mushroomland" => Some(1),
+        "betterend:megalake" | "betterend:megalake_grove" => Some(2),
+        "betterend:amber_land" => Some(3),
+        _ => None,
+    }
 }
 
 pub fn size_sulfur_spawn(entity: &mut Entity) {
@@ -233,4 +250,7 @@ pub fn place_split(parent: &mut Entity, child: &mut Entity, half: i32, [xd, zd]:
     child.body.rotation = [yaw, 0.0];
     child.snap_to([x + xd, y + SPLIT_LIFT, z + zd]);
     super::sulfur_life::make_baby(child);
+    if cube(child).is_some_and(Cube::end) {
+        child.data.set(END_VARIANT, EntityValue::Int(parent.data.int(END_VARIANT)));
+    }
 }

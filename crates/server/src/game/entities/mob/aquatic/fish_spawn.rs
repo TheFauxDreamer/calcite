@@ -6,6 +6,9 @@ use super::Aquatic;
 use super::fish::FishKind;
 use super::fish_variants::{draw_salmon_size, draw_tropical_variant};
 use crate::game::entities::entity::Entity;
+use crate::game::spawning::betterend::biome_name;
+
+const SULPHUR_SPRINGS: &str = "betterend:sulphur_springs";
 
 fn kind_of(entity: &Entity) -> Option<FishKind> {
     match &state(entity)?.kind {
@@ -14,7 +17,7 @@ fn kind_of(entity: &Entity) -> Option<FishKind> {
     }
 }
 
-pub fn finalize_fish(entity: &mut Entity, random: &mut impl RandomSource, group: &mut Option<SpawnGroup>) -> bool {
+pub fn finalize_fish(entity: &mut Entity, (random, biome): (&mut impl RandomSource, Option<u32>), group: &mut Option<SpawnGroup>) -> bool {
     let Some(kind) = kind_of(entity) else {
         return false;
     };
@@ -38,6 +41,10 @@ pub fn finalize_fish(entity: &mut Entity, random: &mut impl RandomSource, group:
     match grouped {
         Some((_, leader)) => fish.leader = Some(leader),
         None => *group = Some(SpawnGroup::School { variant: None, leader: id }),
+    }
+    if let FishKind::EndFish | FishKind::Cubozoa = kind {
+        super::fish::finalize_end_fish(entity, kind, biome.is_some_and(|biome| biome_name(biome) == Some(SULPHUR_SPRINGS)));
+        return true;
     }
     if kind != FishKind::TropicalFish {
         return true;

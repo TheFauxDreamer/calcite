@@ -356,12 +356,12 @@ impl Game {
         let inflicted = hit.inflicted.map(|(effect, ticks)| EffectInstance::new(effect, ticks, 0, false, true));
         match connection {
             Some(connection) => {
-                let facts = inflicted.as_ref().and_then(|_| self.loot_facts(Target::Entity(level, attacker)));
+                let facts = inflicted.as_ref().filter(|_| !hit.only_anew).and_then(|_| self.loot_facts(Target::Entity(level, attacker)));
                 self.player_suffers(connection, |player, arena| {
                     if let Some(ticks) = hit.ignite_ticks {
                         player.ignite_for_ticks(ticks);
                     }
-                    if let Some(inflicted) = inflicted {
+                    if let Some(inflicted) = inflicted.filter(|inflicted| !hit.only_anew || player.effect(inflicted.effect).is_none()) {
                         player.add_effect_from(inflicted, facts.as_ref(), arena);
                     }
                 });
@@ -373,7 +373,11 @@ impl Game {
                     mob::ignite(entity, ticks);
                 }
                 if let Some(inflicted) = inflicted {
-                    self.affect_mob(level, target, |entity, _, effects| mob::add_effect(entity, inflicted, effects));
+                    self.affect_mob(level, target, |entity, _, effects| {
+                        if !hit.only_anew || mob::state(entity).is_some_and(|mob| !mob.living.effects.has(inflicted.effect)) {
+                            mob::add_effect(entity, inflicted, effects);
+                        }
+                    });
                 }
             }
         }

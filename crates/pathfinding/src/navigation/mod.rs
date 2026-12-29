@@ -37,6 +37,8 @@ pub enum NavigationKind {
     /// The Aether's `FallPathNavigation`: follows its path in the air too, and counts a node as reached from as high
     /// above it as the mob may drop.
     Fall,
+    /// The flight of Better End's dragonfly and silk moth, which may end wherever nothing solid is.
+    Flutter,
 }
 
 impl NavigationKind {
@@ -44,7 +46,7 @@ impl NavigationKind {
         match self {
             NavigationKind::Strider | NavigationKind::Creaking | NavigationKind::Warden | NavigationKind::Fall => NavigationKind::Ground,
             NavigationKind::Turtle | NavigationKind::Frog => NavigationKind::Amphibious,
-            NavigationKind::Bee | NavigationKind::BabyHappyGhast => NavigationKind::Flying,
+            NavigationKind::Bee | NavigationKind::BabyHappyGhast | NavigationKind::Flutter => NavigationKind::Flying,
             NavigationKind::ModWallClimber => NavigationKind::WallClimber,
             kind => kind,
         }

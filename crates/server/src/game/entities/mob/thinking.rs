@@ -140,6 +140,7 @@ pub fn think_with(
     let mut shell = None;
     let mut fnf = super::friendsandfoes::FnfParts::default();
     let mut aether = None;
+    let mut silk_moth = None;
     let mut turtle = None;
     let mut bee = None;
     let mut feline = None;
@@ -263,6 +264,10 @@ pub fn think_with(
             trader = Some(&mut **kind);
             (None, None, None)
         }
+        MobKind::BetterEnd(super::betterend::BetterEnd::SilkMoth(moth)) => {
+            silk_moth = Some(&mut moth.hive);
+            (Some(&mut moth.animal), None, None)
+        }
         MobKind::Aether(kind) => {
             if kind.animal().is_some() {
                 (kind.animal_mut(), None, None)
@@ -348,6 +353,7 @@ pub fn think_with(
         bee,
         fnf,
         aether,
+        silk_moth,
         feline,
         fox_crouch,
         bear_warning,
@@ -440,7 +446,7 @@ pub fn think_with(
     if woken.is_some() {
         crate::game::entities::mob_sleep::wake(entity, world, level, effects);
     }
-    crate::game::entities::resize::refit(entity, &world.levels[level], fitted);
+    crate::game::entities::resize::refit_if_changed(entity, &world.levels[level], fitted);
     if halted { Thinking::Halted } else { Thinking::Finished(bred) }
 }
 

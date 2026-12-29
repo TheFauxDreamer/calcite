@@ -6,6 +6,7 @@ mod aether_gear;
 mod betterend;
 mod betterend_end;
 mod betterend_growth;
+mod betterend_mobs;
 mod aircraft;
 mod aircraft_cargo;
 mod aircraft_flying;
@@ -1953,6 +1954,51 @@ const GROUPS: &[Group] = &[
             aether::set_up_dungeons(pair);
             let (fabric, ours) = pair.addresses();
             aether::compare_dungeons(fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_mobs::SLIMES_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            betterend_mobs::compare(betterend_mobs::SLIMES_GROUP, fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_mobs::FLIERS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            betterend_mobs::compare(betterend_mobs::FLIERS_GROUP, fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_mobs::WALKERS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            betterend_mobs::compare(betterend_mobs::WALKERS_GROUP, fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_mobs::FISH_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            betterend_mobs::compare(betterend_mobs::FISH_GROUP, fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_mobs::DROPS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            betterend_mobs::compare(betterend_mobs::DROPS_GROUP, fabric, ours)
         },
     },
     Group {

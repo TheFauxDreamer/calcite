@@ -245,7 +245,7 @@ pub fn spawns_in_liquid(kind: &MobKind) -> bool {
 }
 
 pub fn finalize_spawn_in(entity: &mut Entity, spawn: &Circumstances, random: &mut impl RandomSource, group: &mut Option<SpawnGroup>, host: &mut dyn SpawnHost) {
-    if super::aquatic::finalize_fish(entity, random, group) || super::aether::finalize_spawn_alone(entity) {
+    if super::aquatic::finalize_fish(entity, (&mut *random, spawn.biome), group) || super::aether::finalize_spawn_alone(entity) {
         return;
     }
     let Behavior::Mob(mob) = &mut entity.behavior else {
