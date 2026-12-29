@@ -2,7 +2,7 @@ use crate::outbox::Outbox;
 use calcite_data::{Direction, ItemUseOnRule, UseItemRule, UseRule, item_interaction};
 use calcite_items::{EquipmentSlot, ItemStack, Patch};
 use calcite_java::double_to_string;
-use calcite_protocol::play::UseItemOnRequest;
+use calcite_protocol::play::{BlockHit, UseItemOnRequest};
 
 
 use super::block_item::Used;
@@ -20,6 +20,7 @@ use crate::game::Shared;
 use crate::game::scoreboard::Scoreboard;
 use crate::game::sleepers::Dormitory;
 use crate::log;
+use crate::modded::sit;
 use crate::physics::Aabb;
 use crate::world::portal_kind::portal_kind;
 use crate::world::interaction::{BlockUse, Effect, Hand, Outcome, use_item_on, use_without_item};
@@ -46,6 +47,8 @@ pub struct Nearby<'a> {
     /// The block is a chair with nobody on it, and the player sits down.
     pub free_chair: bool,
     pub sits: bool,
+    /// The block Sit seats the player on.
+    pub seat: Option<[i32; 3]>,
 }
 
 pub fn hand_slot(hand: i32) -> EquipmentSlot {
@@ -105,7 +108,7 @@ impl PlayListener {
             return;
         }
         self.use_item_on_in_range(request, stack.as_ref(), nearby, commands, shared, scores, followups);
-        if nearby.leash.bound.is_some() || nearby.placing.placed.is_some() || nearby.sign || nearby.portal.is_some() || nearby.kicked.is_some() || nearby.bed_rest.is_some() || nearby.threw || nearby.sits {
+        if nearby.leash.bound.is_some() || nearby.placing.placed.is_some() || nearby.sign || nearby.portal.is_some() || nearby.kicked.is_some() || nearby.bed_rest.is_some() || nearby.threw || nearby.sits || nearby.seat.is_some() {
             return;
         }
         self.resend_used_blocks(request, commands, shared);
@@ -160,11 +163,14 @@ impl PlayListener {
             return;
         }
         if self.movement.awaiting_position() || !self.may_interact(shared, pos) {
-            self.send_build_limit(commands, true, max_y);
+            // Sit's `makeTheGameNotLie`: sitting down leaves a teleport to answer, which is no build limit.
+            if !sit::present() {
+                self.send_build_limit(commands, true, max_y);
+            }
             return;
         }
         let used = if self.demo_refuses(commands) { Used::Pass } else { self.use_item_on(request, nearby, commands, shared, scores, followups) };
-        if !nearby.sign && nearby.portal.is_none() && !nearby.threw && nearby.bed_rest.is_none() && !nearby.sits {
+        if !nearby.sign && nearby.portal.is_none() && !nearby.threw && nearby.bed_rest.is_none() && !nearby.sits && nearby.seat.is_none() {
             // A boss doorway something was placed against smokes before the client hears its blocks again.
             let smoke = shared.world.levels[self.level].refused_doorways();
             self.apply_effects(commands, smoke);
@@ -233,6 +239,10 @@ impl PlayListener {
         }
         if let Some(banned) = self.check_interaction_banned(hit, hand_slot(request.hand), commands, shared) {
             return banned;
+        }
+        if self.may_sit(hit, shared) {
+            nearby.seat = Some(hit.pos);
+            return Used::Success { to_self: false };
         }
         let state = shared.world.levels[self.level].block(hit.pos);
         if !state.block().is_enabled() {
@@ -351,6 +361,18 @@ impl PlayListener {
             }
         }
         self.use_held_on(hit, slot, nearby, commands, shared, scores)
+    }
+
+    /// The conditions of `SitHandler.onRightClickBlock`.
+    fn may_sit(&self, hit: BlockHit, shared: &Shared) -> bool {
+        sit::present()
+            && hit.direction == Direction::Up
+            && !self.vehicle().is_some_and(|vehicle| shared.world.seats.holds(vehicle))
+            && !self.entity_data.shift_key_down()
+            && self.main_hand().is_none()
+            && sit::in_range(self.movement.body.block_position(), hit.pos)
+            && !shared.world.seats.occupied(self.level, hit.pos)
+            && sit::offers_seat(&shared.world.levels[self.level], hit.pos)
     }
 
     #[allow(clippy::too_many_arguments)]

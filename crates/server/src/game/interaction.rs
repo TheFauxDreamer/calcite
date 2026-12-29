@@ -19,6 +19,7 @@ enum Deferred {
     Sign,
     Bed(BedRest),
     Chair,
+    Seat(Pos),
 }
 
 impl Game {
@@ -51,8 +52,18 @@ impl Game {
             Deferred::Sign => self.use_sign(id, request, now),
             Deferred::Bed(rest) => self.lie_down_from_vehicle(id, request, now, rest),
             Deferred::Chair => self.sit_on_chair(id, request, now),
+            Deferred::Seat(pos) => self.sit_on_block(id, request, now, pos),
             Deferred::Nothing => {}
         }
+    }
+
+    fn sit_on_block(&mut self, id: ConnectionId, request: &UseItemOnRequest, now: u64, pos: Pos) {
+        let Some(level) = self.player(id).map(PlayListener::level_index) else {
+            return;
+        };
+        let held = self.player(id).map(|player| player.held_in(request.hand)).filter(|stack| !stack.is_empty());
+        self.sit_down(level, id, pos);
+        self.continue_use_item_on(id, request, now, Used::Success { to_self: false }, held);
     }
 
     fn lie_down_from_vehicle(&mut self, id: ConnectionId, request: &UseItemOnRequest, now: u64, rest: BedRest) {
@@ -111,6 +122,7 @@ impl Game {
             bed_rest: None,
             free_chair,
             sits: false,
+            seat: None,
         };
         if let Some(peer) = self.peers.get_mut(&id)
             && let Listener::Play(player) = &mut peer.listener
@@ -132,6 +144,7 @@ impl Game {
         }
         let deferred = match nearby.bed_rest.take() {
             Some(rest) => Deferred::Bed(rest),
+            None if let Some(pos) = nearby.seat => Deferred::Seat(pos),
             None if nearby.sits => Deferred::Chair,
             None if nearby.sign => Deferred::Sign,
             None => Deferred::Nothing,

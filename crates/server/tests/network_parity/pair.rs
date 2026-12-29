@@ -22,7 +22,7 @@ use super::{
     aircraft_cargo, aircraft_weapons,
     MANIFEST_DIR, broken_stats, fabric, shulker_box_tooltip, chunks, configuration_tasks, connection_ids, console, custom_trials, datapacks, demo, ender_eyes, hardcore, entity_files, explorer_maps, far_structures, intention, locate, light, maps, nether_anchor, noise, portal_rules, players, regions, returning, saved, trial_spawners,
     crossing, portal_entities, portal_spawns, portals, registry_tags, reloading, send_frames, server_settings, services, speed, startup_properties, text_filter, tick_kick, travel,
-    status_request, upgraded_world, voice_chat, distant_horizons, no_chat_reports, passive_shield, backpacks, wild_mobs, world, worldgen_pack, xaero, chunky,
+    status_request, upgraded_world, voice_chat, distant_horizons, no_chat_reports, passive_shield, backpacks, sit, wild_mobs, world, worldgen_pack, xaero, chunky,
 };
 
 const STARTUP_LIMIT: Duration = Duration::from_secs(180);
@@ -198,7 +198,7 @@ pub fn settings(group: &str) -> String {
     format!("{}|{:?}|{:?}|{managed}|{filtered}", view_distance(group), group_setting(group).map(|(_, properties, files)| (properties, files)), fabric::mod_files(group, own))
 }
 type GroupSetting = (&'static str, &'static str, &'static [(&'static str, &'static str)]);
-const GROUP_SETTINGS: [GroupSetting; 43] = [
+const GROUP_SETTINGS: [GroupSetting; 46] = [
     (aircraft_cargo::CONFIG_GROUP, "", aircraft_cargo::CONFIG_FILES),
     (aircraft_cargo::CLOSED_GROUP, "", aircraft_cargo::CLOSED_FILES),
     (aircraft_weapons::DESTRUCTIVE_GROUP, "", aircraft_weapons::DESTRUCTIVE_FILES),
@@ -234,6 +234,9 @@ const GROUP_SETTINGS: [GroupSetting; 43] = [
     (backpacks::SPILL_GROUP, "", backpacks::SPILL_FILES),
     (backpacks::CONFIG_GROUP, "", backpacks::CONFIG_FILES),
     (super::betterend_end::NEW_GROUP, super::betterend_end::NEW_PROPERTIES, &[]),
+    (sit::CONFIG_GROUP, "", sit::CONFIG_FILES),
+    (sit::FAR_GROUP, "", sit::FAR_FILES),
+    (sit::ODD_GROUP, "", sit::ODD_FILES),
     (super::aether::START_GROUP, "gamemode=creative\n", super::aether::START_FILES),
     (voice_chat::GROUP, "", voice_chat::FILES),
     (voice_chat::CONFIG_GROUP, "", voice_chat::CONFIG_FILES),

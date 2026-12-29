@@ -31,7 +31,7 @@ fn built_in() -> bool {
     built
 }
 
-fn start(name: &str, ports: std::ops::Range<u16>, config: Option<&str>) -> (Server, PathBuf) {
+pub fn start(name: &str, ports: std::ops::Range<u16>, config: Option<&str>) -> (Server, PathBuf) {
     let dir = scratch_named(name);
     let port = free_port_in(ports);
     fs::write(dir.join("eula.txt"), "eula=true\n").unwrap();

@@ -1,12 +1,7 @@
 # Sit on Calcite: plan
 
-**Status (2026-12-27): saved for later at Paul's request. Not started: no branch, downloads or code exist yet.**
-
-When picking this up:
-
-1. Check for newer builds of Sit and Forge Config API Port, and that the server is still on Minecraft 26.4.1.
-2. Check whether `aether` has reached `mod-api`. If so, the settings sync code is already there and needn't be brought over.
-3. Add the row to `docs/MOD-PORT-PROGRESS.md` when the port is done, as for the other small mods.
+**Status (2026-12-28): done, on `mod-api`.** What it does and the one difference from the mod are in `docs/PORTING.md`.
+The rest of this file is the plan as it was saved on 2026-12-27. It missed that half a bed is a seat too.
 
 ## Context
 

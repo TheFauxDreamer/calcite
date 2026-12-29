@@ -8,6 +8,8 @@
 
 #[path = "mods/climb.rs"]
 mod climb;
+#[path = "mods/seats.rs"]
+mod seats;
 
 use std::fs;
 use std::io::{BufRead, BufReader, Write};

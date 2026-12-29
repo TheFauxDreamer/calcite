@@ -133,6 +133,9 @@ pub async fn run(mut properties: ServerProperties, config: &Config, options: &Op
         crate::modded::betterend::config::load(std::path::Path::new("."));
         crate::modded::betterend::portals::load(std::path::Path::new("."));
     }
+    if crate::modded::sit::present() {
+        crate::modded::sit::load(std::path::Path::new("."));
+    }
     if crate::modded::aether::present() {
         crate::modded::aether::install();
         crate::game::aether_climb::load(std::path::Path::new("."));

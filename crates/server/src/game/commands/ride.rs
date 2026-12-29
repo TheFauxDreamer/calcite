@@ -74,13 +74,14 @@ fn dismount(game: &mut Game, context: &Ctx) -> Result<i32, CommandError> {
     let Some(vehicle) = vehicle_of(game, target) else {
         return Err(failure("commands.ride.not_riding", vec![game.display_name_of(target)]));
     };
+    // Named first: one of Sit's seats is gone once left.
+    let names = vec![game.display_name_of(target), game.display_name_of(vehicle)];
     match (target, vehicle) {
         (Target::Player(connection), _) if game.held_in_saddle(connection) => game.refuse_dismount(connection),
         (Target::Player(connection), _) => game.stop_player_riding(connection),
         (Target::Entity(level, rider), Target::Entity(_, carrier)) => game.dismount_entity(level, rider, carrier),
         (Target::Entity(..), Target::Player(_)) => {}
     }
-    let names = vec![game.display_name_of(target), game.display_name_of(vehicle)];
     game.send_success(&context.source, || Text::translatable("commands.ride.dismount.success", names).into_tag(), true);
     Ok(1)
 }

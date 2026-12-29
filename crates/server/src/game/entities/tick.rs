@@ -602,6 +602,7 @@ fn tick_entity(
             super::aether::tick(entity, &crate::game::play::body::Place { world, level, size }, &mut effects);
         }
         Behavior::Chair => super::chair::tick(entity, &world.levels[level], &mut effects),
+        Behavior::Seat => super::sit::tick(entity, &world.levels[level], &mut effects),
         Behavior::ItemSpawner(_) => effects = super::ominous_spawner::tick(entity, world, level),
         Behavior::Eye(_) => effects = super::eye::tick(entity, world, level),
         Behavior::Frame(_) | Behavior::Painting(_) => effects = super::hanging::tick(entity, world, level, store, entity_drops),
@@ -748,7 +749,7 @@ fn lodged_last_tick(behavior: &Behavior) -> bool {
 fn portals_at_base_tick(behavior: &Behavior) -> bool {
     matches!(
         behavior,
-        Behavior::Item(_) | Behavior::Orb(_) | Behavior::Projectile(_) | Behavior::Arrow(_) | Behavior::Cloud(_) | Behavior::Hook(_) | Behavior::Lightning(_) | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Aircraft(_) | Behavior::Eye(_) | Behavior::Fnf(_) | Behavior::Aether(_) | Behavior::Chair
+        Behavior::Item(_) | Behavior::Orb(_) | Behavior::Projectile(_) | Behavior::Arrow(_) | Behavior::Cloud(_) | Behavior::Hook(_) | Behavior::Lightning(_) | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Aircraft(_) | Behavior::Eye(_) | Behavior::Fnf(_) | Behavior::Aether(_) | Behavior::Chair | Behavior::Seat
     )
 }
 

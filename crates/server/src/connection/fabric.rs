@@ -29,8 +29,8 @@ use calcite_protocol::custom_payload::{self, Payload};
 use calcite_protocol::{Component, DecodeError, Reader, write_utf, write_varint};
 use tokio::time::Instant;
 
+use crate::modded::synced_config;
 use crate::modded::wunder_join::{self, Outcome};
-use crate::modded::aether;
 
 const REGISTER: &str = "minecraft:register";
 const SYNC: &str = "fabric:registry/sync";
@@ -69,15 +69,15 @@ struct Task {
 
 enum Packet {
     Same(Vec<u8>),
-    /// Of the moment the client joins.
-    Now(fn() -> Vec<u8>),
+    /// A mod's settings file, as it is when the client joins.
+    Settings(fn() -> Vec<u8>),
 }
 
 impl Packet {
     fn bytes(&'static self) -> Cow<'static, [u8]> {
         match self {
             Packet::Same(packet) => Cow::Borrowed(packet),
-            Packet::Now(packet) => Cow::Owned(packet()),
+            Packet::Settings(settings) => Cow::Owned(configuration::custom_payload(synced_config::SYNC, &settings()).expect("the channel name is short")),
         }
     }
 }
@@ -369,14 +369,10 @@ fn plan() -> Option<Plan> {
         }
         early.push(Task { channel: wunder_join::HELLO, also: None, packet: payload(wunder_join::HELLO, &hello), answer: Some(wunder_join::REPLY) });
     }
-    if aether::present() {
-        late.push(Task { channel: aether::config::SYNC, also: None, packet: Packet::Now(aether_settings), answer: None });
+    for settings in synced_config::synced() {
+        late.push(Task { channel: synced_config::SYNC, also: None, packet: Packet::Settings(settings), answer: None });
     }
     Some(Plan { opening, early, announced, late, namespaces, syncs })
-}
-
-fn aether_settings() -> Vec<u8> {
-    configuration::custom_payload(aether::config::SYNC, &aether::config::synced()).expect("the channel name is short")
 }
 
 fn namespace(entry: &str) -> &str {

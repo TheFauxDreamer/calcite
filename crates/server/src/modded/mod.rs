@@ -10,6 +10,8 @@ pub mod conditions;
 pub mod friendsandfoes;
 mod gson;
 pub mod recipe_sync;
+pub mod sit;
+pub mod synced_config;
 mod wunder_config;
 pub mod wunder_join;
 

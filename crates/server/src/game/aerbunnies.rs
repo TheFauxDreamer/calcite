@@ -408,6 +408,7 @@ fn mob_spot(entity: &Entity, shared: &Shared, level: usize, vehicle_y: f64) -> [
         size,
         poses: &[((), size)],
         right_handed: true,
+        player: false,
         context: entity.collision_context(),
     };
     super::entities::dismount_location(&shared.world, level, None, &alighting).position

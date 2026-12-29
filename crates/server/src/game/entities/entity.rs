@@ -64,6 +64,8 @@ pub enum Behavior {
     Aether(Box<super::aether::AetherEntity>),
     /// BCLib's, which a player on one of its chairs, stools or taburets sits on.
     Chair,
+    /// Sit's.
+    Seat,
 }
 
 #[repr(C)]

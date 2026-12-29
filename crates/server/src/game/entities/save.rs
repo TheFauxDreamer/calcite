@@ -269,7 +269,7 @@ impl Entity {
             Behavior::Crystal => super::crystal::save(&self.data, &mut put),
             Behavior::Fangs(fangs) => fangs.save(&mut put),
             Behavior::Fnf(fnf) => fnf.save(&self.data, &mut put),
-            Behavior::Aether(_) | Behavior::Chair => {}
+            Behavior::Aether(_) | Behavior::Chair | Behavior::Seat => {}
             Behavior::ItemSpawner(spawner) => spawner.save(&mut put),
             Behavior::Eye(eye) => eye.save(&mut put),
             Behavior::Mob(mob) => {

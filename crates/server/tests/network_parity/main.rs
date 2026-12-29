@@ -108,6 +108,7 @@ mod chunky;
 mod clumps;
 mod passive_shield;
 mod backpacks;
+mod sit;
 mod copper_rails;
 mod friendsandfoes;
 mod fabric;
@@ -1368,6 +1369,105 @@ const GROUPS: &[Group] = &[
             let (fabric, ours) = pair.addresses();
             let mut failures = aircraft_weapons::compare_destructive(fabric, ours);
             failures.extend(fabric::compare_files(pair, &[aircraft::CONFIG]));
+            failures
+        },
+    },
+    Group {
+        name: sit::GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = sit::compare(fabric, ours);
+            failures.extend(fabric::compare_files(pair, &[sit::CONFIG]));
+            failures
+        },
+    },
+    Group {
+        name: sit::CONDITIONS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = sit::compare_conditions(fabric, ours);
+            failures.extend(fabric::compare_files(pair, &[sit::CONFIG]));
+            failures
+        },
+    },
+    Group {
+        name: sit::STANDING_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = sit::compare_standing(fabric, ours);
+            failures.extend(fabric::compare_files(pair, &[sit::CONFIG]));
+            failures
+        },
+    },
+    Group {
+        name: sit::BREAKING_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = sit::compare_breaking(fabric, ours);
+            failures.extend(fabric::compare_files(pair, &[sit::CONFIG]));
+            failures
+        },
+    },
+    Group {
+        name: sit::PAIR_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = sit::compare_pair(fabric, ours);
+            failures.extend(fabric::compare_files(pair, &[sit::CONFIG]));
+            failures
+        },
+    },
+    Group {
+        name: sit::REJOIN_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = sit::compare_rejoining(fabric, ours);
+            failures.extend(fabric::compare_files(pair, &[sit::CONFIG]));
+            failures
+        },
+    },
+    Group {
+        name: sit::CONFIG_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = sit::compare_on_the_block(fabric, ours);
+            failures.extend(fabric::compare_files(pair, &[sit::CONFIG]));
+            failures
+        },
+    },
+    Group {
+        name: sit::FAR_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = sit::compare_far(fabric, ours);
+            failures.extend(fabric::compare_files(pair, &[sit::CONFIG]));
+            failures
+        },
+    },
+    Group {
+        name: sit::ODD_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            let mut failures = sit::compare_odd(fabric, ours);
+            failures.extend(fabric::compare_files(pair, &[sit::CONFIG]));
             failures
         },
     },

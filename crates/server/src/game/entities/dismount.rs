@@ -20,6 +20,7 @@ pub struct Alighting<'a, P> {
     pub size: Dimensions,
     pub poses: &'a [(P, Dimensions)],
     pub right_handed: bool,
+    pub player: bool,
     pub context: CollisionContext,
 }
 
@@ -76,6 +77,11 @@ fn location_for_passenger<P: Copy>(world: &World, level: usize, vehicle: &Entity
     }
     if super::aether::parachute::is_parachute(vehicle) {
         return super::aether::parachute::dismount_location(world, level, vehicle, rider);
+    }
+    if super::sit::is_seat(vehicle)
+        && let Some(landing) = super::sit::dismount_location(world, level, vehicle, rider)
+    {
+        return landing;
     }
     let animal = matches!(&vehicle.behavior, Behavior::Mob(mob) if mob.kind.animal().is_some());
     if animal && let Some(landing) = animal_location(world, level, vehicle, rider) {

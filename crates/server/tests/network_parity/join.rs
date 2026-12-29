@@ -116,8 +116,8 @@ pub struct Transcript {
     pub time_syncs: u64,
     /// Payload channels on which a payload the same as the last one is left out: mods that resend on a wall clock.
     pub folded_payloads: Vec<&'static str>,
-    /// The lines of the settings Forge Config API Port last sent, sorted: it sends a file's sections in any order.
-    settings: Vec<Vec<u8>>,
+    /// The lines Forge Config API Port last sent of each settings file, sorted: it sends a file's sections in any order.
+    settings: Vec<(String, Vec<Vec<u8>>)>,
     last_payloads: Vec<(String, Vec<u8>)>,
     /// Shows custom payloads a mod's way, its UUIDs by their order of appearance in `aliases`; `None` from it shows
     /// the bytes. Payloads seen while it is set are kept in `captured_payloads`.
@@ -175,15 +175,24 @@ impl Transcript {
         self.packets.extend(payloads);
     }
 
-    /// Whether a settings payload, given from its channel on, says what the last one said. Forge Config API Port writes a
+    /// Whether a settings payload, given from its channel on, says what the last one for the same file said. Forge Config API Port writes a
     /// new settings file as the server starts, and tells whoever is in by the time its file watcher notices.
     pub fn repeats_settings(&mut self, mut payload: Reader) -> bool {
         if !payload.utf(32767).is_ok_and(|channel| channel == SETTINGS_CHANNEL) {
             return false;
         }
+        let Ok(file) = payload.utf(32767) else {
+            return false;
+        };
         let mut lines: Vec<Vec<u8>> = payload.rest().split(|&byte| byte == b'\n').map(<[u8]>::to_vec).collect();
         lines.sort();
-        std::mem::replace(&mut self.settings, lines) == self.settings
+        match self.settings.iter_mut().find(|(known, _)| *known == file) {
+            Some((_, last)) => std::mem::replace(last, lines) == *last,
+            None => {
+                self.settings.push((file, lines));
+                false
+            }
+        }
     }
 
     /// Whether a clientbound custom payload, given whole, repeats the last one on a channel whose repeats are folded.
