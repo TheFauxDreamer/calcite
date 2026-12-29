@@ -106,6 +106,14 @@ pub struct OutgoingChat {
     pub decorated: crate::Text,
 }
 
+/// A player who passed the server's own login checks (bans, the whitelist, a full server) and is about to enter the
+/// world. They are not in the game yet, so [`Server::player`](crate::Server::player) does not know them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Login {
+    pub id: crate::PlayerId,
+    pub name: String,
+}
+
 /// How a signed chat message goes to one player, as a mod answers [`OutgoingChat`].
 #[derive(Debug, Clone, PartialEq)]
 pub enum ChatDelivery {

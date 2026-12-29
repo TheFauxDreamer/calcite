@@ -9,14 +9,14 @@ mod boss_bars;
 mod chunks;
 mod remote;
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use calcite_data::BlockState;
 use calcite_data::packets::play::clientbound;
 use calcite_mod_api::host::{Action, Check, Kind, Notice};
 use calcite_mod_api::{
-    ActionResult, AttackBlock, AttackEntity, BlockBreak, BlockPos, ChatDelivery, ChatMessage, Direction, EntityInfo, GameMode, Hand, ItemSpec, LevelId, LogLevel, OutgoingChat, PlayerId,
+    ActionResult, AttackBlock, AttackEntity, BlockBreak, BlockPos, ChatDelivery, ChatMessage, Direction, EntityInfo, GameMode, Hand, ItemSpec, LevelId, LogLevel, Login, OutgoingChat, PlayerId,
     PlayerInfo, Server, Text, TitleTimes, UseBlock, UseEntity, UseItem,
 };
 use calcite_nbt::{Compound, Tag};
@@ -606,6 +606,19 @@ impl Game {
         });
     }
 
+    /// Why a mod turns away a player who passed `PlayerList.canPlayerLogin`, if one does.
+    pub(in crate::game) fn mods_refuse_login(&mut self, id: u128, name: &str) -> Option<Component> {
+        if !host::listens(Kind::AllowLogin) {
+            return None;
+        }
+        let login = Login { id: PlayerId(id), name: name.to_owned() };
+        LOGGING_IN.set(Some((id, login.name.clone())));
+        let mut view = self.mods_view();
+        let reason = host::each(Kind::AllowLogin, "letting a player in", |loaded| loaded.refuse_login(&mut view, &login));
+        LOGGING_IN.set(None);
+        reason.map(|reason| Component::Tag(text_tag(&reason)))
+    }
+
     /// Sends a signed chat message the way a mod asked for, unsigned or as system text. `false` when no mod asked and
     /// vanilla should send it.
     pub(in crate::game) fn mods_deliver_chat(&mut self, id: ConnectionId, message: &PlayerChatMessage, binding: &ChatTypeBinding, filtered: bool) -> bool {
@@ -940,7 +953,8 @@ impl Server for GameView<'_> {
     }
 
     fn has_permission(&self, player: PlayerId, node: &str, default_level: u8) -> bool {
-        let name = self.game.mod_connection(player).and_then(|connection| self.game.player(connection)).map(|player| player.profile.name.clone()).unwrap_or_default();
+        let name = self.game.mod_connection(player).and_then(|connection| self.game.player(connection)).map(|player| player.profile.name.clone());
+        let name = name.or_else(|| LOGGING_IN.with_borrow(|login| login.as_ref().filter(|(id, _)| *id == player.0).map(|(_, name)| name.clone()))).unwrap_or_default();
         self.game.mods_permitted(player.0, &name, node, default_level)
     }
 
@@ -1141,6 +1155,8 @@ impl Server for GameView<'_> {
 thread_local! {
     /// The player whose `DISCONNECT` the mods are hearing, with their connection: they are already out of the game.
     static LEAVING: Cell<Option<(u128, ConnectionId)>> = const { Cell::new(None) };
+    /// The player the mods are asked about before they enter the world, for permissions granted by name.
+    static LOGGING_IN: RefCell<Option<(u128, String)>> = const { RefCell::new(None) };
 }
 
 /// Marks a leaving player for as long as it lives.

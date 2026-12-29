@@ -50,6 +50,7 @@ none.
 | `ActionResult.PASS` / `SUCCESS` / `CONSUME` / `FAIL` | `ActionResult::Pass` / `Success` / `Consume` / `Fail` |
 | `ServerMessageEvents.ALLOW_CHAT_MESSAGE` / `CHAT_MESSAGE` | `on_allow_chat_message` / `on_chat_message` |
 | Mixin into `sendPlayerChatMessage` (No Chat Reports, chat formatters) | `on_send_chat_message`, answering `ChatDelivery` |
+| Mixin into `PlayerList.canPlayerLogin` that turns players away | `registrar.on_allow_login(\|m, ctx, login\| ...)`, answering `Some(reason)`; runs after bans, the whitelist and the player limit, and the player never joins |
 | `CommandRegistrationCallback.EVENT.register(...)` | `registrar.command("name", \|node\| ...)` |
 | `literal("x")`, `argument("y", type)`, `.then`, `.executes` | the same names on `Node`; `.literal(name, build)` and `.argument(name, type, build)` nest |
 | `.requires(source -> source.hasPermissionLevel(2))` | `.requires_level(2)` |

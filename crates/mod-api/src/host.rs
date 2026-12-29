@@ -1,7 +1,7 @@
 //! The side of the API the server drives. Mods do not need anything here.
 
 use crate::command::{CommandContext, CommandResult, CommandSpec, Executor};
-use crate::events::{AttackBlock, AttackEntity, BlockBreak, ChatDelivery, ChatMessage, OutgoingChat, Payload, Signal, UseBlock, UseEntity, UseItem};
+use crate::events::{AttackBlock, AttackEntity, BlockBreak, ChatDelivery, ChatMessage, Login, OutgoingChat, Payload, Signal, UseBlock, UseEntity, UseItem};
 use crate::server::Server;
 use crate::text::Text;
 use crate::types::{ActionResult, PlayerId, PlayerInfo};
@@ -83,10 +83,11 @@ pub enum Kind {
     ChunkSave,
     Signal,
     ChatSession,
+    AllowLogin,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 31] = [
+    pub const ALL: [Kind; 32] = [
         Kind::ServerStarted,
         Kind::ServerStopping,
         Kind::ServerStarting,
@@ -118,6 +119,7 @@ impl Kind {
         Kind::ChunkSave,
         Kind::Signal,
         Kind::ChatSession,
+        Kind::AllowLogin,
     ];
 }
 
@@ -165,6 +167,9 @@ pub trait Loaded: Send {
 
     /// How to send a signed chat message: the first answer other than `Signed`, or `Signed`.
     fn send_chat(&mut self, server: &mut dyn Server, chat: &OutgoingChat) -> ChatDelivery;
+
+    /// Why a player may not enter the world, from the first listener that gives a reason.
+    fn refuse_login(&mut self, server: &mut dyn Server, login: &Login) -> Option<Text>;
 
     /// Fields it adds to the status ping.
     fn status_fields(&self) -> &[(String, serde_json::Value)];
@@ -304,6 +309,7 @@ impl<M: Mod> Loaded for LoadedMod<M> {
             Kind::ChunkSave => !listeners.chunk_save.is_empty(),
             Kind::Signal => !listeners.signals.is_empty(),
             Kind::ChatSession => !listeners.chat_session.is_empty(),
+            Kind::AllowLogin => !listeners.allow_login.is_empty(),
         }
     }
 
@@ -390,6 +396,10 @@ impl<M: Mod> Loaded for LoadedMod<M> {
 
     fn send_chat(&mut self, server: &mut dyn Server, chat: &OutgoingChat) -> ChatDelivery {
         first!(self, server, send_chat, chat, |answer: &ChatDelivery| *answer != ChatDelivery::Signed, ChatDelivery::Signed)
+    }
+
+    fn refuse_login(&mut self, server: &mut dyn Server, login: &Login) -> Option<Text> {
+        first!(self, server, allow_login, login, Option::is_some, None)
     }
 
     fn status_fields(&self) -> &[(String, serde_json::Value)] {

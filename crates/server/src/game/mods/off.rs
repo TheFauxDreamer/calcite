@@ -3,6 +3,7 @@
 
 use std::borrow::Cow;
 
+use calcite_protocol::Component;
 use calcite_protocol::play::Serverbound;
 
 use super::Game;
@@ -92,6 +93,11 @@ impl Game {
     #[inline(always)]
     pub(in crate::game) fn mods_deliver_chat(&mut self, _: ConnectionId, _: &PlayerChatMessage, _: &ChatTypeBinding, _: bool) -> bool {
         false
+    }
+
+    #[inline(always)]
+    pub(in crate::game) fn mods_refuse_login(&mut self, _: u128, _: &str) -> Option<Component> {
+        None
     }
 }
 

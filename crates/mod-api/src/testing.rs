@@ -17,10 +17,10 @@
 //! assert_eq!(feedback, vec!["pong".to_owned()]);
 //! ```
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use crate::command::{ArgType, ArgValue, CommandContext, CommandError, CommandSource, CommandSpec, Requirement};
-use crate::events::Payload;
+use crate::events::{Login, Payload};
 use crate::host::{Loaded, Notice};
 use crate::server::Server;
 use crate::text::Text;
@@ -56,12 +56,16 @@ pub struct FakeServer {
     pub signals: Vec<crate::Signal>,
     /// Each player's experience level, 0 when unset.
     pub experience: HashMap<PlayerId, i32>,
+    /// The boss bars shown now, by id, each with who sees it.
+    pub boss_bars: BTreeMap<u128, (crate::BossBar, Vec<PlayerId>)>,
+    /// Players not in the game whom [`ArgType::GameProfile`] finds by name, as the server's user cache does.
+    pub offline: HashMap<String, PlayerId>,
 }
 
 impl FakeServer {
     /// Adds a survival player at 0.5 64 0.5 in the overworld, with an id made from their name.
     pub fn add_player(&mut self, name: &str) -> PlayerId {
-        let id = PlayerId(name.bytes().fold(0x1234_u128, |hash, byte| hash.wrapping_mul(31).wrapping_add(u128::from(byte))));
+        let id = Self::id_of(name);
         self.players.push(PlayerInfo {
             id,
             name: name.to_owned(),
@@ -74,6 +78,10 @@ impl FakeServer {
             camera: None,
         });
         id
+    }
+
+    fn id_of(name: &str) -> PlayerId {
+        PlayerId(name.bytes().fold(0x1234_u128, |hash, byte| hash.wrapping_mul(31).wrapping_add(u128::from(byte))))
     }
 
     pub fn player_mut(&mut self, id: PlayerId) -> &mut PlayerInfo {
@@ -89,6 +97,32 @@ impl FakeServer {
     pub fn join(&mut self, loaded: &mut dyn Loaded, id: PlayerId) {
         let info = self.player(id).expect("the player was added");
         loaded.notify(self, &Notice::Join(&info));
+    }
+
+    /// Lets a player in as the server does: `Err` with the reason when the mod turns them away, or else `JOIN` and the
+    /// end of the join. The player is added when they are new.
+    pub fn log_in(&mut self, loaded: &mut dyn Loaded, name: &str) -> Result<PlayerId, String> {
+        let id = Self::id_of(name);
+        if let Some(reason) = loaded.refuse_login(self, &Login { id, name: name.to_owned() }) {
+            return Err(reason.plain());
+        }
+        if self.player(id).is_none() {
+            self.add_player(name);
+        }
+        self.join(loaded, id);
+        let info = self.player(id).expect("the player was added");
+        loaded.notify(self, &Notice::Placed(&info));
+        Ok(id)
+    }
+
+    /// Takes a player out of the game, telling the mod with `DISCONNECT`. They stay known by name.
+    pub fn log_out(&mut self, loaded: &mut dyn Loaded, id: PlayerId) {
+        let Some(info) = self.player(id) else {
+            return;
+        };
+        loaded.notify(self, &Notice::Disconnect(&info));
+        self.players.retain(|player| player.id != id);
+        self.offline.insert(info.name, id);
     }
 
     /// Tells the mod every chunk it asked for has loaded.
@@ -169,6 +203,7 @@ impl FakeServer {
             ArgType::Double { min, max } => word.parse().ok().filter(|value| min.is_none_or(|min| *value >= min) && max.is_none_or(|max| *value <= max)).map(ArgValue::Double),
             ArgType::Word | ArgType::QuotedString => Some(ArgValue::String(word.to_owned())),
             ArgType::Player | ArgType::Players => self.player_by_name(word).map(|player| ArgValue::Players(vec![player.id])),
+            ArgType::GameProfile => self.player_by_name(word).map(|player| player.id).or_else(|| self.offline.get(word).copied()).map(|id| ArgValue::Players(vec![id])),
             _ => None,
         }
     }
@@ -338,7 +373,19 @@ impl Server for FakeServer {
         0
     }
 
-    fn show_boss_bar(&mut self, _: u128, _: &crate::BossBar, _: &[(PlayerId, bool)]) {}
+    fn show_boss_bar(&mut self, id: u128, bar: &crate::BossBar, viewers: &[(PlayerId, bool)]) {
+        let (shown, seen_by) = self.boss_bars.entry(id).or_insert_with(|| (bar.clone(), Vec::new()));
+        // The server sets the color when it makes the bar and never again.
+        *shown = crate::BossBar { color: shown.color, ..bar.clone() };
+        for (player, add) in viewers {
+            seen_by.retain(|known| known != player);
+            if *add {
+                seen_by.push(*player);
+            }
+        }
+    }
 
-    fn remove_boss_bar(&mut self, _: u128) {}
+    fn remove_boss_bar(&mut self, id: u128) {
+        self.boss_bars.remove(&id);
+    }
 }

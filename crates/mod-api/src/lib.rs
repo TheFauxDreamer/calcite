@@ -55,7 +55,7 @@ pub use command::{
     literal,
 };
 pub use chunk::{BlockStateInfo, ChunkData, ChunkSnapshot, SavedChunk, SavedChunks};
-pub use events::{AttackBlock, AttackEntity, BlockBreak, ChatDelivery, ChatMessage, ChunkEvent, ChunkLoaded, EntityInfo, OutgoingChat, Payload, Signal, UseBlock, UseEntity, UseItem};
+pub use events::{AttackBlock, AttackEntity, BlockBreak, ChatDelivery, ChatMessage, ChunkEvent, ChunkLoaded, EntityInfo, Login, OutgoingChat, Payload, Signal, UseBlock, UseEntity, UseItem};
 pub use server::{Remote, Server};
 pub use text::{Color, Text};
 pub use types::{ActionResult, BlockPos, BossBar, BossBarColor, Direction, GameMode, Hand, ItemSpec, LevelId, LogLevel, PlayerId, PlayerInfo, Spawn, TitleTimes, WorldBorder};
@@ -100,6 +100,7 @@ pub(crate) struct Listeners<M> {
     pub(crate) allow_chat: Vec<Callback<M, ChatMessage, bool>>,
     pub(crate) chat: Vec<Callback<M, ChatMessage, ()>>,
     pub(crate) send_chat: Vec<Callback<M, OutgoingChat, ChatDelivery>>,
+    pub(crate) allow_login: Vec<Callback<M, Login, Option<Text>>>,
     pub(crate) payloads: Vec<(String, Callback<M, Payload, ()>)>,
     pub(crate) connection_channels: Vec<String>,
     pub(crate) ender_chest_changed: Vec<Callback<M, PlayerId, ()>>,
@@ -137,6 +138,7 @@ impl<M> Default for Listeners<M> {
             allow_chat: Vec::new(),
             chat: Vec::new(),
             send_chat: Vec::new(),
+            allow_login: Vec::new(),
             payloads: Vec::new(),
             connection_channels: Vec::new(),
             ender_chest_changed: Vec::new(),
@@ -321,6 +323,15 @@ impl<M: 'static> Registrar<M> {
     /// Messages the server's text filter changed for this player always go out signed, so filtered words never leak.
     pub fn on_send_chat_message(&mut self, callback: impl FnMut(&mut M, &mut Ctx<'_, M>, &OutgoingChat) -> ChatDelivery + Send + 'static) {
         self.listeners.send_chat.push(Box::new(callback));
+    }
+
+    /// A player is about to enter the world, after the server's own checks let them in. Answer a reason to turn them
+    /// away with it: they never join, so nobody sees them come and go. The first mod that gives a reason decides.
+    /// Fabric API has no event for this; Fabric mods mix into `PlayerList.canPlayerLogin`.
+    ///
+    /// During the call [`Server::has_permission`] knows the player, by name too.
+    pub fn on_allow_login(&mut self, callback: impl FnMut(&mut M, &mut Ctx<'_, M>, &Login) -> Option<Text> + Send + 'static) {
+        self.listeners.allow_login.push(Box::new(callback));
     }
 
     /// Adds a field to the JSON the server answers status pings with, the server list's view of it. No Chat Reports adds

@@ -526,6 +526,10 @@ impl Game {
                 return;
             }
         }
+        if let Some(reason) = self.mods_refuse_login(joining.profile.id, &joining.profile.name) {
+            self.disconnect(id, reason);
+            return;
+        }
         let [x, _, z] = joining.spawn.position.map(|axis| axis.floor() as i32);
         self.wait_for_entities(joining.spawn.level, (x >> 4, z >> 4), SPAWN_ENTITY_RADIUS);
         let entity_id = self.shared.next_entity_id();
