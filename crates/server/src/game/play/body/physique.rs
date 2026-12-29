@@ -152,6 +152,8 @@ pub struct Physique {
     pub(super) air_speed: Option<f32>,
     /// How a Phoenix set of The Aether's stretches rising and sinking in lava.
     pub(super) lava_lift: Option<f32>,
+    /// How much of its speed a gliding wearer of one of Better End's elytra keeps.
+    pub(super) glide_factor: Option<f64>,
     emission: EmissionRule,
 }
 
@@ -201,6 +203,7 @@ impl Physique {
             rail_bound: false,
             air_speed: None,
             lava_lift: None,
+            glide_factor: None,
             emission: EmissionRule::Player,
         }
     }
@@ -250,6 +253,7 @@ impl Physique {
             rail_bound: false,
             air_speed: None,
             lava_lift: None,
+            glide_factor: None,
             emission: EmissionRule::Fixed(Emission::All),
         }
     }
@@ -306,6 +310,7 @@ impl Physique {
             rail_bound: false,
             air_speed: None,
             lava_lift: None,
+            glide_factor: None,
             emission: EmissionRule::Fixed(Emission::None),
         }
     }
@@ -415,6 +420,10 @@ impl Physique {
 
     pub fn gliding_by_flag(self, fall_flying: bool) -> Physique {
         Physique { fall_flying, ..self }
+    }
+
+    pub fn gliding_with(self, chest: Option<&calcite_items::ItemStack>) -> Physique {
+        Physique { glide_factor: crate::game::better_end_gear::glide_factor(chest), ..self }
     }
 
     pub fn jumping_by_flag(self, jumping: bool) -> Physique {

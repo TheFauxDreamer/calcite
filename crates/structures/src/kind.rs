@@ -71,9 +71,19 @@ pub enum PieceKind {
     GoldTunnel,
     GumdropCave,
     GlowstoneRuinedPortal,
+    Voxels,
+    Mountain,
+    PaintedMountain,
+    EndCave,
+    Megalake,
+    EndLake,
+    EndTemplate,
+    EndBridge,
+    SulphuricCave,
+    WeatheredTemplate,
 }
 
-const IDS: [(PieceKind, &str); 71] = [
+const IDS: [(PieceKind, &str); 81] = [
     (PieceKind::MineShaftCorridor, "minecraft:mscorridor"),
     (PieceKind::MineShaftCrossing, "minecraft:mscrossing"),
     (PieceKind::MineShaftRoom, "minecraft:msroom"),
@@ -145,6 +155,16 @@ const IDS: [(PieceKind, &str); 71] = [
     (PieceKind::GoldTunnel, "aether:gtunnel"),
     (PieceKind::GumdropCave, "aether:gumdropcave"),
     (PieceKind::GlowstoneRuinedPortal, "aether:glowstoneruins"),
+    (PieceKind::Voxels, "betterend:voxel"),
+    (PieceKind::Mountain, "betterend:mountain_piece"),
+    (PieceKind::PaintedMountain, "betterend:painted_mountain_piece"),
+    (PieceKind::EndCave, "betterend:cave_piece"),
+    (PieceKind::Megalake, "betterend:lake_piece"),
+    (PieceKind::EndLake, "betterend:end_lake_piece"),
+    (PieceKind::EndTemplate, "betterend:nbt_piece"),
+    (PieceKind::EndBridge, "betterend:end_bridge_piece"),
+    (PieceKind::SulphuricCave, "betterend:sulphuric_cave_piece"),
+    (PieceKind::WeatheredTemplate, "bclib:template_piece"),
 ];
 const RENAMED_TO_JIGSAW: [&str; 4] = ["minecraft:nvi", "minecraft:pcp", "minecraft:bastionremnant", "minecraft:runtime"];
 

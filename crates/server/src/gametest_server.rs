@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize};
 use std::sync::mpsc;
 
 use crate::config::Config;
-use crate::game::{HeadlessRun, Packs, Startup, create_player_folder, failure_with, generation_hooks, load_startup_registries};
+use crate::game::{HeadlessRun, Packs, Startup, WorldOrigin, create_player_folder, failure_with, generation_hooks, load_startup_registries};
 use crate::gametest_main::LEVEL_NAME;
 use crate::log::{self, MAIN_THREAD};
 use crate::management::Notifier;
@@ -70,7 +70,7 @@ pub fn run(config: &Config, universe: &Path, session: SessionLock, test_run: Hea
     calcite_world::configure_sync_writes(properties.sync_chunk_writes);
     log::use_native_transport(properties.use_native_transport);
     let (packs, lists) = Packs::configure_game_test(&world_dir, universe);
-    let startup_packs = match load_startup_registries(packs, &config.configuration) {
+    let startup_packs = match load_startup_registries(packs, &config.configuration, WorldOrigin::New(creation::GAME_TEST_PRESET)) {
         Ok(startup_packs) => startup_packs,
         Err(errors) => {
             log::warn_from(MAIN_THREAD, &failure_with(LOAD_FAILED, &errors));

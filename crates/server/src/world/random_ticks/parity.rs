@@ -8,7 +8,7 @@ use calcite_random::{LegacyRandom, RandomSource};
 use calcite_items::{ItemStack, Patch};
 use calcite_world::{GameRules, NeighborTick, UpgradeData};
 
-use super::super::Slot;
+use super::super::{Fed, Slot};
 use super::super::block_entities::{Data, type_name};
 use super::super::blocks::{Pos, UPDATE_ALL};
 use super::super::scheduled::TickKind;
@@ -313,7 +313,7 @@ fn run_script(script: &str) -> Vec<String> {
             "bonemeal" => {
                 let label = format!("{} bonemeal", scenario.name);
                 let at = pos(1);
-                let grew = scenario.shell.level.grow_crop(at).unwrap_or_else(|_| panic!("{at:?} isn't bonemealable here yet"));
+                let grew = scenario.shell.level.grow_crop(at).unwrap_or_else(|_| panic!("{at:?} isn't bonemealable here yet")) != Fed::Refused;
                 scenario.shell.level.update_light();
                 scenario.flush(&label);
                 scenario.out.push(format!("{label} grew {grew}"));

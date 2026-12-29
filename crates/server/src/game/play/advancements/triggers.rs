@@ -50,6 +50,18 @@ impl PlayerAdvancements {
         self.award_all(matched, rewards);
     }
 
+    pub fn portal_on(&mut self, rewards: &mut Rewards) {
+        self.award_listening(|set| &set.listeners.portal_on, rewards);
+    }
+
+    pub fn portal_travel(&mut self, rewards: &mut Rewards) {
+        self.award_listening(|set| &set.listeners.portal_travel, rewards);
+    }
+
+    pub fn infusion_finished(&mut self, rewards: &mut Rewards) {
+        self.award_listening(|set| &set.listeners.infusion_finished, rewards);
+    }
+
     pub fn slept_in_bed(&mut self, rewards: &mut Rewards) {
         self.award_listening(|set| &set.listeners.slept_in_bed, rewards);
     }

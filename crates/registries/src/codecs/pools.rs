@@ -60,6 +60,10 @@ pub static POOL_ELEMENT: Schema = Schema::Dispatch(Dispatch {
             &Schema::Record(&[required("elements", &list(&POOL_ELEMENT)), required("projection", &PROJECTION), optional("corner_constraint", &CORNER_CONSTRAINT)]),
         ),
         case("minecraft:single_pool_element", &SINGLE),
+        case(
+            "wover:single_end_pool_element",
+            &Schema::Record(&[required("location", &Schema::Identifier), required("processors", &PROCESSOR_LIST), required("projection", &PROJECTION)]),
+        ),
     ],
 });
 

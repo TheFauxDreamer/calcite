@@ -57,7 +57,7 @@ impl Default for Furnace {
     }
 }
 
-pub(super) fn recipes_used(tag: &Compound) -> Vec<(String, i32)> {
+pub(in crate::world) fn recipes_used(tag: &Compound) -> Vec<(String, i32)> {
     let Some(Tag::Compound(used)) = tag.get("RecipesUsed") else {
         return Vec::new();
     };

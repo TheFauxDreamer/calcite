@@ -158,6 +158,12 @@ pub enum Trigger {
     Incubated(Option<ToolTest>),
     /// The Aether's `aether:lore_entry`: the item read about in a Book of Lore.
     LoreEntry(Option<ToolTest>),
+    /// Better End's `betterend:portal_on`: lighting an eternal portal.
+    PortalOn,
+    /// Better End's `betterend:portal_travel`: going through one.
+    PortalTravel,
+    /// Better End's `betterend:infusion_finished`: standing by as an infusion ritual ends.
+    InfusionFinished,
     Levitation { distance: Option<DistanceTest>, duration: IntBounds },
     EffectsChanged { effects: Option<Box<[EffectTest]>>, source: Box<[LootCondition]> },
     CuredZombieVillager { zombie: Box<[LootCondition]>, villager: Box<[LootCondition]> },

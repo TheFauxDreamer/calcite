@@ -200,6 +200,20 @@ pub static STRUCTURE_DIRECT: Schema = Schema::Dispatch(Dispatch {
             &Schema::Record(&[inline(&SETTINGS), required("blocks", &BLOCK_STATE_PROVIDER), required("size", &INT), required("rangeY", &INT)]),
         ),
         case("aether:ruined_portal", &Schema::Record(&[inline(&SETTINGS), required("setups", &non_empty_list(&GLOWSTONE_SETUP))])),
+        // Better End's (`org.betterx.betterend.world.structures.features`).
+        case("betterend:end_bridge", &SIMPLE),
+        case("betterend:end_lake", &SIMPLE),
+        case("betterend:end_lake_normal", &SIMPLE),
+        case("betterend:end_lake_rare", &SIMPLE),
+        case("betterend:eternal_portal", &SIMPLE),
+        case("betterend:giant_ice_star", &SIMPLE),
+        case("betterend:giant_mossy_glowshroom", &SIMPLE),
+        case("betterend:megalake", &SIMPLE),
+        case("betterend:megalake_small", &SIMPLE),
+        case("betterend:mountain", &SIMPLE),
+        case("betterend:painted_mountain", &SIMPLE),
+        case("betterend:small_island", &SIMPLE),
+        case("betterend:sulphuric_cave", &SIMPLE),
     ],
 });
 

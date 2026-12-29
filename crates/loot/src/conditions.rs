@@ -1,3 +1,7 @@
+use std::sync::LazyLock;
+
+use calcite_data::Block;
+use calcite_items::item_tag;
 use crate::{EntityTarget, IntProvider, LootCondition, RangeTest, ToolTest, loot_predicate};
 use calcite_items::ItemStack;
 use crate::random::LootRandom;
@@ -65,7 +69,7 @@ pub fn test<R: LootRandom>(condition: &LootCondition, context: &mut LootContext<
         }),
         LootCondition::EntityPresent => context.params.breaker || context.params.entity.and_then(|entity| entity.target(EntityTarget::This)).is_some(),
         LootCondition::EntityUnchecked(_) => true,
-        LootCondition::MatchTool(test) => context.params.tool.is_some_and(|tool| test.as_ref().is_none_or(|test| tool_matches(test, tool))),
+        LootCondition::MatchTool(test) => context.params.tool.is_some_and(|tool| test.as_ref().is_none_or(|test| tool_fits(test, tool))),
         LootCondition::KilledByPlayer => context.params.entity.is_some_and(|entity| entity.attacking_player.is_some()),
         LootCondition::Entity { target, predicate } => context
             .params
@@ -116,6 +120,18 @@ pub fn test<R: LootRandom>(condition: &LootCondition, context: &mut LootContext<
 
 fn place<'a, R: LootRandom>(context: &LootContext<'a, R>) -> Place<'a> {
     Place { origin: context.params.origin, level: context.params.level }
+}
+
+/// `MatchTool.test`. BCLib takes a test for vanilla's shears alone to ask for any shears, whatever else it says.
+fn tool_fits(test: &ToolTest, tool: &ItemStack) -> bool {
+    static SHEARS: LazyLock<Option<u32>> = LazyLock::new(|| {
+        Block::from_name("betterend:infusion_pedestal")?;
+        calcite_data::registry("minecraft:item")?.id_of("minecraft:shears").map(|id| id as u32)
+    });
+    match *SHEARS {
+        Some(shears) if test.items.as_deref() == Some(&[shears]) => !tool.is_empty() && item_tag("c:tools/shear").is_some_and(|items| items.contains(&tool.item)),
+        _ => tool_matches(test, tool),
+    }
 }
 
 pub fn tool_matches(test: &ToolTest, tool: &ItemStack) -> bool {

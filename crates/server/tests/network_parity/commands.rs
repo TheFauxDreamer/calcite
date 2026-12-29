@@ -11,6 +11,7 @@ use super::waits::{CHUNK_SAVE_INTERVAL, KICK as KICK_WAIT, STEP};
 
 pub const ASKER: &str = "Asker";
 pub const COMMANDER: &str = "Commander";
+const LOCATION_CHECK: Duration = Duration::from_millis(1500);
 const SPAM_COMMANDS: usize = 25;
 const LONG_SUGGESTION: usize = 300;
 pub const CONSOLE: &[&str] = &[
@@ -105,6 +106,13 @@ pub fn run(session: &mut Session, commands: &[&str]) {
     for command in commands {
         session.answered(&format!("/{command}"), &[play::chat_command(command)]);
     }
+}
+
+/// Takes every advancement, and waits for those for being somewhere, which come back at the next of the player's checks:
+/// one a second, counted from its join.
+pub fn revoke_advancements(session: &mut Session) {
+    let command = "advancement revoke @s everything";
+    session.step(&format!("/{command}"), &[play::chat_command(command)], LOCATION_CHECK);
 }
 
 pub fn check_granted(session: &mut Session, namespace: &str, names: &[&str]) {

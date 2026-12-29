@@ -16,8 +16,8 @@ use std::net::SocketAddr;
 use calcite_protocol::play;
 
 use super::aether::{EMPTY_SLOT, MOB_SETTLE, hex_of, leave_nothing, payload, summon, sweep, use_on};
-use super::commands::{run, step_ticks_at_once};
-use super::{fabric, passive_shield};
+use super::commands::{revoke_advancements, run, step_ticks_at_once};
+use super::command_order::drop_library_help;
 use super::join::Session;
 use super::players::OPERATOR;
 use super::scenario::compare_scenarios;
@@ -130,7 +130,9 @@ fn slider(session: &mut Session) {
     // What it was about to do as it fell asleep is luck, and has it slide a little.
     run(session, &["tp @e[tag=foe] 4 -60 4", "damage @e[tag=foe,limit=1] 5 minecraft:player_attack by @s", "data get entity @e[tag=foe,limit=1] Dungeon.dungeon_players", "damage @e[tag=foe,limit=1] 1000 minecraft:player_attack by @s"]);
     step_ticks_at_once(session, 25);
-    run(session, &["execute if entity @e[tag=foe]", "execute if block 8 -58 8 aether:skyroot_trapdoor[facing=east]", "execute if block 8 -56 8 aether:sentry_stone", "advancement revoke @s everything", "gamerule mob_drops true", "clear @s"]);
+    run(session, &["execute if entity @e[tag=foe]", "execute if block 8 -58 8 aether:skyroot_trapdoor[facing=east]", "execute if block 8 -56 8 aether:sentry_stone"]);
+    revoke_advancements(session);
+    run(session, &["gamerule mob_drops true", "clear @s"]);
     walls_gone(session);
     leave_nothing(session, &["kill @e[tag=foe]"]);
     forget_bars(session);
@@ -170,13 +172,10 @@ fn thanked(session: &mut Session) {
     asks_for_help(session);
 }
 
-/// `/help`, without the command of Passive Shield's library, which isn't ported.
+/// `/help`, without the commands of the mods' libraries, which aren't ported.
 fn asks_for_help(session: &mut Session) {
     run(session, &["help"]);
-    if fabric::runnable(passive_shield::GROUP) {
-        let line: String = format!("/{} ", passive_shield::LIBRARY_COMMAND).bytes().map(|byte| format!("{byte:02x}")).collect();
-        session.transcript.packets.retain(|packet| !packet.contains(&line));
-    }
+    drop_library_help(session);
 }
 
 fn not_again(session: &mut Session) {
@@ -227,7 +226,9 @@ fn queen(session: &mut Session) {
     session.transcript.hidden_movers.push(queen);
     run(session, &["damage @e[tag=foe,limit=1] 1000 minecraft:player_attack by @s"]);
     step_ticks_at_once(session, 25);
-    run(session, &["execute if entity @e[tag=foe]", "execute if block 12 -60 12 aether:light_angelic_stone", "execute if block 11 -60 12 aether:light_angelic_stone", "execute if block 8 -58 8 aether:skyroot_trapdoor[facing=east]", "execute if block 8 -57 8 aether:angelic_stone", "advancement revoke @s everything", "fill 11 -60 12 12 -60 12 minecraft:air", "fill 1 -61 2 3 -57 4 minecraft:air", "fill 1 -61 2 3 -61 4 minecraft:grass_block"]);
+    run(session, &["execute if entity @e[tag=foe]", "execute if block 12 -60 12 aether:light_angelic_stone", "execute if block 11 -60 12 aether:light_angelic_stone", "execute if block 8 -58 8 aether:skyroot_trapdoor[facing=east]", "execute if block 8 -57 8 aether:angelic_stone"]);
+    revoke_advancements(session);
+    run(session, &["fill 11 -60 12 12 -60 12 minecraft:air", "fill 1 -61 2 3 -57 4 minecraft:air", "fill 1 -61 2 3 -61 4 minecraft:grass_block"]);
     walls_gone(session);
     leave_nothing(session, &["kill @e[tag=foe]"]);
     forget_bars(session);
@@ -310,7 +311,9 @@ fn sun_spirit(session: &mut Session) {
     strike(session, "strikes him while he is frozen", EMPTY_SLOT, spirit);
     run(session, &["data get entity @e[tag=foe,limit=1] Health", "damage @e[tag=foe,limit=1] 1000 minecraft:player_attack by @s"]);
     step_ticks_at_once(session, 25);
-    run(session, &["execute if entity @e[tag=foe]", "execute if block 8 -56 8 aether:light_hellfire_stone", "execute if block 8 -58 8 minecraft:air", "advancement revoke @s everything", "kill @e[type=aether:fire_minion]"]);
+    run(session, &["execute if entity @e[tag=foe]", "execute if block 8 -56 8 aether:light_hellfire_stone", "execute if block 8 -58 8 minecraft:air"]);
+    revoke_advancements(session);
+    run(session, &["kill @e[type=aether:fire_minion]"]);
     // One who has heard it all before.
     let again = summon(session, SUN_SPIRIT, &[r#"summon aether:sun_spirit 2.5 -59 3.5 {NoAI:1b,UUID:[I;1,2,8,5],Tags:["foe"]}"#]);
     if let [again] = again[..] {

@@ -1,3 +1,5 @@
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::thread;
 use std::time::Duration;
 
@@ -30,13 +32,14 @@ fn compare_joined(
     scenarios: &[(&str, Script)],
     joining: fn(Target, &str) -> Session,
 ) -> Vec<String> {
+    let given_up = Arc::new(AtomicBool::new(false));
     let play_all = |target: Target| -> Vec<Transcript> {
         let mut transcripts = Vec::new();
         for (index, &(name, script)) in scenarios.iter().enumerate() {
             if index > 0 {
                 clock::rest(target.0, GAP);
             }
-            transcripts.push(play(target, name, script, joining));
+            transcripts.push(play(target, name, script, joining, &given_up));
         }
         transcripts
     };
@@ -52,8 +55,10 @@ fn compare_joined(
         .collect()
 }
 
-fn play(target: Target, name: &str, script: Script, joining: fn(Target, &str) -> Session) -> Transcript {
+fn play(target: Target, name: &str, script: Script, joining: fn(Target, &str) -> Session, given_up: &Arc<AtomicBool>) -> Transcript {
     let mut session = joining(target, name);
+    // Without this the other side would play its whole script against nothing.
+    session.must_have_joined(target.0, given_up);
     script(&mut session);
     session.transcript
 }

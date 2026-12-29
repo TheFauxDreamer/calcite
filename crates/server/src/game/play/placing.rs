@@ -44,6 +44,9 @@ pub struct Nearby<'a> {
     pub kicked: Option<i32>,
     pub bed_rest: Option<super::sleeping::BedRest>,
     pub threw: bool,
+    /// The block is a chair with nobody on it, and the player sits down.
+    pub free_chair: bool,
+    pub sits: bool,
     /// The block Sit seats the player on.
     pub seat: Option<[i32; 3]>,
 }
@@ -105,7 +108,7 @@ impl PlayListener {
             return;
         }
         self.use_item_on_in_range(request, stack.as_ref(), nearby, commands, shared, scores, followups);
-        if nearby.leash.bound.is_some() || nearby.placing.placed.is_some() || nearby.sign || nearby.portal.is_some() || nearby.kicked.is_some() || nearby.bed_rest.is_some() || nearby.threw || nearby.seat.is_some() {
+        if nearby.leash.bound.is_some() || nearby.placing.placed.is_some() || nearby.sign || nearby.portal.is_some() || nearby.kicked.is_some() || nearby.bed_rest.is_some() || nearby.threw || nearby.sits || nearby.seat.is_some() {
             return;
         }
         self.resend_used_blocks(request, commands, shared);
@@ -167,7 +170,7 @@ impl PlayListener {
             return;
         }
         let used = if self.demo_refuses(commands) { Used::Pass } else { self.use_item_on(request, nearby, commands, shared, scores, followups) };
-        if !nearby.sign && nearby.portal.is_none() && !nearby.threw && nearby.bed_rest.is_none() && nearby.seat.is_none() {
+        if !nearby.sign && nearby.portal.is_none() && !nearby.threw && nearby.bed_rest.is_none() && !nearby.sits && nearby.seat.is_none() {
             // A boss doorway something was placed against smokes before the client hears its blocks again.
             let smoke = shared.world.levels[self.level].refused_doorways();
             self.apply_effects(commands, smoke);
@@ -315,6 +318,10 @@ impl PlayListener {
                         }
                         if state.block().use_rule() == UseRule::SunAltar {
                             break 'empty Some(self.use_sun_altar(hit.pos, commands, shared));
+                        }
+                        if nearby.free_chair && self.vehicle().is_none() {
+                            nearby.sits = true;
+                            break 'empty Some(Used::Success { to_self: false });
                         }
                         if state.block().use_rule() == UseRule::CommandBlock
                             && let Some(used) = self.open_command_block(hit.pos, commands, shared)

@@ -26,6 +26,8 @@ pub use goals::{
 pub use blaze::BlazeHover;
 pub use goals::{CubeAttackGoal, CubeFloatGoal, CubeKeepOnJumpingGoal, CubeRandomDirectionGoal, CubeSearchForItemsGoal, CubeView, constructed_steering, cube_steer, look_at_target, square_look};
 pub use goals::{ShulkerAttackGoal, ShulkerDefenseAttackGoal, ShulkerNearestAttackGoal, ShulkerPeekGoal, ShulkerView};
+pub use goals::{AirView, DragonflyWanderGoal, EndFlierView, ReturnToHiveGoal, SilkHome, SilkMothView, SilkMothWanderGoal};
+pub use goals::{EndSlimeFaceTowardTargetGoal, EndSlimeMoveGoal, EndSlimeRandomLookGoal, EndSlimeSwimmingGoal};
 pub use goals::{EndermanFreezeWhenLookedAt, EndermanLeaveBlockGoal, EndermanLookForPlayerGoal, EndermanTakeBlockGoal, EndermanView};
 pub use goals::{
     DefendTrustedTargetGoal, FOX_CROUCHING, FOX_DEFENDING, FOX_FACEPLANTED, FOX_INTERESTED, FOX_POUNCING, FOX_SITTING, FOX_SLEEPING, FaceplantGoal, FoxAvoidGoal, FoxBreedGoal, FoxEatBerriesGoal,

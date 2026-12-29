@@ -1,7 +1,9 @@
-use calcite_data::{BlockState, PrecipitationRule};
+use calcite_data::{Block, BlockState, PrecipitationRule};
 use super::super::game_events::{BLOCK_CHANGE, Context};
 use calcite_random::RandomSource;
 use calcite_world::HeightmapKind;
+use calcite_worldgen::Biome;
+use calcite_worldgen::biome::biome_names;
 
 use super::super::Level;
 use super::super::blocks::{Pos, UPDATE_ALL};
@@ -28,7 +30,7 @@ impl Level {
         };
         let known = known();
         if self.should_freeze(biome, below) {
-            self.set_block(below, known.ice, UPDATE_ALL);
+            self.set_block(below, self.biome_at(below).and_then(frozen_in).unwrap_or(known.ice), UPDATE_ALL);
         }
         if !self.weather.is_raining() {
             return;
@@ -94,6 +96,14 @@ impl Level {
             Precipitation::None => false,
         }
     }
+}
+
+/// `ServerLevelMixin.tickPrecipitation`: Better End's own biomes freeze to emerald ice.
+fn frozen_in(biome: Biome) -> Option<BlockState> {
+    if !biome_names()[usize::from(biome)].starts_with("betterend:") {
+        return None;
+    }
+    Block::from_name("betterend:emerald_ice").map(Block::default_state)
 }
 
 fn cycled(state: BlockState, precipitation: Precipitation, fills_from: Precipitation) -> Option<BlockState> {

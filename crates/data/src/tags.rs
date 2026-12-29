@@ -92,6 +92,23 @@ impl TagSet {
         })
     }
 
+    /// Adds the entries a tag lacks to its end. A tag that does not exist stays that way.
+    pub fn extend(&mut self, registry: &str, tag: &str, entries: &[u32]) {
+        let found = self
+            .registries
+            .iter_mut()
+            .find(|candidate| candidate.registry == registry)
+            .and_then(|found| found.tags.iter_mut().find(|candidate| candidate.name == tag));
+        let Some(found) = found else {
+            return;
+        };
+        for entry in entries {
+            if !found.entries.contains(entry) {
+                found.entries.push(*entry);
+            }
+        }
+    }
+
     pub fn names(&self, registry: &str) -> impl Iterator<Item = &str> {
         self.registry(registry).into_iter().flat_map(|tags| tags.tags.iter().map(|tag| tag.name.as_str()))
     }

@@ -7,6 +7,7 @@ use calcite_random::RandomSource;
 use crate::biome::{Biome, biome_names};
 use crate::chunk::HeightmapKind;
 use crate::feature::aether;
+use crate::feature::betterend::placement as betterend;
 use crate::feature::defs::{ModifierDef, PlacedId, biome_features};
 use crate::feature::level::{FeatureLevel, LevelReader};
 use crate::temperature::biome_info_noise;
@@ -47,6 +48,13 @@ fn apply<L: FeatureLevel>(
         };
     }
     placed_any
+}
+
+/// Whether a lone modifier lets a position through, outside any placed feature.
+pub(super) fn passes<L: FeatureLevel>(modifier: &ModifierDef, level: &L, random: &mut L::Random, position: [i32; 3]) -> bool {
+    let mut outputs = Vec::new();
+    modify(modifier, level, random, None, position, &mut outputs);
+    !outputs.is_empty()
 }
 
 fn modify<L: LevelReader + ?Sized>(
@@ -190,6 +198,18 @@ fn modify<L: LevelReader + ?Sized>(
         }
         ModifierDef::AetherImprovedLayer { heightmap, count, vertical_bounds } => {
             aether::placement::improved_layers((*heightmap, count, *vertical_bounds), region, random, [x, y, z], out);
+        }
+        ModifierDef::WoverEveryLayer(def) => betterend::every_layer(def, region, [x, y, z], out),
+        ModifierDef::WoverIs { predicate, offset } => {
+            if predicate.test(region, [x + offset[0], y + offset[1], z + offset[2]]) {
+                out.push([x, y, z]);
+            }
+        }
+        ModifierDef::WoverFindInDirection(def) => betterend::find_in_direction(def, region, random, [x, y, z], out),
+        ModifierDef::WoverInBiome { biomes, negate } => {
+            if betterend::in_biome(biomes, *negate, region, [x, y, z]) {
+                out.push([x, y, z]);
+            }
         }
         ModifierDef::Fixed(positions) => {
             for &position in positions.iter() {

@@ -3,6 +3,12 @@ mod aether;
 mod aether_bosses;
 mod aether_foes;
 mod aether_gear;
+mod betterend;
+mod betterend_end;
+mod betterend_growth;
+mod betterend_mobs;
+mod betterend_rituals;
+mod betterend_world;
 mod aircraft;
 mod aircraft_cargo;
 mod aircraft_flying;
@@ -1847,6 +1853,171 @@ const GROUPS: &[Group] = &[
         },
     },
     Group {
+        name: betterend::PLACING_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            betterend::compare_placing(fabric, ours)
+        },
+    },
+    Group {
+        name: betterend::PLACING_2_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            betterend::compare_placing_2(fabric, ours)
+        },
+    },
+    Group {
+        name: betterend::PLACING_3_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            betterend::compare_placing_3(fabric, ours)
+        },
+    },
+    Group {
+        name: betterend::BLOCKS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            betterend::compare_blocks(fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_growth::PLACED_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.unlit_chunks = Some(betterend_growth::is_unlit);
+            let (fabric, ours) = pair.addresses();
+            betterend_growth::compare_placed(fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_growth::GROWING_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.unlit_chunks = Some(betterend_growth::is_unlit);
+            let (fabric, ours) = pair.addresses();
+            betterend_growth::compare_growing(fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_end::GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.generated_dimension = Some(betterend_end::END);
+            betterend_end::set_up(pair);
+            let (fabric, ours) = pair.addresses();
+            let mut failures = betterend_end::compare(fabric, ours, betterend_end::GROUP);
+            pair.run_console_answered(&["save-all flush"]);
+            failures.extend(betterend_end::compare_generators(&pair.vanilla.dir, &pair.ours.dir));
+            failures
+        },
+    },
+    Group {
+        name: betterend_end::GROUP_2,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.generated_dimension = Some(betterend_end::END);
+            betterend_end::set_up(pair);
+            let (fabric, ours) = pair.addresses();
+            let mut failures = betterend_end::compare(fabric, ours, betterend_end::GROUP_2);
+            pair.run_console_answered(&["save-all flush"]);
+            failures.extend(betterend_end::compare_generators(&pair.vanilla.dir, &pair.ours.dir));
+            failures
+        },
+    },
+    Group {
+        name: betterend_end::ISLANDS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.generated_dimension = Some(betterend_end::END);
+            betterend_end::set_up(pair);
+            let (fabric, ours) = pair.addresses();
+            let mut failures = betterend_end::compare(fabric, ours, betterend_end::ISLANDS_GROUP);
+            pair.run_console_answered(&["save-all flush"]);
+            failures.extend(betterend_end::compare_generators(&pair.vanilla.dir, &pair.ours.dir));
+            failures
+        },
+    },
+    Group {
+        name: betterend_end::VANILLA_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.generated_dimension = Some(betterend_end::END);
+            betterend_end::set_up(pair);
+            let (fabric, ours) = pair.addresses();
+            let mut failures = betterend_end::compare(fabric, ours, betterend_end::VANILLA_GROUP);
+            pair.run_console_answered(&["save-all flush"]);
+            failures.extend(betterend_end::compare_generators(&pair.vanilla.dir, &pair.ours.dir));
+            failures
+        },
+    },
+    Group {
+        name: betterend_end::FEATURES_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.generated_dimension = Some(betterend_end::END);
+            betterend_end::set_up(pair);
+            pair.run_console_answered(&["save-all flush"]);
+            Vec::new()
+        },
+    },
+    Group {
+        name: betterend_end::STRUCTURES_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.generated_dimension = Some(betterend_end::END);
+            betterend_end::read_templates(pair);
+            // The shulkers of the cities would move about otherwise.
+            pair.run_console_answered(&["tick freeze"]);
+            betterend_end::set_up(pair);
+            let (fabric, ours) = pair.addresses();
+            let failures = betterend_end::compare_structures(fabric, ours);
+            pair.run_console_answered(&["save-all flush"]);
+            failures
+        },
+    },
+    Group {
+        name: betterend_end::PLACE_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.generated_dimension = Some(betterend_end::END);
+            betterend_end::read_templates(pair);
+            betterend_end::set_up_squares(pair);
+            let (fabric, ours) = pair.addresses();
+            let failures = betterend_end::compare_placed(fabric, ours);
+            pair.run_console_answered(&["save-all flush"]);
+            failures
+        },
+    },
+    Group {
+        name: betterend_end::NEW_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.noise = true;
+            pair.generated_dimension = Some(betterend_end::END);
+            betterend_end::set_up(pair);
+            pair.run_console_answered(&["save-all flush"]);
+            betterend_end::compare_generators(&pair.vanilla.dir, &pair.ours.dir)
+        },
+    },
+    Group {
         name: aether::BLOCKS_GROUP,
         mode: Mode::Offline,
         whitelisted: &[],
@@ -1885,6 +2056,122 @@ const GROUPS: &[Group] = &[
             aether::set_up_dungeons(pair);
             let (fabric, ours) = pair.addresses();
             aether::compare_dungeons(fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_rituals::INFUSION_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            betterend_rituals::compare(betterend_rituals::INFUSION_GROUP, fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_rituals::PORTAL_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            // Fabric's End loses the empty sky above a pillar when its chunk comes back.
+            pair.unlit_chunks = Some(|dimension, _, _| dimension.ends_with("the_end"));
+            let (fabric, ours) = pair.addresses();
+            betterend_rituals::compare(betterend_rituals::PORTAL_GROUP, fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_rituals::STATIONS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            betterend_rituals::compare(betterend_rituals::STATIONS_GROUP, fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_rituals::GEAR_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            betterend_rituals::compare(betterend_rituals::GEAR_GROUP, fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_world::DRAGON_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            // Where the pillars are built again, Fabric sometimes keeps the sky's light of before, in and under solid blocks.
+            pair.unlit_chunks = Some(|dimension, _, _| dimension.ends_with("the_end"));
+            interaction::set_up(pair, betterend_world::DRAGON_SETUP);
+            let (fabric, ours) = pair.addresses();
+            betterend_world::compare(betterend_world::DRAGON_GROUP, fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_world::GROUND_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.unlit_chunks = Some(betterend_growth::is_unlit);
+            let (fabric, ours) = pair.addresses();
+            betterend_world::compare(betterend_world::GROUND_GROUP, fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_world::SPAWN_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            // Fabric's End loses empty sky when a chunk comes back.
+            pair.unlit_chunks = Some(|dimension, _, _| dimension.ends_with("the_end"));
+            let (fabric, ours) = pair.addresses();
+            betterend_world::compare(betterend_world::SPAWN_GROUP, fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_mobs::SLIMES_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            betterend_mobs::compare(betterend_mobs::SLIMES_GROUP, fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_mobs::FLIERS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            betterend_mobs::compare(betterend_mobs::FLIERS_GROUP, fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_mobs::WALKERS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            betterend_mobs::compare(betterend_mobs::WALKERS_GROUP, fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_mobs::FISH_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            betterend_mobs::compare(betterend_mobs::FISH_GROUP, fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_mobs::DROPS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            betterend_mobs::compare(betterend_mobs::DROPS_GROUP, fabric, ours)
         },
     },
     Group {

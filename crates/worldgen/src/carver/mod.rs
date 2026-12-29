@@ -1,3 +1,4 @@
+pub mod better_end;
 mod canyon;
 mod cave;
 mod mask;
@@ -9,6 +10,7 @@ use crate::biome::{Biome, biome_def};
 use crate::definition::{BiomeCarvers, CarverDef, carvers};
 use crate::providers::Generation;
 
+pub use better_end::EndCaves;
 pub use mask::CarvingMask;
 
 const RANGE: i32 = 8;
@@ -29,6 +31,7 @@ pub fn carve(
     [min_y, max_y]: [i32; 2],
     carver_biome: &mut dyn FnMut([i32; 3]) -> Biome,
     chunk: [i32; 2],
+    end_caves: Option<&EndCaves>,
 ) -> CarvingMask {
     let mut mask = CarvingMask::new(min_y, max_y);
     let mut random = LegacyRandom::new(0);
@@ -40,6 +43,16 @@ pub fn carve(
             for (index, carver) in biome_carvers(&biome_def(biome).carvers, &tags).enumerate() {
                 set_large_feature_seed(&mut random, seed.wrapping_add(index as i64), source);
                 match &carvers()[usize::from(carver)] {
+                    CarverDef::EndRoundCave(def) => {
+                        if random.next_float() <= def.probability {
+                            better_end::carve_round(def, generation, &mut random, chunk, source, end_caves, &mut mask);
+                        }
+                    }
+                    CarverDef::EndTunnel(def) => {
+                        if random.next_float() <= def.probability {
+                            better_end::carve_tunnels(def, chunk, source, end_caves, &mut mask);
+                        }
+                    }
                     CarverDef::Cave(def) => {
                         if random.next_float() <= def.probability {
                             cave::carve(def, generation, &mut random, chunk, source, &mut mask);

@@ -6,6 +6,7 @@ use calcite_java::json::{JsonElement, JsonError, parse_strict_all};
 
 use crate::aether;
 use crate::catalog::{RegistryData, Validator};
+use crate::codecs::betterend;
 use crate::decode::{Decoding, TextDecoder, decode};
 use crate::source::{File, KnownPack, Source, registry_folder};
 use crate::value::Value;
@@ -62,7 +63,11 @@ pub fn load(source: &dyn Source, registries: &'static [RegistryData], text: Text
     let tag_exists = |registry: &str, tag: &str| source.tag_exists(registry, tag);
     let decoding = Decoding { loading: &loading, tag_exists: &tag_exists, text, references: RefCell::default(), tags: RefCell::default(), logged: RefCell::default() };
     let mut pending = Pending::default();
-    let present = |data: &&RegistryData| data.name != aether::MOA_TYPES || aether::present();
+    let present = |data: &&RegistryData| match data.name {
+        aether::MOA_TYPES => aether::present(),
+        name if betterend::REGISTRIES.contains(&name) => betterend::present(),
+        _ => true,
+    };
     let loaded: Vec<LoadedRegistry> = registries.iter().filter(present).map(|data| load_registry(source, data, &decoding, &mut pending)).collect();
     for registry in &loaded {
         freeze(registry, source, &mut pending);

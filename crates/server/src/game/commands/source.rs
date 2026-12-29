@@ -78,7 +78,7 @@ pub type Sources = smallvec::SmallVec<[Source; 1]>;
 
 impl CommandSource {
     pub fn console(world: &World) -> CommandSource {
-        let spawn = &world.respawn_data;
+        let spawn = world.respawn_data_in(world.respawn_level());
         CommandSource {
             origin: Origin::Console,
             entity: None,

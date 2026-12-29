@@ -3,8 +3,9 @@ use std::collections::VecDeque;
 use calcite_data::registry;
 use calcite_protocol::Reader;
 
+use super::join::Session;
 use super::normalize::hex;
-use super::{fabric, passive_shield};
+use super::{betterend, fabric, passive_shield};
 
 const TYPE_MASK: u8 = 3;
 const LITERAL: u8 = 1;
@@ -39,6 +40,10 @@ pub fn sorted_commands(mut reader: Reader) -> String {
         let kept = nodes[root].children.iter().copied().filter(|&child| nodes[child].name != passive_shield::LIBRARY_COMMAND).collect();
         nodes[root].children = kept;
     }
+    if fabric::runnable(betterend::BLOCKS_GROUP) {
+        let kept = nodes[root].children.iter().copied().filter(|&child| !betterend::LIBRARY_COMMANDS.contains(&nodes[child].name.as_str())).collect();
+        nodes[root].children = kept;
+    }
     let shuffled = nodes[root]
         .children
         .iter()
@@ -71,6 +76,12 @@ pub fn sorted_commands(mut reader: Reader) -> String {
         })
         .collect();
     format!("commands root {} {}", id(root), shown.join(" | "))
+}
+
+/// Drops the lines `/help` has for the commands of the mods' libraries, which aren't ported.
+pub fn drop_library_help(session: &mut Session) {
+    let lines: Vec<String> = betterend::LIBRARY_COMMANDS.into_iter().chain([passive_shield::LIBRARY_COMMAND]).map(|name| hex(format!("/{name}").as_bytes())).collect();
+    session.transcript.packets.retain(|packet| !lines.iter().any(|line| packet.contains(line)));
 }
 
 fn read_node(reader: &mut Reader) -> Node {

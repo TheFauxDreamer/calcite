@@ -9,7 +9,7 @@ use calcite_data::Direction;
 use calcite_protocol::play::{self, ClickInput, ItemAction};
 
 use super::clicks::{Click, click, clicks, container_clicks};
-use super::commands::run;
+use super::commands::{revoke_advancements, run};
 use super::interaction::{MAIN_HAND, Sequence, select, single};
 use super::join::Session;
 use super::players::OPERATOR;
@@ -354,7 +354,9 @@ fn crafting(session: &mut Session) {
     for recipe in recipes {
         run(session, &[&format!("recipe give @s simplebackpacks:{recipe}"), &format!("advancement grant @s only simplebackpacks:recipes/simplebackpacks/{recipe}")]);
     }
-    run(session, &["advancement grant @s only simplebackpacks:dye_backpack", "recipe take @s *", "advancement revoke @s everything", "setblock 2 -60 0 air"]);
+    run(session, &["advancement grant @s only simplebackpacks:dye_backpack", "recipe take @s *"]);
+    revoke_advancements(session);
+    run(session, &["setblock 2 -60 0 air"]);
     run(session, END);
 }
 

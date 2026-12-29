@@ -1,9 +1,11 @@
 use calcite_data::BlockState;
 use calcite_random::{PositionalRandomFactory, RandomSource};
 
-use crate::definition::{ConditionDef, ConditionId};
-use crate::material::context::{BiomeAnswer, CompiledRule, Context};
+use crate::definition::{ConditionDef, ConditionId, RuleDef, material_rules};
+use crate::material::context::{BiomeAnswer, CompiledRule, Context, NO_RULE};
 use crate::mth::map_f64;
+use crate::seeding::AnyRandom;
+use crate::material::wover::ROUGHNESS;
 use crate::temperature::warm_enough_to_rain;
 
 impl Context<'_, '_> {
@@ -44,6 +46,17 @@ impl Context<'_, '_> {
                 }
             }
             CompiledRule::OreVein(def) => self.ore_vein(def, low),
+            CompiledRule::Switch { rule, start, len } => {
+                *low = self.block_y;
+                let RuleDef::Switch { selector, .. } = &material_rules()[usize::from(rule)] else {
+                    panic!("a compiled switch comes from a switch");
+                };
+                let chosen = selector.select(self).max(0) as u32 % len;
+                match self.compiled_children[(start + chosen) as usize] {
+                    NO_RULE => None,
+                    child => self.apply(child, low),
+                }
+            }
         }
     }
 
@@ -67,6 +80,15 @@ impl Context<'_, '_> {
         } else {
             Some(vein.filler)
         }
+    }
+
+    fn roughness_random(&mut self, condition: ConditionId) -> &mut AnyRandom {
+        let index = self.roughness.iter().position(|(known, _)| *known == condition).unwrap_or_else(|| {
+            let factory = self.system.roughness_random.as_ref().expect("every reachable rough noise is prepared");
+            self.roughness.push((condition, factory.from_hash_of(ROUGHNESS)));
+            self.roughness.len() - 1
+        });
+        &mut self.roughness[index].1
     }
 
     fn test(&mut self, condition: ConditionId, low: &mut i32) -> bool {
@@ -103,6 +125,13 @@ impl Context<'_, '_> {
             ConditionDef::NoiseThreshold { noise, min, max, is_3d } => {
                 let value = self.noise(*noise, *is_3d);
                 (value >= *min && value <= *max, if *is_3d { y } else { i32::MIN })
+            }
+            ConditionDef::Threshold(threshold) => {
+                (threshold.holds([self.block_x, y, self.block_z]), if threshold.is_3d { y } else { i32::MIN })
+            }
+            ConditionDef::RoughNoise { noise, min, max, roughness } => {
+                let value = self.noise(*noise, true) + f64::from(roughness.sample(self.roughness_random(condition)));
+                (value >= *min && value <= *max, y)
             }
             ConditionDef::VerticalGradient { true_at_and_below, false_at_and_above, .. } => {
                 let true_at = self.resolve(*true_at_and_below);

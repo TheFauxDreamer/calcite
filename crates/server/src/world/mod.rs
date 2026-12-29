@@ -89,6 +89,7 @@ mod pistons;
 pub mod plates;
 mod natural;
 mod plants;
+pub use plants::Fed;
 mod intersections;
 mod poi;
 pub use intersections::BlockIntersection;
@@ -191,7 +192,7 @@ use chunk_map::{ChunkMap, ChunkRules, Readiness};
 use containers::Containers;
 use drops::{Drops, SharedSequences};
 use fluids::LevelFluids;
-use generation::{FLAT, Generator, NOISE, WorldgenEntities, encoded_stem};
+use generation::{BETTERX, FLAT, Generator, NOISE, WorldgenEntities, encoded_stem};
 pub use generation::{GenerationHooks, OriginalSpawn, SpawnedMobs, Worldgen};
 use proto::{Draft, Proto};
 use redstone::Redstone;
@@ -414,7 +415,7 @@ impl World {
         let world_data = dir.join("data");
         let saved = saved_data_message;
         let is_created = matches!(start, creation::Start::Created(_));
-        let (data, settings) = match start {
+        let (data, mut settings) = match start {
             creation::Start::Created(created) => (created.data, created.settings),
             creation::Start::Saved => (
                 LevelData::load(dir).map_err(|error| error.to_string())?,
@@ -430,7 +431,10 @@ impl World {
         let clocks = load_saved(MAIN_THREAD, &world_data, WORLD_CLOCKS_FILE, |saved| Clocks::load(saved, clock_names));
         let loot = loot_world::LootWorld { scores: loot_world::ScoreMirror::default(), storage: loot_world::SharedStorage::new(&world_data), clocks: clocks.ticks(), deeds: Default::default() };
         let follow_ups = follow_ups::FollowUps::default();
-        let baked = creation::baked(&settings.dimensions)?;
+        let mut baked = creation::baked(&settings.dimensions)?;
+        crate::modded::betterend::end_generator::enforce(&world_data, is_created, &mut baked);
+        crate::modded::betterend::end_generator::seed_sources(&mut settings.dimensions, settings.seed);
+        crate::modded::betterend::landmarks::load(&world_data);
         let dimensions: Vec<_> = baked.iter().collect();
         let overworld_generator = dimensions
             .first()
@@ -456,14 +460,13 @@ impl World {
             let level_tickets = load_saved(SERVER_THREAD, &level_data, chunk_map::TICKETS_FILE, chunk_map::load_tickets);
             let raids = load_saved(SERVER_THREAD, &level_data, raids::RAIDS_FILE, raids::Raids::load);
             let seed = settings.seed;
-            let dragon_fight = dimension_type
-                .has_ender_dragon_fight
+            let dragon_fight = (dimension_type.has_ender_dragon_fight && crate::modded::betterend::config::allows_dragon_fight(dimension_type.name))
                 .then(|| load_saved(SERVER_THREAD, &level_data, dragon_fight::SAVED_FIGHT, |saved| dragon_fight::DragonFight::load(saved, seed)));
             let border = load_saved(SERVER_THREAD, &level_data, WORLD_BORDER_FILE, WorldBorder::load);
             let sea_level = match dimension.generator.as_str() {
                 FLAT => FLAT_SEA_LEVEL,
                 DEBUG => DEBUG_SEA_LEVEL,
-                NOISE => generation::noise_settings(dimension)
+                NOISE | BETTERX => generation::noise_settings(dimension)
                     .map(|settings| settings.sea_level)
                     .ok_or_else(|| format!("{} uses unknown noise settings", dimension.name))?,
                 other => return Err(format!("{} uses unknown generator {other}", dimension.name)),

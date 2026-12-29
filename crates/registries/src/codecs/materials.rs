@@ -1,3 +1,4 @@
+use super::betterend;
 use super::block_states::BLOCK_STATE;
 use super::density_function::DENSITY_FUNCTION;
 use super::positions::VERTICAL_ANCHOR;
@@ -33,6 +34,7 @@ pub static MATERIAL_RULE_DIRECT: Schema = Schema::Dispatch(Dispatch {
                 required("filler_gap", &DENSITY_FUNCTION),
             ]),
         ),
+        case("wover:switch_rule", &betterend::SWITCH_RULE),
     ],
 });
 
@@ -80,5 +82,8 @@ pub static MATERIAL_CONDITION_DIRECT: Schema = Schema::Dispatch(Dispatch {
                 required("surface_type", &CAVE_SURFACE),
             ]),
         ),
+        case("wover:threshold_condition", &betterend::THRESHOLD),
+        case("wover:volume_threshold_condition", &betterend::VOLUME_THRESHOLD),
+        case("wover:rough_noise_condition", &betterend::ROUGH_NOISE),
     ],
 });

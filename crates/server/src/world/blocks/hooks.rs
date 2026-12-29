@@ -1,4 +1,4 @@
-use calcite_data::{Block, BlockState, CauldronKind, PlaceRule, ProjectileHitRule, RedstoneRule, ShapeRule, UseRule};
+use calcite_data::{BetterEndBlock, Block, BlockState, CauldronKind, PlaceRule, ProjectileHitRule, RandomTickRule, RedstoneRule, ShapeRule, UseRule};
 use calcite_worldgen::feature::survive::can_survive;
 
 use super::super::game_events::{is_catalyst, is_shrieker};
@@ -6,6 +6,7 @@ use super::super::frogspawn::is_frogspawn;
 use super::super::hatching::{is_sniffer_egg, is_turtle_egg};
 use super::super::modded::aether::{is_aether_frosted_ice, is_unstable_obsidian};
 use super::super::modded::friendsandfoes::{is_crab_egg, is_penguin_egg};
+use super::super::modded::betterend::{EndEvent, is_active_frame, is_chair_block, is_menger_sponge, path_source};
 use super::super::golem_building::is_pumpkin_head;
 use super::super::creaking_heart::is_creaking_heart;
 use super::super::eyeblossom::is_eyeblossom;
@@ -50,6 +51,7 @@ impl Level {
                     self.destroy_block(pos, true, UPDATE_LIMIT);
                 }
             }
+            ShapeRule::BetterEnd(class) => self.better_end_tick(class, state, pos),
             ShapeRule::Speleothem => self.speleothem_tick(state, pos),
             _ if state.block().redstone_rule() == RedstoneRule::DetectorRail => self.detector_rail_tick(state, pos),
             _ if state.block().use_rule() == UseRule::Composter => self.composter_tick(state, pos),
@@ -62,6 +64,11 @@ impl Level {
             _ if is_creaking_heart(state.block()) => self.creaking_heart_tick(state, pos),
             _ if is_eyeblossom(state.block()) => self.eyeblossom_tick(state, pos),
             _ if state.block().place_rule() == PlaceRule::DirtPath => self.turn_path_to_dirt(state, pos),
+            _ if state.block().place_rule() == PlaceRule::BetterEnd(BetterEndBlock::EndPathBlock) => self.turn_into(state, pos, path_source(state.block())),
+            // A sapling's scheduled tick is its random one.
+            _ if state.block().random_tick_rule() == RandomTickRule::BetterEnd(BetterEndBlock::FeatureSaplingBlock) => {
+                self.better_end_random_tick(BetterEndBlock::FeatureSaplingBlock, state, pos);
+            }
             _ if is_shrieker(state.block()) => self.sculk_shrieker_tick(state, pos),
             _ if is_catalyst(state.block()) => self.sculk_catalyst_tick(state, pos),
             _ if state.block().projectile_hit_rule() == ProjectileHitRule::BigDripleaf => self.dripleaf_tick(state, pos),
@@ -98,6 +105,10 @@ impl Level {
             self.penguin_egg_placed(state, pos);
         } else if is_pumpkin_head(state) {
             self.carved_pumpkin_placed(state, pos, old);
+        } else if is_menger_sponge(state.block()) {
+            self.better_end_sponge_placed(state, pos);
+        } else if is_chair_block(state) {
+            self.chair_placed(state, pos, old);
         } else if is_potent_sulfur(state.block()) {
             self.potent_sulfur_placed(state, pos);
         } else if state.block().use_rule() == UseRule::Composter {
@@ -110,6 +121,8 @@ impl Level {
     pub(in crate::world) fn affect_neighbors_after_removal(&mut self, state: BlockState, pos: Pos, moved: bool) {
         if is_rail_block(state) {
             self.rail_removed(state, pos, moved);
+        } else if is_active_frame(state) {
+            self.end_event(EndEvent::FrameBroken(pos));
         } else {
             self.redstone_removed(state, pos, moved);
         }

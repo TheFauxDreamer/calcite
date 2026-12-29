@@ -46,6 +46,8 @@ pub struct GenerationHooks {
 
 pub const FLAT: &str = "minecraft:flat";
 pub const NOISE: &str = "minecraft:noise";
+/// World Weaver's noise generator, which chooses its biomes itself.
+pub const BETTERX: &str = "wover:betterx";
 pub const DEBUG: &str = "minecraft:debug";
 const DEBUG_BIOME: &str = "minecraft:plains";
 const STRUCTURE_RINGS_THREAD: &str = "structureRings";
@@ -66,7 +68,7 @@ pub fn encoded_stem(dimension: &Dimension) -> Compound {
             let settings = generator.compound("settings").map(flat::encoded).unwrap_or_default();
             encoded.insert("settings".to_owned(), Tag::Compound(settings));
         }
-        NOISE => {
+        NOISE | BETTERX => {
             for key in ["biome_source", "settings"] {
                 if let Some(value) = generator.get(key) {
                     encoded.insert(key.to_owned(), value.clone());
@@ -99,7 +101,7 @@ impl Generator {
                 let settings = dimension.generator_settings.as_ref().ok_or("a flat generator has no settings")?;
                 Ok(Generator::Flat(Arc::new(Worldgen::flat(setup, flat::parse(settings)?))))
             }
-            NOISE => {
+            NOISE | BETTERX => {
                 let (Some(settings), Some(source)) = (noise_settings(dimension), &dimension.biome_source) else {
                     return Ok(Generator::Unsupported);
                 };

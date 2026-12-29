@@ -399,7 +399,8 @@ impl PlayListener {
     fn deal_default_knockback(&mut self, source: &DamageSource, arena: &Arena, blocking: bool) {
         let (xd, zd) = source.knockback_direction(self.movement.body.position);
         let resistance = self.attributes.value(KNOCKBACK_RESISTANCE);
-        knockback(&mut self.movement.body, &mut self.random, resistance, f64::from(KNOCKBACK_POWER), xd, zd);
+        let power = f64::from(KNOCKBACK_POWER) + source.added_knockback();
+        knockback(&mut self.movement.body, &mut self.random, resistance, power, xd, zd);
         if blocking {
             return;
         }

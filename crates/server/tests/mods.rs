@@ -193,12 +193,21 @@ impl Player {
                 reply.extend_from_slice(&reader.i32().expect("a ping id").to_be_bytes());
                 self.send(&reply);
             }
-            // Fabric's registry sync, which only a modpack build starts: answer as a Fabric client does.
+            // Fabric's registry sync and WunderLib's join check, which only a modpack build starts: answer as a client
+            // with the same mods does.
             (State::Configuration, configuration_out::CUSTOM_PAYLOAD) => match reader.utf(32767).expect("a channel").as_str() {
-                REGISTER => self.send(&configuration_payload(REGISTER, SYNC.as_bytes())),
+                REGISTER => {
+                    let channels = if calcite_data::wunder_definitions().is_some() { format!("{SYNC}\0{JOIN_CHECK}") } else { SYNC.to_owned() };
+                    self.send(&configuration_payload(REGISTER, channels.as_bytes()));
+                }
                 SYNC => {
                     self.synced = Some(reader.rest().to_vec());
                     self.send(&configuration_payload(SYNC_COMPLETE, &[]));
+                }
+                // The server's own hash and count of the definitions, and no list of this client's.
+                JOIN_CHECK => {
+                    let reply = [reader.rest(), &[0]].concat();
+                    self.send(&configuration_payload(JOIN_CHECK_REPLY, &reply));
                 }
                 _ => {}
             },
@@ -271,6 +280,8 @@ impl Player {
 const REGISTER: &str = "minecraft:register";
 const SYNC: &str = "fabric:registry/sync";
 const SYNC_COMPLETE: &str = "fabric:registry/sync/complete";
+const JOIN_CHECK: &str = "wunder:join_check";
+const JOIN_CHECK_REPLY: &str = "wunder:join_check_reply";
 
 fn configuration_payload(channel: &str, data: &[u8]) -> Vec<u8> {
     let mut packet = Vec::new();

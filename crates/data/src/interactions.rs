@@ -1,3 +1,4 @@
+use crate::better_end::BetterEndBlock;
 use crate::generated::{BLOCK_INTERACTIONS, INFESTED, ITEM_INTERACTIONS, PLANT_HEADS, STATE_INTERACTIONS, WAXED};
 use crate::{Block, BlockState, Direction};
 
@@ -95,6 +96,8 @@ pub enum PlaceRule {
     Coral,
     PotentSulfur,
     CreakingHeart,
+    /// A Better End class, in the server's `modded` modules.
+    BetterEnd(BetterEndBlock),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -182,6 +185,8 @@ pub enum UseRule {
     Incubator,
     /// The Aether's `SunAltarBlock`.
     SunAltar,
+    /// A Better End class, in the server's `modded` modules.
+    BetterEnd(BetterEndBlock),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -214,6 +219,8 @@ pub enum UseItemRule {
     Vault,
     /// The Aether's `TreasureChestBlock`.
     TreasureChest,
+    /// A Better End class, in the server's `modded` modules.
+    BetterEnd(BetterEndBlock),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -242,12 +249,16 @@ pub enum CloneRule {
 pub enum DestroyRule {
     Plain,
     MovingPiston,
+    /// A Better End class, in the server's `modded` modules.
+    BetterEnd(BetterEndBlock),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DropsRule {
     Table,
     MovedBlock,
+    /// A Better End class, in the server's `modded` modules.
+    BetterEnd(BetterEndBlock),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -261,6 +272,8 @@ pub enum PlayerDestroyRule {
     CrabEgg,
     /// The Aether's `BerryBushBlock`.
     AetherBerryBush,
+    /// A Better End class, in the server's `modded` modules.
+    BetterEnd(BetterEndBlock),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -277,6 +290,8 @@ pub enum WillDestroyRule {
     PistonHead,
     Fire,
     Tripwire,
+    /// A Better End class, in the server's `modded` modules.
+    BetterEnd(BetterEndBlock),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -297,6 +312,8 @@ pub enum PlacedByRule {
     WitherSkull,
     CommandBlock,
     StructureBlock,
+    /// A Better End class, in the server's `modded` modules.
+    BetterEnd(BetterEndBlock),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -308,6 +325,8 @@ pub enum ItemPlaceRule {
     GameMaster,
     HangingSign,
     Scaffolding,
+    /// A Better End class, in the server's `modded` modules.
+    BetterEnd(BetterEndBlock),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -349,6 +368,8 @@ pub enum ItemUseRule {
     AetherDartShooter,
     AetherHammer,
     AetherLightningKnife,
+    /// Better End's guidebook, which nothing but Patchouli opens.
+    BetterEndGuideBook,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -533,6 +554,8 @@ pub enum ItemNameRule {
     PlayerHead(&'static str),
     Potion(&'static str),
     Shield(&'static str),
+    /// World Weaver's structure markers, named after the kind in their block state.
+    Marker(&'static str),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

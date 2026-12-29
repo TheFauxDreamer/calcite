@@ -12,6 +12,7 @@ use crate::material::MaterialSystem;
 use crate::mth::floor_f32;
 use crate::random_state::RandomState;
 use crate::sampler::YGate;
+use crate::seeding::AnyRandom;
 use crate::volume::Volume;
 
 const BELOW_PRELIMINARY_SURFACE: i32 = 8;
@@ -23,7 +24,12 @@ pub(super) enum CompiledRule {
     Sequence { start: u32, len: u32 },
     Condition { if_true: ConditionId, then_run: u32 },
     OreVein(u16),
+    /// The rule it comes from, and where the children start that take its rules' places.
+    Switch { rule: RuleId, start: u32, len: u32 },
 }
+
+/// The place of a switch's rule that never gives a block here.
+pub(super) const NO_RULE: u32 = u32::MAX;
 
 struct OreSlab {
     volume: Option<Volume>,
@@ -80,6 +86,8 @@ pub(crate) struct Context<'r, 'c> {
     column_biomes_stamp: u64,
     noises_2d: Vec<Memo>,
     noises_3d: Vec<Memo>,
+    /// The random behind each rough noise met in this chunk.
+    pub(super) roughness: Vec<(ConditionId, AnyRandom)>,
 }
 
 fn biome_masks() -> Arc<[BiomeMask]> {
@@ -174,6 +182,7 @@ impl<'r, 'c> Context<'r, 'c> {
             column_biomes_stamp: 0,
             noises_2d: vec![unset; noise_count],
             noises_3d: vec![unset; noise_count],
+            roughness: Vec::new(),
         };
         for vein in &system.ore_veins {
             let slab = context.ore_slab(vein.density);
@@ -316,9 +325,7 @@ impl<'r, 'c> Context<'r, 'c> {
         if memos[index].stamp == stamp {
             return memos[index].value;
         }
-        let sampler = self.system.condition_noises[index]
-            .as_ref()
-            .expect("every reachable noise is prepared");
+        let sampler = self.system.condition_noise(noise);
         let value = if is_3d {
             f64::from(sampler.get(f64::from(self.block_x), f64::from(self.block_y), f64::from(self.block_z)))
         } else {
@@ -455,6 +462,20 @@ fn compile_rule(
                 Some(id)
             }
         },
+        RuleDef::Switch { rules: children, .. } => {
+            let compiled: Vec<u32> = children
+                .iter()
+                .map(|&child| compile_rule(child, rules, conditions, biome_answers, system, ore_empty, out_rules, out_children).unwrap_or(NO_RULE))
+                .collect();
+            if compiled.iter().all(|&child| child == NO_RULE) {
+                return None;
+            }
+            let start = out_children.len() as u32;
+            out_children.extend_from_slice(&compiled);
+            let id = out_rules.len() as u32;
+            out_rules.push(CompiledRule::Switch { rule, start, len: compiled.len() as u32 });
+            Some(id)
+        }
         RuleDef::Sequence(children) => {
             let mut active = Vec::with_capacity(children.len());
             for &child in *children {

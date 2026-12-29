@@ -4,6 +4,8 @@ mod dispatch;
 use std::collections::{BTreeMap, HashSet};
 use std::env;
 use std::net::SocketAddr;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -94,6 +96,8 @@ pub struct Transcript {
     pub mask_team_members: bool,
     pub mask_map_rotations: bool,
     pub mask_plant_ages: bool,
+    /// Shows only what each block of a burst is in the end: how many ticks a burst takes differs from run to run.
+    pub burst_outcomes: bool,
     pub mask_spawn_times: bool,
     pub mask_equipment: bool,
     pub hide_mover_gear: bool,
@@ -102,6 +106,8 @@ pub struct Transcript {
     pub pulsing_kinds: Vec<i32>,
     pub attributes_last: bool,
     pub unsettled_end_light: bool,
+    /// Leaves out the light that changes in chunks already sent: it comes when the light engine gets to it.
+    pub hide_light: bool,
     /// Leaves out what has been shown since this many packets, a sound whatever its pitch: for what a server goes on
     /// sending on its ticks, so that the step ends all the same.
     pub drop_repeats: Option<usize>,
@@ -142,6 +148,8 @@ pub struct Session {
     open: bool,
     label: String,
     speed: u32,
+    /// Set once a player of the pair could not join: the others then stop too.
+    given_up: Arc<AtomicBool>,
 }
 
 impl Transcript {
@@ -247,6 +255,7 @@ impl Transcript {
             mask_team_members: self.mask_team_members,
             mask_map_rotations: self.mask_map_rotations,
             mask_plant_ages: self.mask_plant_ages,
+            burst_outcomes: self.burst_outcomes,
             mask_spawn_times: self.mask_spawn_times,
             mask_equipment: self.mask_equipment,
             hide_mover_gear: self.hide_mover_gear,
@@ -257,6 +266,7 @@ impl Transcript {
             exact_pitches: self.exact_pitches,
             exact_items: self.exact_items,
             unsettled_end_light: self.unsettled_end_light,
+            hide_light: self.hide_light,
             drop_repeats: self.drop_repeats,
         }
     }
@@ -283,6 +293,7 @@ impl Transcript {
         self.mask_team_members = flags.mask_team_members;
         self.mask_map_rotations = flags.mask_map_rotations;
         self.mask_plant_ages = flags.mask_plant_ages;
+        self.burst_outcomes = flags.burst_outcomes;
         self.mask_spawn_times = flags.mask_spawn_times;
         self.mask_equipment = flags.mask_equipment;
         self.hide_mover_gear = flags.hide_mover_gear;
@@ -293,6 +304,7 @@ impl Transcript {
         self.exact_pitches = flags.exact_pitches;
         self.exact_items = flags.exact_items;
         self.unsettled_end_light = flags.unsettled_end_light;
+        self.hide_light = flags.hide_light;
         self.drop_repeats = flags.drop_repeats;
     }
 
@@ -373,7 +385,7 @@ impl Transcript {
     }
 
     fn unsettled_light(&self, position: (i32, i32)) -> bool {
-        self.unsettled_end_light && crate::portals::unsettled_end_light(&self.dimension, position.0, position.1)
+        self.hide_light || self.unsettled_end_light && crate::portals::unsettled_end_light(&self.dimension, position.0, position.1)
     }
 
     fn drop_unsettled_light(&self, mut reader: Reader) -> bool {
@@ -402,6 +414,9 @@ impl Transcript {
     pub fn end_burst(&mut self) {
         self.record(Taken::BurstEnd);
         let mut blocks = self.burst_blocks.take().unwrap_or_default();
+        if self.burst_outcomes {
+            super::block_changes::keep_outcomes(&mut blocks);
+        }
         blocks.sort_unstable();
         self.packets.extend(blocks);
     }
@@ -435,8 +450,13 @@ impl Session {
     }
 
     pub fn burst(&mut self, label: &str, packets: &[Vec<u8>]) {
+        self.long_burst(label, packets, STEP);
+    }
+
+    /// A burst whose answers can be further apart than usual.
+    pub fn long_burst(&mut self, label: &str, packets: &[Vec<u8>], quiet: Duration) {
         self.transcript.begin_burst();
-        self.exchange(label, packets, STEP, STEP);
+        self.exchange(label, packets, quiet, quiet);
         self.transcript.end_burst();
     }
 
@@ -511,7 +531,18 @@ impl Session {
         }
     }
 
+    /// Stops the comparison when a modded server turned the player away.
+    pub fn must_have_joined(&mut self, address: SocketAddr, given_up: &Arc<AtomicBool>) {
+        self.given_up = Arc::clone(given_up);
+        if !self.open && super::fabric::marked(address) {
+            given_up.store(true, Ordering::Relaxed);
+            let last: Vec<&String> = self.transcript.packets.iter().rev().take(2).collect();
+            panic!("{} could not join: {last:?}", self.label);
+        }
+    }
+
     pub fn send_now(&mut self, packets: &[Vec<u8>]) -> bool {
+        assert!(!self.given_up.load(Ordering::Relaxed), "{} stops: the pair's other player could not join", self.label);
         if !self.open {
             if !packets.is_empty() && !self.transcript.packets.iter().any(|entry| entry.starts_with(SENT_AFTER_CLOSE)) {
                 let steps: Vec<&str> = self.transcript.packets.iter().rev().filter_map(|entry| entry.strip_prefix("step ")).take(2).collect();
@@ -540,6 +571,13 @@ impl Session {
             self.receive_until(label, &Window::new(quiet, quiet, 1), None, true);
         }
         self.transcript.stepping.disarm();
+    }
+
+    /// A burst that steps the frozen ticks, over when they have all run.
+    pub fn burst_ticks(&mut self, label: &str, packets: &[Vec<u8>]) {
+        self.transcript.begin_burst();
+        self.step_ticks(label, packets);
+        self.transcript.end_burst();
     }
 
     pub fn listen_for_sync(&mut self, wanted: u64, limit: Duration) -> bool {
@@ -674,7 +712,7 @@ fn timing(session: &str, label: &str, last: Duration, gap: Duration) {
 }
 
 /// The configuration channels a Fabric client with Fabric API registers, so the server runs every task it would.
-const FABRIC_CLIENT_CHANNELS: [&str; 8] = [
+const FABRIC_CLIENT_CHANNELS: [&str; 9] = [
     "fabric:registry/sync",
     "c:version",
     "c:register",
@@ -683,13 +721,16 @@ const FABRIC_CLIENT_CHANNELS: [&str; 8] = [
     "fabric:accepted_attachments_v1",
     "fabric:extended_block_particle_option_sync",
     SETTINGS_CHANNEL,
+    JOIN_CHECK_CHANNEL,
 ];
+/// WunderLib's join check, which turns away a client that has other blocks and items than the server.
+const JOIN_CHECK_CHANNEL: &str = "wunder:join_check";
 const SETTINGS_CHANNEL: &str = "forgeconfigapiport:config_file";
 /// Play channels it registers through `c:register`.
 const FABRIC_CLIENT_PLAY_CHANNELS: [&str; 3] = ["fabric:attachment_sync_v1", "fabric:recipe_sync", SETTINGS_CHANNEL];
-/// The recipe serializers the Aether's client asks for, once the server says it takes the channel.
+/// The recipe serializers the mods' clients ask for, those the pack has, once the server says it takes the channel.
 const SERIALIZERS_CHANNEL: &str = "fabric:recipe_sync/supported_serializers";
-const SYNCED_SERIALIZERS: [&str; 7] = [
+const SYNCED_SERIALIZERS: [&str; 10] = [
     "aether:ambrosium_enchanting",
     "aether:swet_ball_conversion",
     "aether:icestone_freezable",
@@ -697,12 +738,18 @@ const SYNCED_SERIALIZERS: [&str; 7] = [
     "aether:placement_conversion",
     "aether:item_placement_ban",
     "aether:block_placement_ban",
+    "bclib:alloying",
+    "bclib:smithing",
+    "betterend:infusion",
 ];
 
 fn supported_serializers() -> Option<Vec<u8>> {
-    calcite_data::entry_id("minecraft:recipe_serializer", SYNCED_SERIALIZERS[0])?;
-    let mut data = vec![SYNCED_SERIALIZERS.len() as u8];
-    for serializer in SYNCED_SERIALIZERS {
+    let known: Vec<&str> = SYNCED_SERIALIZERS.into_iter().filter(|name| calcite_data::entry_id("minecraft:recipe_serializer", name).is_some()).collect();
+    if known.is_empty() {
+        return None;
+    }
+    let mut data = vec![known.len() as u8];
+    for serializer in known {
         calcite_protocol::write_utf(&mut data, serializer, 32767).expect("short");
     }
     Some(configuration_payload(SERIALIZERS_CHANNEL, &data))
@@ -732,7 +779,7 @@ const BRAND_CHANNEL: &str = "minecraft:brand";
 
 /// How a Fabric client with the same mods answers a configuration payload from the modpack's Fabric server or a
 /// modpack build. Vanilla never sends these.
-fn fabric_answer(channel: &str) -> Option<(&'static str, Vec<u8>)> {
+fn fabric_answer(channel: &str, body: &[u8]) -> Option<(&'static str, Vec<u8>)> {
     let strings = |out: &mut Vec<u8>, values: &[&str]| {
         calcite_protocol::write_varint(out, values.len() as i32);
         for value in values {
@@ -742,7 +789,9 @@ fn fabric_answer(channel: &str) -> Option<(&'static str, Vec<u8>)> {
     let mut data = Vec::new();
     let channel = match channel {
         "minecraft:register" => {
-            data = FABRIC_CLIENT_CHANNELS.join("\0").into_bytes();
+            let wunder = calcite_data::wunder_definitions().is_some();
+            let channels: Vec<&str> = FABRIC_CLIENT_CHANNELS.into_iter().filter(|channel| wunder || *channel != JOIN_CHECK_CHANNEL).collect();
+            data = channels.join("\0").into_bytes();
             "minecraft:register"
         }
         "fabric:mod_protocol/request/v1" => {
@@ -764,6 +813,12 @@ fn fabric_answer(channel: &str) -> Option<(&'static str, Vec<u8>)> {
             data.push(1);
             strings(&mut data, &FABRIC_INGREDIENTS);
             "fabric:custom_ingredient_sync"
+        }
+        // The same definitions as the server's: its own hash and count, and no list of what this client has.
+        JOIN_CHECK_CHANNEL => {
+            data = body.to_vec();
+            data.push(0);
+            "wunder:join_check_reply"
         }
         "fabric:accepted_attachments_v1" => {
             data.push(0);
@@ -810,7 +865,7 @@ fn configuration_note(packet: &[u8]) -> String {
 
 /// The tags packet with its registries and their tags sorted by name, each tag's entries kept in order: vanilla orders
 /// registries by identity hash, which changes from run to run, and Calcite sorts them. A tag in a Fabric tag alias
-/// group has its entries sorted too (see `fabric::aliased_tag`).
+/// group has its entries sorted too (see `fabric::unordered_tag`).
 fn sorted_tags(packet: &[u8]) -> Vec<u8> {
     let mut reader = Reader::new(&packet[1..]);
     let mut registries: Vec<(String, Vec<(String, Vec<i32>)>)> = Vec::new();
@@ -820,7 +875,7 @@ fn sorted_tags(packet: &[u8]) -> Vec<u8> {
         for _ in 0..reader.varint().expect("tag count") {
             let tag = reader.utf(32767).expect("tag");
             let mut entries: Vec<i32> = (0..reader.varint().expect("entry count")).map(|_| reader.varint().expect("entry")).collect();
-            if super::fabric::aliased_tag(&tag) {
+            if super::fabric::unordered_tag(&tag) {
                 entries.sort_unstable();
             }
             tags.push((tag, entries));
@@ -959,6 +1014,7 @@ fn join_with((address, services): Target, name: &str, mut transcript: Transcript
                     open: true,
                     label: format!("{address} {name}"),
                     speed,
+                    given_up: Arc::default(),
                 };
             }
             other => {
@@ -969,6 +1025,7 @@ fn join_with((address, services): Target, name: &str, mut transcript: Transcript
                     open: false,
                     label: format!("{address} {name}"),
                     speed,
+                    given_up: Arc::default(),
                 };
             }
         };
@@ -1010,7 +1067,7 @@ fn join_with((address, services): Target, name: &str, mut transcript: Transcript
                     // client with the same mods answers it. Vanilla never sends these.
                     configuration_out::CUSTOM_PAYLOAD => {
                         transcript.repeats_settings(Reader::new(&packet[1..]));
-                        if let Some((channel, data)) = fabric_answer(&reader.utf(32767).expect("channel")) {
+                        if let Some((channel, data)) = fabric_answer(&reader.utf(32767).expect("channel"), reader.rest()) {
                             client.send(&configuration_payload(channel, &data)).expect("Fabric's configuration answered");
                         }
                     }

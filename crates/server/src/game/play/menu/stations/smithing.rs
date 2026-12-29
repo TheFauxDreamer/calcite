@@ -28,7 +28,7 @@ fn tests_optional(ingredient: Option<&[u32]>, stack: Option<&ItemStack>) -> bool
 }
 
 fn find<'a>(data: &'a RecipeData, inputs: &[Option<ItemStack>]) -> Option<&'a SmithingRecipe> {
-    data.smithing.iter().find(|recipe| {
+    data.choose(data.smithing.iter(), |recipe| recipe.recipe, |recipe| {
         tests_optional(recipe.template.as_deref(), inputs[0].as_ref())
             && tests(&recipe.base, inputs[1].as_ref())
             && tests_optional(recipe.addition.as_deref(), inputs[2].as_ref())

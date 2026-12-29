@@ -1,5 +1,6 @@
 use std::sync::LazyLock;
 
+use crate::world::modded::betterend::shears_like_vanilla;
 use super::super::fluids::FLUID_PICKUP;
 use super::super::game_events::Context;
 use calcite_data::{BlockState, Direction};
@@ -110,11 +111,11 @@ impl Level {
 }
 
 pub fn harvest_hive(level: &mut Level, state: BlockState, pos: Pos, hand: &Hand, effects: &mut Vec<Effect>) -> Result<BlockUse, NotPorted> {
-    let Some(stack) = hand.held.filter(|stack| honey(state) >= FULL && (stack.item == *SHEARS || stack.item == *GLASS_BOTTLE)) else {
+    let Some(stack) = hand.held.filter(|stack| honey(state) >= FULL && (shears_like_vanilla(stack) || stack.item == *GLASS_BOTTLE)) else {
         return Ok(BlockUse::TryEmptyHand);
     };
     let smokey = level.is_smokey(pos);
-    let outcome = if stack.item == *SHEARS {
+    let outcome = if shears_like_vanilla(stack) {
         let tool = stack.clone();
         for drop in level.interact_loot(HARVEST, state, pos, &tool) {
             level.pop_resource(pos, drop);

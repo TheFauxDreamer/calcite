@@ -2,6 +2,7 @@ use calcite_data::{Block, BlockState};
 use calcite_nbt::{Compound, Tag};
 
 use crate::block_entity::BlockEntity;
+use crate::chunk::ChunkEntity;
 use crate::feature::traits::{Fluid, FluidKind};
 use crate::feature::{FeatureLevel, Region, WorldgenRandom};
 use crate::seeding::AnyRandom;
@@ -78,6 +79,7 @@ impl TemplateLevel for Region<'_> {
             LiquidContainer::Waterlogged => waterlog(self, position, state, fluid, false),
             LiquidContainer::Slab => value(state, "type") != Some("double") && waterlog(self, position, state, fluid, false),
             LiquidContainer::Unlit => waterlog(self, position, state, fluid, true),
+            LiquidContainer::Swallows => value(state, "waterlogged") != Some("true"),
         }
     }
 
@@ -91,8 +93,17 @@ impl TemplateLevel for Region<'_> {
         }
     }
 
-    fn add_template_entity(&mut self, _entity: SpawnedEntity) {
-        unreachable!("a template placed without spawning is a feature's, and no template a feature places holds entities")
+    /// The crystals on Better End's pillars.
+    fn add_template_entity(&mut self, entity: SpawnedEntity) {
+        let SpawnedEntity { kind, position, tag: mut data, .. } = entity;
+        let rotation = match data.get("Rotation") {
+            Some(Tag::List(turns)) => std::array::from_fn(|index| turns.get(index).and_then(Tag::float_value).unwrap_or(0.0)),
+            _ => [0.0; 2],
+        };
+        for held in ["id", "Pos", "Rotation"] {
+            data.remove(held);
+        }
+        self.add_entity(ChunkEntity { kind, position, rotation, data });
     }
 
     fn with_level_random<T>(&mut self, _random: &mut WorldgenRandom, draw: impl FnOnce(&mut AnyRandom) -> T) -> T {

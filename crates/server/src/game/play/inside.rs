@@ -318,6 +318,10 @@ impl Insider for PlayerInsider<'_, '_, '_> {
         self.player.abilities.flying()
     }
 
+    fn blinded(&self) -> bool {
+        self.player.effects.has(calcite_data::effect_ids::BLINDNESS)
+    }
+
     fn weaving(&self) -> bool {
         self.player.effects.has(calcite_data::effect_ids::WEAVING)
     }

@@ -1,4 +1,5 @@
 pub mod aether;
+pub mod betterend;
 mod afflictions;
 mod allay;
 mod alliance;
@@ -153,7 +154,7 @@ pub use thinking::think_with;
 pub use reactions::{ate, attack_sound, grew_up, hatched, laid, make_baby, mark_sheared, on_hit, pushed_by_fluid, set_axolotl_variant, set_frog_variant};
 use super::entity::{Behavior, Entity};
 use crate::physics::Dimensions;
-pub use afflictions::{add_effect, apply_instant_effect, can_be_affected, heal, remove_all_effects, remove_effect, update_dirty_effects};
+pub use afflictions::{add_effect, apply_instant_effect, can_be_affected, heal, remove_all_effects, remove_effect, resists, update_dirty_effects};
 use combat::MobCombat;
 pub use combat::uuid_of;
 pub use breath::dismounts_underwater;
@@ -252,7 +253,7 @@ pub use golem::{Lob, SHULKER, ShulkerAct, is_shulker, shulker_attach_axis, split
 pub use golem::{COPPER_GOLEM, COPPER_WEATHER_STATES, CopperAct, copper_container_user, copper_spawn_sound, copper_thunder_hit, receive_flower, set_copper_weather, become_statue_sound, drop_preserved_equipment, statue_of, update_weathering};
 pub use fauna::{BeeEntering, LaidEgg, attracts_bees, bee_mind, is_bee, calm_fox, hiss, is_fox, is_turtle, spend_panda_gene_pick, trust_fox};
 pub use fauna::{Temperament, tame_wolf_owner, anger_unsettled, forgive_dead_player, is_tame, pet_owner, settle_loaded_anger};
-pub use aquatic::{Schooling, add_follower, apply_fish_components, fish_of, grown_on_load, grows_on_load, load_bucket_data, is_pufferfish, puff_state, school, schooled};
+pub use aquatic::{Schooling, add_follower, apply_fish_components, fish_of, grown_on_load, grows_on_load, load_bucket_data, is_cubozoa, stings, puff_state, school, schooled};
 
 const ANIMAL_AMBIENT_INTERVAL: i32 = 120;
 const DEFAULT_MAX_HEAD_Y_ROT: i32 = 75;
@@ -273,6 +274,8 @@ pub enum MobKind {
     Fnf(friendsandfoes::fnf::Fnf),
     /// The Aether's mobs.
     Aether(aether::Aether),
+    /// Better End's mobs but its slime and its fish.
+    BetterEnd(betterend::BetterEnd),
     Sheep(sheep::Sheep),
     Chicken(chicken::Chicken),
     Rabbit(rabbit::Rabbit),
@@ -366,6 +369,7 @@ impl MobState {
             && !matches!(&self.kind, MobKind::Hostile(_))
             && !matches!(&self.kind, MobKind::Nether(nether) if nether.enemy())
             && !matches!(&self.kind, MobKind::Aether(aether) if aether.refuses_leash())
+            && !matches!(&self.kind, MobKind::BetterEnd(betterend::BetterEnd::Dragonfly(_)))
             && !matches!(
                 self.kind,
                 MobKind::Villager(_) | MobKind::Trader(_) | MobKind::Bat(_) | MobKind::Golem(golem::Golem::Shulker(_)) | MobKind::ArmorStand(_) | MobKind::Mannequin(_) | MobKind::Aquatic(aquatic::Aquatic::Fish(_)) | MobKind::Fauna(fauna::Fauna::Turtle(_)) | MobKind::Fauna(fauna::Fauna::Panda(_))
@@ -449,6 +453,7 @@ impl MobState {
             MobKind::Pig(_) => pig::BABY_DIMENSIONS,
             MobKind::Cow(_) | MobKind::Mooshroom(_) | MobKind::Moobloom(_) => cow::BABY_DIMENSIONS,
             MobKind::Fnf(_) | MobKind::Aether(_) => adult,
+            MobKind::BetterEnd(_) => adult.scaled(ageable::DEFAULT_BABY_SCALE),
             MobKind::Sheep(_) => sheep::BABY_DIMENSIONS,
             MobKind::Chicken(_) => chicken::BABY_DIMENSIONS,
             MobKind::Rabbit(_) => rabbit::BABY_DIMENSIONS,
@@ -663,6 +668,7 @@ pub fn overridden_pushable(entity: &Entity) -> Option<bool> {
         MobKind::Equine(_) => Some(entity.passengers.is_empty()),
         MobKind::Fauna(fauna::Fauna::Parrot(_)) => Some(true),
         MobKind::Aether(_) if aether::unpushable(entity) => Some(false),
+        MobKind::BetterEnd(own) => own.pushable(),
         // F&F's tuff golem: pushable unless it sleeps in a bed, dead or climbing alike.
         MobKind::Fnf(fnf) if fnf.is_tuff_golem() => Some(!crate::game::entities::mob_sleep::is_sleeping(entity)),
         // F&F's mauler: not while burrowed.

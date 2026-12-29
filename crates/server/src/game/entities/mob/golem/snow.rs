@@ -4,10 +4,11 @@ use calcite_nbt::{Compound, Tag};
 use calcite_protocol::play::EntityValue;
 
 use super::super::conversion::{Shearing, Shorn};
-use super::super::interact::{Held, Interacted, Interactor, Swing, held_is, sheared_by};
+use super::super::interact::{Held, Interacted, Interactor, Swing, sheared_by};
 use super::super::voice::sound_id;
 use super::super::{MobKind, state};
 use super::Golem;
+use crate::world::modded::betterend::shears_like_vanilla;
 use crate::game::entities::data::SynchedData;
 use crate::game::entities::entity::Entity;
 use crate::game::entities::tick::{Effect, Heard};
@@ -16,7 +17,6 @@ use crate::game::sounds::PLAYERS;
 
 const PUMPKIN: u8 = 16;
 const SAVE_KEY: &str = "Pumpkin";
-const SHEARS: &str = "minecraft:shears";
 const SHEAR_SOUND: &str = "minecraft:entity.snow_golem.shear";
 const SHEARING_TABLE: &str = "minecraft:shearing/snow_golem";
 
@@ -47,7 +47,7 @@ pub fn ready_for_shearing(entity: &Entity) -> bool {
 }
 
 pub fn shear_with(entity: &Entity, player: &Interactor) -> Option<Interacted> {
-    if !held_is(player.held, SHEARS) || !ready_for_shearing(entity) {
+    if !shears_like_vanilla(player.held) || !ready_for_shearing(entity) {
         return None;
     }
     Some(Interacted {

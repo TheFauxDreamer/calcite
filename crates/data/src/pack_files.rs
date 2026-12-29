@@ -57,13 +57,24 @@ pub struct ModPack {
 #[derive(Debug)]
 pub struct ModBuiltInPack {
     pub id: &'static str,
-    /// Translation keys.
+    /// A translation key, or plain text for a pack registered through Fabric API.
     pub title: &'static str,
+    /// A translation key.
     pub description: &'static str,
     /// Whether worlds that don't know the pack enable it.
     pub automatic: bool,
+    /// The mod, for a pack registered through Fabric API (`ResourceLoader.registerBuiltinPack`).
+    pub fabric: Option<FabricBuiltIn>,
     /// Sorted by namespace, then path.
     pub files: &'static [ModFile],
+}
+
+/// The mod behind a pack registered through Fabric API, which names it as the pack's source.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FabricBuiltIn {
+    pub mod_name: &'static str,
+    /// The mod's version, which clients see in the pack's known-pack entry.
+    pub version: &'static str,
 }
 
 #[derive(Debug)]
@@ -109,6 +120,12 @@ pub fn modpack_build() -> bool {
 /// the configuration phase and in play, in its order, and the body of its mod protocol request. Empty otherwise.
 pub fn fabric_channels() -> (&'static [&'static str], &'static [&'static str], &'static [u8]) {
     (crate::generated::FABRIC_CONFIGURATION_CHANNELS, crate::generated::FABRIC_PLAY_CHANNELS, crate::generated::FABRIC_MOD_PROTOCOL_REQUEST)
+}
+
+/// WunderLib's block and item definitions as the modpack's Fabric server lists them for its join check. `None` in a
+/// build without WunderLib.
+pub fn wunder_definitions() -> Option<&'static str> {
+    crate::generated::WUNDER_DEFINITIONS
 }
 
 /// The registries Fabric API's registry sync sends a client, in the order it sends them: those marked synced, mods' own

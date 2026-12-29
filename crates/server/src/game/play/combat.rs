@@ -261,6 +261,12 @@ impl DamageSource {
         !self.is(NO_ANGER) && !(self.kind == WIND_CHARGE.get() && calcite_data::tagged(ENTITY_TYPES, NO_ANGER_FROM_WIND_CHARGE, victim_kind as u32))
     }
 
+    /// What Better End adds to `dealDefaultKnockback`.
+    pub fn added_knockback(&self) -> f64 {
+        let attacker = self.causing.as_ref().filter(|causing| causing.living);
+        crate::game::better_end_gear::added_knockback(attacker.and_then(|attacker| attacker.weapon.as_ref()))
+    }
+
     pub fn is_creative_player(&self) -> bool {
         self.causing.as_ref().is_some_and(|causing| causing.creative)
     }

@@ -80,11 +80,27 @@ pub fn blocks(id: i32, packet: &[u8], mut reader: Reader) -> Vec<String> {
         .collect()
 }
 
+/// The last state of each block a burst changed, in place of every one it had on the way.
+pub fn keep_outcomes(blocks: &mut Vec<String>) {
+    let mut seen = std::collections::HashSet::new();
+    let mut kept: Vec<String> = std::mem::take(blocks)
+        .into_iter()
+        .rev()
+        .filter(|entry| match entry.strip_prefix(BLOCK).and_then(|change| change.rsplit_once(' ')) {
+            Some((position, _)) => seen.insert(position.to_owned()),
+            None => true,
+        })
+        .collect();
+    kept.reverse();
+    *blocks = kept;
+}
+
+const BLOCK: &str = "block ";
 const SECTION_POSITION_BITS: u32 = 12;
 const SECTION_POSITION_MASK: i64 = (1 << SECTION_POSITION_BITS) - 1;
 
 fn block(x: i64, y: i64, z: i64, state: i64) -> String {
-    format!("block {x} {y} {z} {state}")
+    format!("{BLOCK}{x} {y} {z} {state}")
 }
 
 fn varlong(reader: &mut Reader) -> i64 {

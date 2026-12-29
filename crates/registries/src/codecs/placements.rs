@@ -1,3 +1,4 @@
+use super::betterend;
 use super::block_predicates::{BLOCK_PREDICATE, TRUE};
 use super::checked::{Validated, vertical};
 use super::height_providers::HEIGHT_PROVIDER;
@@ -73,5 +74,9 @@ pub static PLACEMENT_MODIFIER: Schema = Schema::Dispatch(Dispatch {
                 defaulted("verticalBounds", &INT, Preset::Int(i32::MIN)),
             ]),
         ),
+        case("wover:every_layer", &betterend::EVERY_LAYER),
+        case("wover:is", &betterend::IS),
+        case("wover:solid_in_dir", &betterend::SOLID_IN_DIR),
+        case("wover:in_biome", &betterend::IN_BIOME),
     ],
 });

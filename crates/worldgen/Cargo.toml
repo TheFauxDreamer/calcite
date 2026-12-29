@@ -11,6 +11,7 @@ links = "calcite_worldgen"
 calcite-data.workspace = true
 calcite-datafix.workspace = true
 calcite-java.workspace = true
+calcite-lighting.workspace = true
 calcite-math.workspace = true
 calcite-nbt.workspace = true
 calcite-snbt.workspace = true

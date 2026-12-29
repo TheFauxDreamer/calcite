@@ -97,6 +97,11 @@ impl PlayListener {
         self.movement.body.rotation
     }
 
+    /// `setYHeadRot`: where others see the player look until their game says otherwise.
+    pub fn turn_head(&mut self, y_rot: f32) {
+        self.movement.body.head = y_rot;
+    }
+
     pub fn head_yaw(&self) -> f32 {
         self.movement.body.head
     }

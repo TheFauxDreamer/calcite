@@ -18,7 +18,7 @@ use calcite_worldgen::template::{Bystanders, Nobody};
 use calcite_worldgen::{Biome, HeightmapKind};
 
 use super::block_entities::{Data, LootTable};
-use super::blocks::{Pos, UPDATE_LIMIT};
+use super::blocks::{Pos, UPDATE_CLIENTS, UPDATE_KNOWN_SHAPE, UPDATE_LIMIT};
 use super::interaction::Effect;
 use super::proto::Heightmap as Primed;
 use super::templates::TemplateEffect;
@@ -68,7 +68,8 @@ impl LevelReader for Level {
     }
 
     fn biome(&self, pos: Pos) -> Biome {
-        self.biome_at(pos).expect("features only read biomes in loaded chunks")
+        // A biome at the edge of a loaded chunk may be its neighbour's, which the generator tells if it isn't loaded.
+        self.level_biome(pos).and_then(|biome| Biome::try_from(biome).ok()).expect("a level where features are placed has a generator")
     }
 
     fn generation(&self) -> Generation {
@@ -154,6 +155,18 @@ impl ShapeLevel for Level {
     fn release_bees(&mut self, pos: Pos) {
         self.empty_hive(pos);
     }
+
+    fn set_without_update(&mut self, pos: Pos, state: BlockState) {
+        self.set_block(pos, state, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE);
+    }
+
+    fn sponge_absorbs(&mut self, pos: Pos) -> bool {
+        self.menger_sponge_absorbs(pos)
+    }
+
+    fn move_pedestal_item(&mut self, pos: Pos, state: BlockState) {
+        self.move_stored_stack(pos, state);
+    }
 }
 
 pub struct Growing<'l> {
@@ -170,13 +183,18 @@ impl Level {
 
     pub fn grow_among<T>(&mut self, bystanders: &dyn Bystanders, grow: impl FnOnce(&mut Growing, &mut LegacyRandom) -> T) -> T {
         let mut random = mem::replace(&mut *self.random, LegacyRandom::new(0));
-        let grown = grow(&mut Growing { level: RefCell::new(self), level_random: true, template_entities: Vec::new(), bystanders }, &mut random);
+        let mut growing = Growing { level: RefCell::new(self), level_random: true, template_entities: Vec::new(), bystanders };
+        let grown = grow(&mut growing, &mut random);
+        growing.spawn_template_entities();
         *self.random = random;
         grown
     }
 
     pub(in crate::world) fn with_own_random<T>(&mut self, random: &mut LegacyRandom, place: impl FnOnce(&mut Growing, &mut LegacyRandom) -> T) -> T {
-        place(&mut Growing { level: RefCell::new(self), level_random: false, template_entities: Vec::new(), bystanders: &Nobody }, random)
+        let mut growing = Growing { level: RefCell::new(self), level_random: false, template_entities: Vec::new(), bystanders: &Nobody };
+        let placed = place(&mut growing, random);
+        growing.spawn_template_entities();
+        placed
     }
 }
 
@@ -211,6 +229,14 @@ impl<'l> Growing<'l> {
 
     pub(in crate::world) fn keep_template_entity(&mut self, tag: Compound) {
         self.template_entities.push(tag);
+    }
+
+    /// Spawns what the templates of a feature held, unless whoever placed them took it.
+    fn spawn_template_entities(&mut self) {
+        let held = self.take_template_entities();
+        if !held.is_empty() {
+            self.level.get_mut().queue_effect(Effect::Template(Box::new(TemplateEffect::Spawn(held))));
+        }
     }
 
     pub(in crate::world) fn take_template_entities(&mut self) -> Vec<Compound> {
@@ -273,10 +299,31 @@ impl LevelReader for Growing<'_> {
         LevelReader::height(&*self.at(), kind, x, z)
     }
 
+    fn has_structure_references(&self, [x, _, z]: Pos) -> bool {
+        self.at().structures.references((x >> 4, z >> 4)).is_some_and(|references| !references.is_empty())
+    }
+
     fn set_chunk_block(&mut self, pos: Pos, state: BlockState) {
         let level = self.level.get_mut();
         level.load_chunk_at(pos);
         level.set_block_in_chunk(pos, state);
+    }
+
+    fn forget_block_entity(&mut self, pos: Pos) {
+        self.level.get_mut().remove_block_entity(pos);
+    }
+
+    fn primed_surface(&self, x: i32, z: i32) -> Option<i32> {
+        let level = self.loaded_at([x, 0, z]);
+        let Slot { chunk, worldgen_heights, .. } = level.chunks.get(&(x >> 4, z >> 4))?;
+        worldgen_heights.primed_surface(chunk, x, z)
+    }
+
+    fn prime_worldgen_heights(&mut self, [x, z]: [i32; 2]) {
+        let level = self.level.get_mut();
+        if let Some(kept) = level.chunks.kept_mut(&(x, z)) {
+            kept.worldgen_heights.prime(kept.chunk);
+        }
     }
 
     fn set_processor_block(&mut self, pos: Pos, state: BlockState) {
@@ -345,8 +392,16 @@ impl FeatureLevel for Growing<'_> {
         random.next_boolean()
     }
 
+    fn next_level_int(&mut self, random: &mut LegacyRandom, bound: i32) -> i32 {
+        random.next_int_bounded(bound)
+    }
+
     fn place_feature(&mut self, random: &mut LegacyRandom, feature: FeatureId, origin: Pos) -> bool {
         place_on_any_level(feature, self, random, origin)
+    }
+
+    fn notify_grown(&mut self, random: &mut LegacyRandom, placed: &[Pos]) {
+        self.with_random(random, |level| level.notify_neighbours_of(placed));
     }
 
     fn mark_for_post_processing(&mut self, [x, y, z]: Pos, kind: PosKind) {

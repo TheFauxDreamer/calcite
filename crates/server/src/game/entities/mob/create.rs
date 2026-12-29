@@ -20,6 +20,7 @@ pub fn create_mob(kind: usize, id: i32) -> Option<Entity> {
         super::friendsandfoes::moobloom::MOOBLOOM => MobKind::Moobloom(super::friendsandfoes::moobloom::Moobloom::default()),
         name if let Some(fnf) = super::friendsandfoes::fnf::Fnf::of_type(name) => MobKind::Fnf(fnf),
         name if let Some(aether) = super::aether::Aether::of_type(name) => MobKind::Aether(aether),
+        name if let Some(own) = super::betterend::BetterEnd::of_type(name) => MobKind::BetterEnd(own),
         sheep::SHEEP => MobKind::Sheep(sheep::Sheep::default()),
         chicken::CHICKEN => MobKind::Chicken(chicken::Chicken::default()),
         rabbit::RABBIT => MobKind::Rabbit(rabbit::Rabbit::default()),
@@ -92,6 +93,7 @@ pub fn create_mob(kind: usize, id: i32) -> Option<Entity> {
         MobKind::Armadillo(_) => mob.navigation.path.set_can_float(true),
         MobKind::Fnf(_) => super::friendsandfoes::fnf::Fnf::constructed(&mut mob),
         MobKind::Aether(_) => super::aether::Aether::constructed(&mut mob),
+        MobKind::BetterEnd(_) => super::betterend::BetterEnd::constructed(&mut mob),
         MobKind::Goat(_) => goat::constructed(&mut mob),
         MobKind::Frog(_) => frog::constructed(&mut mob),
         MobKind::Axolotl(_) => axolotl::constructed(&mut mob),
@@ -122,6 +124,7 @@ pub fn create_mob(kind: usize, id: i32) -> Option<Entity> {
     if matches!(&mob.kind, MobKind::Zombie(zombie) if zombie.villager.is_some()) {
         super::zombie_villager::constructed(&mut data, &mut calcite_random::LegacyRandom::new(calcite_random::unique_seed()));
     }
+    aquatic::fish_constructed_data(&mob.kind, &mut data, &mut mob.living.attributes);
     let mut entity = Entity::new(id, kind, Behavior::Mob(Box::new(mob)), data);
     super::friendsandfoes::mauler::constructed(&mut entity);
     super::aether::constructed_data(&mut entity);

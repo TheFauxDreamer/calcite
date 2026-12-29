@@ -11,6 +11,7 @@ pub mod stronghold;
 use calcite_data::Direction;
 
 use crate::aether::{Aercloud, GlowstonePortal};
+use crate::betterend::{BetterEndPiece, Weathering};
 use crate::definition::{PortalPlacement, SavedProcessors};
 use crate::geometry::BoundingBox;
 use crate::place::monument::Layout;
@@ -34,6 +35,8 @@ pub enum LegacyData {
     AetherTemplate(SavedProcessors),
     Aercloud(Aercloud),
     GlowstonePortal(GlowstonePortal),
+    BetterEnd(Box<BetterEndPiece>),
+    Weathered(Weathering),
 }
 
 pub const MAIN_CHEST: usize = 0;

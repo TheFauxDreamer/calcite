@@ -125,7 +125,7 @@ impl Entity {
             Behavior::Crystal => super::crystal::load(input, &mut self.data),
             Behavior::Fangs(fangs) => fangs.load(input),
             Behavior::Fnf(fnf) => fnf.load(input, &mut self.data),
-            Behavior::Aether(_) | Behavior::Seat => {}
+            Behavior::Aether(_) | Behavior::Chair | Behavior::Seat => {}
             Behavior::ItemSpawner(spawner) => spawner.load(input, &mut self.data),
             Behavior::Eye(eye) => eye.load(input, &mut self.data),
             Behavior::Mob(mob) => {

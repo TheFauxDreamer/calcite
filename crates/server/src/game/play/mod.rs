@@ -87,8 +87,9 @@ mod mob_use;
 mod omens;
 pub(in crate::game) mod packet_report;
 mod menu;
+mod better_end;
 mod mining;
-pub(in crate::game) use mining::Tool;
+pub(crate) use mining::Tool;
 mod movement;
 #[cfg(feature = "mods")]
 mod mods;
@@ -150,7 +151,7 @@ mod wear;
 
 pub use advancements::{Broadcast, Hooked, Hurt, KillingBlow, PendingReward, PlayerAdvancements, advancement_name};
 pub(in crate::game) use damage::player_pulse;
-pub use breaking::{BlockDrop, item_name};
+pub use breaking::{BlockDrop, Resonance, item_name};
 pub use transforming::{InteractDrop, chest_partner, optional_state, particle_event};
 pub use advancing::Granting;
 pub use combat::{Aim, Arena, Attackers, Culprit, DamageSource, Tamer, WORN_SLOTS};

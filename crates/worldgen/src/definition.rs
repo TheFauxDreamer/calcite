@@ -2,6 +2,7 @@ use calcite_data::BlockState;
 
 use crate::feature::defs::{FloatDef, HeightDef, IntDef};
 use crate::biome::Biome;
+use crate::material::wover::{Selector, Threshold};
 use crate::tables::tables;
 use crate::tags::IdSet;
 
@@ -258,6 +259,8 @@ pub enum RuleDef {
     Sequence(&'static [RuleId]),
     Condition { if_true: ConditionId, then_run: RuleId },
     OreVein(u16),
+    /// World Weaver's `SwitchRuleSource`.
+    Switch { selector: Selector, rules: &'static [RuleId] },
 }
 
 #[derive(Debug)]
@@ -292,6 +295,9 @@ pub enum ConditionDef {
     Hole,
     Steep,
     AbovePreliminarySurface,
+    Threshold(Box<Threshold>),
+    /// World Weaver's `RoughNoiseConditionImpl`.
+    RoughNoise { noise: u16, min: f64, max: f64, roughness: FloatDef },
 }
 
 #[derive(Debug)]
@@ -334,9 +340,25 @@ pub struct CanyonDef {
     pub y_scale: FloatDef,
 }
 
+/// Better End's `EndCaveCarver`.
+pub struct EndRoundCaveDef {
+    pub probability: f32,
+    pub y: HeightDef,
+    pub radius: IntDef,
+    pub vertical_squash: f32,
+}
+
+/// Better End's `EndTunnelCarver`.
+pub struct EndTunnelDef {
+    pub probability: f32,
+    pub threshold: f32,
+}
+
 pub enum CarverDef {
     Cave(CaveDef),
     Canyon(CanyonDef),
+    EndRoundCave(EndRoundCaveDef),
+    EndTunnel(EndTunnelDef),
 }
 
 #[derive(Debug)]

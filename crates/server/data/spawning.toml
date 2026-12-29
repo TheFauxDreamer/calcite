@@ -255,3 +255,11 @@ patrol-max-block-light = 8
 "aether:whirlwind" = { rule = "whirlwind" }
 "aether:evil_whirlwind" = { rule = "whirlwind" }
 "aether:zephyr" = { rule = "zephyr" }
+
+# Better End (EndEntities.register).
+"betterend:dragonfly" = { rule = "end-flying" }
+"betterend:silk_moth" = { rule = "end-flying" }
+"betterend:end_slime" = { rule = "end-slime" }
+"betterend:shadow_walker" = { rule = "shadow-walker" }
+"betterend:end_fish" = { rule = "end-swimming" }
+"betterend:cubozoa" = { rule = "end-swimming" }

@@ -1,5 +1,8 @@
 use calcite_data::{Block, BlockState, Direction};
 
+// Only named by the tables of a build that has the mod.
+#[allow(unused_imports)]
+use crate::feature::betterend::{BetterEnd, BetterEndSurvive};
 use crate::feature::shape::ShapeClass;
 use crate::feature::survive::SurviveClass;
 
@@ -8,14 +11,25 @@ const SOLID: u32 = 1;
 const REPLACEABLE: u32 = 2;
 const SOURCE: u32 = 4;
 const LIQUID: u32 = 8;
+const PLANT: u32 = 1 << 6;
 const OCCLUDES: u32 = 1 << 12;
 const CENTER: u32 = 1 << 18;
 const COLLISION_TOP: u32 = 1 << 24;
 const COLLISION_FULL: u32 = 1 << 25;
 const FLAMMABLE: u32 = 1 << 31;
 
+/// The ground WunderLib's `survives_on` trait gives a block.
+#[derive(Clone, Copy, Debug)]
+pub enum Ground {
+    Tag(&'static str),
+    Blocks(&'static [&'static str]),
+    /// `wunder:decoration_support`, which only a level can answer.
+    Decoration,
+}
+
 pub struct SurviveRule {
     pub survive: SurviveClass,
+    pub ground: Option<Ground>,
     pub place_on: &'static str,
     pub support: &'static str,
     pub double_plant: bool,
@@ -80,6 +94,11 @@ pub fn is_liquid(state: BlockState) -> bool {
     traits(state) & LIQUID != 0
 }
 
+/// What of BCLib's `BlocksHelper.replaceableOrPlant` comes from the block itself rather than from its tags.
+pub fn is_plant_like(state: BlockState) -> bool {
+    traits(state) & PLANT != 0
+}
+
 pub fn is_center_sturdy(state: BlockState, direction: Direction) -> bool {
     traits(state) & CENTER << direction as u32 != 0
 }
@@ -102,7 +121,7 @@ pub fn occludes_face(state: BlockState, direction: Direction) -> bool {
 
 pub fn fluid(state: BlockState) -> Fluid {
     let traits = traits(state);
-    let kind = match traits >> 4 & 15 {
+    let kind = match traits >> 4 & 3 {
         0 => FluidKind::Empty,
         1 => FluidKind::Water,
         _ => FluidKind::Lava,

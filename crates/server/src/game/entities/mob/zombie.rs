@@ -90,6 +90,8 @@ pub struct Zombie {
 pub struct Hit {
     pub ignite_ticks: Option<i32>,
     pub inflicted: Option<(usize, i32)>,
+    /// Whether whoever has the effect already is spared it.
+    pub only_anew: bool,
     pub sound: Option<(crate::game::play::body::Footstep, i32)>,
 }
 

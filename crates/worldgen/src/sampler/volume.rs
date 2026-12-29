@@ -155,6 +155,16 @@ impl Program {
                     }
                 }
             }
+            Node::BetterEndIslands { shape, erosion } => {
+                let cells: Vec<i32> = (0..volume.size_y).map(|y| shape.cell_of(volume.block_y(y))).collect();
+                for z in 0..volume.size_z {
+                    for x in 0..volume.size_x {
+                        let column = self.better_end_islands(shape, *erosion, [volume.block_x(x), volume.block_z(z)], cells.iter().copied());
+                        let start = volume.index(x, 0, z);
+                        out[start..start + column.len()].copy_from_slice(&column);
+                    }
+                }
+            }
             Node::Distance(..) => self.naive_volume(ctx, id, out, volume),
             Node::Gradient(gradient) => gradient_volume(out, volume, gradient.axis, |coordinate| gradient.compute(coordinate)),
             Node::Map(input, op) => self.map_volume(ctx, *input, out, (volume, mask), |value| op.apply(value)),

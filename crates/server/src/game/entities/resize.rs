@@ -44,6 +44,13 @@ pub fn outgrew(old: Dimensions, new: Dimensions) -> bool {
     small && (new.width > old.width || new.height > old.height)
 }
 
+/// Fits a mob that has changed its shape. A scale that waits for `refreshDirtyAttributes` doesn't count as such a change.
+pub fn refit_if_changed(entity: &mut Entity, level: &Level, old: Dimensions) {
+    if entity.size() != old {
+        refit(entity, level, old);
+    }
+}
+
 pub fn refit(entity: &mut Entity, level: &Level, old: Dimensions) {
     if let Behavior::Mob(mob) = &mut entity.behavior {
         mob.living.applied_scale = mob.living.attributes.scale();

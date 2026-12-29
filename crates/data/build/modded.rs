@@ -2,7 +2,9 @@
 //! code and says how the port covers it; the checks in the other build files read these tables.
 
 /// Mob effect methods a mod overrides with what the vanilla class already does, by effect id.
-pub const EFFECT_METHODS_AS_VANILLA: [(&str, &str); 3] = [
+pub const EFFECT_METHODS_AS_VANILLA: [(&str, &str); 4] = [
+    // Better End: the End Veil acts through the enderman's own Mixin.
+    ("betterend:end_veil", "shouldApplyEffectTickThisTick"),
     // Friends & Foes: ReachStatusEffect and PenguinsGlideStatusEffect return false, as MobEffect does. The glide
     // effects act through F&F's LivingEntity Mixin instead.
     ("friendsandfoes:reach", "shouldApplyEffectTickThisTick"),
@@ -55,6 +57,7 @@ const RULES: &[(&str, &str, &str)] = &[
     ("entityInside", "AercloudBlock", "Aercloud"),
     ("entityInside", "AetherPortalBlock", "AetherPortal"),
     ("entityInside", "BerryBushBlock", "AetherBerryBush"),
+    ("entityInside", "org.betterx.betterend.blocks.EndPortalBlock", "EternalPortal"),
     ("entityInside", "BerryBushStemBlock", "AetherBerryBush"),
     ("entityInside", "BlueAercloudBlock", "BlueAercloud"),
     ("getCloneItemStack", "TreasureChestBlock", "TreasureChest"),
@@ -90,6 +93,7 @@ const RULES: &[(&str, &str, &str)] = &[
     ("Item.use", "ParachuteItem", "AetherParachute"),
     ("Item.use", "LoreBookItem", "AetherLoreBook"),
     ("Item.use", "CloudStaffItem", "AetherCloudStaff"),
+    ("Item.use", "GuideBookItem", "BetterEndGuideBook"),
     ("Item.use", "DartShooterItem", "AetherDartShooter"),
     ("Item.use", "HammerOfKingbdogzItem", "AetherHammer"),
     ("Item.use", "LightningKnifeItem", "AetherLightningKnife"),
@@ -107,16 +111,96 @@ const RULES: &[(&str, &str, &str)] = &[
     ("Item.useOn", "SwetBallItem", "AetherSwetBall"),
     ("the bucket", "SkyrootBucketItem", "Plain"),
     ("the bucket", "SkyrootMobBucketItem", "Mob"),
+    // Better End's classes that do what a vanilla class does.
+    ("canBeReplaced", "CrystalMossCoverBlock", "Multiface"),
+    // Only the unbreakable ones refuse to drop, and no explosion breaks those.
+    ("dropFromExplosion", "EternalPedestal", "Plain"),
+    ("dropFromExplosion", "RunedFlavolite", "Plain"),
+    ("fallOn", "HydraluxPetalBlock", "Nothing"),
+    ("getCloneItemStack", "EndLilyBlock", "Item"),
+    ("getCloneItemStack", "EndLotusLeafBlock", "Item"),
+    ("getCloneItemStack", "SpaceMarkerBlock", "Item"),
+    ("getCloneItemStack", "TerrainMarkerBlock", "Item"),
+    ("getStateForPlacement", "AbstractChair", "FacingAway"),
+    ("getStateForPlacement", "EndStoneSmelter", "FacingAway"),
+    ("getStateForPlacement", "HydrothermalVentBlock", "Waterlogged"),
+    ("getStateForPlacement", "SilkMothHiveBlock", "FacingAway"),
+    ("getStateForPlacement", "SilkMothNestBlock", "FacingAway"),
+    ("getName", "SpaceMarkerItem", "Marker"),
+    ("getName", "TerrainMarkerItem", "Marker"),
+    ("randomTick", "org.betterx.betterend.blocks.EndPortalBlock", "None"),
+    ("the bucket", "EndBucketItem", "Mob"),
+    ("the item placement", "SpaceMarkerItem", "GameMaster"),
+    ("the item placement", "TerrainMarkerItem", "GameMaster"),
+    // These act on the client alone.
+    ("destroy", "BrimstoneBlock", "Plain"),
+    ("setPlacedBy", "BrimstoneBlock", "Nothing"),
+    ("setPlacedBy", "InfusionPedestal", "Nothing"),
+    ("setPlacedBy", "PedestalBlock", "Nothing"),
+];
+
+/// Better End's classes, and its libraries', whose code is in the server's `modded` modules, by hook. Each hook's rule enum
+/// has a `BetterEnd` variant that names the class.
+const BETTER_END: &[(&str, &[&str])] = &[
+    ("affectNeighborsAfterRemoval", &["RunedFlavolite"]),
+    ("destroy", &["PedestalBlock"]),
+    ("entityInside", &["MurkweedBlock", "NeedlegrassBlock", "NeonCactusPlantBlock"]),
+    ("getDrops", &["BaseFurnaceBlock", "EndStoneSmelter", "EternalPedestal", "FlowerPotBlock", "LeveledAnvilBlock", "PedestalBlock"]),
+    ("getStateForPlacement", &[
+        "BaseAttachedBlock", "BaseWallPlantBlock", "CaveMossBlock", "EndLanternBlock", "EndLotusStemBlock", "EndPathBlock", "FurBlock",
+        "HelixTreeLeavesBlock", "JellyshroomCapBlock", "LargeAmaranitaBlock", "MossyGlowshroomCapBlock", "NeonCactusPlantBlock",
+        "PedestalBlock", "SmaragdantCrystalShardBlock", "StalactiteBlock", "SulphurCrystalBlock", "UmbrellaTreeMembraneBlock",
+    ]),
+    ("onPlace", &["AbstractChair", "MengerSpongeBlock", "MengerSpongeWetBlock"]),
+    ("performBonemeal", &[
+        "AbstractVineBlock", "BaseDoublePlantBlock", "BasePlantBlock", "BasePlantWithAgeBlock", "CavePumpkinVineBlock", "CrystalMossCoverBlock",
+        "FeatureSaplingBlock", "PottableCropBlock", "SmallAmaranitaBlock", "SmallJellyshroomBlock", "TwistedUmbrellaMossBlock",
+        "TwistedUmbrellaMossTallBlock", "UmbrellaMossBlock", "UmbrellaMossTallBlock", "UnderwaterPlantBlock", "UnderwaterPlantWithAgeBlock",
+    ]),
+    ("playerDestroy", &["EmeraldIceBlock", "UpDownPlantBlock"]),
+    ("playerWillDestroy", &["BaseChair", "MengerSpongeWetBlock", "RespawnObeliskBlock", "SilkMothNestBlock"]),
+    ("randomTick", &[
+        "AbstractVineBlock", "AncientEmeraldIceBlock", "BasePlantWithAgeBlock", "BaseTerrainBlock", "BrimstoneBlock",
+        "BuddingSmaragdantCrystalBlock", "CaveMossBlock", "EmeraldIceBlock", "FeatureSaplingBlock", "MossyDragonBoneBlock", "MossyObsidian",
+        "NeonCactusPlantBlock", "PottableCropBlock", "SilkMothHiveBlock", "SilkMothNestBlock", "UmbrellaTreeClusterEmptyBlock",
+        "UnderwaterPlantWithAgeBlock",
+    ]),
+    ("setPlacedBy", &["BaseChair", "BaseDoublePlantBlock", "HydrothermalVentBlock", "RespawnObeliskBlock", "StalactiteBlock"]),
+    ("stepOn", &["AncientEmeraldIceBlock"]),
+    ("the item placement", &["BaseAnvilItem"]),
+    ("the shape", &["HydrothermalVentBlock", "NeonCactusPlantBlock", "UnderwaterPlantBlock", "EndLilyBlock"]),
+    ("useItemOn", &[
+        "FlowerPotBlock", "InfusionPedestal", "PallidiumBlock", "PedestalBlock", "RespawnObeliskBlock", "SilkMothHiveBlock",
+        "SilkMothNestBlock", "UmbrellaTreeClusterBlock",
+    ]),
+    ("useWithoutItem", &["AbstractChair", "BaseChair", "BaseTerrainBlock", "CaveMossBlock", "EndStoneSmelter", "UmbrellaTreeClusterBlock"]),
+];
+
+/// Better End classes whose shape update needs nothing beyond `feature::betterend` in the world generator crate.
+const BETTER_END_SHAPES: &[&str] = &[
+    "AbstractVineBlock", "BaseAttachedBlock", "BaseChair", "BaseDoublePlantBlock", "BasePlantBlock", "BaseWallPlantBlock", "BlueVineLanternBlock",
+    "CavePumpkinVineBlock", "CrystalMossCoverBlock", "EndLanternBlock", "EndLotusStemBlock", "EternalPedestal", "FeatureSaplingBlock", "FurBlock",
+    "GlowingPillarLuminophorBlock", "LanceleafBlock", "LargeAmaranitaBlock", "LumecornBlock", "MengerSpongeBlock", "PedestalBlock",
+    "RespawnObeliskBlock", "SilkMothNestBlock", "StalactiteBlock", "UpDownPlantBlock", "VentBubbleColumnBlock", "org.betterx.betterend.blocks.EndPortalBlock",
 ];
 
 /// Hooks of a mod still being ported, as `(hook, class, stand-in)`: until its row in `RULES` or a table of its own
 /// lands, the class does what the vanilla stand-in does. The build warns while any row is used; a finished port has none.
-const PENDING: &[(&str, &str, &str)] = &[];
+const PENDING: &[(&str, &str, &str)] = &[
+];
 
 pub fn pending(hook: &str, class: &str) -> Option<&'static str> {
     PENDING.iter().find(|(known, name, _)| *known == hook && *name == class).map(|(_, _, stand_in)| *stand_in)
 }
 
 pub fn rule(hook: &str, class: &str) -> Option<&'static str> {
-    RULES.iter().find(|(known, name, _)| *known == hook && *name == class).map(|(_, _, rule)| *rule)
+    if let Some((_, _, rule)) = RULES.iter().find(|(known, name, _)| *known == hook && *name == class) {
+        return Some(rule);
+    }
+    if hook == "the shape" && BETTER_END_SHAPES.contains(&class) {
+        return Some("Keep");
+    }
+    let short = class.strip_prefix("org.betterx.betterend.blocks.").unwrap_or(class);
+    let ported = BETTER_END.iter().any(|(known, classes)| *known == hook && classes.contains(&short));
+    ported.then(|| &*Box::leak(format!("BetterEnd(BetterEndBlock::{short})").into_boxed_str()))
 }

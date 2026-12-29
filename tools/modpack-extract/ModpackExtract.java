@@ -48,6 +48,11 @@ import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackCompatibility;
 import net.minecraft.server.packs.repository.PackSource;
 import io.netty.buffer.Unpooled;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.advancements.Advancement;
+import com.mojang.serialization.JsonOps;
+import com.google.gson.JsonElement;
 import net.minecraft.locale.Language;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -74,10 +79,12 @@ public final class ModpackExtract implements ModInitializer {
             try {
                 reports(server, pack);
                 modPacks(server, pack);
+                runtimeEntries(server, pack);
                 modTranslations(pack);
                 registryEntries(server, pack);
                 syncedRegistries(pack);
                 channels(pack);
+                wunderDefinitions(pack);
                 featureOrder(server, pack);
                 extract(pack, System.getProperty("calcite.extract.classpath", ""));
                 status = "ok\n";
@@ -119,7 +126,7 @@ public final class ModpackExtract implements ModInitializer {
      * "<name>"}, describes it with the mod id, hides it from {@code /datapack} and enables it right after vanilla. Calcite
      * rebuilds those parts itself, so this stops on any pack that differs from them. Packs a mod offers beside its own,
      * which players can turn on and off, go to {@code packs/builtin.tsv} as id, title key, description key and whether
-     * new worlds enable them.
+     * new worlds enable them; those registered through Fabric API add the mod's name and version, and their title is text.
      */
     private static void modPacks(MinecraftServer server, Path pack) throws IOException {
         Path root = pack.resolve("packs");
@@ -145,6 +152,10 @@ public final class ModpackExtract implements ModInitializer {
                 check(id, "without features", available.getRequestedFeatures().isEmpty());
                 check(id, "not a known pack", available.location().knownPackInfo().isEmpty());
                 packData(available, root);
+                continue;
+            }
+            if (source.getClass().getName().equals("net.fabricmc.fabric.impl.resource.pack.BuiltinModPackSource")) {
+                builtIn.add(fabricBuiltIn(available, root) + "\n");
                 continue;
             }
             Component expected = Component.translatable("pack.nameAndSource", Component.literal(id), Component.translatable("pack.source.fabricmod"));
@@ -199,6 +210,72 @@ public final class ModpackExtract implements ModInitializer {
         }
         Files.writeString(root.resolve("index.tsv"), index.toString());
         Files.writeString(root.resolve("builtin.tsv"), String.join("", builtIn));
+    }
+
+    /**
+     * The recipes and advancements a mod adds with code while data packs load, which no pack has a file for (Better End's
+     * potions, through WunderLib). They go into the lowest mod pack as files, since any pack may define them itself.
+     */
+    private static void runtimeEntries(MinecraftServer server, Path pack) throws IOException {
+        var context = server.registryAccess().createSerializationContext(JsonOps.INSTANCE);
+        Map<Identifier, JsonElement> added = new java.util.TreeMap<>();
+        for (net.minecraft.world.item.crafting.RecipeHolder<?> recipe : server.getRecipeManager().getRecipes()) {
+            Recipe<?> value = recipe.value();
+            Identifier file = recipe.id().identifier().withPath(path -> "recipe/" + path + ".json");
+            if (server.getResourceManager().getResource(file).isEmpty()) {
+                added.put(file, Recipe.DIRECT_CODEC.encodeStart(context, value).getOrThrow());
+            }
+        }
+        for (var advancement : server.getAdvancements().getAllAdvancements()) {
+            Identifier file = advancement.id().withPath(path -> "advancement/" + path + ".json");
+            if (server.getResourceManager().getResource(file).isEmpty()) {
+                added.put(file, Advancement.CODEC.encodeStart(context, advancement.value()).getOrThrow());
+            }
+        }
+        if (added.isEmpty()) {
+            return;
+        }
+        String index = Files.readString(pack.resolve("packs/index.tsv"));
+        Path data = pack.resolve("packs").resolve(index.substring(0, index.indexOf('\t'))).resolve("data");
+        for (var entry : added.entrySet()) {
+            Path file = data.resolve(entry.getKey().getNamespace()).resolve(entry.getKey().getPath());
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, entry.getValue().toString());
+        }
+    }
+
+    /**
+     * A pack a mod registered through Fabric API's {@code ResourceLoader.registerBuiltinPack}, as its line in
+     * {@code packs/builtin.tsv}: the usual four fields, then the mod's name and version. Fabric titles it with its own id,
+     * names the mod as its source, and turns it on in worlds that don't know it only if the mod asked for that.
+     */
+    private static String fabricBuiltIn(Pack available, Path root) throws IOException {
+        String id = available.getId();
+        String mod;
+        boolean automatic;
+        try {
+            Object source = available.getPackSource();
+            mod = (String) source.getClass().getMethod("modId").invoke(source);
+            try (Stream<PackResources> resources = available.open()) {
+                PackResources opened = resources.findFirst().orElseThrow();
+                Object activation = opened.getClass().getMethod("getActivationType").invoke(opened);
+                automatic = (boolean) activation.getClass().getMethod("isEnabledByDefault").invoke(activation);
+            }
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException("pack " + id + " is not one Fabric API made", failure);
+        }
+        String title = id.replaceFirst(":", "/");
+        check(id, "titled with its id", available.getTitle().equals(Component.literal(title)));
+        check(id, "optional", !available.isRequired());
+        check(id, "listed", !hidden(available));
+        check(id, "not fixed in place", !available.isFixedPosition());
+        check(id, "placed at the top", available.getDefaultPosition() == Pack.Position.TOP);
+        check(id, "compatible", available.getCompatibility() == PackCompatibility.COMPATIBLE);
+        check(id, "without features", available.getRequestedFeatures().isEmpty());
+        KnownPack known = available.location().knownPackInfo().orElseThrow(() -> new IllegalStateException("pack " + id + " is not a known pack"));
+        check(id, "known by its id", known.namespace().equals("vanilla") && known.id().equals(id));
+        packData(available, root);
+        return String.join("\t", id, title, key(id, available.getDescription()), String.valueOf(automatic), mod, known.version());
     }
 
     /** The translation key a pack's title or description is made of. */
@@ -360,6 +437,30 @@ public final class ModpackExtract implements ModInitializer {
         byte[] body = new byte[buffer.readableBytes()];
         buffer.readBytes(body);
         Files.write(pack.resolve("fabric/mod_protocol_request.bin"), body);
+    }
+
+    /**
+     * WunderLib's block and item definitions as its join check compares them ({@code DefinitionDigest}), in
+     * {@code fabric/wunder_definitions.txt}: a line with a definition's key and canonical JSON, then a line starting
+     * with a tab for each of its fields. The JSON escapes tabs and line ends.
+     */
+    private static void wunderDefinitions(Path pack) throws Exception {
+        Path file = pack.resolve("fabric/wunder_definitions.txt");
+        Files.deleteIfExists(file);
+        Class<?> type;
+        try {
+            type = Class.forName("de.ambertation.wunderlib.block.impl.join.DefinitionDigest");
+        } catch (ClassNotFoundException absent) {
+            return;
+        }
+        Object digest = type.getMethod("loaded").invoke(null);
+        StringBuilder lines = new StringBuilder();
+        for (Object key : ((Map<?, ?>) type.getMethod("idHashes").invoke(digest)).keySet()) {
+            lines.append(key).append('\t').append(type.getMethod("canonicalOf", String.class).invoke(digest, key)).append('\n');
+            Map<?, ?> fields = (Map<?, ?>) type.getMethod("fields", String.class).invoke(digest, key);
+            fields.forEach((path, value) -> lines.append('\t').append(path).append('\t').append(value).append('\n'));
+        }
+        Files.writeString(file, lines.toString());
     }
 
     private static void check(String id, String what, boolean holds) {

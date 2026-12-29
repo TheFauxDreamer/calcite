@@ -299,6 +299,7 @@ impl PathNavigation {
         match self.kind {
             NavigationKind::Strider if blocks.is_lava_block(level.block_state(x, y, z)) => return true,
             NavigationKind::Turtle if self.travelling => return blocks.is_water_block(level.block_state(x, y, z)),
+            NavigationKind::Flutter => return !level.block_state(x, y, z).is_solid(),
             NavigationKind::Bee => return !level.block_state(x, y - 1, z).is_air(),
             _ => {}
         }

@@ -2,7 +2,7 @@ mod flat_settings;
 mod presets;
 mod seed;
 
-pub use presets::baked;
+pub use presets::{baked, generator_of, preset_dimensions};
 
 use std::path::Path;
 
@@ -13,16 +13,16 @@ use crate::game::WORKER_THREAD;
 use crate::log;
 use crate::properties::ServerProperties;
 
-const DEMO_PRESET: &str = "minecraft:normal";
+pub const DEMO_PRESET: &str = "minecraft:normal";
 const DEMO_GENERATOR_SETTINGS: &str = "{}";
 const DEMO_SEED: &str = "North Carolina";
 const DEMO_LEVEL_NAME: &str = "Demo World";
 const DEMO_PACK: &str = "vanilla";
 const PACK_SEPARATOR: char = ',';
-const DATA_FOLDER: &str = "data";
+pub const DATA_FOLDER: &str = "data";
 const SETTINGS_FILE: &str = "data/minecraft/world_gen_settings.dat";
 const DEMO_PLAY: (u8, u8) = (0, 2);
-const GAME_TEST_PRESET: &str = "minecraft:flat_all_dimensions";
+pub const GAME_TEST_PRESET: &str = "minecraft:flat_all_dimensions";
 const GAME_TEST_LEVEL_NAME: &str = "Test Level";
 const GAME_TEST_SEED: i64 = 0;
 pub const GAME_TEST_PLAY: (u8, u8) = (1, 2);

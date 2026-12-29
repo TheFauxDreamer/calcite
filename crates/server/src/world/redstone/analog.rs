@@ -8,7 +8,7 @@ use super::super::blocks::{Pos, chest_blocked, chest_is_first, chest_partner};
 use super::super::interaction::is_true;
 
 const CHESTS: [&str; 2] = ["minecraft:chest", "minecraft:trapped_chest"];
-const CONTAINERS: [&str; 10] = [
+const CONTAINERS: [&str; 12] = [
     "minecraft:decorated_pot",
     "minecraft:barrel",
     "minecraft:shulker_box",
@@ -19,6 +19,8 @@ const CONTAINERS: [&str; 10] = [
     "minecraft:blast_furnace",
     "minecraft:smoker",
     "minecraft:brewing_stand",
+    "bclib:furnace",
+    "betterend:end_stone_smelter",
 ];
 const JUKEBOX: &str = "minecraft:jukebox";
 const CHISELED_BOOKSHELF: &str = "minecraft:chiseled_bookshelf";

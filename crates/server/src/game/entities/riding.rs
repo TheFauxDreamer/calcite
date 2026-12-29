@@ -214,6 +214,7 @@ impl Entities {
                 let animal = passenger.is_some_and(|passenger| entity_is(passenger.kind, ANIMAL));
                 super::mob::equine::camel_seat(carrier, &super::mob::equine::CamelSeat { index, animal }, game_time)?
             }
+            None if super::chair::is_chair(carrier) => [0.0; 3],
             None if super::aether::parachute::is_parachute(carrier) => super::aether::parachute::SEAT,
             None if matches!(carrier.behavior, Behavior::Limb(_)) => [0.0, f64::from(carrier.size().height), 0.0],
             None if super::mob::is_cube(carrier) => super::mob::cube_seat(carrier)?,

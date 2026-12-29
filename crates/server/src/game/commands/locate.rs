@@ -17,7 +17,7 @@ use crate::world::blocks::Pos;
 const STRUCTURE: &str = "structure";
 const BIOME: &str = "biome";
 const POI: &str = "poi";
-const BIOMES: &str = "minecraft:worldgen/biome";
+pub(super) const BIOMES: &str = "minecraft:worldgen/biome";
 const POI_TYPES: &str = "minecraft:point_of_interest_type";
 const MAX_STRUCTURE_SEARCH_RADIUS: i32 = 100;
 const BIOME_SEARCH: BiomeSearch = BiomeSearch { radius: 6400, horizontal_step: 32, vertical_step: 64 };
@@ -118,10 +118,13 @@ fn found_name(value: &ResourceOrTag, found: &Found) -> String {
     }
 }
 
-fn show_result(game: &Game, context: &Ctx, value: &ResourceOrTag, origin: Pos, found: &Found, (key, include_y): (&str, bool), millis: u128) -> i32 {
-    let name = found_name(value, found);
-    let [x, y, z] = found.pos;
-    let distance = located_distance(origin, found.pos, include_y);
+fn show_result(game: &Game, context: &Ctx, value: &ResourceOrTag, origin: Pos, found: &Found, message: (&str, bool), millis: u128) -> i32 {
+    show_located(game, context, &found_name(value, found), (origin, found.pos), message, millis)
+}
+
+pub(super) fn show_located(game: &Game, context: &Ctx, name: &str, (origin, found): (Pos, Pos), (key, include_y): (&str, bool), millis: u128) -> i32 {
+    let [x, y, z] = found;
+    let distance = located_distance(origin, found, include_y);
     let shown_y = if include_y { y.to_string() } else { "~".to_owned() };
     let coordinates = Text::translatable("chat.coordinates", vec![Tag::Int(x), string_tag(&shown_y), Tag::Int(z)]).into_tag();
     let tooltip = Text::translatable("chat.coordinates.tooltip", Vec::new()).into_tag();
@@ -130,7 +133,7 @@ fn show_result(game: &Game, context: &Ctx, value: &ResourceOrTag, origin: Pos, f
         .suggest_command(&format!("/tp @s {x} {shown_y} {z}"))
         .hover_text(tooltip)
         .into_tag();
-    let message = Text::translatable(key, vec![string_tag(&name), link, Tag::Int(distance)]).into_tag();
+    let message = Text::translatable(key, vec![string_tag(name), link, Tag::Int(distance)]).into_tag();
     game.send_success(&context.source, || message, false);
     log::info(&format!("Locating element {name} took {millis} ms"));
     distance

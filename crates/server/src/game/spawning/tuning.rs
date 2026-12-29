@@ -177,6 +177,11 @@ pub enum RuleKind {
     Swet,
     Whirlwind,
     AechorPlant,
+    /// Better End's own predicates (`spawning/betterend.rs`).
+    EndFlying,
+    EndSwimming,
+    EndSlime,
+    ShadowWalker,
 }
 
 #[derive(Deserialize)]

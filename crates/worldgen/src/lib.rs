@@ -16,6 +16,7 @@ pub mod debug;
 pub mod definition;
 pub mod density_samplers;
 pub mod feature;
+pub mod fabric_end;
 pub mod flat;
 pub mod interval;
 mod interval_pow;
@@ -40,6 +41,7 @@ pub mod ticks;
 pub mod terrain;
 mod terrain_builder;
 pub mod volume;
+pub mod wover_end;
 
 pub use base_column::NoiseColumn;
 pub use biome::{Biome, BiomeSource};

@@ -4,10 +4,11 @@ use calcite_data::{Block, BlockState, Direction, PushReaction, RedstoneRule};
 
 use super::super::Level;
 use super::super::blocks::Pos;
-use super::super::interaction::{is_true, within_border};
+use super::super::interaction::{has_tag, is_true, within_border};
 
 pub const MAX_PUSH_DEPTH: usize = 12;
 const EXTENDED: &str = "extended";
+const IMMOBILE: &str = "wunder:immobile";
 const UNBREAKABLE: f32 = -1.0;
 
 static SLIME: LazyLock<Block> = LazyLock::new(|| Block::from_name("minecraft:slime_block").expect("a vanilla block"));
@@ -26,7 +27,7 @@ pub fn is_pushable(
     connection: Direction,
 ) -> bool {
     let y = pos[1];
-    if y < level.min_y() || y > level.max_y() || !within_border(&level.border, pos) {
+    if y < level.min_y() || y > level.max_y() || !within_border(&level.border, pos) || is_immobile(state) {
         return false;
     }
     if state.is_air() {
@@ -51,6 +52,11 @@ pub fn is_pushable(
         }
     }
     !state.has_block_entity()
+}
+
+/// BCLib's `PistonBaseBlockMixin`.
+fn is_immobile(state: BlockState) -> bool {
+    crate::modded::betterend::present() && has_tag(state, IMMOBILE)
 }
 
 fn is_sticky(state: BlockState) -> bool {

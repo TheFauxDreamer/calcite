@@ -16,6 +16,9 @@ use crate::tables::features::{Features, inline_converted};
 use crate::tables::leak;
 use crate::template::template_id;
 
+/// `wover:single_end_pool_element` among the kinds of `POOL_ELEMENT`.
+const END_ELEMENT: u16 = 5;
+
 fn projection(value: &Value) -> Projection {
     match value.text() {
         "rigid" => Projection::Rigid,
@@ -118,6 +121,7 @@ fn projected_element(features: &mut Features, mut density: Option<&mut Density>,
         _ => ElementDef::Single {
             template: template_id(body.at(0).text()),
             legacy: kind == 2,
+            end: kind == END_ELEMENT,
             processors: features.processor_list(body.at(1)),
             processors_tag: holder_tag(body.at(1), &PROCESSOR_LIST_DIRECT),
             projection: projected(body.at(2)),

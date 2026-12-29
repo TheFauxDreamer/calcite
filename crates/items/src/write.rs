@@ -21,7 +21,9 @@ pub fn write(schema: &Schema, value: &Value, out: &mut Vec<u8>) {
         (Schema::Float(_), Value::Float(value)) => out.extend_from_slice(&value.to_be_bytes()),
         (Schema::Double, Value::Double(value)) => out.extend_from_slice(&value.to_be_bytes()),
         (Schema::String { .. } | Schema::Identifier, Value::String(text)) => string(text, out),
-        (Schema::Text | Schema::Compound { .. }, Value::Nbt(tag)) => write_any(Some(tag), out),
+        (Schema::Text, Value::Nbt(tag)) => write_any(Some(tag), out),
+        // As the client gets it from a `CompoundTag`, which is a `HashMap`.
+        (Schema::Compound { .. }, Value::Nbt(tag)) => write_any(Some(&tag.clone().into_java_order()), out),
         (Schema::Ints { packed: false, .. }, Value::List(values)) => {
             for value in values {
                 out.extend_from_slice(&int(value).to_be_bytes());

@@ -2,15 +2,19 @@ use std::sync::LazyLock;
 
 use calcite_data::{Block, BlockState, Direction};
 use calcite_random::RandomSource;
+use calcite_worldgen::feature::betterend::{changes_chorus, on_end_stones};
 use calcite_worldgen::feature::chorus_connected;
 use calcite_worldgen::feature::survive::can_survive;
 
 use super::super::Level;
-use super::super::blocks::{Pos, UPDATE_CLIENTS, UPDATE_LIMIT, named};
+use super::super::blocks::{Pos, UPDATE_CLIENTS, UPDATE_KNOWN_SHAPE, UPDATE_LIMIT, named};
+use super::super::interaction::with_bool;
 use super::super::tags::block_tag;
 use super::{AGE, HORIZONTAL, number, with_number};
 
 const DEAD_AGE: usize = 5;
+/// Better End's own growth on the ground stops below this.
+const TALLEST: i32 = 256;
 const BRANCHING_AGE: usize = 4;
 const PILLAR_CHECKS: i32 = 4;
 const SUPPORTS_FLOWER: &str = "minecraft:supports_chorus_flower";
@@ -19,6 +23,11 @@ const DEATH_EVENT: i32 = 1034;
 
 static PLANT: LazyLock<Block> = LazyLock::new(|| named("minecraft:chorus_plant"));
 static FLOWER: LazyLock<Block> = LazyLock::new(|| named("minecraft:chorus_flower"));
+
+/// A plant that joins nothing but what is right above and below it.
+fn stem() -> BlockState {
+    ["up", "down"].into_iter().fold(PLANT.default_state(), |state, side| with_bool(state, side, true))
+}
 
 pub(in crate::world) fn is_chorus(block: Block) -> bool {
     block == *PLANT || block == *FLOWER
@@ -35,6 +44,12 @@ impl Level {
         let above = Direction::Up.relative(pos);
         let current_age = number(state, AGE);
         if !self.block(above).is_air() || above[1] > self.max_y() || current_age >= DEAD_AGE {
+            return;
+        }
+        let below = self.block(Direction::Down.relative(pos));
+        if on_end_stones(below) && above[1] < TALLEST {
+            self.place_grown_flower(state, above, current_age + 1);
+            self.set_block(pos, stem(), UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE);
             return;
         }
         let (grows_up, on_support) = self.chorus_growth(pos);
@@ -102,6 +117,10 @@ impl Level {
     }
 
     fn place_dead_flower(&mut self, flower: BlockState, pos: Pos) {
+        let below = self.block(Direction::Down.relative(pos));
+        if changes_chorus() && below.block() != *PLANT && !on_end_stones(below) {
+            return;
+        }
         self.set_block(pos, with_number(flower.block().default_state(), AGE, DEAD_AGE), UPDATE_CLIENTS);
         self.level_event(DEATH_EVENT, pos, 0);
     }

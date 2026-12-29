@@ -6,7 +6,7 @@ use calcite_protocol::play::{self, ClickInput, ContainerClick};
 
 use super::aircraft::{CONFIG, END, KINDS, SETTLE, STATE, command, look, pilot_input, start, summon};
 use super::boats::use_on;
-use super::commands::{run, step_ticks_at_once};
+use super::commands::{revoke_advancements, run, step_ticks_at_once};
 use super::join::Session;
 use super::players::OPERATOR;
 use super::scenario::{Script, compare_scattered_scenarios};
@@ -230,11 +230,13 @@ fn crafting(session: &mut Session) {
         run(session, &["data get block 5 -60 0 Items", "data get block 4 -60 0 Items", "fill 4 -60 0 5 -59 0 air", "kill @e[type=item]"]);
         run(session, &[&format!("recipe give @s immersive_aircraft:{recipe}")]);
     }
-    run(session, &["recipe take @s *", "advancement grant @s only immersive_aircraft:misc/aircraftery", "advancement revoke @s everything"]);
+    run(session, &["recipe take @s *", "advancement grant @s only immersive_aircraft:misc/aircraftery"]);
+    revoke_advancements(session);
     for item in ["hull", "engine", "biplane", "sail"] {
         run(session, &[&format!("give @s immersive_aircraft:{item}"), "clear"]);
     }
-    run(session, &["advancement revoke @s everything", "recipe take @s *"]);
+    revoke_advancements(session);
+    run(session, &["recipe take @s *"]);
     // Tooltips and rarities come from the items' own components.
     for tag in ["aircraft", "weapons", "upgrades"] {
         run(session, &[&format!("execute if items entity @s container.* #immersive_aircraft:{tag}")]);

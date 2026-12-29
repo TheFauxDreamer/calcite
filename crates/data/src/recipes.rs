@@ -170,9 +170,28 @@ pub struct RecipeData {
     /// Recipes registered but left out of the recipe map, as a mod's config can leave them: they name a recipe for
     /// commands, but nothing crafts them, they have no displays, and rewards and saved recipe books skip them.
     pub unmapped: Vec<u16>,
+    /// Each recipe's place in the order BCLib's `RecipeManagerMixin` prefers matching recipes in; empty without BCLib,
+    /// where the first one wins.
+    pub ranks: Vec<u16>,
 }
 
 impl RecipeData {
+    /// `RecipeManager.getRecipeFor` without a hint: which of `candidates`, in the recipe map's order, is crafted.
+    pub fn choose<T>(&self, candidates: impl Iterator<Item = T>, id: impl Fn(&T) -> u16, matches: impl Fn(&T) -> bool) -> Option<T> {
+        let mut candidates = candidates;
+        if self.ranks.is_empty() {
+            return candidates.find(|candidate| matches(candidate));
+        }
+        let mut best: Option<(u16, T)> = None;
+        for candidate in candidates {
+            let rank = self.ranks[usize::from(id(&candidate))];
+            if best.as_ref().is_none_or(|(best, _)| rank < *best) && matches(&candidate) {
+                best = Some((rank, candidate));
+            }
+        }
+        best.map(|(_, candidate)| candidate)
+    }
+
     pub fn id_of(&self, name: &str) -> Option<u16> {
         self.by_name.get(name).copied()
     }
@@ -229,10 +248,8 @@ impl RecipeData {
     }
 
     pub fn smelted(&self, item: u32) -> Option<&CraftedStack> {
-        self.cooking
-            .iter()
-            .find(|recipe| recipe.kind == CookingKind::Smelting && recipe.input.contains(&item))
-            .map(|recipe| &recipe.result)
+        let matches = |recipe: &&CookingRecipe| recipe.kind == CookingKind::Smelting && recipe.input.contains(&item);
+        self.choose(self.cooking.iter(), |recipe| recipe.recipe, matches).map(|recipe| &recipe.result)
     }
 }
 

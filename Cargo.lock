@@ -880,6 +880,7 @@ dependencies = [
  "calcite-data",
  "calcite-datafix",
  "calcite-java",
+ "calcite-lighting",
  "calcite-math",
  "calcite-nbt",
  "calcite-parity",

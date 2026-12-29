@@ -207,7 +207,13 @@ impl Game {
                     let state = broken.unwrap_or_else(|| self.shared.world.levels[level].block(pos));
                     self.crack_turtle_egg(level, pos, state);
                 }
+                Signal::SilkMoth(pos, state) => self.silk_moth_leaves(level, pos, state),
+                Signal::Chair(pos, state) => {
+                    self.create_chair(level, pos, state);
+                }
                 Signal::Aether(event) => self.aether_event(level, *event),
+                Signal::BetterEnd(event) => self.end_event(level, *event),
+                Signal::Resonate(resonance) => self.resonate(id, &resonance),
                 Signal::AetherWear(slot, amount) => self.wear_accessory(level, id, slot, amount),
                 Signal::AetherFreezing { slot, block } => self.accessory_freezes(level, id, slot, block),
                 Signal::BushHarvested(pos, state) => {
@@ -216,6 +222,14 @@ impl Game {
                 }
                 Signal::MeltBrokenIce(pos, melted) => {
                     self.shared.world.levels[level].melt_broken_ice(pos, melted);
+                    self.send_level_events(level);
+                }
+                Signal::MeltBrokenEmeraldIce(pos) => {
+                    self.shared.world.levels[level].melt_broken_emerald_ice(pos);
+                    self.send_level_events(level);
+                }
+                Signal::TellBlockBelow([x, y, z]) => {
+                    self.shared.world.levels[level].update_neighbors_at([x, y - 1, z], calcite_data::BlockState::AIR.block());
                     self.send_level_events(level);
                 }
                 Signal::Respond(pos, state, warning) => self.shrieker_respond(level, pos, state, warning),

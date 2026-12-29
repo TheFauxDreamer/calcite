@@ -1,3 +1,4 @@
+use crate::world::modded::betterend::shears_like_vanilla;
 use crate::outbox::Outbox;
 use calcite_data::game_rule_ids::TNT_EXPLODES;
 use crate::world::game_events::Context;
@@ -58,7 +59,7 @@ impl PlayListener {
             (UseItemRule::Tnt, Some(mut stack)) if holds(Some(&stack), &[FLINT_AND_STEEL, FIRE_CHARGE]) => {
                 self.light_tnt(&mut stack, hit.pos, slot, commands, shared, scores)
             }
-            (UseItemRule::Pumpkin, Some(mut stack)) if holds(Some(&stack), &[SHEARS]) => {
+            (UseItemRule::Pumpkin, Some(mut stack)) if shears_like_vanilla(&stack) => {
                 self.carve_pumpkin(&mut stack, state, hit, slot, commands, shared, scores);
                 BlockUse::Used(Outcome::default())
             }
@@ -66,6 +67,7 @@ impl PlayListener {
             (UseItemRule::Shelf, _) => self.use_on_shelf(state, hit, slot, commands, shared),
             (UseItemRule::Vault, Some(stack)) => self.use_on_vault(state, hit.pos, slot, stack, commands, shared, scores),
             (UseItemRule::TreasureChest, held) => self.use_on_treasure_chest(hit.pos, slot, held, commands, shared, scores),
+            (UseItemRule::BetterEnd(class), held) => self.use_on_better_end_block((class, state, hit.pos), slot, held, commands, shared),
             _ => BlockUse::TryEmptyHand,
         }
     }

@@ -107,6 +107,7 @@ pub enum StructureKind {
     RuinedPortal { setups: &'static [PortalSetupDef] },
     Shipwreck { beached: bool },
     Aether(AetherStructure),
+    BetterEnd(BetterEndStructure),
 }
 
 /// The Aether's structures, which it builds in code.
@@ -116,6 +117,61 @@ pub enum AetherStructure {
     GoldDungeon(GoldDungeonDef),
     LargeAercloud { blocks: SavedProvider, size: i32, range_y: i32 },
     RuinedPortal { setups: &'static [GlowstoneSetupDef] },
+}
+
+/// Better End's structures, which it builds in code.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BetterEndStructure {
+    EndBridge,
+    EndLake,
+    EndLakeNormal,
+    EndLakeRare,
+    EternalPortal,
+    GiantIceStar,
+    GiantMossyGlowshroom,
+    Megalake,
+    MegalakeSmall,
+    Mountain,
+    PaintedMountain,
+    SmallIsland,
+    SulphuricCave,
+}
+
+impl BetterEndStructure {
+    /// In the order of their structure types in `codecs::structures`.
+    pub const ALL: [BetterEndStructure; 13] = [
+        BetterEndStructure::EndBridge,
+        BetterEndStructure::EndLake,
+        BetterEndStructure::EndLakeNormal,
+        BetterEndStructure::EndLakeRare,
+        BetterEndStructure::EternalPortal,
+        BetterEndStructure::GiantIceStar,
+        BetterEndStructure::GiantMossyGlowshroom,
+        BetterEndStructure::Megalake,
+        BetterEndStructure::MegalakeSmall,
+        BetterEndStructure::Mountain,
+        BetterEndStructure::PaintedMountain,
+        BetterEndStructure::SmallIsland,
+        BetterEndStructure::SulphuricCave,
+    ];
+
+    pub fn java_class(self) -> &'static str {
+        match self {
+            BetterEndStructure::EndBridge => "EndBridgeStructure",
+            BetterEndStructure::EndLake => "EndLakeStructure",
+            BetterEndStructure::EndLakeNormal => "EndLakeNormalStructure",
+            BetterEndStructure::EndLakeRare => "EndLakeRareStructure",
+            BetterEndStructure::EternalPortal => "EternalPortalStructure",
+            BetterEndStructure::GiantIceStar => "GiantIceStarStructure",
+            BetterEndStructure::GiantMossyGlowshroom => "GiantMossyGlowshroomStructure",
+            BetterEndStructure::Megalake => "MegaLakeStructure",
+            BetterEndStructure::MegalakeSmall => "MegaLakeSmallStructure",
+            BetterEndStructure::Mountain => "MountainStructure",
+            BetterEndStructure::PaintedMountain => "PaintedMountainStructure",
+            BetterEndStructure::SmallIsland => "SmallIslandStructure",
+            BetterEndStructure::SulphuricCave => "EndSulphuricCaveStructure",
+        }
+    }
 }
 
 /// A processor list and how a piece that uses it saves it.
@@ -191,6 +247,7 @@ impl StructureKind {
     pub fn java_package(&self) -> &'static str {
         match self {
             StructureKind::Jigsaw(JigsawStructureDef { modded: Some(_), .. }) => "com.faboslav.friendsandfoes.common.world.structures",
+            StructureKind::BetterEnd(_) => "org.betterx.betterend.world.structures.features",
             StructureKind::Aether(_) => "com.aetherteam.aether.world.structure",
             _ => "net.minecraft.world.level.levelgen.structure.structures",
         }
@@ -215,6 +272,7 @@ impl StructureKind {
             StructureKind::RuinedPortal { .. } => "RuinedPortalStructure",
             StructureKind::Shipwreck { .. } => "ShipwreckStructure",
             StructureKind::Aether(structure) => structure.java_class(),
+            StructureKind::BetterEnd(structure) => structure.java_class(),
         }
     }
 }
@@ -321,6 +379,8 @@ pub enum ElementDef {
     Single {
         template: TemplateId,
         legacy: bool,
+        /// World Weaver's `SingleEndPoolElement`, which is left out where there is no room for it.
+        end: bool,
         projection: Projection,
         processors: u16,
         processors_tag: &'static Tag,

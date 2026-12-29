@@ -15,7 +15,9 @@ use super::entities::{Behavior, CrystalLoss, create_entity, mob};
 use super::play::DamageSource;
 use crate::log;
 use crate::messages::ConnectionId;
+use crate::modded::betterend::config::changed as config;
 use crate::physics::Aabb;
+use crate::world::blocks::named;
 use crate::world::boss_event::Outbox;
 use crate::world::dragon_fight::{DragonFight, PLAYER_SCAN_INTERVAL, RespawnStage, watches};
 
@@ -29,6 +31,7 @@ const HIGHEST_Y: f64 = 2031.0;
 const CRYSTAL_HIT: f32 = 10.0;
 const PEACEFUL: u8 = 0;
 const RESPAWN_REACH: i32 = 3;
+const STANDING_REACH: i32 = 4;
 const HORIZONTAL: [[i32; 3]; 4] = [[0, 0, -1], [1, 0, 0], [0, 0, 1], [-1, 0, 0]];
 
 pub fn spike_top(spike: &SpikeDef) -> Aabb {
@@ -327,6 +330,10 @@ impl Game {
         let Some(fight) = self.fight(level).filter(|fight| fight.dragon_killed && fight.respawn_stage.is_none()) else {
             return;
         };
+        if config().is_some_and(|config| config.replace_portal && config.dragon_fights) {
+            self.respawn_dragon_by_standing_crystals(level);
+            return;
+        }
         let location = match fight.exit_portal {
             Some(location) => location,
             None => {
@@ -346,6 +353,31 @@ impl Game {
         for [dx, _, dz] in HORIZONTAL {
             let [x, y, z] = [center[0] + dx * RESPAWN_REACH, center[1], center[2] + dz * RESPAWN_REACH].map(f64::from);
             let found = self.crystals_in(level, &Aabb::new([x, y, z], [x + 1.0, y + 1.0, z + 1.0]));
+            if found.is_empty() {
+                return;
+            }
+            crystals.extend(found);
+        }
+        self.respawn_dragon(level, &crystals);
+    }
+
+    /// `EndDragonFightMixin.be_tryRespawnDragon`: a crystal on bedrock on each side of the middle, at any height.
+    fn respawn_dragon_by_standing_crystals(&mut self, level: usize) {
+        if self.fight(level).is_some_and(|fight| fight.exit_portal.is_none()) {
+            let place = &mut self.shared.world.levels[level];
+            if place.locate_exit_portal().is_none() {
+                place.spawn_exit_portal(true);
+            }
+            self.send_level_events(level);
+        }
+        let mut crystals = Vec::new();
+        for [dx, _, dz] in HORIZONTAL {
+            let [x, z] = [dx * STANDING_REACH, dz * STANDING_REACH].map(f64::from);
+            let mut found = self.crystals_in(level, &Aabb::new([x - 0.5, -254.5, z - 0.5], [x + 1.5, 255.5, z + 1.5]));
+            found.retain(|&crystal| self.entities[level].get(crystal).is_some_and(|entity| {
+                let [x, y, z] = entity.body.position.map(|value| value.floor() as i32);
+                self.shared.world.levels[level].block([x, y - 1, z]).block() == named("minecraft:bedrock")
+            }));
             if found.is_empty() {
                 return;
             }

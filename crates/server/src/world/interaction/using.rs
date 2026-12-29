@@ -8,7 +8,7 @@ use super::super::Level;
 use super::super::blocks::Pos;
 use super::super::daylight::invert_daylight_detector;
 use super::super::game_events::Source;
-use super::super::modded::aether;
+use super::super::modded::{aether, betterend};
 use super::anchor::{fuel_anchor, use_anchor};
 use super::beehive::harvest_hive;
 use super::redstone_use::{cycle_repeater, light_ore, switch_comparator, teleport_egg, toggle_wire};
@@ -122,6 +122,7 @@ pub fn use_item_on(level: &mut Level, state: BlockState, pos: Pos, hand: &Hand, 
         UseItemRule::WeatheringCopperGolemStatue => pose_weathering_statue(level, state, pos, hand, effects),
         UseItemRule::Sign | UseItemRule::CeilingHangingSign | UseItemRule::WallHangingSign => Ok(BlockUse::TryEmptyHand),
         UseItemRule::Tnt | UseItemRule::Pumpkin | UseItemRule::Lectern | UseItemRule::Shelf | UseItemRule::Vault | UseItemRule::TreasureChest => Ok(BlockUse::PlayerSide),
+        UseItemRule::BetterEnd(class) => Ok(betterend::use_item_on(level, class, state, pos, hand, effects)),
     }
 }
 
@@ -198,6 +199,7 @@ pub fn use_without_item(
             level.drain_events(effects);
             Ok(BlockUse::Used(Outcome::default()))
         }
+        UseRule::BetterEnd(class) => Ok(betterend::use_without_item(class)),
         _ => Err(NotPorted),
     }
 }

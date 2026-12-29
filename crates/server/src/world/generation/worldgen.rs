@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use calcite_java::ReportedException;
 use calcite_nbt::{Compound, Tag};
@@ -11,7 +11,7 @@ use calcite_structures::commands::{PiecesRequest, generate_anywhere, jigsaw_piec
 use calcite_structures::jigsaw::Unplaced;
 use calcite_structures::context::Logged;
 use calcite_structures::definition::structure_tag;
-use calcite_structures::{Beardifier, Dimension, Piece, References, StructureStart, StructureState, can_create, create_structures_logged};
+use calcite_structures::{Beardifier, Dimension, Ground, Piece, References, StructureStart, StructureState, can_create, create_structures_logged};
 
 use super::super::structure_commands::JigsawRequest;
 use calcite_worldgen::biome::{Checkerboard, biome_names};
@@ -22,8 +22,11 @@ use calcite_worldgen::definition::settings;
 use calcite_worldgen::density_samplers::CornerSamplers;
 use calcite_worldgen::spawn_finder::find_spawn_position;
 use calcite_worldgen::debug::{BARRIER_HEIGHT, DEBUG_SHAPE, STATE_HEIGHT, debug_state};
+use calcite_worldgen::fabric_end::FabricEnd;
 use calcite_worldgen::flat::FLAT_SHAPE;
 use calcite_worldgen::seeding::AnyRandom;
+use calcite_worldgen::tables::tables;
+use calcite_worldgen::wover_end::{EndConfig, WoverEnd};
 use calcite_worldgen::feature::{Decorator, Region, RegionLight};
 use calcite_worldgen::{
     Biome, BiomeSource, CarverBiomes, FlatTerrain, GeneratorShape, LastResult, NoiseGenerator, ParameterList, ProtoChunk, RandomState,
@@ -31,6 +34,7 @@ use calcite_worldgen::{
 
 const MULTI_NOISE: &str = "minecraft:multi_noise";
 const THE_END: &str = "minecraft:the_end";
+const WOVER_END: &str = "wover:end_biome_source";
 const FIXED: &str = "minecraft:fixed";
 const CHECKERBOARD: &str = "minecraft:checkerboard";
 const BIOME_REGISTRY: &str = "minecraft:worldgen/biome";
@@ -45,6 +49,8 @@ const GENERATING_CHUNK: &str = "Exception generating new chunk";
 enum Biomes {
     MultiNoise(ParameterList),
     TheEnd,
+    WoverEnd(Arc<WoverEnd>),
+    FabricEnd(Box<FabricEnd>),
     Fixed(Biome),
     Checkerboard(Vec<Biome>, u32),
 }
@@ -110,7 +116,9 @@ impl Worldgen {
         let kind = noise.source.string("type").ok_or("the biome source has no type")?;
         let biomes = match kind {
             MULTI_NOISE => Biomes::MultiNoise(super::multi_noise::parameter_list(noise.source)?),
-            THE_END => Biomes::TheEnd,
+            THE_END if tables().end_biomes.is_empty() => Biomes::TheEnd,
+            THE_END => Biomes::FabricEnd(Box::new(FabricEnd::new(setup.seed, &tables().end_biomes))),
+            WOVER_END => Biomes::WoverEnd(Arc::new(wover_end(setup.seed, noise.source, settings.height))),
             FIXED => {
                 let name = noise.source.string("biome").ok_or("the fixed biome source has no biome")?;
                 Biomes::Fixed(biome_id(name)?)
@@ -122,7 +130,11 @@ impl Worldgen {
         let generator = NoiseGenerator::new(settings);
         let [level_min_y, level_height] = setup.level_height;
         let anchors = generator.shape().generation(level_min_y, level_height);
-        let terrain = NoiseTerrain { state: RandomState::for_level(setup.seed, settings, anchors), generator, biomes };
+        let islands = match &biomes {
+            Biomes::WoverEnd(end) if end.has_islands() => Some(Arc::clone(end)),
+            _ => None,
+        };
+        let terrain = NoiseTerrain { state: RandomState::for_level(setup.seed, settings, anchors, islands), generator, biomes };
         Ok(Some(Worldgen::build(setup, Terrain::Noise(Box::new(terrain)), decorator)))
     }
 
@@ -357,7 +369,7 @@ impl Worldgen {
         &self,
         level: usize,
         chunks: &mut [ProtoChunk],
-        (references, light): (References, &dyn RegionLight),
+        (references, has_structures, light): (References, [bool; 9], &dyn RegionLight),
         starts: &mut dyn StartStore,
         conditions: Conditions,
     ) -> Vec<SpawnedEntity> {
@@ -371,9 +383,9 @@ impl Worldgen {
             return Vec::new();
         }
         let blacklisted = aether_dungeons(&references, starts);
-        let mut placer = ChunkPlacer::new(self.seed, references, starts, self.finalize.under(conditions));
+        let mut placer = ChunkPlacer::new(self.seed, references, starts, self.finalize.under(conditions)).with_ground(self);
         let uncached_biome = |block: [i32; 3]| self.uncached_biome(level, block) as Biome;
-        let mut region = Region::new(self.seed, shape, chunks).with_light(light).with_uncached_biome(&uncached_biome).with_blacklisted(blacklisted).with_aether_terrain(self.has_aether_terrain());
+        let mut region = Region::new(self.seed, shape, chunks).with_light(light).with_uncached_biome(&uncached_biome).with_blacklisted(blacklisted).with_structures(has_structures).with_aether_terrain(self.has_aether_terrain());
         self.decorator.decorate_with_structures(&mut region, &mut |step, region, random, seed| {
             placer.place_step(step, region, random, seed);
         });
@@ -391,6 +403,16 @@ impl Worldgen {
         let mut entities = placer.entities;
         entities.iter_mut().for_each(self.create);
         entities
+    }
+}
+
+impl Ground for Worldgen {
+    fn height(&self, x: i32, z: i32) -> i32 {
+        self.with_dimension(|dimension| dimension.height(x, z))
+    }
+
+    fn column(&self, x: i32, z: i32) -> calcite_worldgen::NoiseColumn {
+        self.with_dimension(|dimension| dimension.column(x, z))
     }
 }
 
@@ -414,9 +436,20 @@ fn source_of(biomes: &Biomes) -> BiomeSource<'_> {
     match biomes {
         Biomes::MultiNoise(list) => BiomeSource::MultiNoise(list),
         Biomes::TheEnd => BiomeSource::the_end(),
+        Biomes::WoverEnd(end) => BiomeSource::WoverEnd(end),
+        Biomes::FabricEnd(fabric) => BiomeSource::fabric_end(fabric),
         Biomes::Fixed(biome) => BiomeSource::Fixed(*biome),
         Biomes::Checkerboard(biomes, shift) => BiomeSource::Checkerboard(Checkerboard { biomes, shift: *shift }),
     }
+}
+
+fn wover_end(seed: i64, source: &Compound, max_height: i32) -> WoverEnd {
+    let tags = calcite_data::tags();
+    let tagged = |tag: &str| {
+        let biomes = tags.get(BIOME_REGISTRY, tag).unwrap_or(&[]).iter().map(|&id| id as Biome);
+        biomes.filter(|&biome| !crate::modded::betterend::end_tags::is_excluded(tag, biome_names()[usize::from(biome)])).collect()
+    };
+    WoverEnd::new(seed, EndConfig::read(source.compound("config")), &tagged, &tables().end_biomes, (&crate::modded::betterend::config::config().islands, max_height))
 }
 
 fn biome_id(name: &str) -> Result<Biome, String> {

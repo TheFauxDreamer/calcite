@@ -8,6 +8,7 @@ use calcite_nbt::{Compound, Tag};
 use calcite_random::LegacyRandom;
 
 use crate::aether::facing;
+use crate::betterend;
 use crate::definition::{structure_index, structures};
 use crate::generate::StructureStart;
 use crate::geometry::{BoundingBox, data_2d, from_2d, random_horizontal};
@@ -60,6 +61,14 @@ pub fn read_box(tag: &Tag) -> Option<BoundingBox> {
     };
     let [min_x, min_y, min_z, max_x, max_y, max_z] = values.try_into().ok()?;
     Some(BoundingBox::new(min_x, min_y, min_z, max_x, max_y, max_z))
+}
+
+pub(crate) fn position(tag: &Tag) -> Option<[i32; 3]> {
+    match tag {
+        Tag::IntArray(values) => values.as_slice().try_into().ok(),
+        Tag::List(values) => values.iter().map(Tag::int_value).collect::<Option<Vec<i32>>>()?.try_into().ok(),
+        _ => None,
+    }
 }
 
 pub fn save_piece(piece: &Piece) -> Compound {
@@ -120,6 +129,7 @@ fn load_piece(tag: &Compound, kind: PieceKind, problems: &mut Vec<Problem>) -> O
         | PieceKind::RuinedPortal
         | PieceKind::EndCityPiece
         | PieceKind::GlowstoneRuinedPortal
+        | PieceKind::WeatheredTemplate
         | PieceKind::WoodlandMansionPiece => Piece::template(kind, gen_depth, load_template(kind, tag, problems)?),
         PieceKind::BronzeBossRoom
         | PieceKind::BronzeDungeonRoom
@@ -138,6 +148,7 @@ fn load_piece(tag: &Compound, kind: PieceKind, problems: &mut Vec<Problem>) -> O
         PieceKind::BronzeSurfaceRuins => Piece { kind, bb, orientation: Some(Direction::South), gen_depth, data: PieceData::Plain },
         PieceKind::GumdropCave => Piece { kind, bb, orientation, gen_depth, data: PieceData::Plain },
         PieceKind::BuriedTreasurePiece => Piece { kind, bb, orientation, gen_depth, data: PieceData::Plain },
+        _ if betterend::is_piece(kind) => betterend::load(kind, tag, problems)?,
         _ => Piece { kind, bb, orientation, gen_depth, data: PieceData::Legacy(legacy::load(kind, tag)?) },
     };
     Some(piece)

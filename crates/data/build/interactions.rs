@@ -510,6 +510,7 @@ fn explosion(fields: &[Value]) -> String {
             Some((_, trigger)) => format!("Triggered(ExplosionTrigger::{trigger})"),
             None => hooked(&EXPLOSION_HIT_RULES, "onExplosionHit", hit),
         },
+        ("BlockBehaviour", "Block", drops) if crate::modded::rule("dropFromExplosion", drops).is_some() => hooked(&[], "dropFromExplosion", drops),
         _ => {
             crate::unmapped::note("onExplosionHit, wasExploded and dropFromExplosion", &format!("{hit}, {exploded} and {drops}"));
             "Unmapped".to_owned()

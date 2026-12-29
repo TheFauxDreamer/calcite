@@ -1,3 +1,4 @@
+use calcite_protocol::PacketError;
 use calcite_protocol::configuration::Serverbound;
 use calcite_protocol::custom_payload::Payload;
 
@@ -29,6 +30,7 @@ impl Connection<'_> {
                         self.send(state.sync.known_packs());
                     }
                     Out::Refuse(reason) => return self.disconnect(&reason),
+                    Out::Fail(cause) => return self.fail(&PacketError::Malformed { name: "minecraft:custom_payload", cause }.java_message()),
                 }
             }
             return Flow::Continue;

@@ -6,6 +6,7 @@ use calcite_items::ItemStack;
 use super::super::Level;
 use super::super::block_entities::{item_data_contains, item_data_present};
 use super::super::blocks::{Pos, UPDATE_ALL, UPDATE_CLIENTS, sound_event};
+use super::super::modded::betterend;
 use super::placement::upper_half;
 use calcite_random::RandomSource;
 use calcite_worldgen::feature::pale_moss_topper;
@@ -33,6 +34,10 @@ pub fn set_placed_by(level: &mut Level, pos: Pos, state: BlockState, placer: &Pl
     let stack = placer.stack;
     match state.block().placed_by_rule() {
         PlacedByRule::Nothing | PlacedByRule::Sign => {}
+        PlacedByRule::BetterEnd(class) => {
+            betterend::set_placed_by(level, class, pos, state);
+            level.drain_events(effects);
+        }
         PlacedByRule::Door => place_partner(level, Direction::Up.relative(pos), with(state, HALF, "upper"), effects),
         PlacedByRule::Bed => place_partner(level, facing(state).ok_or(NotPorted)?.relative(pos), with(state, PART, "head"), effects),
         PlacedByRule::Crafter => {

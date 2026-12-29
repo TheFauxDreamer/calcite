@@ -8,7 +8,7 @@ use super::play::Relatives;
 use super::portal_process::PortalUse;
 use crate::world::World;
 use crate::world::blocks::Pos;
-use crate::world::end_platform::END_SPAWN_POINT;
+use crate::world::end_platform::end_spawn_point;
 use crate::world::portal_exit::Traveler;
 use crate::world::portal_kind::{END, NETHER, PortalKind};
 
@@ -38,7 +38,7 @@ fn bottom_center([x, y, z]: Pos) -> [f64; 3] {
 
 pub fn destination(world: &mut World, level: usize, traveler: &Traveler, used: PortalUse, pearl: bool) -> Option<Destination> {
     let destination = match used.kind {
-        PortalKind::Nether | PortalKind::Aether => framed_exit(world, used.kind, level, traveler),
+        PortalKind::Nether | PortalKind::Aether | PortalKind::Eternal => framed_exit(world, used.kind, level, traveler),
         PortalKind::End => end_exit(world, level),
         PortalKind::Gateway => gateway_exit(world, level, used.entry, pearl),
     }?;
@@ -49,7 +49,7 @@ pub fn destination(world: &mut World, level: usize, traveler: &Traveler, used: P
 fn framed_exit(world: &mut World, kind: PortalKind, level: usize, traveler: &Traveler) -> Option<Destination> {
     let exit = world.framed_exit(kind, level, traveler)?;
     let relatives = Relatives::DELTA.union(Relatives::ROTATION);
-    let arriving = Arriving::Portal { ticket: exit.ticket, aether: kind == PortalKind::Aether };
+    let arriving = Arriving::Portal { ticket: exit.ticket, kind };
     let crossing = Crossing { level: exit.level, position: exit.position, rotation: [exit.y_turn, 0.0], relatives, arriving, delta: None };
     Some(Destination { crossing, ticket: exit.ticket, built_platform: false })
 }
@@ -57,20 +57,19 @@ fn framed_exit(world: &mut World, kind: PortalKind, level: usize, traveler: &Tra
 fn end_exit(world: &mut World, level: usize) -> Option<Destination> {
     if world.levels[level].name != END {
         let to = world.level_index(END)?;
-        let [x, y, z] = END_SPAWN_POINT;
-        world.create_end_platform(to, [x, y - 1, z]);
+        world.create_end_platform(to);
         let relatives = Relatives::DELTA.union(Relatives::rotation(false, true));
-        let arriving = Arriving::Portal { ticket: None, aether: false };
-        let crossing = Crossing { level: to, position: bottom_center(END_SPAWN_POINT), rotation: [WEST, 0.0], relatives, arriving, delta: None };
+        let arriving = Arriving::Portal { ticket: None, kind: PortalKind::End };
+        let crossing = Crossing { level: to, position: bottom_center(end_spawn_point()), rotation: [WEST, 0.0], relatives, arriving, delta: None };
         return Some(Destination { crossing, ticket: None, built_platform: true });
     }
-    let spawn = &world.respawn_data;
+    let spawn = world.respawn_data_in(level);
     let (dimension, [x, z], rotation) = (spawn.dimension.clone(), [spawn.x, spawn.z], [spawn.yaw, spawn.pitch]);
     let to = world.level_index(&dimension)?;
     world.load_full_now(to, &[(x >> 4, z >> 4)]);
     let height = world.levels[to].height(HeightmapKind::MotionBlockingNoLeaves, x, z);
     let relatives = Relatives::DELTA.union(Relatives::ROTATION);
-    let arriving = Arriving::Portal { ticket: None, aether: false };
+    let arriving = Arriving::Portal { ticket: None, kind: PortalKind::End };
     let crossing = Crossing { level: to, position: bottom_center([x, height, z]), rotation, relatives, arriving, delta: None };
     Some(Destination { crossing, ticket: None, built_platform: false })
 }
@@ -79,7 +78,7 @@ fn gateway_exit(world: &mut World, level: usize, entry: Pos, pearl: bool) -> Opt
     world.search_gateway_exit(level, entry);
     let position = world.levels[level].gateway_destination(entry)?;
     let relatives = if pearl { Relatives::NONE } else { Relatives::DELTA.union(Relatives::ROTATION) };
-    let arriving = Arriving::Portal { ticket: None, aether: false };
+    let arriving = Arriving::Portal { ticket: None, kind: PortalKind::Gateway };
     let crossing = Crossing { level, position, rotation: [0.0, 0.0], relatives, arriving, delta: None };
     Some(Destination { crossing, ticket: None, built_platform: false })
 }

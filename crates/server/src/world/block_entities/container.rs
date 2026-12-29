@@ -132,6 +132,20 @@ pub fn collect_base(out: &mut Collected, name: Option<&Component>, lock: Option<
     out.set(CONTAINER_COMPONENT, contents(items));
 }
 
+/// `BaseContainerBlockEntity.loadAdditional`, and the items its children load.
+pub fn load_base(tag: &Compound, items: &mut [Option<ItemStack>]) -> (Option<Box<Component>>, Option<Value>) {
+    load_items(tag, items);
+    (custom_name(tag, "CustomName"), lock::load(tag))
+}
+
+pub fn save_base(tag: &mut Compound, (name, lock): (Option<&Component>, Option<&Value>), items: &[Option<ItemStack>]) {
+    lock::save(lock, tag);
+    if let Some(name) = name {
+        tag.insert("CustomName".to_owned(), component::encode(name));
+    }
+    save_items(tag, items, true);
+}
+
 pub fn implicit_name(view: &mut ItemView) -> Option<Box<Component>> {
     view.get_tag(CUSTOM_NAME_COMPONENT).and_then(|name| decode_text(&name)).map(Box::new)
 }

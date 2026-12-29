@@ -3,6 +3,7 @@ use calcite_codec::json::{self, Members};
 use calcite_java::json::JsonElement;
 use calcite_nbt::Tag;
 
+use super::betterend;
 use super::biome::BIOME;
 use super::checked::{Validated, non_empty_set};
 use super::climate::PARAMETER_POINT;
@@ -111,6 +112,8 @@ pub static BIOME_SOURCE: Schema = Schema::Dispatch(Dispatch {
         case("minecraft:fixed", &Schema::Record(&[required("biome", &BIOME_HOLDER)])),
         case("minecraft:multi_noise", &Schema::Custom(&MapEither { first: &MULTI_NOISE_DIRECT, second: &MULTI_NOISE_PRESET })),
         case("minecraft:the_end", &Schema::Unit),
+        case("wover:end_biome_source", &betterend::END_BIOME_SOURCE),
+        case("wover:nether_biome_source", &betterend::NETHER_BIOME_SOURCE),
     ],
 });
 
@@ -154,16 +157,17 @@ impl Custom for FlatSettings {
 
 pub static FLAT_SETTINGS: Schema = Schema::Custom(&FlatSettings);
 
+static NOISE_GENERATOR: Schema =
+    Schema::Record(&[required("biome_source", &BIOME_SOURCE), required("settings", &holder("minecraft:worldgen/noise_settings", &NOISE_SETTINGS))]);
+
 pub static CHUNK_GENERATOR: Schema = Schema::Dispatch(Dispatch {
     key: "type",
     kinds: Kinds::Registry("minecraft:worldgen/chunk_generator"),
     cases: &[
         case("minecraft:debug", &Schema::Unit),
         case("minecraft:flat", &Schema::Record(&[required("settings", &FLAT_SETTINGS)])),
-        case(
-            "minecraft:noise",
-            &Schema::Record(&[required("biome_source", &BIOME_SOURCE), required("settings", &holder("minecraft:worldgen/noise_settings", &NOISE_SETTINGS))]),
-        ),
+        case("minecraft:noise", &NOISE_GENERATOR),
+        case("wover:betterx", &NOISE_GENERATOR),
     ],
 });
 

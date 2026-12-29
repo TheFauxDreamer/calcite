@@ -84,3 +84,10 @@ Ask Paul before merging into `mod-api` or replacing anything in `calcite-final`.
 - **The race described above cannot hit the pilot:** a player who has just arrived is told of the aircraft only after its
   throttle is set. The server change gives two other things: the first data has the fuel too (it read 0 for a tick or two),
   and players who are in the Aether already are told of an aircraft with its engine on.
+- **Together with Better End** (`mod-api` 31243cc8, the pack `serverside-better-end`): real clients with the whole friends' pack kept
+  the engine on in a biplane, a gyrodyne and a warship, both ways. The unit tests passed with and without mods, and so did the
+  five tests in `tests/mods.rs`.
+- **Compared with Fabric:** 39 related vanilla groups matched, and 117 of the 120 mod groups, every aircraft group among them. The
+  other three do not come from this change. `aether-aerbunny` (one ore block in the End) matched in both reruns.
+  `friendsandfoes-structures` (the order of a book's two enchantments) and `betterend-gear` (a pushed mob's drift) differ in the same
+  way without this change, and Fabric differs from itself there from run to run.

@@ -6,7 +6,7 @@ use crate::definition::SavedProvider;
 use calcite_nbt::{Compound, Tag};
 
 use super::names::{DOORS, name_of, value_of};
-use super::{Writer, read_box, write_box};
+use super::{Writer, position, read_box, write_box};
 use crate::geometry::{data_2d, from_2d};
 use crate::kind::PieceKind;
 use crate::legacy::fortress::FortressData;
@@ -76,7 +76,9 @@ pub fn save(kind: PieceKind, data: &LegacyData, tag: &mut Writer) {
             tag.put("Positions", Tag::List(cloud.positions.iter().map(|position| Tag::IntArray(position.to_vec())).collect()));
             tag.put("Blocks", cloud.blocks.tag.clone());
         }
+        LegacyData::BetterEnd(piece) => piece.save(tag),
         LegacyData::None
+        | LegacyData::Weathered(_)
         | LegacyData::AetherTemplate(_)
         | LegacyData::GlowstonePortal(_)
         | LegacyData::Shipwreck { .. }
@@ -115,14 +117,6 @@ fn flag(tag: &Compound, key: &str) -> bool {
 
 fn int(tag: &Compound, key: &str) -> i32 {
     tag.int(key).unwrap_or(0)
-}
-
-fn position(tag: &Tag) -> Option<[i32; 3]> {
-    match tag {
-        Tag::IntArray(values) => values.as_slice().try_into().ok(),
-        Tag::List(values) => values.iter().map(Tag::int_value).collect::<Option<Vec<i32>>>()?.try_into().ok(),
-        _ => None,
-    }
 }
 
 /// The provider a cloud saved. Clouds share a few, so each is read once.

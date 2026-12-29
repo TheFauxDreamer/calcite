@@ -54,6 +54,8 @@ mod messaging;
 pub(in crate::game) mod mod_commands;
 #[cfg(feature = "mods")]
 mod aether;
+#[cfg(feature = "mods")]
+mod better_end;
 pub(in crate::game) mod nbt_path;
 pub(crate) use nbt_path::stored::{check_loot_path, copy_custom_data, stored_number};
 mod operators;

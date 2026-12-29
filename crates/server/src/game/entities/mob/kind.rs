@@ -59,6 +59,7 @@ impl MobKind {
             MobKind::Moobloom(moobloom) => Some(&moobloom.animal),
             MobKind::Fnf(fnf) => fnf.animal(),
             MobKind::Aether(aether) => aether.animal(),
+            MobKind::BetterEnd(own) => own.animal(),
             MobKind::Sheep(sheep) => Some(&sheep.animal),
             MobKind::Chicken(chicken) => Some(&chicken.animal),
             MobKind::Rabbit(rabbit) => Some(&rabbit.animal),
@@ -84,6 +85,7 @@ impl MobKind {
         match self {
             MobKind::Fnf(fnf) => fnf.monster(),
             MobKind::Aether(aether) => aether.monster(),
+            MobKind::BetterEnd(own) => own.animal().is_none(),
             MobKind::Pig(_)
             | MobKind::Cow(_)
             | MobKind::Mooshroom(_)
@@ -178,6 +180,7 @@ impl MobKind {
             | MobKind::HappyGhast(_) => super::fauna::ambient_interval(self),
             MobKind::Zombie(_) | MobKind::Hostile(_) | MobKind::Raider(_) | MobKind::Allay(_) => MOB_AMBIENT_INTERVAL,
             MobKind::Aether(aether) => if aether.animal().is_some() { super::fauna::ambient_interval(self) } else { MOB_AMBIENT_INTERVAL },
+            MobKind::BetterEnd(own) => if own.animal().is_some() { super::fauna::ambient_interval(self) } else { MOB_AMBIENT_INTERVAL },
             MobKind::Fnf(fnf) => if fnf.animal().is_some() { super::fauna::ambient_interval(self) } else { fnf.plain_ambient_interval().unwrap_or(MOB_AMBIENT_INTERVAL) },
             MobKind::Aquatic(_) => aquatic::AMBIENT_INTERVAL,
             MobKind::Guardian(_) => super::guardian::AMBIENT_INTERVAL,
@@ -197,6 +200,7 @@ impl MobKind {
             MobKind::Moobloom(moobloom) => Some(&mut moobloom.animal),
             MobKind::Fnf(fnf) => fnf.animal_mut(),
             MobKind::Aether(aether) => aether.animal_mut(),
+            MobKind::BetterEnd(own) => own.animal_mut(),
             MobKind::Sheep(sheep) => Some(&mut sheep.animal),
             MobKind::Chicken(chicken) => Some(&mut chicken.animal),
             MobKind::Rabbit(rabbit) => Some(&mut rabbit.animal),
@@ -224,6 +228,7 @@ impl MobKind {
             | MobKind::Moobloom(_)
             | MobKind::Fnf(_)
             | MobKind::Aether(_)
+            | MobKind::BetterEnd(_)
             | MobKind::Sheep(_)
             | MobKind::Rabbit(_)
             | MobKind::Armadillo(_)

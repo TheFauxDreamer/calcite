@@ -62,7 +62,7 @@ impl PosSet {
         NIL
     }
 
-    fn move_root_to_front(&mut self, bucket: usize, root: u32) {
+    pub(super) fn move_root_to_front(&mut self, bucket: usize, root: u32) {
         let first = self.table[bucket];
         if root == first {
             return;

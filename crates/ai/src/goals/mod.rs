@@ -24,6 +24,8 @@ mod follow_mob;
 mod fox;
 mod fox_hunt;
 mod golem;
+mod end_fliers;
+mod end_slime;
 mod enderman;
 mod guardian;
 mod horse;
@@ -111,6 +113,8 @@ pub use fox::{
     FoxPanicGoal, FoxSound, FoxStrollThroughVillageGoal, FoxView, PerchAndSearchGoal, SeekShelterGoal, SleepGoal,
 };
 pub use fox_hunt::{DefendTrustedTargetGoal, FoxAvoidGoal, FoxEatBerriesGoal, FoxMeleeAttackGoal, FoxPounceGoal, FoxSearchForItemsGoal, StalkPreyGoal};
+pub use end_fliers::{AirView, DragonflyWanderGoal, EndFlierView, ReturnToHiveGoal, SilkHome, SilkMothView, SilkMothWanderGoal};
+pub use end_slime::{EndSlimeFaceTowardTargetGoal, EndSlimeMoveGoal, EndSlimeRandomLookGoal, EndSlimeSwimmingGoal};
 pub use enderman::{EndermanFreezeWhenLookedAt, EndermanLeaveBlockGoal, EndermanLookForPlayerGoal, EndermanTakeBlockGoal, EndermanView};
 pub use polar_bear::{PolarBearAttackPlayersGoal, PolarBearFoxTargetGoal, PolarBearHurtByTargetGoal};
 pub use follow_mob::{FollowMobGoal, Followee, FollowerView};

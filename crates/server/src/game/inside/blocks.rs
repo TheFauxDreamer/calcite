@@ -1,8 +1,8 @@
 use std::sync::LazyLock;
 
 use calcite_data::damage_type_ids::{CACTUS, CAMPFIRE, HOT_FLOOR, SWEET_BERRY_BUSH, WITHER};
-use calcite_data::effect_ids::WITHER as WITHER_EFFECT;
-use calcite_data::{Block, BlockState, InsideRule, StepRule, entity_type_id};
+use calcite_data::effect_ids::{BLINDNESS, WITHER as WITHER_EFFECT};
+use calcite_data::{BetterEndBlock, Block, BlockState, InsideRule, StepRule, entity_type_id};
 use calcite_physics::{CollisionContext, FluidState, collision_shape};
 
 use super::collector::{Collector, Deferred, InsideEffect};
@@ -25,6 +25,8 @@ const BUSH_SLOWDOWN: [f64; 3] = [0.8f32 as f64, 0.75, 0.8f32 as f64];
 const SNOW_SLOWDOWN: [f64; 3] = [0.9f32 as f64, 1.5, 0.9f32 as f64];
 const BUSH_MOVEMENT: f32 = 0.003;
 const PLANT_DAMAGE: f32 = 1.0;
+const NEEDLEGRASS_DAMAGE: f32 = 0.1;
+const MURKWEED_TICKS: i32 = 50;
 const HOT_FLOOR_DAMAGE: f32 = 1.0;
 const WITHER_TICKS: i32 = 40;
 const SLIME_STILL: f64 = 0.1;
@@ -121,6 +123,7 @@ pub(super) fn step_on(insider: &mut impl Insider, around: &Surroundings, pos: [i
             insider.outcome(Outcome::Shriek(pos, source));
         }
         StepRule::BrittleIce if cracks_brittle_ice(insider, around, pos) => insider.outcome(Outcome::CrackIce(pos)),
+        StepRule::BetterEnd(BetterEndBlock::AncientEmeraldIceBlock) => insider.set_in_powder_snow(),
         StepRule::Magma if !insider.stepping_carefully() && insider.living() => {
             insider.hurt(&DamageSource::of(HOT_FLOOR.get()), HOT_FLOOR_DAMAGE);
         }
@@ -195,7 +198,16 @@ pub(super) fn entity_inside(insider: &mut impl Insider, around: &Surroundings, a
             let source = insider.vibration_source();
             insider.outcome(Outcome::Pressed(at.pos, at.state, source));
         }
-        InsideRule::EndPortal | InsideRule::NetherPortal | InsideRule::EndGateway | InsideRule::AetherPortal => insider.outcome(Outcome::Portal(at.pos, at.state, at.cursor)),
+        InsideRule::BetterEnd(BetterEndBlock::MurkweedBlock) if insider.living() && !insider.blinded() => {
+            insider.add_effect(EffectInstance::new(BLINDNESS, MURKWEED_TICKS, 0, false, true));
+        }
+        InsideRule::BetterEnd(BetterEndBlock::NeedlegrassBlock) if insider.living() => {
+            insider.hurt(&DamageSource::of(CACTUS.get()), NEEDLEGRASS_DAMAGE);
+        }
+        InsideRule::BetterEnd(BetterEndBlock::NeonCactusPlantBlock) => {
+            insider.hurt(&DamageSource::of(CACTUS.get()), PLANT_DAMAGE);
+        }
+        InsideRule::EndPortal | InsideRule::NetherPortal | InsideRule::EndGateway | InsideRule::AetherPortal | InsideRule::EternalPortal => insider.outcome(Outcome::Portal(at.pos, at.state, at.cursor)),
         _ => {}
     }
 }

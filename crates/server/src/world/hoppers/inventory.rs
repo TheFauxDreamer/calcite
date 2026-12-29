@@ -6,6 +6,7 @@ use super::super::block_entities::{BlockEntity, Data, incubator_burn_time, type_
 use super::super::blocks::{Pos, chest_is_first, chest_partner};
 use super::super::brewing::{brewing_can_place, brewing_can_take_through_face, brewing_slots_for_face};
 use super::super::cooking::{cooking_kind, is_aether_machine, furnace_can_place, furnace_can_take_through_face, furnace_slots_for_face};
+use super::super::modded::betterend::{smelter_can_place, smelter_can_take_through_face, smelter_slots_for_face};
 use super::composter;
 use crate::modded::aircraft::slots;
 use crate::crash_report::TICKING_BLOCK_ENTITY;
@@ -39,6 +40,8 @@ pub enum Kind {
     Furnace(CookingKind),
     /// The Aether's incubator.
     Incubator,
+    /// Better End's End stone smelter.
+    Smelter,
     /// The Aether's treasure chest, which hoppers reach only once it is unlocked, and empty only from below.
     Treasure,
     Brewing,
@@ -47,6 +50,8 @@ pub enum Kind {
     Bookshelf,
     Pot,
     Shelf,
+    /// Better End's pedestals, which take one item when they are empty.
+    Pedestal,
     Composter { state: BlockState, changed: bool },
     Entity(i32),
 }
@@ -111,12 +116,14 @@ impl Level {
         let kind = match &entity.data {
             Data::Furnace(_) => Kind::Furnace(cooking_kind(entity.kind)?),
             Data::Incubator(_) => Kind::Incubator,
+            Data::Smelter(_) => Kind::Smelter,
             Data::Container(container) if container.treasure.is_some() => Kind::Treasure,
             Data::Brewing(_) => Kind::Brewing,
             Data::Jukebox(_) => Kind::Jukebox,
             Data::Bookshelf(_) => Kind::Bookshelf,
             Data::Pot(_) => Kind::Pot,
             Data::Shelf(_) => Kind::Shelf,
+            Data::Pedestal(_) => Kind::Pedestal,
             data @ (Data::Container(_) | Data::Hopper(_) | Data::Crafter(_)) => {
                 match data {
                     Data::Hopper(_) => Kind::Hopper,
@@ -209,7 +216,7 @@ impl Level {
 
     pub(in crate::world) fn container_set_item(&mut self, inventory: Inventory, slot: usize, stack: ItemStack) {
         match inventory.kind {
-            Kind::Furnace(_) | Kind::Incubator => self.put_inventory_item(inventory, slot, stack),
+            Kind::Furnace(_) | Kind::Incubator | Kind::Smelter | Kind::Pedestal => self.put_inventory_item(inventory, slot, stack),
             Kind::Bookshelf if is_book(&stack) => self.set_book(inventory.first, slot, Some(stack)),
             Kind::Bookshelf if !stack.is_empty() => {}
             _ => self.set_inventory_item(inventory, slot, Some(stack)),
@@ -264,11 +271,17 @@ impl Level {
                     self.block_entity_changed(pos);
                 }
             }
+            Kind::Smelter => {
+                if self.set_smelter_item(pos, index, Some(stack).filter(|stack| !stack.is_empty())) {
+                    self.block_entity_changed(pos);
+                }
+            }
             Kind::Furnace(_) => {
                 if self.set_furnace_item(pos, index, Some(stack).filter(|stack| !stack.is_empty())) {
                     self.block_entity_changed(pos);
                 }
             }
+            Kind::Pedestal => self.set_pedestal_item(pos, Some(stack)),
             Kind::Hopper | Kind::Composter { .. } | Kind::Entity(_) | Kind::Jukebox | Kind::Bookshelf | Kind::Pot => self.set_inventory_item(inventory, slot, Some(stack)),
             Kind::Plain | Kind::Treasure | Kind::ShulkerBox | Kind::Brewing | Kind::Crafter | Kind::Shelf => {
                 self.set_inventory_item(inventory, slot, Some(stack));
@@ -280,7 +293,7 @@ impl Level {
     pub(super) fn removed_from(&mut self, inventory: Inventory, slot: usize) {
         match inventory.kind {
             Kind::Hopper | Kind::Composter { .. } | Kind::Entity(_) | Kind::Jukebox | Kind::Bookshelf | Kind::Pot => {}
-            Kind::Plain | Kind::Treasure | Kind::ShulkerBox | Kind::Furnace(_) | Kind::Incubator | Kind::Brewing | Kind::Crafter | Kind::Shelf => {
+            Kind::Plain | Kind::Treasure | Kind::ShulkerBox | Kind::Furnace(_) | Kind::Incubator | Kind::Smelter | Kind::Brewing | Kind::Crafter | Kind::Shelf | Kind::Pedestal => {
                 if let Some((pos, _)) = self.slot_location(inventory, slot) {
                     self.block_entity_changed(pos);
                 }
@@ -320,9 +333,11 @@ impl Level {
             Kind::Entity(id) => self.entity_chest(id).is_none_or(|chest| chest.aircraft.is_none_or(|aircraft| slots::may_place(aircraft, slot, stack, &chest.items))),
             Kind::Jukebox => self.accepts_record(inventory.first, stack),
             Kind::Bookshelf => is_book(stack) && room_in_slot(items().get(slot), stack, inventory.max_stack_size()),
+            Kind::Pedestal => items().iter().all(|item| item.as_ref().is_none_or(ItemStack::is_empty)),
             Kind::Shelf => room_in_slot(items().get(slot), stack, inventory.max_stack_size()),
             Kind::ShulkerBox => !is_shulker_box_item(stack),
             Kind::Furnace(kind) => furnace_can_place(kind, items(), slot, stack),
+            Kind::Smelter => smelter_can_place(items(), slot, stack),
             Kind::Incubator => slot != INCUBATOR_FUEL || incubator_burn_time(Some(stack)) > 0,
             Kind::Treasure => {
                 stack.can_fit_inside_containers() && face != Some(Direction::Down) && self.treasure(inventory.first).is_none_or(|treasure| !treasure.locked)
@@ -345,11 +360,12 @@ impl Level {
             Kind::Furnace(kind) if is_aether_machine(kind) => self.aether_machine_gives(inventory.first, slot, stack, face),
             Kind::Furnace(_) => furnace_can_take_through_face(slot, stack, face),
             Kind::Incubator => false,
+            Kind::Smelter => smelter_can_take_through_face(slot, stack, face),
             Kind::Treasure => face == Direction::Down && self.treasure(inventory.first).is_none_or(|treasure| !treasure.locked),
             Kind::Brewing => brewing_can_take_through_face(slot, stack),
             Kind::Composter { state, changed } => !changed && composter::gives(state, stack, face),
             Kind::Entity(id) => self.entity_chest(id).is_none_or(|chest| chest.aircraft.is_none_or(|aircraft| slots::may_take(aircraft, slot))),
-            Kind::Plain | Kind::ShulkerBox | Kind::Hopper | Kind::Crafter | Kind::Pot | Kind::Shelf => true,
+            Kind::Plain | Kind::ShulkerBox | Kind::Hopper | Kind::Crafter | Kind::Pot | Kind::Shelf | Kind::Pedestal => true,
         }
     }
 
@@ -362,6 +378,7 @@ impl Level {
             (Kind::Furnace(kind), Some(face)) => furnace_slots_for_face(kind, face),
             (Kind::Incubator, Some(Direction::North | Direction::South)) => &[0],
             (Kind::Incubator, Some(_)) => &[INCUBATOR_FUEL],
+            (Kind::Smelter, Some(face)) => smelter_slots_for_face(face),
             (Kind::Brewing, Some(face)) => brewing_slots_for_face(face),
             (Kind::Composter { state, .. }, face) => composter::slots(state, face),
             _ => &FLAT_SLOTS[..self.inventory_size(inventory).min(MAX_FLAT_SLOTS)],

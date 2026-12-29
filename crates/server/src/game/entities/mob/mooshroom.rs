@@ -10,6 +10,7 @@ use super::conversion::{Conversion, Shearing, Shorn};
 use super::interact::{Held, Interacted, Interactor, Swing, held_is, stack_of};
 use super::offspring::Inherit;
 use super::voice::{Voice, sound_id};
+use crate::world::modded::betterend::shears_like_vanilla;
 use crate::game::entities::data::{SILENT, SynchedData};
 use crate::game::entities::entity::Entity;
 use crate::game::entities::effect::particle_id;
@@ -23,7 +24,6 @@ const COW_SOUNDS: &str = "minecraft:cow_sound_variant";
 const CLASSIC_SOUNDS: &str = "minecraft:classic";
 const MYCELIUM: &str = "minecraft:mycelium";
 const BOWL: &str = "minecraft:bowl";
-const SHEARS: &str = "minecraft:shears";
 const MUSHROOM_STEW: &str = "minecraft:mushroom_stew";
 const SUSPICIOUS_STEW: &str = "minecraft:suspicious_stew";
 const STEW_COMPONENT: &str = "minecraft:suspicious_stew_effects";
@@ -172,7 +172,7 @@ pub fn interact(entity: &mut Entity, baby: bool, player: &Interactor) -> Option<
             effects: voiced(entity, sound(milk, position)),
         });
     }
-    if held_is(player.held, SHEARS) && !baby {
+    if shears_like_vanilla(player.held) && !baby {
         return Some(Interacted {
             swing: Some(Swing::Predicted),
             held: Held::Worn,

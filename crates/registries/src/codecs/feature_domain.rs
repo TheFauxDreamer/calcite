@@ -96,6 +96,11 @@ fn modify(input: Domain, modifier: &Value) -> Domain {
     match PLACEMENT_MODIFIER.case_name(index) {
         "minecraft:in_square" | "minecraft:count_on_every_layer" => Domain { min: input.min, max: input.max.wrapping_add(CHUNK_SPAN - 1) },
         "minecraft:cuboid" => Domain { min: input.min, max: input.max.wrapping_add(bounds(body.at(0)).1).wrapping_sub(1) },
+        "wover:solid_in_dir" => {
+            let sideways = body.at(0).items().iter().any(|direction| !matches!(direction.text(), "down" | "up"));
+            let offset = if sideways { body.at(3).int().wrapping_abs() } else { 0 };
+            Domain { min: (input.min & -CHUNK_SPAN).wrapping_sub(offset), max: (input.max | (CHUNK_SPAN - 1)).wrapping_add(offset) }
+        }
         "minecraft:offset" => {
             let (x, z) = (bounds(body.at(0)), bounds(body.at(2)));
             Domain { min: input.min.wrapping_add(x.0.min(z.0)), max: input.max.wrapping_add(x.1.max(z.1)) }

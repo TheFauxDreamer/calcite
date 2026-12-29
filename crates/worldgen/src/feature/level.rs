@@ -99,6 +99,11 @@ pub trait LevelReader {
         None
     }
 
+    /// Whether the chunk holding the position has any structure in it (`getAllStructuresAt`).
+    fn has_structure_references(&self, _position: [i32; 3]) -> bool {
+        false
+    }
+
     /// Whether this is a generation region with The Aether's own terrain, whose surface rule its processors ask for.
     fn has_aether_terrain(&self) -> bool {
         false
@@ -106,6 +111,22 @@ pub trait LevelReader {
 
     /// `ChunkAccess.setBlockState` on the chunk holding the position, which a mod's structure processor calls directly.
     fn set_chunk_block(&mut self, _position: [i32; 3], _state: BlockState) {}
+
+    /// Better End's `BasePiece.setChunkBlock`: as above, and a block entity of the block that was there goes.
+    fn replace_chunk_block(&mut self, position: [i32; 3], state: BlockState) {
+        self.set_chunk_block(position, state);
+    }
+
+    /// `ChunkAccess.removeBlockEntity`, which drops nothing.
+    fn forget_block_entity(&mut self, _position: [i32; 3]) {}
+
+    /// The height the terrain was made with, while the chunk still has it (`hasPrimedHeightmap(WORLD_SURFACE_WG)`).
+    fn primed_surface(&self, _x: i32, _z: i32) -> Option<i32> {
+        None
+    }
+
+    /// `Heightmap.primeHeightmaps` of both world generation heightmaps, from the blocks the chunk has now.
+    fn prime_worldgen_heights(&mut self, _chunk: [i32; 2]) {}
 
     /// `LevelWriter.setBlock` with flags 2, for a structure processor that changes the world itself.
     fn set_processor_block(&mut self, _position: [i32; 3], _state: BlockState) {}
@@ -179,7 +200,12 @@ pub trait FeatureLevel: LevelReader {
 
     fn next_level_boolean(&mut self, random: &mut Self::Random) -> bool;
 
+    fn next_level_int(&mut self, random: &mut Self::Random, bound: i32) -> i32;
+
     fn place_feature(&mut self, random: &mut Self::Random, feature: FeatureId, origin: [i32; 3]) -> bool;
+
+    /// `GrowthPlacer.notifyNeighbours`: only a world that is running tells the neighbours of what grew.
+    fn notify_grown(&mut self, _random: &mut Self::Random, _placed: &[[i32; 3]]) {}
 
     fn mark_for_post_processing(&mut self, position: [i32; 3], kind: PosKind);
 
@@ -345,6 +371,10 @@ impl LevelReader for Region<'_> {
         Some(self.in_blacklisted(position))
     }
 
+    fn has_structure_references(&self, position: [i32; 3]) -> bool {
+        self.has_structures(position)
+    }
+
     fn has_aether_terrain(&self) -> bool {
         self.aether_terrain()
     }
@@ -355,6 +385,22 @@ impl LevelReader for Region<'_> {
 
     fn set_chunk_block(&mut self, position: [i32; 3], state: BlockState) {
         Region::set_chunk_block(self, position, state);
+    }
+
+    fn replace_chunk_block(&mut self, position: [i32; 3], state: BlockState) {
+        Region::replace_chunk_block(self, position, state);
+    }
+
+    fn forget_block_entity(&mut self, position: [i32; 3]) {
+        Region::forget_block_entity(self, position);
+    }
+
+    fn primed_surface(&self, x: i32, z: i32) -> Option<i32> {
+        Region::primed_surface(self, x, z)
+    }
+
+    fn prime_worldgen_heights(&mut self, chunk: [i32; 2]) {
+        Region::prime_worldgen_heights(self, chunk);
     }
 
     fn set_processor_block(&mut self, position: [i32; 3], state: BlockState) {
@@ -373,6 +419,10 @@ impl ShapeLevel for Region<'_> {
 
     fn has_block_tick(&self, position: [i32; 3], block: Block) -> bool {
         Region::has_block_tick(self, position, block)
+    }
+
+    fn set_without_update(&mut self, position: [i32; 3], state: BlockState) {
+        Region::set_block(self, position, state, 18);
     }
 
     fn reset_geyser_countdown(&mut self, position: [i32; 3]) {
@@ -471,6 +521,10 @@ impl FeatureLevel for Region<'_> {
 
     fn next_level_boolean(&mut self, _random: &mut WorldgenRandom) -> bool {
         self.level_random().next_boolean()
+    }
+
+    fn next_level_int(&mut self, _random: &mut WorldgenRandom, bound: i32) -> i32 {
+        self.level_random().next_int_bounded(bound)
     }
 
     fn place_feature(&mut self, random: &mut WorldgenRandom, feature: FeatureId, origin: [i32; 3]) -> bool {

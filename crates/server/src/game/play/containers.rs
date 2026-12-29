@@ -1,5 +1,5 @@
 use crate::outbox::Outbox;
-use calcite_data::{BlockState, Direction, UseRule};
+use calcite_data::{BetterEndBlock, BlockState, Direction, UseRule};
 use calcite_loot::EntityParams;
 use calcite_nbt::Tag;
 
@@ -29,7 +29,7 @@ const DOUBLE_CHEST_TITLE: &str = "container.chestDouble";
 const ENDER_CHEST_TITLE: &str = "container.enderchest";
 const CRAFTING_TITLE: &str = "container.crafting";
 const SPECTATOR_CANT_OPEN: &str = "container.spectatorCantOpen";
-const DEFAULT_TITLES: [(&str, &str); 15] = [
+const DEFAULT_TITLES: [(&str, &str); 17] = [
     ("minecraft:chest", "container.chest"),
     ("minecraft:trapped_chest", "container.chest"),
     ("minecraft:barrel", "container.barrel"),
@@ -42,11 +42,13 @@ const DEFAULT_TITLES: [(&str, &str); 15] = [
     ("minecraft:hopper", "container.hopper"),
     ("minecraft:brewing_stand", "container.brewing"),
     ("minecraft:crafter", "container.crafter"),
+    ("bclib:furnace", "container.furnace"),
     ("aether:altar", "menu.aether.altar"),
     ("aether:freezer", "menu.aether.freezer"),
     ("aether:incubator", "menu.aether.incubator"),
+    ("betterend:end_stone_smelter", "block.betterend.end_stone_smelter"),
 ];
-const OPEN_STATS: [(&str, &str); 12] = [
+const OPEN_STATS: [(&str, &str); 13] = [
     ("minecraft:chest", "minecraft:open_chest"),
     ("aether:treasure_chest", "minecraft:open_chest"),
     ("minecraft:trapped_chest", "minecraft:trigger_trapped_chest"),
@@ -55,6 +57,7 @@ const OPEN_STATS: [(&str, &str); 12] = [
     ("minecraft:dispenser", "minecraft:inspect_dispenser"),
     ("minecraft:dropper", "minecraft:inspect_dropper"),
     ("minecraft:furnace", "minecraft:interact_with_furnace"),
+    ("bclib:furnace", "minecraft:interact_with_furnace"),
     ("minecraft:blast_furnace", "minecraft:interact_with_blast_furnace"),
     ("minecraft:smoker", "minecraft:interact_with_smoker"),
     ("minecraft:hopper", "minecraft:inspect_hopper"),
@@ -166,6 +169,7 @@ fn provider(level: &Level, state: BlockState, pos: Pos) -> Option<Provider> {
             }
         },
         UseRule::Incubator => single(Kind::Incubator(pos)),
+        UseRule::BetterEnd(BetterEndBlock::EndStoneSmelter) => single(Kind::Smelter(pos)),
         UseRule::Barrel | UseRule::TreasureChest => single(Kind::Chest {
             rows: CHEST_ROWS,
             storage: Storage::Block(pos),
@@ -265,6 +269,7 @@ impl PlayListener {
                 | UseRule::Barrel
                 | UseRule::TreasureChest
                 | UseRule::Incubator
+                | UseRule::BetterEnd(BetterEndBlock::EndStoneSmelter)
                 | UseRule::ShulkerBox
                 | UseRule::Dispenser
                 | UseRule::Hopper

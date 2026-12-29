@@ -71,7 +71,7 @@ fn distance_past_impulse(entity: &mut Entity, distance: f64) -> f64 {
 }
 
 pub fn cause_fall_damage(entity: &mut Entity, fallen: &Impact, place: &Place, effects: &mut Vec<Effect>) -> bool {
-    if super::friendsandfoes::wildfire::is_wildfire(entity) {
+    if super::friendsandfoes::wildfire::is_wildfire(entity) || super::betterend::flies(entity) {
         return false;
     }
     if super::equine::equine(entity).is_some() {
