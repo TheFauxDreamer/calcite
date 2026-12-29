@@ -280,7 +280,7 @@ impl PlayListener {
     }
 
     pub(super) fn under_spawn_protection(&self, shared: &Shared, pos: Pos) -> bool {
-        let spawn = &shared.world.respawn_data;
+        let spawn = shared.world.respawn_data_in(self.level);
         if shared.world.levels[self.level].name != spawn.dimension
             || shared.players.op_names().is_empty()
             || shared.players.is_op(self.profile.id)

@@ -1,6 +1,6 @@
 use std::sync::OnceLock;
 
-use calcite_data::{Block, BlockState, Direction};
+use calcite_data::{BlockState, Direction};
 use calcite_java::mth::{ceil, floor};
 use calcite_nbt::{Compound, Tag};
 use calcite_random::{LegacyRandom, RandomSource};
@@ -8,13 +8,15 @@ use calcite_random::{LegacyRandom, RandomSource};
 use crate::chunk::ChunkEntity;
 use crate::feature::level::{FeatureLevel, LevelReader};
 use crate::feature::blocks::{HORIZONTAL, block, offset, shuffle, tag, try_with, with_flag};
+use crate::feature::betterend::{self, landmarks};
 use crate::feature::defs::SpikeDef;
+use crate::template::TemplateLevel;
 
 const UPDATE_ALL: u32 = 3;
 
 pub type Crystal = (bool, Option<[i32; 3]>);
 
-fn crystal_data((invulnerable, beam_target): Crystal) -> Compound {
+pub(in crate::feature) fn crystal_data((invulnerable, beam_target): Crystal) -> Compound {
     let mut data = Compound::new();
     if let Some(target) = beam_target {
         data.insert("beam_target".to_owned(), Tag::IntArray(target.to_vec()));
@@ -143,6 +145,9 @@ pub fn chorus_connected<L: LevelReader + ?Sized>(region: &L, position: [i32; 3])
         "down",
         joins(down) || tag("minecraft:supports_chorus_plant").contains(down.block()),
     );
+    if betterend::on_end_stones(down) {
+        state = with_flag(state, "down", true);
+    }
     for direction in [Direction::Up, Direction::North, Direction::East, Direction::South, Direction::West] {
         state = with_flag(state, direction.name(), joins(region.block(direction.relative(position))));
     }
@@ -157,16 +162,29 @@ fn neighbors_empty<L: FeatureLevel>(region: &L, position: [i32; 3], ignore: Opti
 
 pub fn chorus_plant<L: FeatureLevel>(region: &mut L, random: &mut L::Random, origin: [i32; 3]) -> bool {
     let below = region.block(Direction::Down.relative(origin));
+    if region.is_empty_block(origin) && betterend::is_chorus_nylium(below) {
+        let spread = 8 + random.next_int_bounded(9);
+        generate_chorus(region, random, origin, spread);
+        let bottom = region.block(origin);
+        if bottom.block() == block("minecraft:chorus_plant") {
+            region.set_block(random, origin, with_flag(bottom, "down", true), betterend::fill::SILENT);
+        }
+        return true;
+    }
     if !region.is_empty_block(origin) || !tag("minecraft:supports_chorus_plant").contains(below.block()) {
         return false;
     }
-    let state = chorus_connected(region, origin);
-    region.set_block(random, origin, state, UPDATE_CLIENTS);
-    grow(region, origin, random, origin, 0);
+    generate_chorus(region, random, origin, CHORUS_SPREAD);
     true
 }
 
-fn grow<L: FeatureLevel>(region: &mut L, current: [i32; 3], random: &mut L::Random, start: [i32; 3], depth: i32) {
+fn generate_chorus<L: FeatureLevel>(region: &mut L, random: &mut L::Random, origin: [i32; 3], spread: i32) {
+    let state = chorus_connected(region, origin);
+    region.set_block(random, origin, state, UPDATE_CLIENTS);
+    grow(region, origin, random, (origin, spread), 0);
+}
+
+fn grow<L: FeatureLevel>(region: &mut L, current: [i32; 3], random: &mut L::Random, (start, spread): ([i32; 3], i32), depth: i32) {
     let mut height = random.next_int_bounded(4) + 1;
     if depth == 0 {
         height += 1;
@@ -191,8 +209,8 @@ fn grow<L: FeatureLevel>(region: &mut L, current: [i32; 3], random: &mut L::Rand
         for _ in 0..stems {
             let direction = HORIZONTAL[random.next_int_bounded(4) as usize];
             let target = direction.relative(offset(current, 0, height, 0));
-            if (target[0] - start[0]).abs() < CHORUS_SPREAD
-                && (target[2] - start[2]).abs() < CHORUS_SPREAD
+            if (target[0] - start[0]).abs() < spread
+                && (target[2] - start[2]).abs() < spread
                 && region.is_empty_block(target)
                 && region.is_empty_block(offset(target, 0, -1, 0))
                 && neighbors_empty(region, target, Some(direction.opposite()))
@@ -203,7 +221,7 @@ fn grow<L: FeatureLevel>(region: &mut L, current: [i32; 3], random: &mut L::Rand
                 let back = direction.opposite().relative(target);
                 let state = chorus_connected(region, back);
                 region.set_block(random, back, state, UPDATE_CLIENTS);
-                grow(region, target, random, start, depth + 1);
+                grow(region, target, random, (start, spread), depth + 1);
             }
         }
     }
@@ -232,7 +250,11 @@ pub fn spikes_for(seed: i64) -> Vec<SpikeDef> {
         .collect()
 }
 
-pub fn spikes<L: FeatureLevel>(listed: &[SpikeDef], crystal: Crystal, region: &mut L, random: &mut L::Random, origin: [i32; 3]) -> bool {
+pub fn spikes<L: TemplateLevel>(listed: &[SpikeDef], crystal: Crystal, region: &mut L, random: &mut L::Random, origin: [i32; 3]) -> bool {
+    let changes = landmarks::changes();
+    if changes.is_some_and(|changes| !changes.pillars) {
+        return false;
+    }
     let generated;
     let spikes = if listed.is_empty() {
         generated = spikes_for(region.seed());
@@ -242,7 +264,10 @@ pub fn spikes<L: FeatureLevel>(listed: &[SpikeDef], crystal: Crystal, region: &m
     };
     for spike in spikes {
         if spike.x >> 4 == origin[0] >> 4 && spike.z >> 4 == origin[2] >> 4 {
-            place_spike(region, random, spike, crystal);
+            match changes {
+                Some(changes) => landmarks::place_spike(changes, region, random, spike, crystal),
+                None => place_spike(region, random, spike, crystal),
+            }
         }
     }
     true
@@ -275,7 +300,13 @@ fn place_spike<L: FeatureLevel>(region: &mut L, random: &mut L::Random, spike: &
 }
 
 fn cage<L: FeatureLevel>(region: &mut L, random: &mut L::Random, spike: &SpikeDef) {
-    let bars: Block = block("minecraft:iron_bars");
+    for ([dx, dy, dz], state) in cage_bars(block("minecraft:iron_bars").default_state()) {
+        region.set_block(random, [spike.x + dx, spike.height + dy, spike.z + dz], state, UPDATE_ALL);
+    }
+}
+
+pub(in crate::feature) fn cage_bars(bars: BlockState) -> Vec<([i32; 3], BlockState)> {
+    let mut cage = Vec::new();
     for dx in -2i32..=2 {
         for dz in -2i32..=2 {
             for dy in 0..=3 {
@@ -285,12 +316,13 @@ fn cage<L: FeatureLevel>(region: &mut L, random: &mut L::Random, spike: &SpikeDe
                 }
                 let x_edge = dx == -2 || dx == 2 || top;
                 let z_edge = dz == -2 || dz == 2 || top;
-                let state = with_flag(bars.default_state(), "north", x_edge && dz != -2);
+                let state = with_flag(bars, "north", x_edge && dz != -2);
                 let state = with_flag(state, "south", x_edge && dz != 2);
                 let state = with_flag(state, "west", z_edge && dx != -2);
                 let state = with_flag(state, "east", z_edge && dx != 2);
-                region.set_block(random, [spike.x + dx, spike.height + dy, spike.z + dz], state, UPDATE_ALL);
+                cage.push(([dx, dy, dz], state));
             }
         }
     }
+    cage
 }

@@ -1,5 +1,6 @@
 use calcite_data::{BlockState, Direction};
 
+use crate::feature::betterend;
 use super::{ShapeClass, ShapeLevel, Update};
 use crate::feature::blocks::{block, property, tag, with, with_flag};
 use crate::feature::traits::FluidKind;
@@ -29,14 +30,15 @@ pub(super) fn update_shape<L: ShapeLevel + ?Sized>(
         ShapeClass::PlantHead => plant_head(update, level, state),
         ShapeClass::PlantBody => plant_body(update, level, state),
         ShapeClass::ChorusPlant => {
+            let rooted = |state: BlockState, level: &L| if betterend::on_end_stones(level.block(Direction::Down.relative(position))) { with_flag(state, "down", true) } else { state };
             if !update.survives(level, state) {
                 level.schedule_block_tick(position, state.block(), 1);
-                return None;
+                return Some(rooted(state, level));
             }
             let connects = neighbor.block() == state.block()
                 || neighbor.block() == block("minecraft:chorus_flower")
                 || direction == Direction::Down && tag("minecraft:supports_chorus_plant").contains(neighbor.block());
-            Some(with_flag(state, direction.name(), connects))
+            Some(rooted(with_flag(state, direction.name(), connects), level))
         }
         ShapeClass::ChorusFlower => {
             if direction != Direction::Up && !update.survives(level, state) {

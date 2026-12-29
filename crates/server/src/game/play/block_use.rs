@@ -1,3 +1,4 @@
+use crate::world::modded::betterend::shears_like_vanilla;
 use crate::outbox::Outbox;
 use calcite_data::game_rule_ids::TNT_EXPLODES;
 use crate::world::game_events::Context;
@@ -58,7 +59,7 @@ impl PlayListener {
             (UseItemRule::Tnt, Some(mut stack)) if holds(Some(&stack), &[FLINT_AND_STEEL, FIRE_CHARGE]) => {
                 self.light_tnt(&mut stack, hit.pos, slot, commands, shared, scores)
             }
-            (UseItemRule::Pumpkin, Some(mut stack)) if holds(Some(&stack), &[SHEARS]) => {
+            (UseItemRule::Pumpkin, Some(mut stack)) if shears_like_vanilla(&stack) => {
                 self.carve_pumpkin(&mut stack, state, hit, slot, commands, shared, scores);
                 BlockUse::Used(Outcome::default())
             }

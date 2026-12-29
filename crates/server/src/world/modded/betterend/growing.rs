@@ -25,7 +25,7 @@ impl Level {
     }
 
     /// `FeatureSaplingBlock.doGrowFeature`.
-    pub(super) fn grow_end_sapling(&mut self, sapling: BlockState, pos: Pos) {
+    pub(super) fn grow_end_sapling(&mut self, sapling: BlockState, pos: Pos) -> bool {
         let feature = match sapling.block().name() {
             "betterend:pythadendron_sapling" => "betterend:pythadendron_tree",
             name => name.trim_end_matches("_sapling"),
@@ -33,9 +33,12 @@ impl Level {
         self.set_block(pos, BlockState::AIR, UPDATE_INVISIBLE);
         if !self.grow_end_feature(feature, pos) {
             self.set_block(pos, sapling, UPDATE_INVISIBLE);
-        } else if self.block(pos).is_air() {
+            return false;
+        }
+        if self.block(pos).is_air() {
             self.send_block_updated(pos);
         }
+        true
     }
 
     /// `SmallAmaranitaBlock.performBonemeal`: four of them in a square become a giant one.

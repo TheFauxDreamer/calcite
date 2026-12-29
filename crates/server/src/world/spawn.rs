@@ -1,13 +1,17 @@
+use std::borrow::Cow;
+
 use calcite_data::game_rule_ids::RESPAWN_RADIUS;
 use calcite_data::Direction;
 use calcite_world::{HeightmapKind, Spawn};
 use calcite_worldgen::feature::LevelReader;
 
+use super::blocks::Pos;
 use super::chunk_map::{KINDS, Readiness};
 use super::interaction::within_bounds;
 use super::{ChunkState, World};
 use crate::physics::{Dimensions, Fluids, no_collision};
 
+const END: &str = "minecraft:the_end";
 const MAX_CANDIDATES: i64 = 1024;
 const ADVENTURE: u8 = 2;
 const SPECTATOR: u8 = 3;
@@ -134,6 +138,21 @@ pub fn find_spawn_now(world: &mut World, level: usize, origin: (i32, i32, i32), 
 impl World {
     pub fn respawn_level(&self) -> usize {
         self.level_index(&self.data.spawn.dimension).unwrap_or(0)
+    }
+
+    /// `ServerLevel.getRespawnData`: every level answers with the world's spawn, but Better End's config can give the
+    /// End one of its own.
+    pub fn respawn_data_in(&self, level: usize) -> Cow<'_, Spawn> {
+        match crate::modded::betterend::config::config().spawn {
+            Some([x, y, z]) if self.levels[level].name == END => Cow::Owned(Spawn { dimension: END.to_owned(), x, y, z, yaw: 0.0, pitch: 0.0 }),
+            _ => Cow::Borrowed(&self.respawn_data),
+        }
+    }
+
+    /// The spawn of a level, if it is in that level.
+    pub fn spawn_within(&self, level: usize) -> Option<Pos> {
+        let spawn = self.respawn_data_in(level);
+        (self.level_index(&spawn.dimension).unwrap_or(0) == level).then_some([spawn.x, spawn.y, spawn.z])
     }
 
     pub fn update_respawn_data(&mut self) {

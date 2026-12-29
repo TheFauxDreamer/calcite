@@ -18,6 +18,7 @@ const LAYER_NAMES: [&str; 3] = ["big_islands", "medium_islands", "small_islands"
 const ENTITY: &str = "entity";
 const SPAWN: &str = "entity.spawn";
 const COSMETIC: &str = "cosmetic";
+const END_TYPE: &str = "minecraft:the_end";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Config {
@@ -39,6 +40,16 @@ static CONFIG: OnceLock<Config> = OnceLock::new();
 
 pub fn config() -> &'static Config {
     CONFIG.get_or_init(|| Config::of(&mut ConfigFile::load(Path::new("."), FOLDER, FILE, VERSION)))
+}
+
+/// The settings, if the mod is there to follow them.
+pub fn changed() -> Option<&'static Config> {
+    super::present().then(config)
+}
+
+/// `ServerLevelMixin.be_hasEnderDragonFight`: whether a dimension of this type may have its dragon.
+pub fn allows_dragon_fight(dimension_type: &str) -> bool {
+    changed().is_none_or(|config| config.dragon_fights) || dimension_type != END_TYPE
 }
 
 fn object<const N: usize>(members: [(&str, JsonElement); N]) -> JsonElement {
@@ -124,6 +135,14 @@ pub fn load(root: &Path) {
     }
     if !config.obsidian_platform || config.spawn.is_some() {
         calcite_worldgen::feature::move_platform(config.spawn.filter(|_| config.obsidian_platform));
+    }
+    if super::present() {
+        calcite_worldgen::feature::change_end(calcite_worldgen::feature::EndChanges {
+            pillars: config.has_pillars,
+            replaces_pillars: config.replace_pillars,
+            portal: config.has_portal,
+            replaces_portal: config.replace_portal,
+        });
     }
     CONFIG.set(config).expect("the settings are read once, before anything uses them");
 }

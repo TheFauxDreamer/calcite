@@ -1,7 +1,7 @@
 # Better End on Calcite: plan
 
 **Status (2026-12-29): started at Paul's request on branch `better-end`, cut from `mod-api` (which has the Aether now). Milestones
-1 to 7 are done; see "Progress" at the end.** The work is in its own worktree, `~/Documents/GitHub/calcite-better-end`, with its own
+1 to 8 are done; see "Progress" at the end.** The work is in its own worktree, `~/Documents/GitHub/calcite-better-end`, with its own
 `.vanilla` and `.modpacks`. 26.401.4 is still the newest matching set of the four mods.
 
 ## Context
@@ -224,7 +224,7 @@ running alongside. On that pace Better End is about 30 to 36 hours elapsed. Worl
 - **The rest:** waking at a respawn obelisk, where players arrive in the End (the platform setting), the End trader's trades and
   workplace, `/be locate_portal`, `locate_portal_frame` and `tpnext`.
 - **Compared with Fabric:** `betterend-infusion`, `betterend-stations` and `betterend-gear` match completely. In `betterend-portal`
-  every packet matches; what the End itself looks like around its pillars still differs, because those are milestone 8.
+  every packet matched; the End around its pillars followed with milestone 8.
 - **What may differ:**
   - A filled pedestal or End stone smelter destroyed by a wither or `/setblock ... destroy` drops its contents twice in the mod. Here
     it drops them once.
@@ -234,3 +234,28 @@ running alongside. On that pace Better End is about 30 to 36 hours elapsed. Worl
 - **Found and fixed on the way, for every world:** an item taken with a shift from an anvil, a smithing table or a grindstone unlocks
   its recipes before the station's sound, as in vanilla, and not after.
 - **For milestone 8:** the pillars, the exit portal and the dragon fight, and the libraries' changes to vanilla.
+
+### Milestone 8: the End itself and the libraries' changes to vanilla (2026-12-29)
+
+- **The dragon's island:** the mod's pillars with their crystals, its exit portal, the first dragon, and bringing the dragon back with
+  four crystals, which rebuilds the pillars.
+- **A spawn point of the End's own:** `entity.spawn` in `config/betterend/generator.json` (off by default). Players arriving through a
+  portal, and players and animals leaving by the exit portal, come out there.
+- **Bone meal** spreads the End's grounds, moss on obsidian and dragon bone, and nylium, grows water plants on a pond's bed, and grows
+  saplings at once in creative.
+- **Chorus** grows on End stones and chorus nylium, in the mod's shape.
+- **Water** freezes to emerald ice in the mod's cold biomes.
+- **Pistons** can't push what the mod calls immobile.
+- **Shears:** whatever a data pack puts in `c:tools/shear` works on sheep, mooshrooms, snow golems, pumpkins, beehives and tripwire,
+  and takes whole the plants that only shears take whole. A bogged still needs vanilla's shears, as on Fabric.
+- **Compared with Fabric:** `betterend-dragon`, `betterend-ground` and `betterend-spawn`, and `betterend-portal` now with the End around
+  it. The scenes check that things really happened (that water froze, that chorus grew), not only that both servers agree.
+- **What the comparisons leave out:**
+  - Which pillar gets which crystal's entity number, and which blocks of rebuilt pillars are crying obsidian, are chance.
+  - Fabric loses the light of the empty sky over a tall pillar when its chunk is loaded again; Calcite keeps it.
+  - These scenes run in an End without plants, because Fabric decorates neighbouring chunks in an order that changes from run to run.
+- **Not ported, because nothing in this pack uses it** (only another mod or a data pack could): the tags `wunder:nether_pframe`,
+  `wunder:merging_speleothems` and `wunder:spawns_colorful_sheep`; blocks mobs fear, cushion patterns, mounted lanterns, fluids that
+  behave like water, items set up when they are made, and clearing out old points of interest. The chorus flower's changed look with
+  `change_chorus_plant` off is left out too.
+- **For milestone 9:** everything together in one pack, Friends & Foes and the Aether checked again, and a real client in the End.

@@ -335,6 +335,9 @@ fn double_plant<L: LevelReader + ?Sized>(state: BlockState, level: &L, position:
 
 fn chorus_plant<L: LevelReader + ?Sized>(state: BlockState, level: &L, position: [i32; 3]) -> bool {
     let under = level.block(below(position));
+    if betterend::holds_chorus(under) {
+        return true;
+    }
     let above_or_below = !level.block(above(position)).is_air() && !under.is_air();
     for direction in HORIZONTAL {
         let side = direction.relative(position);
@@ -355,7 +358,7 @@ fn chorus_plant<L: LevelReader + ?Sized>(state: BlockState, level: &L, position:
 fn chorus_flower<L: LevelReader + ?Sized>(level: &L, position: [i32; 3]) -> bool {
     let plant = block("minecraft:chorus_plant");
     let under = level.block(below(position));
-    if under.block() == plant || has(under, "minecraft:supports_chorus_flower") {
+    if under.block() == plant || has(under, "minecraft:supports_chorus_flower") || betterend::is_chorus_nylium(under) {
         return true;
     }
     if !under.is_air() {

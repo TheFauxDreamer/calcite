@@ -28,6 +28,7 @@ pub use bone_meal::{bone_meal_features, huge_mushroom_radius, named_feature};
 pub use decorate::{Decorator, place_feature, placed_feature};
 pub use kinds::mossy_carpet::{topper_with as pale_moss_topper, updated as pale_moss_updated};
 pub use kinds::multiface::Spreader as MultifaceSpreader;
+pub use betterend::{EndChanges, Landmark, change_end, load_landmarks, spike_height};
 pub use kinds::end::{Crystal, chorus_connected, gateway as place_gateway, island, move_platform, spikes as place_spikes, spikes_for};
 pub use kinds::bonus_chest::place as place_bonus_chest;
 pub use kinds::place_on_any_level;

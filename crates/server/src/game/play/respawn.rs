@@ -119,7 +119,7 @@ impl PlayListener {
         send_spawn_packet(commands, play::respawn(&spawn, kept), "respawn");
         self.movement.teleport_after_respawn(commands);
         let world = &shared.world;
-        send(commands, spawn_position(&world.respawn_data));
+        send(commands, spawn_position(&world.respawn_data_in(self.level)));
         send(commands, play::change_difficulty(shared.difficulty(), world.data.difficulty_locked));
         let (progress, level, total) = self.vitals.experience();
         send(commands, play::set_experience(progress, level, total));

@@ -63,7 +63,7 @@ fn end_exit(world: &mut World, level: usize) -> Option<Destination> {
         let crossing = Crossing { level: to, position: bottom_center(end_spawn_point()), rotation: [WEST, 0.0], relatives, arriving, delta: None };
         return Some(Destination { crossing, ticket: None, built_platform: true });
     }
-    let spawn = &world.respawn_data;
+    let spawn = world.respawn_data_in(level);
     let (dimension, [x, z], rotation) = (spawn.dimension.clone(), [spawn.x, spawn.z], [spawn.yaw, spawn.pitch]);
     let to = world.level_index(&dimension)?;
     world.load_full_now(to, &[(x >> 4, z >> 4)]);

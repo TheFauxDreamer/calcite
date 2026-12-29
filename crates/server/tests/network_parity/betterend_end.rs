@@ -50,6 +50,9 @@ pub const NEW_PROPERTIES: &str = "level-type=wover\\:normal\nlevel-seed=-6022140
 pub const STRUCTURES_GROUP: &str = "betterend-structures";
 pub const PLACE_GROUP: &str = "betterend-place-structures";
 pub const GROUPS: [&str; 8] = [GROUP, GROUP_2, ISLANDS_GROUP, VANILLA_GROUP, FEATURES_GROUP, NEW_GROUP, STRUCTURES_GROUP, PLACE_GROUP];
+/// The groups that need the End's pillars but nothing else of its decoration.
+const PILLAR_GROUPS: [&str; 3] = [super::betterend_rituals::PORTAL_GROUP, super::betterend_world::DRAGON_GROUP, super::betterend_world::SPAWN_GROUP];
+const PILLARS: &str = "minecraft:end_spike";
 const GENERATORS_FILE: &str = "data/wover-generator.nbt";
 const SETTINGS_FILE: &str = "data/minecraft/world_gen_settings.dat";
 pub const END: &str = "dimensions/minecraft/the_end";
@@ -131,7 +134,8 @@ fn thin_out(modpack: &Path, pack: &Path) {
 
 /// Makes the group's world before either server starts.
 pub fn prepare_world(group: &str, world: &Path) {
-    if !GROUPS.contains(&group) {
+    let keeps_pillars = PILLAR_GROUPS.contains(&group);
+    if !GROUPS.contains(&group) && !keeps_pillars {
         return;
     }
     let modpack = calcite_vanilla::modpack_dir().expect("a Fabric group runs on a modpack build");
@@ -148,7 +152,9 @@ pub fn prepare_world(group: &str, world: &Path) {
     write("pack.mcmeta", json!({"pack": {"description": "No decoration in the End", "min_format": 121, "max_format": 9999}}).to_string());
     for (path, text) in biome_files(&modpack) {
         let mut biome: Value = serde_json::from_str(&text).expect("a biome is JSON");
-        biome["features"] = json!([]);
+        let steps = biome["features"].as_array().expect("a biome lists its features by step");
+        let kept = |step: &Value| step.as_array().expect("a step is a list").iter().filter(|name| keeps_pillars && *name == PILLARS).cloned().collect::<Vec<_>>();
+        biome["features"] = json!(steps.iter().map(kept).collect::<Vec<_>>());
         write(&format!("data/{path}"), biome.to_string());
     }
     for name in ADDED_FEATURES {

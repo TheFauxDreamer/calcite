@@ -5,8 +5,10 @@ pub mod biome_modifications;
 pub mod config;
 pub mod end_generator;
 pub mod end_tags;
+pub mod landmarks;
 pub mod portals;
 pub mod pottable;
+mod world_config;
 
 use std::sync::LazyLock;
 

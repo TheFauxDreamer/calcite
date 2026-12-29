@@ -12,8 +12,9 @@ use calcite_random::{LegacyRandom, RandomSource};
 use super::MobState;
 use super::ageable::{Ageable, Animal, in_item_tag};
 use super::conversion::{Shearing, Shorn};
-use super::interact::{Held, Interacted, Interactor, Swing, dye_use, held_is, sheared_by};
+use super::interact::{Held, Interacted, Interactor, Swing, dye_use, sheared_by};
 use super::voice::{Voice, sound_id};
+use crate::world::modded::betterend::shears_like_vanilla;
 use crate::crafting;
 use crate::game::entities::data::SynchedData;
 use crate::game::entities::entity::Entity;
@@ -29,7 +30,6 @@ pub const BABY_DIMENSIONS: Dimensions = Dimensions {
     eye_height: 0.656_25,
 };
 const SHEEP_FOOD: &str = "minecraft:sheep_food";
-const SHEARS: &str = "minecraft:shears";
 const DYE: &str = "minecraft:dye";
 const WOOL_DYES: &str = "minecraft:sheep_wool_dyes";
 const SHEARING_TABLE: &str = "minecraft:shearing/sheep";
@@ -196,7 +196,7 @@ fn use_sound(name: &str, position: [f64; 3]) -> Footstep {
 }
 
 pub fn shear(entity: &Entity, baby: bool, player: &Interactor) -> Option<Interacted> {
-    if !held_is(player.held, SHEARS) {
+    if !shears_like_vanilla(player.held) {
         return None;
     }
     if sheared(&entity.data) || baby {

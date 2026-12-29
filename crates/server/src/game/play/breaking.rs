@@ -1,3 +1,4 @@
+use crate::world::modded::betterend::shears_like_vanilla;
 use crate::outbox::Outbox;
 use crate::world::block_entities::ReleaseStatus;
 use calcite_data::game_rule_ids::BLOCK_DROPS;
@@ -134,7 +135,7 @@ impl PlayListener {
             shatters_pots: self.main_hand().is_some_and(shatters_pots),
             keeps_bees: self.main_hand().is_some_and(|tool| has_enchantment_tagged(tool, PREVENTS_BEE_SPAWNS)),
             block_drops: shared.world.rules.boolean(BLOCK_DROPS),
-            shears: self.main_hand().is_some_and(|tool| item_name(tool.item) == SHEARS),
+            shears: self.main_hand().is_some_and(shears_like_vanilla),
         };
         if !instabuild && state.block().will_destroy_rule() == WillDestroyRule::DoublePlant {
             self.drop_before_removal(state, pos, shared);

@@ -8,6 +8,7 @@ mod betterend_end;
 mod betterend_growth;
 mod betterend_mobs;
 mod betterend_rituals;
+mod betterend_world;
 mod aircraft;
 mod aircraft_cargo;
 mod aircraft_flying;
@@ -1971,7 +1972,8 @@ const GROUPS: &[Group] = &[
         mode: Mode::Offline,
         whitelisted: &[],
         run: |pair| {
-            pair.unlit_chunks = Some(portals::unsettled_end_light);
+            // Fabric's End loses the empty sky above a pillar when its chunk comes back.
+            pair.unlit_chunks = Some(|dimension, _, _| dimension.ends_with("the_end"));
             let (fabric, ours) = pair.addresses();
             betterend_rituals::compare(betterend_rituals::PORTAL_GROUP, fabric, ours)
         },
@@ -1992,6 +1994,38 @@ const GROUPS: &[Group] = &[
         run: |pair| {
             let (fabric, ours) = pair.addresses();
             betterend_rituals::compare(betterend_rituals::GEAR_GROUP, fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_world::DRAGON_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.unlit_chunks = Some(dragons::unsettled_light);
+            interaction::set_up(pair, betterend_world::DRAGON_SETUP);
+            let (fabric, ours) = pair.addresses();
+            betterend_world::compare(betterend_world::DRAGON_GROUP, fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_world::GROUND_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.unlit_chunks = Some(betterend_growth::is_unlit);
+            let (fabric, ours) = pair.addresses();
+            betterend_world::compare(betterend_world::GROUND_GROUP, fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_world::SPAWN_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            // Fabric's End loses empty sky when a chunk comes back.
+            pair.unlit_chunks = Some(|dimension, _, _| dimension.ends_with("the_end"));
+            let (fabric, ours) = pair.addresses();
+            betterend_world::compare(betterend_world::SPAWN_GROUP, fabric, ours)
         },
     },
     Group {

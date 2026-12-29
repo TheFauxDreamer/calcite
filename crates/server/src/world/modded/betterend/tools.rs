@@ -4,6 +4,7 @@ use calcite_data::BlockState;
 use calcite_items::{ItemStack, Patch, Value, item_tag};
 
 use crate::game::Tool;
+use crate::modded::betterend::present;
 
 use super::super::super::interaction::has_tag;
 
@@ -30,6 +31,14 @@ fn tagged(stack: &ItemStack, tag: &str) -> bool {
 /// `isShear`.
 pub fn is_shear(stack: &ItemStack) -> bool {
     !stack.is_empty() && (calcite_data::registry(ITEMS).and_then(|items| items.name_of(stack.item as usize)) == Some(SHEARS) || tagged(stack, SHEAR_TAG) || mines_with_shears(stack.item))
+}
+
+/// Vanilla's test for shears, which BCLib widens for hives, pumpkins, tripwire, sheep, mooshrooms and snow golems.
+pub fn shears_like_vanilla(stack: &ItemStack) -> bool {
+    if present() {
+        return is_shear(stack);
+    }
+    !stack.is_empty() && calcite_data::registry(ITEMS).and_then(|items| items.name_of(stack.item as usize)) == Some(SHEARS)
 }
 
 /// `TagManager.isToolWithMineableTag`, which looks at the item and not at the stack.

@@ -2,22 +2,17 @@
 //! generators a world was made with in a file of its own, and gives a world without that file its own End. Fabric's
 //! library does the same to the Nether, which stays as it is here.
 
-use std::fs;
-use std::io::{self, Write};
+use std::io;
 use std::path::Path;
 
-use calcite_nbt::{Accounter, Compound, Tag, write_named};
+use calcite_nbt::{Accounter, Compound, Tag};
 use calcite_registries::LoadedRegistry;
 use calcite_world::{Dimension, read_nbt_file};
-use flate2::Compression;
-use flate2::write::GzEncoder;
 
-use super::config::VERSION;
+use super::world_config;
 use crate::world::creation;
 
-const FILE: &str = "wover-generator.nbt";
-const REPLACED_FILE: &str = "wover-generator_old.nbt";
-const WRITTEN_FILE: &str = "wover-generator_temp.nbt";
+const NAME: &str = "wover-generator";
 const PRESET: &str = "wover:normal";
 const END: &str = "minecraft:the_end";
 /// Vanilla's layout of the Nether's biomes.
@@ -58,7 +53,7 @@ fn source_type(generator: &Compound) -> Option<&str> {
 /// Whether the End of the library's file is one it holds a world to (`EnforceableChunkGenerator`). A world without the
 /// file gets the library's own.
 pub fn saved_is_enforced(world_data: &Path) -> bool {
-    read(&world_data.join(FILE)).is_none_or(|generators| generators.compound(END).is_some_and(is_enforced))
+    read(&world_config::file(world_data, NAME)).is_none_or(|generators| generators.compound(END).is_some_and(is_enforced))
 }
 
 /// The same for a world that is about to be made.
@@ -77,7 +72,7 @@ pub fn enforce(world_data: &Path, is_created: bool, dimensions: &mut [Dimension]
         return;
     }
     keep_nether(dimensions);
-    let path = world_data.join(FILE);
+    let path = world_config::file(world_data, NAME);
     let saved = if is_created { None } else { read(&path) };
     let generators = match saved {
         Some(generators) => generators,
@@ -162,17 +157,7 @@ fn read(path: &Path) -> Option<Compound> {
 
 fn write(world_data: &Path, generators: &Compound) -> io::Result<()> {
     let preset = compound([("dimensions", Tag::Compound(generators.clone()))]);
-    let root = compound([("create_version", text(VERSION)), ("modify_version", text(VERSION)), ("preset", Tag::Compound(preset))]);
-    let mut raw = Vec::new();
-    write_named(&root.into_java_order(), &mut raw);
-    let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
-    encoder.write_all(&raw)?;
-    fs::create_dir_all(world_data)?;
-    let path = world_data.join(FILE);
-    let written = world_data.join(WRITTEN_FILE);
-    fs::write(&written, encoder.finish()?)?;
-    if path.exists() {
-        fs::rename(&path, world_data.join(REPLACED_FILE))?;
-    }
-    fs::rename(written, path)
+    let mut root = world_config::fresh();
+    root.insert("preset".to_owned(), Tag::Compound(preset));
+    world_config::write(world_data, NAME, &root)
 }

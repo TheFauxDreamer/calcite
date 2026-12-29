@@ -133,8 +133,8 @@ pub(super) fn find_destination(world: &mut World, config: Option<&RespawnConfig>
 }
 
 fn world_spawn(world: &mut World, size: Dimensions, rule: SpawnRule, missing_block: bool) -> Destination {
-    let spawn = world.respawn_data.clone();
     let level = world.respawn_level();
+    let spawn = world.respawn_data_in(level).into_owned();
     let position = find_spawn_now(world, level, (spawn.x, spawn.y, spawn.z), rule, &size);
     let block = position.map(|value| value.floor());
     Destination {

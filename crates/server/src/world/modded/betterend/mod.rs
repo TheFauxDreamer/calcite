@@ -4,6 +4,7 @@
 
 mod aging;
 mod anvils;
+mod bonemeal;
 mod breaking;
 mod chairs;
 mod dropping;
@@ -42,6 +43,7 @@ pub use super::super::portal::axis_name;
 pub use placed::set_placed_by;
 pub use placing::{path_source, state_for_placement};
 pub use smelter::{SMELTER_SIZE, Smelter, is_smeltable, is_smelter_fuel, smelter_can_place, smelter_can_take_through_face, smelter_slots_for_face, used_recipe};
+pub use tools::shears_like_vanilla;
 pub use sponge::is_menger_sponge;
 pub use pot::FlowerPot;
 pub use using::{use_item_on, use_without_item};

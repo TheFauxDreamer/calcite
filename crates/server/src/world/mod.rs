@@ -89,6 +89,7 @@ mod pistons;
 pub mod plates;
 mod natural;
 mod plants;
+pub use plants::Fed;
 mod intersections;
 mod poi;
 pub use intersections::BlockIntersection;
@@ -432,6 +433,7 @@ impl World {
         let mut baked = creation::baked(&settings.dimensions)?;
         crate::modded::betterend::end_generator::enforce(&world_data, is_created, &mut baked);
         crate::modded::betterend::end_generator::seed_sources(&mut settings.dimensions, settings.seed);
+        crate::modded::betterend::landmarks::load(&world_data);
         let dimensions: Vec<_> = baked.iter().collect();
         let overworld_generator = dimensions
             .first()
@@ -457,8 +459,7 @@ impl World {
             let level_tickets = load_saved(SERVER_THREAD, &level_data, chunk_map::TICKETS_FILE, chunk_map::load_tickets);
             let raids = load_saved(SERVER_THREAD, &level_data, raids::RAIDS_FILE, raids::Raids::load);
             let seed = settings.seed;
-            let dragon_fight = dimension_type
-                .has_ender_dragon_fight
+            let dragon_fight = (dimension_type.has_ender_dragon_fight && crate::modded::betterend::config::allows_dragon_fight(dimension_type.name))
                 .then(|| load_saved(SERVER_THREAD, &level_data, dragon_fight::SAVED_FIGHT, |saved| dragon_fight::DragonFight::load(saved, seed)));
             let border = load_saved(SERVER_THREAD, &level_data, WORLD_BORDER_FILE, WorldBorder::load);
             let sea_level = match dimension.generator.as_str() {

@@ -343,6 +343,7 @@ impl Side {
         prepare(&dir, port, setup, name, &services.base);
         datapacks::install(name, &dir.join("world"));
         super::friendsandfoes::configure(name, &dir);
+        super::betterend_world::configure(name, &dir);
         super::betterend_end::prepare_world(name, &dir.join("world"));
         light::prepare_world(name, &dir.join("world"));
         demo::prepare_world(name, &dir.join("world"));

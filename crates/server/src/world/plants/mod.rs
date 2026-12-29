@@ -15,6 +15,8 @@ mod trees;
 mod vines;
 mod water_plants;
 
+pub use bonemeal::Fed;
+pub(in crate::world) use bonemeal::GROWTH_EVENT;
 pub(in crate::world) use chorus::is_chorus;
 
 use std::sync::LazyLock;

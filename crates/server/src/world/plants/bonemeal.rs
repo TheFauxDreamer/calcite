@@ -24,8 +24,17 @@ const AZALEA_HEADROOM: i32 = 2;
 const TREE_ODDS: f32 = 0.45;
 const AGE_INCREASE: (i32, i32) = (2, 5);
 const THIRD: usize = 3;
-pub(super) const GROWTH_EVENT: i32 = 1505;
+pub(in crate::world) const GROWTH_EVENT: i32 = 1505;
 pub(super) const GROWTH_PARTICLES: i32 = 15;
+
+/// What a block did with bone meal.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fed {
+    Refused,
+    /// Better End's water plants found no room: the click counts, but the bone meal stays.
+    Kept,
+    Used,
+}
 
 fn between(random: &mut impl RandomSource, (min, max): (i32, i32)) -> usize {
     (random.next_int_bounded(max - min + 1) + min) as usize
@@ -36,24 +45,28 @@ fn propagule_grown(state: BlockState) -> bool {
 }
 
 impl Level {
-    pub fn fertilize(&mut self, pos: Pos) -> Result<bool, NotPorted> {
-        if !self.grow_crop(pos)? {
-            return Ok(false);
+    pub fn fertilize(&mut self, pos: Pos) -> Result<Fed, NotPorted> {
+        let fed = self.grow_crop(pos)?;
+        if fed != Fed::Refused {
+            self.level_event(GROWTH_EVENT, pos, GROWTH_PARTICLES);
         }
-        self.level_event(GROWTH_EVENT, pos, GROWTH_PARTICLES);
-        Ok(true)
+        Ok(fed)
     }
 
-    pub fn grow_crop(&mut self, pos: Pos) -> Result<bool, NotPorted> {
+    pub fn grow_crop(&mut self, pos: Pos) -> Result<Fed, NotPorted> {
+        let spread = self.run_end_spreaders(pos);
+        if spread != Fed::Refused {
+            return Ok(spread);
+        }
         let state = self.block(pos);
         let rule = state.block().bonemeal_rule();
         if rule == BonemealRule::None || !self.valid_bonemeal_target(rule, state, pos)? {
-            return Ok(false);
+            return Ok(Fed::Refused);
         }
         if self.bonemeal_success(rule, state) {
             self.perform_bonemeal(rule, state, pos);
         }
-        Ok(true)
+        Ok(Fed::Used)
     }
 
     pub(super) fn valid_bonemeal_target(&mut self, rule: BonemealRule, state: BlockState, pos: Pos) -> Result<bool, NotPorted> {

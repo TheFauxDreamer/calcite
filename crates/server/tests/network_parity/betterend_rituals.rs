@@ -252,6 +252,10 @@ fn portal(session: &mut Session) {
         });
         run(session, there);
     }
+    unseen(session, |session| {
+        run(session, &["execute in minecraft:overworld run tp @s 0.5 -60 0.5 0 0"]);
+        session.step_for("goes home for good", &[], TRAVEL);
+    });
 }
 
 fn stations(session: &mut Session) {

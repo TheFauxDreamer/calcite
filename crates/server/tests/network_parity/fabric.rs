@@ -8,10 +8,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
 
-use super::{MANIFEST_DIR, aether, aether_bosses, aether_foes, aether_gear, aircraft, aircraft_cargo, aircraft_flying, aircraft_weapons, backpacks, betterend, betterend_end, betterend_growth, betterend_mobs, betterend_rituals, chunky, clumps, copper_rails, distant_horizons, friendsandfoes, no_chat_reports, passive_shield, shulker_box_tooltip, voice_chat, xaero};
+use super::{MANIFEST_DIR, aether, aether_bosses, aether_foes, aether_gear, aircraft, aircraft_cargo, aircraft_flying, aircraft_weapons, backpacks, betterend, betterend_end, betterend_growth, betterend_mobs, betterend_rituals, betterend_world, chunky, clumps, copper_rails, distant_horizons, friendsandfoes, no_chat_reports, passive_shield, shulker_box_tooltip, voice_chat, xaero};
 
 /// Groups that run against the modpack's Fabric server, each with the jar its mod comes in.
-const FABRIC_GROUPS: [(&str, &str); 108] = [
+const FABRIC_GROUPS: [(&str, &str); 111] = [
     (copper_rails::GROUP, "copper_rails-"),
     (clumps::GROUP, "Clumps-"),
     (shulker_box_tooltip::GROUP, "shulkerboxtooltip-"),
@@ -120,6 +120,9 @@ const FABRIC_GROUPS: [(&str, &str); 108] = [
     (betterend_rituals::PORTAL_GROUP, "better-end-"),
     (betterend_rituals::STATIONS_GROUP, "better-end-"),
     (betterend_rituals::GEAR_GROUP, "better-end-"),
+    (betterend_world::DRAGON_GROUP, "better-end-"),
+    (betterend_world::GROUND_GROUP, "better-end-"),
+    (betterend_world::SPAWN_GROUP, "better-end-"),
 ];
 pub const GROUPS: [&str; FABRIC_GROUPS.len()] = {
     let mut names = [""; FABRIC_GROUPS.len()];

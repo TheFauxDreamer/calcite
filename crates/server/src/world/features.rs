@@ -183,13 +183,18 @@ impl Level {
 
     pub fn grow_among<T>(&mut self, bystanders: &dyn Bystanders, grow: impl FnOnce(&mut Growing, &mut LegacyRandom) -> T) -> T {
         let mut random = mem::replace(&mut *self.random, LegacyRandom::new(0));
-        let grown = grow(&mut Growing { level: RefCell::new(self), level_random: true, template_entities: Vec::new(), bystanders }, &mut random);
+        let mut growing = Growing { level: RefCell::new(self), level_random: true, template_entities: Vec::new(), bystanders };
+        let grown = grow(&mut growing, &mut random);
+        growing.spawn_template_entities();
         *self.random = random;
         grown
     }
 
     pub(in crate::world) fn with_own_random<T>(&mut self, random: &mut LegacyRandom, place: impl FnOnce(&mut Growing, &mut LegacyRandom) -> T) -> T {
-        place(&mut Growing { level: RefCell::new(self), level_random: false, template_entities: Vec::new(), bystanders: &Nobody }, random)
+        let mut growing = Growing { level: RefCell::new(self), level_random: false, template_entities: Vec::new(), bystanders: &Nobody };
+        let placed = place(&mut growing, random);
+        growing.spawn_template_entities();
+        placed
     }
 }
 
@@ -224,6 +229,14 @@ impl<'l> Growing<'l> {
 
     pub(in crate::world) fn keep_template_entity(&mut self, tag: Compound) {
         self.template_entities.push(tag);
+    }
+
+    /// Spawns what the templates of a feature held, unless whoever placed them took it.
+    fn spawn_template_entities(&mut self) {
+        let held = self.take_template_entities();
+        if !held.is_empty() {
+            self.level.get_mut().queue_effect(Effect::Template(Box::new(TemplateEffect::Spawn(held))));
+        }
     }
 
     pub(in crate::world) fn take_template_entities(&mut self) -> Vec<Compound> {
