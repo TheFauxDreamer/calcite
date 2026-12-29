@@ -1,7 +1,7 @@
 # Better End on Calcite: plan
 
-**Status (2026-12-29): started at Paul's request on branch `better-end`, cut from `mod-api` (which has the Aether now). Milestones
-1 to 8 are done; see "Progress" at the end.** The work is in its own worktree, `~/Documents/GitHub/calcite-better-end`, with its own
+**Status (2026-12-29): started at Paul's request on branch `better-end`, cut from `mod-api` (which has the Aether now). All nine
+milestones are done; see "Progress" at the end.** The work is in its own worktree, `~/Documents/GitHub/calcite-better-end`, with its own
 `.vanilla` and `.modpacks`. 26.401.4 is still the newest matching set of the four mods.
 
 ## Context
@@ -260,4 +260,22 @@ running alongside. On that pace Better End is about 30 to 36 hours elapsed. Worl
   `wunder:merging_speleothems` and `wunder:spawns_colorful_sheep`; blocks mobs fear, cushion patterns, mounted lanterns, fluids that
   behave like water, items set up when they are made, and clearing out old points of interest. The chorus flower's changed look with
   `change_chorus_plant` off is left out too.
-- **For milestone 9:** everything together in one pack, Friends & Foes and the Aether checked again, and a real client in the End.
+
+### Milestone 9: together (2026-12-29)
+
+- **`mod-api` is merged in**, with Sit and its fixes.
+- **The combined pack:** `.modpacks/serverside-better-end`, the jars of `serverside-sit` with Better End's four.
+- **Compared with Fabric on that pack:** all 120 groups of all the mods. 108 matched in the first run. The other 12 have matched
+  since, once the comparisons allowed for what follows; none of them needed a change to the server.
+  - The libraries' commands `/wover` and `/bclib`, which aren't ported, and what the libraries log when data is loaded again.
+  - The mod's first advancement, "BetterEnd", is for being anywhere, and comes back up to a second after it is taken away.
+  - Fabric's stale light in the rebuilt pillars (milestone 8).
+  - `betterend-gear` differed once, in how a pushed mob drifted, and matched both times after.
+- **Also passed:** the unit tests on both builds, and 46 of the vanilla groups.
+- **A real client** (26.4.1, with the pack's mods) joined, saw the dragon come and die, visited 26 biomes of the End, 21 of them the
+  mod's, and met the six mobs, some gear and blocks, an eternal portal and `/reload`. It logged no error about the mod. Its window
+  couldn't be captured, so how things look was not checked.
+- **Still to try by hand in the game,** because clicks can't be scripted there: an infusion, the eternal ritual, and bringing the
+  dragon back with four crystals. Scripted players do all three in the comparisons.
+- **For players:** they need Better End, BCLib, World Weaver and WunderLib. The first start shows a welcome screen that waits for a
+  click before the game joins a server.
