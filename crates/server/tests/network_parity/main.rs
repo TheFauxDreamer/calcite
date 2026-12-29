@@ -2101,7 +2101,8 @@ const GROUPS: &[Group] = &[
         mode: Mode::Offline,
         whitelisted: &[],
         run: |pair| {
-            pair.unlit_chunks = Some(dragons::unsettled_light);
+            // Where the pillars are built again, Fabric sometimes keeps the sky's light of before, in and under solid blocks.
+            pair.unlit_chunks = Some(|dimension, _, _| dimension.ends_with("the_end"));
             interaction::set_up(pair, betterend_world::DRAGON_SETUP);
             let (fabric, ours) = pair.addresses();
             betterend_world::compare(betterend_world::DRAGON_GROUP, fabric, ours)

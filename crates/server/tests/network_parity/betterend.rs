@@ -21,8 +21,9 @@ use super::players::OPERATOR;
 use super::scenario::compare_scenarios;
 use super::stepping;
 
-/// World Weaver's command, for its story system, which Better End does not use: not ported.
-pub const LIBRARY_COMMAND: &str = "wover";
+/// The libraries' commands, not ported: World Weaver's for its story system, which Better End does not use, and BCLib's
+/// for its developers.
+pub const LIBRARY_COMMANDS: [&str; 2] = ["wover", "bclib"];
 pub const PLACING_GROUP: &str = "betterend-placing";
 pub const PLACING_2_GROUP: &str = "betterend-placing-2";
 pub const PLACING_3_GROUP: &str = "betterend-placing-3";

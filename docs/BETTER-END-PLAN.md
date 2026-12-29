@@ -122,8 +122,9 @@ running alongside. On that pace Better End is about 30 to 36 hours elapsed. Worl
 - **Recipes a mod adds with code** (Better End's three potion mixes, through WunderLib) are extracted as files into the lowest mod pack.
 - **Compared with Fabric**: `betterend-placing`, `-2` and `-3` place every block item in five ways and then take its support away;
   `betterend-blocks` uses the blocks with code of their own.
-- **Left out**: World Weaver's `/wover` command. It is for that library's story system, which Better End does not use. The parity
-  harness leaves it out of the command list.
+- **Left out**: World Weaver's `/wover` command. It is for that library's story system, which Better End does not use. Also BCLib's
+  `/bclib`, a developers' tool for server owners (Paul's decision, 2026-12-29). The parity harness leaves both out of the command
+  list and of `/help`.
 - **Nothing to port**: the hydrothermal vent's block entity only acts on clients.
 - **For milestone 7**: the eternal pedestal's active state and its ritual, infusion rituals, End portals, the guidebook, and what
   uses the alloying and anvil recipes. For milestone 8: the libraries' own changes to vanilla.
@@ -253,6 +254,7 @@ running alongside. On that pace Better End is about 30 to 36 hours elapsed. Worl
 - **What the comparisons leave out:**
   - Which pillar gets which crystal's entity number, and which blocks of rebuilt pillars are crying obsidian, are chance.
   - Fabric loses the light of the empty sky over a tall pillar when its chunk is loaded again; Calcite keeps it.
+  - Where the pillars are built again, Fabric sometimes keeps full sky light in and under their solid blocks. Calcite darkens them.
   - These scenes run in an End without plants, because Fabric decorates neighbouring chunks in an order that changes from run to run.
 - **Not ported, because nothing in this pack uses it** (only another mod or a data pack could): the tags `wunder:nether_pframe`,
   `wunder:merging_speleothems` and `wunder:spawns_colorful_sheep`; blocks mobs fear, cushion patterns, mounted lanterns, fluids that
