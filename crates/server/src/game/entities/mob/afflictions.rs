@@ -9,6 +9,7 @@ use super::living::{health, set_health};
 use super::{MobKind, mob_mut};
 use super::tick::refresh_attributes;
 use crate::modded::aether::effects as aether_effects;
+use crate::game::better_end_gear as gear;
 use crate::game::effect_rules::{
     EffectLook, UPDATE_INTERVAL, add_modifiers, effect_look, harm_amount, heal_amount, heals, instant_harm_amount, instant_heal_amount, remove_modifiers,
     should_apply, started_absorption, tick_time,
@@ -48,8 +49,12 @@ fn to_riders(packet: Vec<u8>) -> Effect {
     Effect::ToPlayerPassengers(packet)
 }
 
+pub fn resists(entity: &Entity, effect: usize) -> bool {
+    super::state(entity).is_some_and(|mob| gear::resists(&mob.living.attributes, effect))
+}
+
 pub fn add_effect(entity: &mut Entity, instance: EffectInstance, effects: &mut Vec<Effect>) -> bool {
-    if super::hostile::is_wither(entity) || super::dragon::is_dragon(entity) || !can_be_affected(entity.kind, instance.effect) || super::aether::unaffected(entity, instance.effect) {
+    if super::hostile::is_wither(entity) || super::dragon::is_dragon(entity) || !can_be_affected(entity.kind, instance.effect) || super::aether::unaffected(entity, instance.effect) || resists(entity, instance.effect) {
         return false;
     }
     let id = entity.id;
@@ -131,6 +136,10 @@ pub fn remove_all_effects(entity: &mut Entity, effects: &mut Vec<Effect>) -> boo
 }
 
 pub fn tick_effects(entity: &mut Entity, place: &Place, effects: &mut Vec<Effect>) {
+    let given = gear::worn_effects(|slot| super::state(entity).and_then(|mob| mob.equipment.get(slot)), entity.tick_count);
+    for instance in given {
+        add_effect(entity, instance, effects);
+    }
     for effect in mob_mut(&mut entity.behavior).living.effects.ids() {
         let Some(instance) = mob_mut(&mut entity.behavior).living.effects.get(effect).cloned() else {
             continue;

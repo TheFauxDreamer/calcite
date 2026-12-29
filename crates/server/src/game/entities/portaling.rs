@@ -44,7 +44,8 @@ impl Entity {
             return;
         }
         match portal_kind(state) {
-            Some(kind @ (PortalKind::Nether | PortalKind::Aether | PortalKind::End)) => self.set_as_inside_portal(kind, pos),
+            Some(PortalKind::Eternal) if !self.passengers.is_empty() => {}
+            Some(kind @ (PortalKind::Eternal | PortalKind::Nether | PortalKind::Aether | PortalKind::End)) => self.set_as_inside_portal(kind, pos),
             Some(kind @ PortalKind::Gateway) if level.gateway_open(pos) => {
                 self.set_as_inside_portal(kind, pos);
                 effects.push(Effect::GatewayCooldown(pos, cursor));
@@ -88,7 +89,7 @@ impl Entity {
         let centers_forward = matches!(self.behavior, Behavior::Mob(_) | Behavior::Boat(_) | Behavior::Minecart(_) | Behavior::Aircraft(_));
         let traveler = Traveler { position: self.body.position, entry: used.entry, size: self.size(), spectator: false, centers_forward };
         let mut destination = destination(world, level, &traveler, used, super::pearls::is_pearl(self))?;
-        if used.kind == PortalKind::Aether {
+        if used.kind.turns_traveler() {
             let crossing = &mut destination.crossing;
             let (rotation, delta) = through_portal(self.body.rotation, self.body.delta, crossing.rotation[0]);
             (crossing.rotation, crossing.relatives, crossing.delta) = (rotation, Relatives::NONE, Some(delta));

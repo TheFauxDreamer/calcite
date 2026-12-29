@@ -122,6 +122,9 @@ pub fn load(root: &Path) {
     if config.islands.places_biomes {
         calcite_structures::thin_out_end_cities(config.end_city_fail_chance);
     }
+    if !config.obsidian_platform || config.spawn.is_some() {
+        calcite_worldgen::feature::move_platform(config.spawn.filter(|_| config.obsidian_platform));
+    }
     CONFIG.set(config).expect("the settings are read once, before anything uses them");
 }
 

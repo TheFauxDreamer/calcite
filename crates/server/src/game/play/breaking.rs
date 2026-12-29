@@ -26,6 +26,8 @@ const FIRE: &str = "minecraft:fire";
 const GUARDED_BY_PIGLINS: &str = "minecraft:guarded_by_piglins";
 const MINING_EXHAUSTION: f32 = 0.005;
 const ENCHANTMENTS: &str = "minecraft:enchantments";
+const HAMMERS: &str = "wunder:tools/hammers";
+const RESONANCE: &str = "betterend:resonance";
 const SILK_TOUCH: &str = "minecraft:silk_touch";
 const ENCHANTMENT_REGISTRY: &str = "minecraft:enchantment";
 const BREAKS_DECORATED_POTS: &str = "minecraft:breaks_decorated_pots";
@@ -37,6 +39,13 @@ pub fn item_name(item: u32) -> &'static str {
     registry(ITEMS)
         .and_then(|items| items.name_of(item as usize))
         .unwrap_or_else(|| panic!("item {item} is registered"))
+}
+
+/// What a hammer with Resonance still has to break.
+pub struct Resonance {
+    pub others: Vec<Pos>,
+    pub tool: ItemStack,
+    pub adjusted: BlockState,
 }
 
 pub struct BlockDrop {
@@ -87,6 +96,9 @@ impl PlayListener {
                 return false;
             }
         }
+        if let Some(broken) = self.start_resonance((pos, state), commands, shared, scores) {
+            return broken;
+        }
         if state.block().is_game_master() && !self.can_use_game_master_blocks(shared) {
             shared.world.levels[self.level].block_updated(pos);
             return false;
@@ -94,6 +106,20 @@ impl PlayListener {
         if self.block_action_restricted(&shared.world.levels[self.level], pos) {
             return false;
         }
+        self.break_block((pos, state), None, commands, shared, scores).is_some()
+    }
+
+    /// Breaks a block the player may break, and gives the state that `playerWillDestroy` made of it. With `resonating`,
+    /// a copy of a tool that is worn later on for all it broke, the block drops what that copy gets out of it.
+    fn break_block(
+        &mut self,
+        (pos, state): (Pos, BlockState),
+        resonating: Option<&ItemStack>,
+        commands: &Outbox,
+        shared: &mut Shared,
+        scores: &mut Scores,
+    ) -> Option<BlockState> {
+        let instabuild = self.abilities.instabuild();
         if !instabuild && state.block().will_destroy_rule() == WillDestroyRule::ShulkerBox {
             let mut announcements = Vec::new();
             self.unpack_with_trigger(pos, commands, shared, &*scores.board, &mut announcements);
@@ -116,7 +142,7 @@ impl PlayListener {
         let level = &mut shared.world.levels[self.level];
         let mut effects = Vec::new();
         let Ok(adjusted) = will_destroy(level, pos, state, &breaker, &mut effects) else {
-            return false;
+            return None;
         };
         if has_tag(state, GUARDED_BY_PIGLINS) {
             self.signal(Signal::AngerPiglins(false));
@@ -133,15 +159,20 @@ impl PlayListener {
         if changed && state.block().destroy_rule() == DestroyRule::MovingPiston {
             level.remove_extended_base(adjusted, pos);
         }
+        if changed && state.block().destroy_rule() == DestroyRule::BetterEnd(BetterEndBlock::PedestalBlock) {
+            level.pedestal_destroyed(pos);
+        }
         level.drain_events(&mut effects);
         self.apply_effects(commands, effects);
         if instabuild {
-            return true;
+            return Some(adjusted);
         }
         let correct_tool = self.has_correct_tool_for_drops(adjusted);
-        let tool = self.main_hand().cloned();
+        let tool = resonating.or_else(|| self.main_hand()).cloned();
         let tool_before = tool.clone();
-        self.mine_block(adjusted, &mut Wear { shared, commands, scores });
+        if resonating.is_none() {
+            self.mine_block(adjusted, &mut Wear { shared, commands, scores });
+        }
         if changed && correct_tool {
             self.award_named_stat(MINED, state.block().name(), 1, commands, scores);
             self.food.cause_exhaustion(MINING_EXHAUSTION, self.abilities.invulnerable());
@@ -178,7 +209,63 @@ impl PlayListener {
                 self.signal(Signal::NestDestroyed(Box::new((state, with, bees as i32, releasing))));
             }
         }
-        true
+        Some(adjusted)
+    }
+
+    /// Better End's `ServerPlayerGameModeMixin`: a hammer with Resonance breaks a cube of blocks at once. None for any
+    /// other tool. The blocks beyond the first wait until that one's drops have fallen.
+    fn start_resonance(&mut self, (pos, state): (Pos, BlockState), commands: &Outbox, shared: &mut Shared, scores: &mut Scores) -> Option<bool> {
+        let tool = self.main_hand().filter(|tool| tagged(ITEMS, HAMMERS, tool.item))?.clone();
+        let radius = calcite_data::entry_id(ENCHANTMENT_REGISTRY, RESONANCE).map_or(0, |resonance| tool.enchantment_level(resonance));
+        if radius <= 0 || self.shift_key_down() {
+            return None;
+        }
+        if state.is_air() {
+            return Some(false);
+        }
+        if state.block().is_game_master() && !self.can_use_game_master_blocks(shared) {
+            shared.world.levels[self.level].block_updated(pos);
+            return Some(false);
+        }
+        if self.block_action_restricted(&shared.world.levels[self.level], pos) {
+            return Some(false);
+        }
+        let Some(adjusted) = self.break_block((pos, state), Some(&tool), commands, shared, scores) else {
+            return Some(false);
+        };
+        let ranges = self.looking().ordered_by_nearest()[0].offset().map(|step| match step {
+            1.. => 0..=2 * radius,
+            0 => -radius..=radius,
+            _ => -2 * radius..=0,
+        });
+        let [across, up, along] = ranges;
+        let mut others = Vec::new();
+        for dx in across {
+            for dy in up.clone() {
+                others.extend(along.clone().filter(|&dz| [dx, dy, dz] != [0; 3]).map(|dz| [pos[0] + dx, pos[1] + dy, pos[2] + dz]));
+            }
+        }
+        self.signal(Signal::Resonate(Box::new(Resonance { others, tool, adjusted })));
+        Some(true)
+    }
+
+    /// One of the blocks around the first.
+    pub(in crate::game) fn resonate(&mut self, pos: Pos, tool: &ItemStack, commands: &Outbox, shared: &mut Shared, scores: &mut Scores) {
+        let state = shared.world.levels[self.level].block(pos);
+        if state.is_air() || state.block().destroy_time() < 0.0 || self.under_spawn_protection(shared, pos) {
+            return;
+        }
+        if state.block().is_game_master() && !self.can_use_game_master_blocks(shared) || self.block_action_restricted(&shared.world.levels[self.level], pos) {
+            return;
+        }
+        self.break_block((pos, state), Some(tool), commands, shared, scores);
+    }
+
+    /// The hammer wears as if it had broken the first block alone.
+    pub(in crate::game) fn end_resonance(&mut self, first: BlockState, commands: &Outbox, shared: &mut Shared, scores: &mut Scores) {
+        if !self.abilities.instabuild() {
+            self.mine_block(first, &mut Wear { shared, commands, scores });
+        }
     }
 
     fn drop_before_removal(&self, state: BlockState, pos: Pos, shared: &mut Shared) {

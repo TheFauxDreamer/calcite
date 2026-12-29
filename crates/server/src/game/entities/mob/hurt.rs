@@ -314,7 +314,7 @@ pub(super) fn deal_default_knockback(entity: &mut Entity, source: &DamageSource,
         return;
     }
     let (xd, zd) = source.knockback_direction(entity.body.position);
-    knock_back(entity, source, (f64::from(KNOCKBACK_POWER), xd, zd), (damage, false), effects);
+    knock_back(entity, source, (f64::from(KNOCKBACK_POWER) + source.added_knockback(), xd, zd), (damage, false), effects);
 }
 
 pub fn knock_back(entity: &mut Entity, source: &DamageSource, (power, xd, zd): (f64, f64, f64), (damage, from_effect): (f32, bool), effects: &mut Vec<Effect>) {

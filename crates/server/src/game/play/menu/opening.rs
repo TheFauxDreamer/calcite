@@ -20,9 +20,11 @@ use crate::world::Level;
 use crate::world::block_entities::has_book;
 use crate::world::blocks::Pos;
 use crate::world::containers::{ContainerUser, Opening, UserKind};
-use crate::world::interaction::SOUND_SOURCE_BLOCKS;
+use crate::world::interaction::{SOUND_SOURCE_BLOCKS, has_tag};
 
 const STILL_VALID_BUFFER: f64 = 4.0;
+const SMELTER_REACH: f64 = 64.0;
+const WORKBENCHES: &str = "wunder:workbench";
 
 fn still_there(level: &Level, storage: Storage, pos: Pos) -> bool {
     level.block(pos);
@@ -35,10 +37,15 @@ fn still_there(level: &Level, storage: Storage, pos: Pos) -> bool {
 fn blocks_still_valid(level: &Level, (kind, owners): (Kind, &[(Pos, u64)]), near: impl Fn(Pos) -> bool) -> bool {
     !super::replaced(level, owners, None) && match kind {
         Kind::Inventory | Kind::HopperCart(_) | Kind::Mount { .. } | Kind::Merchant(_) | Kind::Accessories | Kind::LoreBook | Kind::Backpack { .. } | Kind::Aircraft { .. } => true,
+        // BCLib's `CraftingMenuMixin` asks only for the block.
+        Kind::Crafting(pos) if crate::modded::betterend::present() => {
+            let state = level.block(pos);
+            state.block().use_rule() == UseRule::CraftingTable || has_tag(state, WORKBENCHES)
+        }
         Kind::Crafting(pos) => level.block(pos).block().use_rule() == UseRule::CraftingTable && near(pos),
         Kind::Chest { storage, .. } => storage.positions().into_iter().all(|pos| still_there(level, storage, pos) && near(pos)),
         Kind::Station { pos, station } => level.block(pos).block().use_rule() == station.use_rule() && near(pos),
-        Kind::ShulkerBox(pos) | Kind::Dispenser(pos) | Kind::Hopper(pos) | Kind::Brewing(pos) | Kind::Furnace { pos, .. } | Kind::Incubator(pos) | Kind::Crafter(pos) => {
+        Kind::ShulkerBox(pos) | Kind::Dispenser(pos) | Kind::Hopper(pos) | Kind::Brewing(pos) | Kind::Furnace { pos, .. } | Kind::Incubator(pos) | Kind::Smelter(pos) | Kind::Crafter(pos) => {
             level.block(pos);
             level.container_items(pos).is_some() && near(pos)
         }
@@ -67,14 +74,14 @@ impl Kind {
     fn owner_positions(self) -> Vec<Pos> {
         match self {
             Kind::Chest { storage, .. } => storage.positions(),
-            Kind::ShulkerBox(pos) | Kind::Dispenser(pos) | Kind::Hopper(pos) | Kind::Brewing(pos) | Kind::Furnace { pos, .. } | Kind::Incubator(pos) | Kind::Crafter(pos) | Kind::Lectern(pos) => vec![pos],
+            Kind::ShulkerBox(pos) | Kind::Dispenser(pos) | Kind::Hopper(pos) | Kind::Brewing(pos) | Kind::Furnace { pos, .. } | Kind::Incubator(pos) | Kind::Smelter(pos) | Kind::Crafter(pos) | Kind::Lectern(pos) => vec![pos],
             Kind::Inventory | Kind::Crafting(_) | Kind::Station { .. } | Kind::HopperCart(_) | Kind::Mount { .. } | Kind::Merchant(_) | Kind::Accessories | Kind::LoreBook | Kind::Backpack { .. } | Kind::Aircraft { .. } => Vec::new(),
         }
     }
 
     fn opened_positions(self) -> Vec<Pos> {
         match self {
-            Kind::Inventory | Kind::Crafting(_) | Kind::Furnace { .. } | Kind::Incubator(_) | Kind::Brewing(_) | Kind::Station { .. } | Kind::Lectern(_) | Kind::Crafter(_) | Kind::HopperCart(_) | Kind::Mount { .. } | Kind::Merchant(_) | Kind::Accessories | Kind::LoreBook | Kind::Backpack { .. } | Kind::Aircraft { .. } => Vec::new(),
+            Kind::Inventory | Kind::Crafting(_) | Kind::Furnace { .. } | Kind::Incubator(_) | Kind::Smelter(_) | Kind::Brewing(_) | Kind::Station { .. } | Kind::Lectern(_) | Kind::Crafter(_) | Kind::HopperCart(_) | Kind::Mount { .. } | Kind::Merchant(_) | Kind::Accessories | Kind::LoreBook | Kind::Backpack { .. } | Kind::Aircraft { .. } => Vec::new(),
             Kind::Chest { storage, .. } => storage.positions(),
             Kind::ShulkerBox(pos) | Kind::Dispenser(pos) | Kind::Hopper(pos) => vec![pos],
         }
@@ -103,6 +110,13 @@ impl PlayListener {
         let eye = self.eye_position(shared, true);
         let reach = self.attributes.value(BLOCK_INTERACTION_RANGE) + STILL_VALID_BUFFER;
         let level = self.level;
+        if let Kind::Smelter(pos) = kind {
+            // `EndStoneSmelterBlockEntity.stillValid` asks where the player stands, not what they reach.
+            let center = pos.map(|part| f64::from(part) + 0.5);
+            let position = self.movement.body.position;
+            let distance: f64 = (0..3).map(|axis| (position[axis] - center[axis]).powi(2)).sum();
+            return shared.world.reading_loaded(level, |world| blocks_still_valid(&world.levels[level], (kind, owners), |_| distance <= SMELTER_REACH));
+        }
         shared.world.reading_loaded(level, |world| blocks_still_valid(&world.levels[level], (kind, owners), |pos| block_within_reach(eye, reach, pos)))
     }
 
@@ -126,7 +140,7 @@ impl PlayListener {
             menu.contents.backpack = OpenBackpack::read(self.inventory.get(slot), kind.container_size());
         }
         self.menus.open = Some(menu);
-        self.station_opened();
+        self.station_opened(acting.world_level());
         let mut announcements = Vec::new();
         let board = &*acting.scores.board;
         self.broadcast_full_menu(acting.commands, acting.shared, board, &mut announcements);

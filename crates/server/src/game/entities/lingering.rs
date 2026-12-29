@@ -5,7 +5,7 @@ use calcite_nbt::{Compound, Tag};
 use super::cloud::{self, CloudState};
 use super::entity::{Behavior, Entity};
 use super::members::Member;
-use super::mob::can_be_affected;
+use super::mob::{can_be_affected, resists};
 use super::projectile::Splash;
 use super::create_entity;
 use super::flying::Breath;
@@ -169,6 +169,13 @@ impl Game {
         Some(Dose { effects, owner: cloud.owner, radius, center, tick_count })
     }
 
+    fn shrugs_off(&self, level: usize, member: Member, effect: usize) -> bool {
+        match member {
+            Member::Player(connection) => self.player(connection).is_some_and(|player| player.resists(effect)),
+            Member::Entity(id) => self.entities[level].get(id).is_some_and(|entity| resists(entity, effect)),
+        }
+    }
+
     pub(in crate::game) fn linger(&mut self, level: usize, id: i32, radius: f32) {
         let Some(mut dose) = self.dose(level, id, radius) else {
             return;
@@ -178,7 +185,7 @@ impl Game {
         };
         for target in self.splashed(level, &area) {
             let known = self.entities[level].get_mut(id).is_some_and(|entity| cloud_mut(entity).victims.iter().any(|(member, _)| *member == target.member));
-            if known || !dose.effects.iter().any(|effect| can_be_affected(target.kind, effect.effect)) {
+            if known || !dose.effects.iter().any(|effect| can_be_affected(target.kind, effect.effect) && !self.shrugs_off(level, target.member, effect.effect)) {
                 continue;
             }
             let [dx, dz] = [target.position[0] - dose.center[0], target.position[2] - dose.center[2]];

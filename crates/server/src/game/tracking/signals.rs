@@ -211,6 +211,8 @@ impl Game {
                     self.create_chair(level, pos, state);
                 }
                 Signal::Aether(event) => self.aether_event(level, *event),
+                Signal::BetterEnd(event) => self.end_event(level, *event),
+                Signal::Resonate(resonance) => self.resonate(id, &resonance),
                 Signal::AetherWear(slot, amount) => self.wear_accessory(level, id, slot, amount),
                 Signal::AetherFreezing { slot, block } => self.accessory_freezes(level, id, slot, block),
                 Signal::BushHarvested(pos, state) => {

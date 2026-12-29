@@ -11,6 +11,7 @@ use super::tick::Effect;
 use crate::physics::Aabb;
 use crate::world::World;
 use crate::world::interaction::value;
+use crate::world::modded::betterend::{is_leveled_anvil, worn_by_fall};
 
 const ANVIL: &str = "minecraft:anvil";
 const CHIPPED_ANVIL: &str = "minecraft:chipped_anvil";
@@ -43,6 +44,9 @@ fn damage_type(block: Block) -> usize {
 }
 
 pub fn cracked(state: BlockState) -> Option<BlockState> {
+    if is_leveled_anvil(state.block()) {
+        return worn_by_fall(state);
+    }
     let next = match state.block().name() {
         ANVIL => CHIPPED_ANVIL,
         CHIPPED_ANVIL => DAMAGED_ANVIL,

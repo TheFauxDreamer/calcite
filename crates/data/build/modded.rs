@@ -57,6 +57,7 @@ const RULES: &[(&str, &str, &str)] = &[
     ("entityInside", "AercloudBlock", "Aercloud"),
     ("entityInside", "AetherPortalBlock", "AetherPortal"),
     ("entityInside", "BerryBushBlock", "AetherBerryBush"),
+    ("entityInside", "org.betterx.betterend.blocks.EndPortalBlock", "EternalPortal"),
     ("entityInside", "BerryBushStemBlock", "AetherBerryBush"),
     ("entityInside", "BlueAercloudBlock", "BlueAercloud"),
     ("getCloneItemStack", "TreasureChestBlock", "TreasureChest"),
@@ -92,6 +93,7 @@ const RULES: &[(&str, &str, &str)] = &[
     ("Item.use", "ParachuteItem", "AetherParachute"),
     ("Item.use", "LoreBookItem", "AetherLoreBook"),
     ("Item.use", "CloudStaffItem", "AetherCloudStaff"),
+    ("Item.use", "GuideBookItem", "BetterEndGuideBook"),
     ("Item.use", "DartShooterItem", "AetherDartShooter"),
     ("Item.use", "HammerOfKingbdogzItem", "AetherHammer"),
     ("Item.use", "LightningKnifeItem", "AetherLightningKnife"),
@@ -141,6 +143,7 @@ const RULES: &[(&str, &str, &str)] = &[
 /// has a `BetterEnd` variant that names the class.
 const BETTER_END: &[(&str, &[&str])] = &[
     ("affectNeighborsAfterRemoval", &["RunedFlavolite"]),
+    ("destroy", &["PedestalBlock"]),
     ("entityInside", &["MurkweedBlock", "NeedlegrassBlock", "NeonCactusPlantBlock"]),
     ("getDrops", &["BaseFurnaceBlock", "EndStoneSmelter", "EternalPedestal", "FlowerPotBlock", "LeveledAnvilBlock", "PedestalBlock"]),
     ("getStateForPlacement", &[
@@ -184,10 +187,6 @@ const BETTER_END_SHAPES: &[&str] = &[
 /// Hooks of a mod still being ported, as `(hook, class, stand-in)`: until its row in `RULES` or a table of its own
 /// lands, the class does what the vanilla stand-in does. The build warns while any row is used; a finished port has none.
 const PENDING: &[(&str, &str, &str)] = &[
-    // Better End's guidebook, rituals and End portals are milestone 7 of docs/BETTER-END-PLAN.md.
-    ("Item.use", "GuideBookItem", "Item"),
-    ("destroy", "PedestalBlock", "Block"),
-    ("entityInside", "org.betterx.betterend.blocks.EndPortalBlock", "BlockBehaviour"),
 ];
 
 pub fn pending(hook: &str, class: &str) -> Option<&'static str> {

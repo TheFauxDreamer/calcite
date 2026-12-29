@@ -37,6 +37,8 @@ pub enum InsideRule {
     AetherBerryBush,
     /// The Aether's `AetherPortalBlock`.
     AetherPortal,
+    /// Better End's `EndPortalBlock`.
+    EternalPortal,
     /// A Better End class, in the server's `modded` modules.
     BetterEnd(BetterEndBlock),
 }

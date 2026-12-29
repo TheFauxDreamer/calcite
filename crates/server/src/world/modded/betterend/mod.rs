@@ -3,14 +3,20 @@
 //! entity inside or on top of them in `game/inside/blocks.rs`.
 
 mod aging;
+mod anvils;
 mod breaking;
 mod chairs;
 mod dropping;
+mod eternal;
+mod events;
 mod growing;
+mod infusion;
 mod pedestal;
 mod placed;
 mod placing;
+mod portal;
 mod pot;
+mod smelter;
 mod sponge;
 mod terrain;
 mod ticking;
@@ -24,12 +30,18 @@ use super::super::Level;
 use super::super::blocks::{Pos, UPDATE_CLIENTS, UPDATE_KNOWN_SHAPE};
 use super::super::drops::{ItemDrop, Motion};
 
+pub use anvils::{anvil_level, is_leveled_anvil, worn_by_fall, worn_by_use};
 pub use breaking::will_destroy;
 pub use chairs::{chair_seat, is_chair_block};
 pub use dropping::{POTTED_DROP, anvil_from_item};
-pub use pedestal::{Pedestal, ritual_ring_complete};
+pub use eternal::is_active_frame;
+pub use events::EndEvent;
+pub use pedestal::{Pedestal, PedestalKind, ritual_ring_complete};
+pub use portal::{END_PORTAL, is_eternal_portal, portal_id};
+pub use super::super::portal::axis_name;
 pub use placed::set_placed_by;
 pub use placing::{path_source, state_for_placement};
+pub use smelter::{SMELTER_SIZE, Smelter, is_smeltable, is_smelter_fuel, smelter_can_place, smelter_can_take_through_face, smelter_slots_for_face, used_recipe};
 pub use sponge::is_menger_sponge;
 pub use pot::FlowerPot;
 pub use using::{use_item_on, use_without_item};

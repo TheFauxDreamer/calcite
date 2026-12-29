@@ -475,6 +475,7 @@ impl Game {
             fall_distance: player.fall_distance(),
             drives_forward: player.drives_forward(),
             pacifies_swets: player.pacifies_swets(),
+            veiled: player.veiled(),
         }
     }
 

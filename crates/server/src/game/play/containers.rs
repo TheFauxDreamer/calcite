@@ -1,5 +1,5 @@
 use crate::outbox::Outbox;
-use calcite_data::{BlockState, Direction, UseRule};
+use calcite_data::{BetterEndBlock, BlockState, Direction, UseRule};
 use calcite_loot::EntityParams;
 use calcite_nbt::Tag;
 
@@ -29,7 +29,7 @@ const DOUBLE_CHEST_TITLE: &str = "container.chestDouble";
 const ENDER_CHEST_TITLE: &str = "container.enderchest";
 const CRAFTING_TITLE: &str = "container.crafting";
 const SPECTATOR_CANT_OPEN: &str = "container.spectatorCantOpen";
-const DEFAULT_TITLES: [(&str, &str); 16] = [
+const DEFAULT_TITLES: [(&str, &str); 17] = [
     ("minecraft:chest", "container.chest"),
     ("minecraft:trapped_chest", "container.chest"),
     ("minecraft:barrel", "container.barrel"),
@@ -46,6 +46,7 @@ const DEFAULT_TITLES: [(&str, &str); 16] = [
     ("aether:altar", "menu.aether.altar"),
     ("aether:freezer", "menu.aether.freezer"),
     ("aether:incubator", "menu.aether.incubator"),
+    ("betterend:end_stone_smelter", "block.betterend.end_stone_smelter"),
 ];
 const OPEN_STATS: [(&str, &str); 13] = [
     ("minecraft:chest", "minecraft:open_chest"),
@@ -168,6 +169,7 @@ fn provider(level: &Level, state: BlockState, pos: Pos) -> Option<Provider> {
             }
         },
         UseRule::Incubator => single(Kind::Incubator(pos)),
+        UseRule::BetterEnd(BetterEndBlock::EndStoneSmelter) => single(Kind::Smelter(pos)),
         UseRule::Barrel | UseRule::TreasureChest => single(Kind::Chest {
             rows: CHEST_ROWS,
             storage: Storage::Block(pos),
@@ -267,6 +269,7 @@ impl PlayListener {
                 | UseRule::Barrel
                 | UseRule::TreasureChest
                 | UseRule::Incubator
+                | UseRule::BetterEnd(BetterEndBlock::EndStoneSmelter)
                 | UseRule::ShulkerBox
                 | UseRule::Dispenser
                 | UseRule::Hopper

@@ -10,6 +10,7 @@ use super::combat::{Arena, DamageSource};
 use super::effects::EffectInstance;
 use super::sight::Signal;
 use crate::modded::aether::effects as aether_effects;
+use crate::game::better_end_gear as gear;
 use crate::game::entities::mob::can_be_affected;
 use crate::game::entities::player_kind;
 use crate::game::effect_rules::{
@@ -31,8 +32,16 @@ impl PlayListener {
         self.add_effect_from(instance, None, arena)
     }
 
+    pub fn resists(&self, effect: usize) -> bool {
+        gear::resists(&self.attributes, effect)
+    }
+
+    fn unaffected_by(&self, effect: usize) -> bool {
+        !can_be_affected(player_kind(), effect) || self.is_remedied_of(effect) || self.resists(effect)
+    }
+
     pub fn add_effect_from(&mut self, instance: EffectInstance, source: Option<&calcite_loot::EntityFacts>, arena: &mut Arena) -> bool {
-        if !can_be_affected(player_kind(), instance.effect) || self.is_remedied_of(instance.effect) {
+        if self.unaffected_by(instance.effect) {
             return false;
         }
         self.add_effect_heard(instance, source, arena, true)
@@ -49,7 +58,7 @@ impl PlayListener {
     }
 
     fn add_effect_heard(&mut self, instance: EffectInstance, source: Option<&calcite_loot::EntityFacts>, arena: &mut Arena, heard: bool) -> bool {
-        if !can_be_affected(player_kind(), instance.effect) || self.is_remedied_of(instance.effect) {
+        if self.unaffected_by(instance.effect) {
             return false;
         }
         self.stir();
@@ -184,6 +193,9 @@ impl PlayListener {
     }
 
     pub(super) fn tick_effects(&mut self, arena: &mut Arena) {
+        for given in gear::worn_effects(|slot| self.inventory.item_by_slot(slot), self.timers.age as i32) {
+            self.add_effect(given, arena);
+        }
         for effect in self.effects.ids() {
             let Some(instance) = self.effects.get(effect) else {
                 continue;

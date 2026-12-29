@@ -247,6 +247,10 @@ pub fn write_item_particle(item: u32, out: &mut Vec<u8>) {
 
 /// A particle whose only option is an item.
 pub fn write_particle_of_item(particle: u32, item: u32, out: &mut Vec<u8>) {
-    let stack = crate::ItemStack::new(item, 1, crate::Patch::default());
+    write_particle_of_stack(particle, &crate::ItemStack::new(item, 1, crate::Patch::default()), out);
+}
+
+/// A particle whose only option is an item stack.
+pub fn write_particle_of_stack(particle: u32, stack: &crate::ItemStack, out: &mut Vec<u8>) {
     write_particle(particle, &Value::Record(vec![stack.to_value()]), out);
 }

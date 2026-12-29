@@ -64,6 +64,8 @@ pub struct PlayerGlimpse {
     pub drives_forward: bool,
     /// Whether they wear what makes an Aether swet take them for a friend.
     pub pacifies_swets: bool,
+    /// Whether Better End's End Veil hides their look from endermen.
+    pub veiled: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

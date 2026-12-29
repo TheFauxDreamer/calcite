@@ -7,11 +7,12 @@ use crate::game::dimensions::PortalTicket;
 use crate::game::play::{Arrival, Relatives, Transition};
 use crate::messages::ConnectionId;
 use crate::world::blocks::Pos;
+use crate::world::portal_kind::PortalKind;
 
 #[derive(Clone, Copy)]
 pub enum Arriving {
     Command,
-    Portal { ticket: Option<Pos>, aether: bool },
+    Portal { ticket: Option<Pos>, kind: PortalKind },
 }
 
 #[derive(Clone, Copy)]
@@ -45,7 +46,7 @@ impl Crossing {
     fn player_transition(&self) -> (Transition, Option<PortalTicket>) {
         let (arrival, ticket) = match self.arriving {
             Arriving::Command => (Arrival::Quiet, None),
-            Arriving::Portal { ticket, aether } => (if aether { Arrival::AetherPortalSound } else { Arrival::PortalSound }, Some(PortalTicket { level: self.level, at: ticket })),
+            Arriving::Portal { ticket, kind } => (Arrival::through(kind), Some(PortalTicket { level: self.level, at: ticket, eternal: kind == PortalKind::Eternal })),
         };
         let transition = Transition {
             level: self.level,

@@ -28,6 +28,18 @@ impl PlayListener {
         self.trigger(arena, PlayerAdvancements::started_riding);
     }
 
+    pub fn trigger_portal_on(&mut self, arena: &mut Arena) {
+        self.trigger(arena, PlayerAdvancements::portal_on);
+    }
+
+    pub fn trigger_portal_travel(&mut self, arena: &mut Arena) {
+        self.trigger(arena, PlayerAdvancements::portal_travel);
+    }
+
+    pub fn trigger_infusion_finished(&mut self, arena: &mut Arena) {
+        self.trigger(arena, PlayerAdvancements::infusion_finished);
+    }
+
     pub fn trigger_slept_in_bed(&mut self, arena: &mut Arena) {
         self.trigger(arena, PlayerAdvancements::slept_in_bed);
     }

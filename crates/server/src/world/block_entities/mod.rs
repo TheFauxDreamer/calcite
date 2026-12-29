@@ -52,7 +52,7 @@ use crate::game::component::{self, Component, Decoding};
 use crate::world::conduit::Conduit;
 use crate::world::creaking_heart::CreakingHeart;
 use crate::world::interaction;
-use crate::world::modded::betterend::{FlowerPot, POTTED_DROP, Pedestal};
+use crate::world::modded::betterend::{FlowerPot, POTTED_DROP, Pedestal, PedestalKind, Smelter};
 
 pub use aether::{Icestone, Incubator, Treasure, incubator_burn_time, key_kind};
 pub use beacon::{Beacon, effect_tier as beacon_effect_tier, valid_effect as valid_beacon_effect};
@@ -65,8 +65,10 @@ pub use bookshelf::Bookshelf;
 pub use brushable::Brushable;
 pub use campfire::Campfire;
 pub use container::{Container, LootTable, load_items, save_items};
+pub(in crate::world) use container::{load_base, save_base};
 pub use crafter::Crafter;
 pub use furnace::Furnace;
+pub(in crate::world) use furnace::recipes_used;
 pub use gateway::Gateway;
 pub use decorated::{Banner, Skull, name_value};
 pub use hopper::Hopper;
@@ -155,8 +157,10 @@ enum Family {
     TrialSpawner,
     TreasureChest,
     Incubator,
+    /// Better End's End stone smelter.
+    Smelter,
     Icestone,
-    Pedestal { infusion: bool },
+    Pedestal(PedestalKind),
     EndFlowerPot,
 }
 
@@ -213,10 +217,10 @@ fn family(kind: u16) -> Family {
         "minecraft:bed" | "minecraft:ender_chest" | "minecraft:end_portal" | "minecraft:daylight_detector" | "aether:chest_mimic" | "aether:flower" | "betterend:hydrother_malvent" => Family::Empty,
         // The libraries' own blocks for these are only registered in development.
         "wover:story_vessel" | "wunder:challenge_controller" | "wunder:disco_controller" | "wunder:disco_lamp" => Family::Empty,
-        // Milestone 7 of docs/BETTER-END-PLAN.md gives it its recipes.
-        "betterend:end_stone_smelter" => Family::Container { size: 4, also_when_empty: true },
-        "betterend:pedestal" | "betterend:eternal_pedestal" => Family::Pedestal { infusion: false },
-        "betterend:infusion_pedestal" => Family::Pedestal { infusion: true },
+        "betterend:end_stone_smelter" => Family::Smelter,
+        "betterend:pedestal" => Family::Pedestal(PedestalKind::Plain),
+        "betterend:eternal_pedestal" => Family::Pedestal(PedestalKind::Eternal),
+        "betterend:infusion_pedestal" => Family::Pedestal(PedestalKind::Infusion),
         "betterend:flower_pot" => Family::EndFlowerPot,
         TREASURE_CHEST => Family::TreasureChest,
         "aether:incubator" => Family::Incubator,
@@ -280,6 +284,7 @@ pub enum Data {
     TrialSpawner(Box<TrialSpawner>),
     StructureBlock(Box<StructureBlock>),
     Incubator(Box<Incubator>),
+    Smelter(Box<Smelter>),
     Icestone(Icestone),
     Pedestal(Box<Pedestal>),
     EndFlowerPot(FlowerPot),
@@ -315,8 +320,9 @@ impl BlockEntity {
             Family::Container { size, also_when_empty } => Data::Container(Container::new(size, also_when_empty)),
             Family::TreasureChest => Data::Container(Container::treasure(TREASURE_CHEST_SIZE)),
             Family::Incubator => Data::Incubator(Box::default()),
+            Family::Smelter => Data::Smelter(Box::default()),
             Family::Icestone => Data::Icestone(Icestone::default()),
-            Family::Pedestal { infusion } => Data::Pedestal(Box::new(Pedestal::new(infusion))),
+            Family::Pedestal(kind) => Data::Pedestal(Box::new(Pedestal::new(kind))),
             Family::EndFlowerPot => Data::EndFlowerPot(FlowerPot::default()),
             Family::Sign => Data::Sign(Box::default()),
             Family::Named => Data::Named(None),
@@ -397,13 +403,17 @@ impl BlockEntity {
                 Data::Incubator(incubator) => incubator.load(tag),
                 _ => Incubator::default().load(tag),
             })),
+            Family::Smelter => Data::Smelter(Box::new(match &self.data {
+                Data::Smelter(smelter) => smelter.load(tag),
+                _ => Smelter::default().load(tag),
+            })),
             Family::Icestone => match &self.data {
                 Data::Icestone(icestone) => Data::Icestone(icestone.clone()),
                 _ => Data::Icestone(Icestone::default()),
             },
-            Family::Pedestal { infusion } => Data::Pedestal(Box::new(match &self.data {
+            Family::Pedestal(kind) => Data::Pedestal(Box::new(match &self.data {
                 Data::Pedestal(pedestal) => pedestal.load(tag),
-                _ => Pedestal::new(infusion).load(tag),
+                _ => Pedestal::new(kind).load(tag),
             })),
             Family::EndFlowerPot => Data::EndFlowerPot(FlowerPot::load(tag)),
             Family::Sign => Data::Sign(Box::new(match &self.data {
@@ -551,6 +561,7 @@ impl BlockEntity {
             Data::Brewing(stand) => stand.lock.as_ref(),
             Data::Beacon(beacon) => beacon.lock.as_ref(),
             Data::Incubator(incubator) => incubator.lock.as_ref(),
+            Data::Smelter(smelter) => smelter.lock.as_ref(),
             _ => self.container()?.lock.as_ref(),
         }
     }
@@ -573,6 +584,7 @@ impl BlockEntity {
             }
             Data::Furnace(furnace) => furnace.save(&mut tag),
             Data::Incubator(incubator) => incubator.save(&mut tag),
+            Data::Smelter(smelter) => smelter.save(&mut tag),
             Data::Brewing(stand) => stand.save(&mut tag),
             Data::Beacon(beacon) => beacon.save(&mut tag),
             Data::Lectern(lectern) => lectern.save(&mut tag),
@@ -714,6 +726,7 @@ impl BlockEntity {
             Data::Furnace(furnace) => Some(furnace.name.as_deref()),
             Data::Brewing(stand) => Some(stand.name.as_deref()),
             Data::Incubator(incubator) => Some(incubator.name.as_deref()),
+            Data::Smelter(smelter) => Some(smelter.name.as_deref()),
             Data::Named(name) => Some(name.as_deref()),
             Data::Beacon(beacon) => Some(beacon.name.as_deref()),
             Data::Banner(banner) => Some(banner.name.as_deref()),

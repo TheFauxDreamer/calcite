@@ -1,7 +1,7 @@
 # Better End on Calcite: plan
 
 **Status (2026-12-29): started at Paul's request on branch `better-end`, cut from `mod-api` (which has the Aether now). Milestones
-1 to 6 are done; see "Progress" at the end.** The work is in its own worktree, `~/Documents/GitHub/calcite-better-end`, with its own
+1 to 7 are done; see "Progress" at the end.** The work is in its own worktree, `~/Documents/GitHub/calcite-better-end`, with its own
 `.vanilla` and `.modpacks`. 26.401.4 is still the newest matching set of the four mods.
 
 ## Context
@@ -212,3 +212,25 @@ running alongside. On that pace Better End is about 30 to 36 hours elapsed. Worl
 - **Found and fixed on the way, for every world:** a mob whose size was changed (the `scale` attribute) took it on in the middle of
   its tick, before it moved, and not at the end.
 - **A fault of the mod that Calcite does not have:** Fabric stops if a moth's hive is taken away while it is right in front of it.
+
+### Milestone 7: systems (2026-12-29)
+
+- **Rituals:** infusion on the nine pedestals, with its particles, its recipes and what happens when it is disturbed; the eternal
+  ritual, which lights an End portal, builds the other end and puts it out again when a crystal or a piece of the frame goes.
+- **End portals:** players, animals and items go through and back, to the levels `config/betterend/portals.json` names.
+- **Stations:** the End stone smelter by hand and by hoppers, hammering on anvils of every level, the mod's anvils wearing down, the
+  potion mixes, crafting tables that stay open from afar, and the mod's bookshelves and chests beside an enchanting table.
+- **Gear:** crystalite armour, both elytra, hammers that push and resonate, blindness resistance, End Veil, the guidebook.
+- **The rest:** waking at a respawn obelisk, where players arrive in the End (the platform setting), the End trader's trades and
+  workplace, `/be locate_portal`, `locate_portal_frame` and `tpnext`.
+- **Compared with Fabric:** `betterend-infusion`, `betterend-stations` and `betterend-gear` match completely. In `betterend-portal`
+  every packet matches; what the End itself looks like around its pillars still differs, because those are milestone 8.
+- **What may differ:**
+  - A filled pedestal or End stone smelter destroyed by a wither or `/setblock ... destroy` drops its contents twice in the mod. Here
+    it drops them once.
+  - A pedestal of the ring replaced without a player breaking it leaves the mod's ritual stuck until the chunk is loaded again. Here
+    it goes on.
+  - `/be tpnext` prints a made-up address behind the biome's name, where Java prints one that is different every time.
+- **Found and fixed on the way, for every world:** an item taken with a shift from an anvil, a smithing table or a grindstone unlocks
+  its recipes before the station's sound, as in vanilla, and not after.
+- **For milestone 8:** the pillars, the exit portal and the dragon fight, and the libraries' changes to vanilla.

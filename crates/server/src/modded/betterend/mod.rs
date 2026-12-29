@@ -5,6 +5,7 @@ pub mod biome_modifications;
 pub mod config;
 pub mod end_generator;
 pub mod end_tags;
+pub mod portals;
 pub mod pottable;
 
 use std::sync::LazyLock;

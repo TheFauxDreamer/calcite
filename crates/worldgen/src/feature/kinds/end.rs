@@ -1,3 +1,5 @@
+use std::sync::OnceLock;
+
 use calcite_data::{Block, BlockState, Direction};
 use calcite_java::mth::{ceil, floor};
 use calcite_nbt::{Compound, Tag};
@@ -44,7 +46,21 @@ pub fn island<L: FeatureLevel>(level: &mut L, random: &mut L::Random, origin: [i
     true
 }
 
+/// Where Better End's settings put the arrival platform of the End, None for none at all.
+static MOVED_PLATFORM: OnceLock<Option<[i32; 3]>> = OnceLock::new();
+
+/// Better End's `EndPlatformFeatureMixin`: every End platform is built at the arrival point instead, or nowhere.
+pub fn move_platform(arrival: Option<[i32; 3]>) {
+    MOVED_PLATFORM.set(arrival).expect("the settings are read once");
+}
+
 pub fn platform<L: FeatureLevel>(region: &mut L, random: &mut L::Random, origin: [i32; 3]) -> bool {
+    if let Some(moved) = MOVED_PLATFORM.get() {
+        if let Some(arrival) = *moved {
+            moved_platform(region, random, offset(arrival, 0, -1, 0));
+        }
+        return true;
+    }
     let obsidian = block("minecraft:obsidian");
     let air = block("minecraft:air");
     for dz in -2..=2 {
@@ -59,6 +75,19 @@ pub fn platform<L: FeatureLevel>(region: &mut L, random: &mut L::Random, origin:
         }
     }
     true
+}
+
+/// `TerrainGenerator.makeObsidianPlatform`, of which only what lies near the chunk at hand can be built.
+fn moved_platform<L: FeatureLevel>(region: &mut L, random: &mut L::Random, origin: [i32; 3]) {
+    for (heights, name) in [(0..3, "minecraft:air"), (-1..0, "minecraft:obsidian")] {
+        for dz in -2..=2 {
+            for dy in heights.clone() {
+                for dx in -2..=2 {
+                    region.set_block(random, offset(origin, dx, dy, dz), block(name).default_state(), UPDATE_ALL);
+                }
+            }
+        }
+    }
 }
 
 pub fn void_start_platform<L: FeatureLevel>(region: &mut L, random: &mut L::Random, origin: [i32; 3]) -> bool {

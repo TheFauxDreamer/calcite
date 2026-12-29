@@ -43,6 +43,14 @@ pub fn set_burn_time(stack: &ItemStack) -> i32 {
     }
 }
 
+/// The provider a fuel's burn time refers to, `None` for a time of its own or for what doesn't burn.
+pub fn burn_time_provider(stack: &ItemStack) -> Option<&str> {
+    match amount(stack, &Resolvable { component: COOKING_FUEL, index: 0 }) {
+        Amount::Provider(key) => Some(key),
+        Amount::Int(_) | Amount::Float(_) | Amount::Absent => None,
+    }
+}
+
 impl Level {
     /// How long a stack burns with no block or place to ask about, as mods ask it of the overworld.
     pub fn burn_time(&mut self, stack: &ItemStack) -> i32 {

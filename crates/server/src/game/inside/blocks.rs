@@ -207,7 +207,7 @@ pub(super) fn entity_inside(insider: &mut impl Insider, around: &Surroundings, a
         InsideRule::BetterEnd(BetterEndBlock::NeonCactusPlantBlock) => {
             insider.hurt(&DamageSource::of(CACTUS.get()), PLANT_DAMAGE);
         }
-        InsideRule::EndPortal | InsideRule::NetherPortal | InsideRule::EndGateway | InsideRule::AetherPortal => insider.outcome(Outcome::Portal(at.pos, at.state, at.cursor)),
+        InsideRule::EndPortal | InsideRule::NetherPortal | InsideRule::EndGateway | InsideRule::AetherPortal | InsideRule::EternalPortal => insider.outcome(Outcome::Portal(at.pos, at.state, at.cursor)),
         _ => {}
     }
 }

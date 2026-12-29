@@ -202,6 +202,10 @@ impl PlayListener {
                     self.defer_own_packets();
                     self.signal(Signal::Aether(event));
                 }
+                Effect::BetterEnd(event) => {
+                    self.defer_own_packets();
+                    self.signal(Signal::BetterEnd(event));
+                }
                 Effect::ReleaseGolem(released) => {
                     self.defer_own_packets();
                     self.signal(Signal::ReleaseGolem(released));

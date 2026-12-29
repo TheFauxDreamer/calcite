@@ -10,7 +10,7 @@ use super::relative::Relatives;
 use super::PlayListener;
 use crate::game::scoreboard::Scoreboard;
 use crate::game::{Shared, send};
-use crate::world::portal_kind::{NETHER, OVERWORLD};
+use crate::world::portal_kind::{NETHER, OVERWORLD, PortalKind};
 
 const KEEP_ALL: u8 = 3;
 const NO_RESPAWN_BLOCK: u8 = 0;
@@ -22,6 +22,12 @@ pub enum Arrival {
     Quiet,
     PortalSound,
     AetherPortalSound,
+}
+
+impl Arrival {
+    pub fn through(kind: PortalKind) -> Arrival {
+        if kind == PortalKind::Aether { Arrival::AetherPortalSound } else { Arrival::PortalSound }
+    }
 }
 
 #[derive(Clone, Copy)]

@@ -103,6 +103,13 @@ fn write_pretty(out: &mut String, value: &JsonElement, depth: usize) {
     }
 }
 
+/// As Gson writes a file by itself.
+pub fn pretty(value: &JsonElement) -> String {
+    let mut text = String::new();
+    write_pretty(&mut text, value, 0);
+    text
+}
+
 impl ConfigFile {
     /// Reads `config/<folder>/<name>.json` under a server's folder. `version` is the mod's.
     pub fn load(root: &Path, folder: &str, name: &str, version: &'static str) -> ConfigFile {
@@ -166,8 +173,7 @@ impl ConfigFile {
         }
         let version = JsonElement::String(self.version.to_owned());
         JsonElement::insert(&mut self.root, "modify_version".to_owned(), version);
-        let mut text = String::new();
-        write_pretty(&mut text, &JsonElement::Object(self.root), 0);
+        let text = pretty(&JsonElement::Object(self.root));
         let written = self.path.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&self.path, text));
         if let Err(error) = written {
             crate::log::error(&format!("Unable to store Config File at '{}': {error}", self.path.display()));

@@ -1,5 +1,7 @@
 mod furnace;
 
+pub(in crate::world) use furnace::use_recipe;
+
 use crate::crash_report::{TICKING_BLOCK_ENTITY, crash};
 use calcite_data::block_recipes::burn_times;
 use calcite_data::{CookingKind, CookingRecipe, CraftedStack, Direction, RecipeData, crafting_remainder, entry_id, recipes};
@@ -96,7 +98,7 @@ pub fn find_recipe<'a>(data: &'a RecipeData, kind: CookingKind, item: u32, hint:
     if let Some(hinted) = hint.and_then(|hint| cooking_recipe(data, hint)).filter(|recipe| recipe.kind == kind && matches(recipe, item)) {
         return Some(hinted);
     }
-    data.cooking.iter().find(|recipe| recipe.kind == kind && matches(recipe, item))
+    data.choose(data.cooking.iter(), |recipe| recipe.recipe, |recipe| recipe.kind == kind && matches(recipe, item))
 }
 
 pub fn crafted(result: &CraftedStack) -> ItemStack {
@@ -137,7 +139,7 @@ impl Level {
         face != Direction::Down || slot != INPUT_SLOT || furnace.remainder == Some(stack.item)
     }
 
-    fn burn_duration(&mut self, kind: CookingKind, fuel: &ItemStack, pos: Pos) -> i32 {
+    pub(in crate::world) fn burn_duration(&mut self, kind: CookingKind, fuel: &ItemStack, pos: Pos) -> i32 {
         if is_aether_machine(kind) {
             return aether_burn_time(kind, fuel);
         }

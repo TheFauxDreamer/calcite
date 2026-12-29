@@ -249,6 +249,8 @@ pub enum CloneRule {
 pub enum DestroyRule {
     Plain,
     MovingPiston,
+    /// A Better End class, in the server's `modded` modules.
+    BetterEnd(BetterEndBlock),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -366,6 +368,8 @@ pub enum ItemUseRule {
     AetherDartShooter,
     AetherHammer,
     AetherLightningKnife,
+    /// Better End's guidebook, which nothing but Patchouli opens.
+    BetterEndGuideBook,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

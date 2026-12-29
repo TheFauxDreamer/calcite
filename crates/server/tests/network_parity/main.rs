@@ -7,6 +7,7 @@ mod betterend;
 mod betterend_end;
 mod betterend_growth;
 mod betterend_mobs;
+mod betterend_rituals;
 mod aircraft;
 mod aircraft_cargo;
 mod aircraft_flying;
@@ -1954,6 +1955,43 @@ const GROUPS: &[Group] = &[
             aether::set_up_dungeons(pair);
             let (fabric, ours) = pair.addresses();
             aether::compare_dungeons(fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_rituals::INFUSION_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            betterend_rituals::compare(betterend_rituals::INFUSION_GROUP, fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_rituals::PORTAL_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.unlit_chunks = Some(portals::unsettled_end_light);
+            let (fabric, ours) = pair.addresses();
+            betterend_rituals::compare(betterend_rituals::PORTAL_GROUP, fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_rituals::STATIONS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            betterend_rituals::compare(betterend_rituals::STATIONS_GROUP, fabric, ours)
+        },
+    },
+    Group {
+        name: betterend_rituals::GEAR_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            betterend_rituals::compare(betterend_rituals::GEAR_GROUP, fabric, ours)
         },
     },
     Group {

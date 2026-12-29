@@ -154,7 +154,7 @@ pub use thinking::think_with;
 pub use reactions::{ate, attack_sound, grew_up, hatched, laid, make_baby, mark_sheared, on_hit, pushed_by_fluid, set_axolotl_variant, set_frog_variant};
 use super::entity::{Behavior, Entity};
 use crate::physics::Dimensions;
-pub use afflictions::{add_effect, apply_instant_effect, can_be_affected, heal, remove_all_effects, remove_effect, update_dirty_effects};
+pub use afflictions::{add_effect, apply_instant_effect, can_be_affected, heal, remove_all_effects, remove_effect, resists, update_dirty_effects};
 use combat::MobCombat;
 pub use combat::uuid_of;
 pub use breath::dismounts_underwater;

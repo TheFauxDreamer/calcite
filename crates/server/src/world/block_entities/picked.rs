@@ -94,7 +94,7 @@ impl BlockEntity {
         match &self.data {
             Data::Container(container) if container.treasure.is_some() => &TREASURE_KEYS,
             Data::Container(_) | Data::Hopper(_) | Data::Crafter(_) => &CONTAINER_KEYS,
-            Data::Furnace(_) | Data::Brewing(_) | Data::Incubator(_) => &BASE_CONTAINER_KEYS,
+            Data::Furnace(_) | Data::Brewing(_) | Data::Incubator(_) | Data::Smelter(_) => &BASE_CONTAINER_KEYS,
             Data::Beacon(_) => &["CustomName", "lock"],
             Data::Beehive(_) => &["bees"],
             Data::Campfire(_) | Data::Bookshelf(_) | Data::Shelf(_) => &["Items"],

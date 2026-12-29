@@ -60,6 +60,8 @@ pub enum Ticker {
     Bell,
     Incubator,
     Icestone,
+    Infusion,
+    Smelter,
 }
 
 fn ticker(kind: u16, state: BlockState) -> Option<Ticker> {
@@ -87,6 +89,8 @@ fn ticker(kind: u16, state: BlockState) -> Option<Ticker> {
         "minecraft:bell" => Some(Ticker::Bell),
         "aether:incubator" => Some(Ticker::Incubator),
         "aether:icestone" => Some(Ticker::Icestone),
+        "betterend:infusion_pedestal" => Some(Ticker::Infusion),
+        "betterend:end_stone_smelter" => Some(Ticker::Smelter),
         "minecraft:creaking_heart" if interaction::value(state, CREAKING_HEART_STATE) != Some(UPROOTED) => Some(Ticker::CreakingHeart),
         "minecraft:potent_sulfur" if interaction::value(state, POTENT_SULFUR_STATE) != Some(DRY) => Some(Ticker::PotentSulfur),
         _ => None,
@@ -384,6 +388,8 @@ impl Level {
             Ticker::Bell => self.tick_bell(pos),
             Ticker::Incubator => self.tick_incubator(pos),
             Ticker::Icestone => self.tick_icestone(pos),
+            Ticker::Infusion => self.tick_infusion(pos),
+            Ticker::Smelter => self.tick_smelter(pos),
         }
         None
     }

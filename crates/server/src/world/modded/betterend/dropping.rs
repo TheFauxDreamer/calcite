@@ -14,9 +14,9 @@ use super::{one, tools};
 /// What a flower pot gives its drops, beside what loot tables read.
 pub const POTTED_DROP: &str = "betterend:potted";
 const ANVIL_DATA: &str = "bclib:anvil_entity_data";
-const DESTRUCTION: &str = "destruction";
-const DURABILITY: &str = "durability";
-const MOST_DESTROYED: i32 = 2;
+pub(super) const DESTRUCTION: &str = "destruction";
+pub(super) const DURABILITY: &str = "durability";
+pub(super) const MOST_DESTROYED: i32 = 2;
 
 impl Level {
     /// None for a block that drops what its loot table says.
@@ -69,6 +69,6 @@ pub fn anvil_from_item(state: BlockState, stack: &ItemStack) -> BlockState {
 }
 
 /// The last value of a number property.
-fn highest(state: BlockState, name: &str) -> i32 {
+pub(super) fn highest(state: BlockState, name: &str) -> i32 {
     state.block().property(name).and_then(|property| property.values().last().and_then(|value| value.parse().ok())).unwrap_or(1)
 }

@@ -177,6 +177,7 @@ impl Level {
             self.tickers.update(pos, kind, state);
             self.game_listeners.bind(pos, kind);
             self.game_listeners.announce(pos, kind);
+            self.joined(pos);
         }
         self.block_entity_in_chunk(pos)
     }
@@ -206,6 +207,7 @@ impl Level {
         self.tickers.update(pos, kind, state);
         self.game_listeners.bind(pos, kind);
         self.game_listeners.announce(pos, kind);
+        self.joined(pos);
     }
 
     pub fn remove_block_entity(&mut self, pos: Pos) {
@@ -341,6 +343,21 @@ impl Level {
         self.game_listeners.bind(pos, kind);
         if created {
             self.game_listeners.announce(pos, kind);
+            self.joined(pos);
+        }
+    }
+
+    /// `BlockEntity.setLevel`, for the ones that look around themselves then.
+    fn joined(&mut self, pos: Pos) {
+        if matches!(self.block_entity(pos).map(|entity| &entity.data), Some(Data::Pedestal(_))) {
+            self.pedestal_joined(pos);
+        }
+    }
+
+    /// Clients that load the chunk from now on are sent it anew, though nothing needs saving.
+    pub(in crate::world) fn forget_chunk_packet(&mut self, pos: Pos) {
+        if let Some(crate::world::chunk_slots::Kept { packet, .. }) = self.chunks.kept_mut(&(pos[0] >> 4, pos[2] >> 4)) {
+            *packet = None;
         }
     }
 }
@@ -367,7 +384,7 @@ impl Level {
         if type_name(entity.kind) == SHULKER_BOX {
             return;
         }
-        let (furnace, serial) = (matches!(entity.data, Data::Furnace(_)), entity.serial);
+        let (furnace, smelter, serial) = (matches!(entity.data, Data::Furnace(_)), matches!(entity.data, Data::Smelter(_)), entity.serial);
         self.unpack_loot(pos, None);
         let Some(items) = self.container_items(pos) else {
             return;
@@ -379,6 +396,9 @@ impl Level {
         self.note_spilled(pos, serial);
         if furnace {
             self.pop_furnace_experience(pos);
+        }
+        if smelter {
+            self.pop_smelter_experience(pos);
         }
     }
 }

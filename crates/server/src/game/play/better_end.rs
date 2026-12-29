@@ -11,6 +11,7 @@ use super::breaking::item_name;
 use crate::game::sounds::sound_id;
 use crate::game::text::Text;
 use crate::game::{Shared, send};
+use crate::game::better_end_gear as gear;
 use crate::modded::betterend::pottable;
 use crate::outbox::Outbox;
 use crate::world::blocks::{Pos, UPDATE_ALL, item_named};
@@ -27,6 +28,7 @@ const SET_SPAWN_SOUND: &str = "minecraft:block.respawn_anchor.set_spawn";
 const GLASS_BOTTLE: &str = "minecraft:glass_bottle";
 const CLUSTER_JUICE: &str = "betterend:umbrella_cluster_juice";
 const EMPTY_CLUSTER: &str = "betterend:umbrella_tree_cluster_empty";
+const ETERNAL_PEDESTAL: &str = "betterend:eternal_pedestal";
 const NATURAL: &str = "natural";
 const SOIL_SOUND: &str = "minecraft:block.soul_soil.place";
 const REFUSED_SOUND: &str = "minecraft:block.dispenser.fail";
@@ -92,6 +94,11 @@ impl PlayListener {
             };
             level.set_pedestal_item(pos, Some(held.copy_with_count(1)));
             self.shrink_held(slot, held, 1);
+        }
+        if state.block().name() == ETERNAL_PEDESTAL {
+            shared.world.check_eternal_ritual(self.level, pos, (self.uuid(), self.movement.body.position));
+        } else {
+            level.check_infusion_ritual(pos);
         }
         self.finish_level_change(commands, shared);
         BlockUse::Used(Outcome::default())
@@ -225,4 +232,11 @@ fn infusion_of(item: u32) -> Vec<u8> {
     let mut particle = Vec::new();
     write_particle_of_item(particle_id(INFUSION) as u32, item, &mut particle);
     particle
+}
+
+impl PlayListener {
+    /// Whether endermen don't mind this player's look.
+    pub(in crate::game) fn veiled(&self) -> bool {
+        gear::veiled(self.inventory.item_by_slot(EquipmentSlot::Head), |effect| self.effects.has(effect))
+    }
 }

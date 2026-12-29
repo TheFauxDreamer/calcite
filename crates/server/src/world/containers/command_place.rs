@@ -6,6 +6,7 @@ use super::super::brewing::{brewing_can_place, is_potion_input};
 use super::super::block_entities::incubator_burn_time;
 use super::super::cooking::furnace_can_place;
 use super::super::hoppers::Kind;
+use super::super::modded::betterend::smelter_can_place;
 
 const BOOKSHELF_BOOKS: &str = "minecraft:bookshelf_books";
 const JUKEBOX_PLAYABLE: &str = "minecraft:jukebox_playable";
@@ -73,6 +74,7 @@ impl Level {
         let inside = slot < length;
         match kind {
             Kind::Furnace(cooking) if inside => Ok(furnace_can_place(cooking, items(), slot, stack)),
+            Kind::Smelter if inside => Ok(smelter_can_place(items(), slot, stack)),
             Kind::Incubator => Ok(slot != 1 || incubator_burn_time(Some(stack)) > 0),
             Kind::Brewing if inside => Ok(brewing_can_place(items(), slot, stack)),
             Kind::Brewing if is_potion_input(stack) => past_end,

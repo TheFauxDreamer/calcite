@@ -111,6 +111,8 @@ pub enum Signal {
     CrackEgg(Pos, Option<calcite_data::BlockState>),
     /// What a block of The Aether's asks of the entities around it.
     Aether(Box<crate::world::modded::aether::AetherEvent>),
+    BetterEnd(Box<crate::world::modded::betterend::EndEvent>),
+    Resonate(Box<super::breaking::Resonance>),
     /// An ice ring or pendant of The Aether's, in this accessory slot, freezes what is around the player.
     AetherFreezing { slot: usize, block: Pos },
     /// An accessory of The Aether's wears by this much.

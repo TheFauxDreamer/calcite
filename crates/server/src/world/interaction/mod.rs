@@ -100,6 +100,7 @@ pub enum Effect {
     Posted(crate::world::game_events::Posted),
     Protector(crate::world::creaking_heart::ProtectorRemoval),
     Aether(Box<crate::world::modded::aether::AetherEvent>),
+    BetterEnd(Box<crate::world::modded::betterend::EndEvent>),
 }
 
 impl Effect {

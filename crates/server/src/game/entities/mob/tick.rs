@@ -550,7 +550,8 @@ fn act_step(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[P
     let (input, speed) = (ridden.unwrap_or([mob.living.xxa, mob.living.yya, mob.living.zza]), speed);
     effects.extend(swimming::jump(entity, &place, &physique));
     super::gliding::update_fall_flying(entity, &HurtPlace { world, level, store: Some(store) }, effects);
-    let physique = physique.gliding_by_flag(super::gliding::gliding(&entity.data));
+    let chest = super::state(entity).and_then(|mob| mob.equipment.get(calcite_items::EquipmentSlot::Chest));
+    let physique = physique.gliding_by_flag(super::gliding::gliding(&entity.data)).gliding_with(chest);
     entity.body.reset_fall_while_floating(&physique);
     match controller {
         Some(Controller { rotation, drives_forward }) if !dead => {

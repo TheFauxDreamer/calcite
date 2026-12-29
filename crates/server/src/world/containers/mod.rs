@@ -21,6 +21,7 @@ impl BlockEntity {
             Data::Furnace(furnace) => Some(&furnace.items),
             Data::Brewing(stand) => Some(&stand.items),
             Data::Incubator(incubator) => Some(&incubator.items),
+            Data::Smelter(smelter) => Some(&smelter.items),
             Data::Lectern(lectern) => Some(std::slice::from_ref(&lectern.book)),
             _ => self.container().map(|container| container.items.as_slice()),
         }
@@ -124,13 +125,14 @@ impl Level {
 
     pub fn container_items_mut(&mut self, pos: Pos) -> Option<&mut [Option<ItemStack>]> {
         let entity = self.block_entity_mut(pos)?;
-        if !matches!(entity.data, Data::Furnace(_) | Data::Brewing(_) | Data::Lectern(_) | Data::Incubator(_)) {
+        if !matches!(entity.data, Data::Furnace(_) | Data::Brewing(_) | Data::Lectern(_) | Data::Incubator(_) | Data::Smelter(_)) {
             return entity.container_mut().map(|container| container.items.as_mut_slice());
         }
         match &mut entity.data {
             Data::Furnace(furnace) => Some(&mut furnace.items),
             Data::Brewing(stand) => Some(&mut stand.items),
             Data::Incubator(incubator) => Some(&mut incubator.items),
+            Data::Smelter(smelter) => Some(&mut smelter.items),
             Data::Lectern(lectern) => Some(std::slice::from_mut(&mut lectern.book)),
             _ => None,
         }
@@ -145,6 +147,8 @@ impl Level {
             let _ = self.set_furnace_item(pos, slot, stack);
         } else if matches!(self.block_entity(pos).map(|entity| &entity.data), Some(Data::Incubator(_))) {
             let _ = self.set_incubator_item(pos, slot, stack);
+        } else if matches!(self.block_entity(pos).map(|entity| &entity.data), Some(Data::Smelter(_))) {
+            let _ = self.set_smelter_item(pos, slot, stack);
         } else if let Some(target) = self.container_items_mut(pos).and_then(|items| items.get_mut(slot)) {
             *target = stack;
         }

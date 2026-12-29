@@ -73,7 +73,7 @@ pub fn compare(vanilla: &Path, ours: &Path, view: View, unlit: Option<fn(&str, i
                 let x = region_x * REGION_CHUNKS + local % REGION_CHUNKS;
                 let z = region_z * REGION_CHUNKS + local / REGION_CHUNKS;
                 let lightless = unlit.is_some_and(|unlit| unlit(dimension, x, z));
-                let [vanilla_chunk, our_chunk] = [vanilla_storage.read(x, z), our_storage.read(x, z)].map(|read| read.map(|chunk| chunk.map(without_smelting)));
+                let [vanilla_chunk, our_chunk] = [vanilla_storage.read(x, z), our_storage.read(x, z)];
                 if generated == Some(dimension)
                     && let (Ok(Some(left)), Ok(Some(right))) = (&vanilla_chunk, &our_chunk)
                     && [left, right].iter().all(|chunk| chunk.string("status") == Some(FULL))
@@ -382,22 +382,6 @@ fn regions(dir: &Path) -> Vec<(i32, i32)> {
             Some((x.parse().ok()?, z.parse().ok()?))
         })
         .collect()
-}
-
-/// Better End's smelter does not smelt here yet, and so does not save how far it is.
-fn without_smelting(mut chunk: Compound) -> Compound {
-    if let Some(Tag::List(entities)) = chunk.get_mut("block_entities") {
-        for entity in entities {
-            if let Tag::Compound(entity) = entity
-                && entity.string("id") == Some("betterend:end_stone_smelter")
-            {
-                for key in ["BurnTime", "FuelTime", "SmeltTime", "SmeltTimeTotal", "RecipesUsed"] {
-                    entity.remove(key);
-                }
-            }
-        }
-    }
-    chunk
 }
 
 fn normalized(read: Result<Option<Compound>, String>) -> Result<Option<Compound>, String> {

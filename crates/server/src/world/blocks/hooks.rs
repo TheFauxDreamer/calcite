@@ -6,7 +6,7 @@ use super::super::frogspawn::is_frogspawn;
 use super::super::hatching::{is_sniffer_egg, is_turtle_egg};
 use super::super::modded::aether::{is_aether_frosted_ice, is_unstable_obsidian};
 use super::super::modded::friendsandfoes::{is_crab_egg, is_penguin_egg};
-use super::super::modded::betterend::{is_chair_block, is_menger_sponge, path_source};
+use super::super::modded::betterend::{EndEvent, is_active_frame, is_chair_block, is_menger_sponge, path_source};
 use super::super::golem_building::is_pumpkin_head;
 use super::super::creaking_heart::is_creaking_heart;
 use super::super::eyeblossom::is_eyeblossom;
@@ -121,6 +121,8 @@ impl Level {
     pub(in crate::world) fn affect_neighbors_after_removal(&mut self, state: BlockState, pos: Pos, moved: bool) {
         if is_rail_block(state) {
             self.rail_removed(state, pos, moved);
+        } else if is_active_frame(state) {
+            self.end_event(EndEvent::FrameBroken(pos));
         } else {
             self.redstone_removed(state, pos, moved);
         }

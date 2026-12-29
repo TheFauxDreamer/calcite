@@ -346,6 +346,7 @@ impl PlayListener {
             ItemUseRule::AetherLightningKnife => self.throw_lightning_knife(stack, origin),
             ItemUseRule::EnderEye => self.throw_ender_eye(stack, slot, origin),
             ItemUseRule::Backpack => self.open_backpack(stack, slot, origin),
+            ItemUseRule::BetterEndGuideBook => UseResult::CONSUME,
             _ => self.item_use(stack, slot, &mut origin.context()),
         };
         match result {

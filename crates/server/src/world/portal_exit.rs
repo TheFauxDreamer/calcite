@@ -4,6 +4,7 @@ use calcite_physics::{Aabb, CollisionContext};
 use super::World;
 use super::blocks::Pos;
 use super::interaction::clamp_to_bounds;
+use super::modded::betterend::{is_eternal_portal, portal_id};
 use super::portal::{X, Z, portal_axis};
 use super::portal_forcer::Forcer;
 use super::portal_kind::{NETHER, OVERWORLD, PortalKind};
@@ -36,6 +37,9 @@ impl World {
     /// Where a framed portal leads: `NetherPortalBlock.getPortalDestination`, and `AetherPortalBlock`'s, which is the
     /// same but for its dimensions and the portals it looks for and builds.
     pub fn framed_exit(&mut self, kind: PortalKind, from: usize, traveler: &Traveler) -> Option<Exit> {
+        if kind == PortalKind::Eternal {
+            return self.eternal_exit(from, traveler);
+        }
         let destination = if kind == PortalKind::Aether {
             let config = config();
             if self.levels[from].name == config.portal_destination_dimension { &config.portal_return_dimension } else { &config.portal_destination_dimension }
@@ -52,13 +56,7 @@ impl World {
         self.load_portal_search(to, approximate, forcer.search_radius);
         let (exit, ticket) = match self.find_closest_portal_position(to, approximate, &forcer) {
             Some(found) => {
-                let state = self.levels[to].block(found);
-                let axis = portal_axis(state).unwrap_or(X);
-                let rectangle = self.reading_loaded(to, |world| {
-                    let level = &world.levels[to];
-                    largest_rectangle_around(found, (axis, MAX_PORTAL_SIZE), (Y, MAX_PORTAL_SIZE), |pos| level.block(pos) == state)
-                });
-                (rectangle, Some(found))
+                (self.portal_rectangle(to, found), Some(found))
             }
             None if traveler.spectator && kind == PortalKind::Nether => return None,
             None => {
@@ -68,9 +66,46 @@ impl World {
                 (created, None)
             }
         };
+        Some(self.leave_through(from, traveler, to, &exit, ticket))
+    }
+
+    fn portal_rectangle(&mut self, level: usize, at: Pos) -> FoundRectangle {
+        let state = self.levels[level].block(at);
+        let axis = portal_axis(state).unwrap_or(X);
+        self.reading_loaded(level, |world| {
+            let level = &world.levels[level];
+            largest_rectangle_around(at, (axis, MAX_PORTAL_SIZE), (Y, MAX_PORTAL_SIZE), |pos| level.block(pos) == state)
+        })
+    }
+
+    fn leave_through(&mut self, from: usize, traveler: &Traveler, to: usize, exit: &FoundRectangle, ticket: Option<Pos>) -> Exit {
         let (axis, offset) = self.relative_portal_position(from, traveler);
-        let (position, y_turn) = self.exit_position(to, &exit, axis, offset, traveler.size);
-        Some(Exit { level: to, position, y_turn, ticket })
+        let (position, y_turn) = self.exit_position(to, exit, axis, offset, traveler.size);
+        Exit { level: to, position, y_turn, ticket }
+    }
+
+    /// `EndPortalBlock.getPortalDestination`, Better End's: the first level that has a portal near by, or a new portal in
+    /// the first of them.
+    fn eternal_exit(&mut self, from: usize, traveler: &Traveler) -> Option<Exit> {
+        let entrance = self.levels[from].block(traveler.entry);
+        let portal = portal_id(entrance);
+        let destinations = self.eternal_destinations(from, portal);
+        for &to in &destinations {
+            let start = self.eternal_start(from, to, traveler.position);
+            if let Some(found) = self.find_eternal_portal(to, start) {
+                let exit = self.portal_rectangle(to, found);
+                return Some(self.leave_through(from, traveler, to, &exit, Some(found)));
+            }
+        }
+        let to = *destinations.first()?;
+        let start = self.eternal_start(from, to, traveler.position);
+        let Some(built) = self.create_eternal_portal(to, start, World::eternal_axis(entrance), portal) else {
+            crate::log::error(&format!("[betterend] Unable to find or build a portal exit in {}.", self.levels[to].name));
+            return None;
+        };
+        self.levels[to].update_light();
+        let exit = self.portal_rectangle(to, built);
+        Some(self.leave_through(from, traveler, to, &exit, Some(built)))
     }
 
     fn relative_portal_position(&mut self, from: usize, traveler: &Traveler) -> (usize, [f64; 3]) {
@@ -88,12 +123,14 @@ impl World {
 
     fn exit_position(&self, to: usize, exit: &FoundRectangle, portal_axis_from: usize, offset: [f64; 3], size: Dimensions) -> ([f64; 3], f32) {
         let corner = exit.min_corner;
-        let axis = portal_axis(self.levels[to].block(corner)).unwrap_or(X);
-        let (width, height) = (f64::from(exit.axis1_size), f64::from(exit.axis2_size));
-        let (entity_width, entity_height) = (f64::from(size.width), f64::from(size.height));
+        let arrival = self.levels[to].block(corner);
+        let eternal = is_eternal_portal(arrival);
+        let axis = portal_axis(arrival).unwrap_or(X);
         let y_turn = if portal_axis_from == axis { 0.0 } else { QUARTER_TURN };
-        let right = entity_width / 2.0 + (width - entity_width) * offset[0];
-        let up = (height - entity_height) * offset[1];
+        // Better End does the first subtraction with floats, vanilla with doubles.
+        let room = |length: i32, taken: f32| if eternal { f64::from(length as f32 - taken) } else { f64::from(length) - f64::from(taken) };
+        let right = f64::from(size.width) / 2.0 + room(exit.axis1_size, size.width) * offset[0];
+        let up = room(exit.axis2_size, size.height) * offset[1];
         let forward = 0.5 + offset[2];
         let x_aligned = axis == X;
         let [x, y, z] = corner.map(f64::from);
