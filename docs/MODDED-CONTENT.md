@@ -305,8 +305,8 @@ Copper Rails, built with the pilot modpack (Fabric API + Copper Rails, `.modpack
   the copper cart running off the end of the track.
 - **Data:** a datapack made from the jar loaded, with its loot tables and `#rails` tags. The mod packs are now built in
   instead (below).
-- **Tests:** `crates/server/tests/mods.rs` covers the sync, the refusal, the blocks, `/copperrails` and the race when
-  built with a modpack that has Copper Rails, and skips that test otherwise.
+- **Tests:** the unit tests in `crates/server/src/connection/fabric.rs` cover the sync and the refusal, and the
+  `copper-rails` parity group the blocks, `/copperrails` and the carts.
 
 What the pilot taught, for the next content mod:
 

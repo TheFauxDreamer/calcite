@@ -1,6 +1,5 @@
 //! The reference mods on a real server: two scripted players join a flat world and use them, and their data survives a
-//! restart. Built with a modpack (`CALCITE_MODPACK`) that adds Copper Rails, the players are Fabric clients, and a second
-//! test checks Fabric's registry sync and the copper rails.
+//! restart. Built with a modpack (`CALCITE_MODPACK`), the players are Fabric clients.
 //!
 //! Run with `cargo test --release -p calcite-server --features mods --test mods`.
 
@@ -125,8 +124,6 @@ struct Player {
     packets: Vec<Vec<u8>>,
     seen: usize,
     position: Option<Position>,
-    /// The body of the `fabric:registry/sync` payload, when the server sent one.
-    synced: Option<Vec<u8>>,
 }
 
 fn information() -> ClientInformation {
@@ -149,7 +146,7 @@ impl Player {
         let intention = Intention { protocol_version: PROTOCOL_VERSION, host: "localhost".to_owned(), port: address.port(), intent: Intent::Login };
         client.send(&intention.encode().expect("the handshake encodes")).expect("the handshake goes out");
         client.send(&login::hello(name, 0).expect("hello encodes")).expect("hello goes out");
-        let mut player = Player { name, client, state: State::Login, packets: Vec::new(), seen: 0, position: None, synced: None };
+        let mut player = Player { name, client, state: State::Login, packets: Vec::new(), seen: 0, position: None };
         let deadline = Instant::now() + STARTUP;
         while player.position.is_none() {
             assert!(Instant::now() < deadline, "{name} never got into the world");
@@ -200,10 +197,7 @@ impl Player {
                     let channels = if calcite_data::wunder_definitions().is_some() { format!("{SYNC}\0{JOIN_CHECK}") } else { SYNC.to_owned() };
                     self.send(&configuration_payload(REGISTER, channels.as_bytes()));
                 }
-                SYNC => {
-                    self.synced = Some(reader.rest().to_vec());
-                    self.send(&configuration_payload(SYNC_COMPLETE, &[]));
-                }
+                SYNC => self.send(&configuration_payload(SYNC_COMPLETE, &[])),
                 // The server's own hash and count of the definitions, and no list of this client's.
                 JOIN_CHECK => {
                     let reply = [reader.rest(), &[0]].concat();
@@ -289,76 +283,6 @@ fn configuration_payload(channel: &str, data: &[u8]) -> Vec<u8> {
     write_utf(&mut packet, channel, 32767).expect("the channel encodes");
     packet.extend_from_slice(data);
     packet
-}
-
-/// Logs in as a vanilla client, which ignores `minecraft:register`, and returns why the server disconnected it.
-fn refused(address: SocketAddr, name: &str) -> String {
-    let mut client = Client::connect(address).expect("the server accepts connections");
-    let intention = Intention { protocol_version: PROTOCOL_VERSION, host: "localhost".to_owned(), port: address.port(), intent: Intent::Login };
-    client.send(&intention.encode().expect("the handshake encodes")).expect("the handshake goes out");
-    client.send(&login::hello(name, 0).expect("hello encodes")).expect("hello goes out");
-    let deadline = Instant::now() + STARTUP;
-    let mut configuring = false;
-    loop {
-        assert!(Instant::now() < deadline, "{name} was never disconnected");
-        let packet = match client.next(QUIET).expect("the connection stays open until the server closes it") {
-            Event::Packet(packet) => packet,
-            Event::Quiet => continue,
-            other => panic!("{name} got {other:?}"),
-        };
-        let mut reader = Reader::new(&packet);
-        match (configuring, reader.varint().expect("packets start with their id")) {
-            (false, login_out::SETUP_COMPRESSION) => client.setup_compression(usize::try_from(reader.varint().expect("a threshold")).unwrap_or(0)),
-            (false, login_out::LOGIN_FINISHED) => {
-                client.finish_login(&packet).expect("login finishes");
-                client.send(&configuration::client_information(&information()).expect("information encodes")).expect("information goes out");
-                configuring = true;
-            }
-            (true, configuration_out::PING) => {
-                let mut reply = vec![configuration_in::PONG as u8];
-                reply.extend_from_slice(&reader.i32().expect("a ping id").to_be_bytes());
-                client.send(&reply).expect("the pong goes out");
-            }
-            (true, configuration_out::DISCONNECT) => {
-                let (tag, _) = read_any_prefix(reader.rest(), &mut Accounter::unlimited()).expect("the reason is NBT");
-                let mut text = String::new();
-                literal_text(&tag.expect("a reason"), &mut text);
-                return text;
-            }
-            (true, configuration_out::SELECT_KNOWN_PACKS | configuration_out::FINISH_CONFIGURATION) => panic!("{name} was let in"),
-            _ => {}
-        }
-    }
-}
-
-/// `RegistrySyncPayload.read`: registry name to its entries and their raw ids.
-fn read_sync(payload: &[u8]) -> Vec<(String, Vec<(String, i32)>)> {
-    let mut reader = Reader::new(payload);
-    let full = |namespace: String| if namespace.is_empty() { "minecraft".to_owned() } else { namespace };
-    let mut registries = Vec::new();
-    for _ in 0..reader.varint().unwrap() {
-        let namespace = full(reader.utf(32767).unwrap());
-        for _ in 0..reader.varint().unwrap() {
-            let name = format!("{namespace}:{}", reader.utf(32767).unwrap());
-            reader.u8().unwrap();
-            let mut entries = Vec::new();
-            let mut last = 0;
-            for _ in 0..reader.varint().unwrap() {
-                let entry_namespace = full(reader.utf(32767).unwrap());
-                for _ in 0..reader.varint().unwrap() {
-                    let mut current = last + reader.varint().unwrap() - 1;
-                    for _ in 0..reader.varint().unwrap() {
-                        current += 1;
-                        entries.push((format!("{entry_namespace}:{}", reader.utf(32767).unwrap()), current));
-                    }
-                    last = current;
-                }
-            }
-            registries.push((name, entries));
-        }
-    }
-    assert_eq!(reader.remaining(), 0, "the sync payload has trailing bytes");
-    registries
 }
 
 /// The position in a console line such as `Minecart has the following entity data: [12.5d, -60.0d, 2.5d]`.
@@ -556,109 +480,4 @@ fn reference_mods_work_on_a_real_server() {
     drop(steve);
     server.stop();
     let _ = fs::remove_dir_all(&dir);
-}
-
-/// Copper Rails on a modpack build: Fabric's registry sync, the blocks, the command and the faster carts. On a vanilla
-/// build, which has no copper rails, it has nothing to check.
-#[test]
-fn copper_rails_on_a_modpack_build() {
-    if calcite_data::Block::from_name("copper_rails:copper_rail").is_none() {
-        eprintln!("skipped: this build has no copper rails; build with CALCITE_MODPACK to run it");
-        return;
-    }
-    let dir = scratch_named("-copper-rails");
-    let port = free_port_in(26700..27700);
-    // Voice chat, where the modpack has it, on the server's own port: a second server on its usual one stops.
-    fs::create_dir_all(dir.join("config/voicechat")).unwrap();
-    fs::write(dir.join("config/voicechat/voicechat-server.properties"), "port=-1\n").unwrap();
-    fs::write(dir.join("eula.txt"), "eula=true\n").unwrap();
-    fs::write(
-        dir.join("server.properties"),
-        format!(
-            "server-ip=127.0.0.1\nserver-port={port}\nonline-mode=false\nwhite-list=false\nlevel-type=minecraft:flat\ngenerate-structures=false\nspawn-protection=0\nview-distance=3\nsimulation-distance=3\npause-when-empty-seconds=0\nsync-chunk-writes=false\n"
-        ),
-    )
-    .unwrap();
-    let mut server = Server::start(&dir, port);
-
-    // A client that cannot take Fabric's registry sync is turned away as Fabric API turns it away.
-    let reason = refused(server.address, "Vanilla");
-    assert!(reason.contains("This server requires Fabric Loader and Fabric API") && reason.contains("installed on your client!"), "{reason}");
-    assert!(reason.contains("copper_rails"), "{reason}");
-
-    // A Fabric client gets the server's numbers for every block and item, the copper rails included.
-    let mut steve = Player::join(server.address, "Steve");
-    let synced = read_sync(steve.synced.as_deref().expect("Steve got Fabric's registry sync"));
-    fs::write(dir.join("fabric-sync.bin"), steve.synced.as_deref().unwrap()).unwrap();
-    for (name, entries) in &synced {
-        let registry = calcite_data::registry(name).unwrap_or_else(|| panic!("the sync names {name}, which this build lacks"));
-        let expected: Vec<(String, i32)> = registry.entries.iter().enumerate().map(|(id, entry)| ((*entry).to_owned(), id as i32)).collect();
-        assert_eq!(entries, &expected, "{name} is synced at the build's raw ids");
-    }
-    let names: Vec<&str> = synced.iter().map(|(name, _)| name.as_str()).collect();
-    assert_eq!(names, ["minecraft:block", "minecraft:item"]);
-    assert!(synced[0].1.iter().any(|(entry, _)| entry == "copper_rails:copper_powered_rail"));
-
-    // The mods' data is built in, a pack per mod right after vanilla, as Fabric API loads it from the jars: no datapack
-    // to install. Copper Rails' pack puts its rails in #rails, which minecarts require of a rail.
-    server.console("datapack list enabled");
-    let enabled = server.wait_for_line("data pack(s) enabled", ANSWER);
-    assert!(enabled.contains("There are 3 data pack(s) enabled: [vanilla (built-in)], [copper_rails ("), "{enabled}");
-    assert!(enabled.contains("[fabric-convention-tags-v2 ("), "{enabled}");
-    server.console("datapack disable copper_rails");
-    server.wait_for_line("Cannot enable or disable Fabric internal pack", ANSWER);
-    server.console("loot spawn 0 -59 0 loot copper_rails:blocks/copper_rail");
-    server.wait_for_line("Dropped 1", ANSWER);
-
-    // The blocks exist, and an operator can see and change the speeds.
-    server.console("forceload add 0 0 80 16");
-    server.wait_for_line("to be force loaded", ANSWER);
-    server.console("setblock 0 -60 8 copper_rails:copper_rail");
-    server.wait_for_line("Changed the block", ANSWER);
-    server.console("execute if block 0 -60 8 copper_rails:copper_rail run say copper rail placed");
-    server.wait_for_line("copper rail placed", ANSWER);
-    server.console("op Steve");
-    server.wait_for_line("Made Steve a server operator", ANSWER);
-    steve.settle(Duration::from_millis(300));
-    steve.command("copperrails");
-    steve.until_chat("[Copper Rails] Copper Rail: 2.00x (16.0 blocks/s)  |  Copper Powered Rail: 2.00x (16.0 blocks/s)  |  Corner momentum: ON");
-    assert!(dir.join("config/copper_rails.properties").is_file(), "the settings file was written");
-
-    // Two powered lines, vanilla and copper, the same carts, the same 40 ticks: the copper cart goes much further.
-    server.console("tick freeze");
-    server.wait_for_line("The game is frozen", ANSWER);
-    for (z, rail) in [(2, "minecraft:powered_rail"), (4, "copper_rails:copper_powered_rail")] {
-        server.console(&format!("fill 0 -61 {z} 75 -61 {z} minecraft:redstone_block"));
-        server.wait_for_line("Successfully filled", ANSWER);
-        server.console(&format!("fill 0 -60 {z} 75 -60 {z} {rail}[shape=east_west,powered=true]"));
-        server.wait_for_line("Successfully filled", ANSWER);
-    }
-    server.console("summon minecart 1.5 -60 2.5 {Tags:[\"vanilla\"],Motion:[0.4d,0.0d,0.0d]}");
-    server.wait_for_line("Summoned new Minecart", ANSWER);
-    server.console("summon minecart 1.5 -60 4.5 {Tags:[\"copper\"],Motion:[0.4d,0.0d,0.0d]}");
-    server.wait_for_line("Summoned new Minecart", ANSWER);
-    server.console("tick step 40");
-    server.wait_for_line("Stepping", ANSWER);
-    // The steps take two seconds or more on a busy machine: wait until the faster cart stops moving.
-    let mut last = None;
-    loop {
-        thread::sleep(Duration::from_millis(500));
-        server.console("data get entity @e[tag=copper,limit=1] Pos");
-        let now = entity_position(&server.wait_for_line("has the following entity data", ANSWER));
-        if last == Some(now) {
-            break;
-        }
-        last = Some(now);
-    }
-    server.console("data get entity @e[tag=vanilla,limit=1] Pos");
-    let vanilla = entity_position(&server.wait_for_line("has the following entity data", ANSWER));
-    server.console("data get entity @e[tag=copper,limit=1] Pos");
-    let copper = entity_position(&server.wait_for_line("has the following entity data", ANSWER));
-    eprintln!("after 40 ticks: vanilla cart at x = {}, copper cart at x = {}", vanilla[0], copper[0]);
-    let (vanilla_run, copper_run) = (vanilla[0] - 1.5, copper[0] - 1.5);
-    assert!(vanilla_run > 10.0, "the vanilla cart moved: {vanilla:?}");
-    assert!(copper_run > vanilla_run * 1.5, "the copper cart went much further: {copper:?} against {vanilla:?}");
-
-    drop(steve);
-    server.stop();
 }
