@@ -93,7 +93,8 @@ fn compounds(list: Option<&[Tag]>) -> impl Iterator<Item = &Compound> {
     })
 }
 
-fn read_state(tag: &Compound, warnings: &mut Vec<String>) -> BlockState {
+/// `NbtUtils.readBlockState`.
+pub fn read_state(tag: &Compound, warnings: &mut Vec<String>) -> BlockState {
     let Some(block) = tag.string(ID).and_then(identifier::parse).and_then(|name| Block::from_name(&name)) else {
         return BlockState::AIR;
     };

@@ -34,7 +34,8 @@ pub fn grow_mossy_glowshroom<L: FeatureLevel>(level: &mut L, random: &mut L::Ran
 }
 
 /// The head and the roots, around a head at the stem's end.
-fn head_and_roots<'a>(blocks: &Blocks, noise: &'a OpenSimplexNoise, [x, _, z]: [i32; 3], [head_x, head_y, head_z]: [f32; 3], angle: f32) -> Sdf<'a> {
+fn head_and_roots(blocks: &Blocks, [center_x, center_z]: [f64; 2], [head_x, head_y, head_z]: [f32; 3], angle: f32) -> Sdf<'static> {
+    let noise = OpenSimplexNoise::new(CAP_NOISE);
     let base = Sdf::capped_cone(1.5, 2.5, 2.5, blocks.cap);
     let bowl = Sdf::capped_cone(2.5, 13.0, 3.0, blocks.cap);
     let hollow = bowl.clone().scale(2.0).translate(0.0, 12.0, 0.0);
@@ -43,7 +44,6 @@ fn head_and_roots<'a>(blocks: &Blocks, noise: &'a OpenSimplexNoise, [x, _, z]: [
     let inner = brim.translate(0.0, 1.25, 0.0).scale3(1.2, 1.0, 1.2);
     let glow = Sdf::capped_cone(2.0, 12.5, 3.0, blocks.hymenophore).translate(0.0, 4.25, 0.0).subtract(hollow);
     let head = base.smooth_union(3.0, wave).union(inner).union(glow);
-    let (center_x, center_z) = (f64::from(x as f32), f64::from(z as f32));
     let warped = head.map_position(move |[x, y, z]| {
         let out = length_2d(x, z);
         let bend = noise.eval_2d(f64::from(x) * 0.1 + center_x, f64::from(z) * 0.1 + center_z) as f32;
@@ -53,36 +53,34 @@ fn head_and_roots<'a>(blocks: &Blocks, noise: &'a OpenSimplexNoise, [x, _, z]: [
     placed.union(Sdf::sphere(4.0, blocks.wood.bark).scale3(1.0, 0.7, 1.0).flat_wave(5, 1.5, angle))
 }
 
-fn generate<L: FeatureLevel>(level: &mut L, random: &mut L::Random, position: [i32; 3]) -> bool {
-    let state = |name: &str| block(name).default_state();
-    let blocks = Blocks {
-        wood: Wood::of("mossy_glowshroom"),
-        cap: state("betterend:mossy_glowshroom_cap"),
-        hymenophore: state("betterend:mossy_glowshroom_hymenophore"),
-        fur: state("betterend:mossy_glowshroom_fur"),
-    };
-    let zone = Zone::of(level);
+/// The stem, whose middle wavers, and where its head goes.
+fn draw_stem(random: &mut impl RandomSource) -> spline::Spline {
     let height = float_between(10.0, 25.0, random);
     let mut stem = spline::make([0.0; 3], [0.0, height, 0.0], floor(f64::from(height / 4.0)));
     spline::offset_parts(&mut stem, random, [1.0, 0.0, 1.0]);
-    let trunk = spline::shape(&stem, 2.1, 1.5, blocks.wood.log);
-    let head = spline::last(&stem);
-    let scale = float_between(0.75, 1.1, random);
-    if !spline::can_generate(&stem, scale, position, level, replaceable_or_plant, zone) {
-        return false;
+    stem
+}
+
+impl Blocks {
+    fn of_glowshrooms() -> Blocks {
+        let state = |name: &str| block(name).default_state();
+        Blocks {
+            wood: Wood::of("mossy_glowshroom"),
+            cap: state("betterend:mossy_glowshroom_cap"),
+            hymenophore: state("betterend:mossy_glowshroom_hymenophore"),
+            fur: state("betterend:mossy_glowshroom_fur"),
+        }
     }
-    set(level, random, position, BlockState::AIR);
-    let room = zone.headroom(position[0] + sdf::floor(head[0] * scale), position[2] + sdf::floor(head[2] * scale));
-    let scale = scale.min(room / CAP_REACH).max(SMALLEST);
-    let angle = random.next_float() * TAU;
-    let noise = OpenSimplexNoise::new(CAP_NOISE);
-    let shape = trunk.smooth_union(4.0, head_and_roots(&blocks, &noise, position, head, angle)).scale(scale);
-    let Blocks { wood, cap, hymenophore, fur } = blocks;
-    let transition = with_flag(cap, "transition", true);
-    Fill::<L>::new(shape)
-        .replacing(replaceable_or_plant)
-        .within(zone)
-        .post(move |info, random| {
+
+    fn shape(&self, stem: &[[f32; 3]], center: [f64; 2], angle: f32) -> Sdf<'static> {
+        spline::shape(stem, 2.1, 1.5, self.wood.log).smooth_union(4.0, head_and_roots(self, center, spline::last(stem), angle))
+    }
+
+    /// Bark, the cap's edge and what hangs under it.
+    fn dress<R: RandomSource>(self, fill: Fill<'static, R>) -> Fill<'static, R> {
+        let Blocks { wood, cap, hymenophore, fur } = self;
+        let transition = with_flag(cap, "transition", true);
+        fill.post(move |info, random| {
             let state = info.state();
             if wood.has(state) {
                 if random.next_boolean() && info.above().block() == cap.block() {
@@ -105,7 +103,35 @@ fn generate<L: FeatureLevel>(level: &mut L, random: &mut L::Random, position: [i
             }
             state
         })
-        .from(level, random, position);
+    }
+}
+
+/// `GiantMossyGlowshroomStructure.getSDF`.
+pub fn giant_mossy_glowshroom<R: RandomSource>(random: &mut R, [x, _, z]: [i32; 3]) -> Fill<'static, R> {
+    let blocks = Blocks::of_glowshrooms();
+    let stem = draw_stem(random);
+    let scale = float_between(2.0, 3.5, random);
+    let angle = random.next_float() * TAU;
+    let shape = blocks.shape(&stem, [x, z].map(f64::from), angle).scale(scale).round(1.5);
+    blocks.dress(Fill::new(shape))
+}
+
+fn generate<L: FeatureLevel>(level: &mut L, random: &mut L::Random, position: [i32; 3]) -> bool {
+    let blocks = Blocks::of_glowshrooms();
+    let zone = Zone::of(level);
+    let stem = draw_stem(random);
+    let head = spline::last(&stem);
+    let scale = float_between(0.75, 1.1, random);
+    if !spline::can_generate(&stem, scale, position, level, replaceable_or_plant, zone) {
+        return false;
+    }
+    set(level, random, position, BlockState::AIR);
+    let room = zone.headroom(position[0] + sdf::floor(head[0] * scale), position[2] + sdf::floor(head[2] * scale));
+    let scale = scale.min(room / CAP_REACH).max(SMALLEST);
+    let angle = random.next_float() * TAU;
+    let center = [position[0], position[2]].map(|axis| f64::from(axis as f32));
+    let shape = blocks.shape(&stem, center, angle).scale(scale);
+    blocks.dress(Fill::new(shape)).replacing(replaceable_or_plant).within(zone).from(level, random, position);
     waterlog_submerged(level, random, position, 26);
     true
 }

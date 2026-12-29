@@ -80,7 +80,7 @@ impl Furred {
         }
         let mut directions = Direction::ALL;
         let mut hanging = Vec::new();
-        Fill::<L>::new(shape)
+        Fill::<L::Random>::new(shape)
             .ignoring(|state| self.wood.has(state))
             .within(zone)
             .post(|info, random| {
@@ -195,7 +195,7 @@ pub fn tenanea_bush<L: FeatureLevel>(level: &mut L, random: &mut L::Random, posi
     let shape = ball.clone().subtract(ball.translate(0.0, -radius, 0.0));
     let mut directions = Direction::ALL;
     let (mut hanging, mut placed) = (Vec::new(), Vec::new());
-    Fill::<L>::new(shape)
+    Fill::<L::Random>::new(shape)
         .replacing(replaceable_or_plant)
         .within(zone)
         .post(|info, random| {

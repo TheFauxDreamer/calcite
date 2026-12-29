@@ -1,6 +1,7 @@
 //! `SDF.fillRecursive` and its siblings: finds a shape's blocks, lets the feature change them, and places them.
 
 use calcite_data::{BlockState, Direction};
+use calcite_random::RandomSource;
 
 use super::sdf::Sdf;
 use super::zone::Zone;
@@ -103,19 +104,19 @@ impl Info<'_> {
     }
 }
 
-type Post<'a, L> = Box<dyn FnMut(&mut Info<'_>, &mut <L as FeatureLevel>::Random) -> BlockState + 'a>;
+type Post<'a, R> = Box<dyn FnMut(&mut Info<'_>, &mut R) -> BlockState + 'a>;
 
 /// A shape with how it is filled in.
-pub struct Fill<'a, L: FeatureLevel> {
+pub struct Fill<'a, R> {
     shape: Sdf<'a>,
     replace: Box<dyn Fn(BlockState) -> bool + 'a>,
     ignore: Option<Box<dyn Fn(BlockState) -> bool + 'a>>,
     zone: Option<Zone>,
-    posts: Vec<Post<'a, L>>,
+    posts: Vec<Post<'a, R>>,
 }
 
-impl<'a, L: FeatureLevel> Fill<'a, L> {
-    pub fn new(shape: Sdf<'a>) -> Fill<'a, L> {
+impl<'a, R: RandomSource> Fill<'a, R> {
+    pub fn new(shape: Sdf<'a>) -> Fill<'a, R> {
         Fill { shape, replace: Box::new(can_be_replaced), ignore: None, zone: None, posts: Vec::new() }
     }
 
@@ -135,7 +136,7 @@ impl<'a, L: FeatureLevel> Fill<'a, L> {
         self
     }
 
-    pub fn post(mut self, post: impl FnMut(&mut Info<'_>, &mut L::Random) -> BlockState + 'a) -> Self {
+    pub fn post(mut self, post: impl FnMut(&mut Info<'_>, &mut R) -> BlockState + 'a) -> Self {
         self.posts.push(Box::new(post));
         self
     }
@@ -145,7 +146,27 @@ impl<'a, L: FeatureLevel> Fill<'a, L> {
     }
 
     /// `fillRecursive` and `fillRecursiveIgnore`: everything of the shape that hangs together with the start.
-    pub fn from(self, level: &mut L, random: &mut L::Random, start: [i32; 3]) {
+    pub fn from<L: FeatureLevel<Random = R>>(self, level: &mut L, random: &mut R, start: [i32; 3]) {
+        let found = self.reach(random, start, |position| self.may_write(position).then(|| level.block(position)));
+        self.place(level, random, found);
+    }
+
+    /// `fillRecursive` of a `StructureWorld`: the whole shape, for `put` to keep block by block.
+    pub fn into_voxels(mut self, random: &mut R, start: [i32; 3], mut put: impl FnMut([i32; 3], BlockState)) {
+        let mut found = self.reach(random, start, |_| Some(BlockState::AIR));
+        let nowhere = |_: [i32; 3]| -> Biome { unreachable!("voxels are made before there is a level") };
+        for added in [false, true] {
+            let listed = found.sorted(if added { &found.added } else { &found.blocks });
+            self.change(&nowhere, random, &mut found, &listed);
+            for entry in listed {
+                let (position, state) = found.entries[entry];
+                put(position, state);
+            }
+        }
+    }
+
+    /// Everything of the shape that hangs together with the start, where `there` says what is in its way.
+    fn reach(&self, random: &mut R, start: [i32; 3], there: impl Fn([i32; 3]) -> Option<BlockState>) -> Found {
         let mut found = Found::default();
         let mut done = PosSet::default();
         let mut ends = PosSet::default();
@@ -156,10 +177,12 @@ impl<'a, L: FeatureLevel> Fill<'a, L> {
                 for direction in Direction::ALL {
                     let local = direction.relative(center);
                     let position = std::array::from_fn(|axis| start[axis] + local[axis]);
-                    if !self.may_write(position) || done.contains(local) {
+                    if done.contains(local) {
                         continue;
                     }
-                    let state = level.block(position);
+                    let Some(state) = there(position) else {
+                        continue;
+                    };
                     let ignored = self.ignore.as_ref().is_some_and(|ignore| ignore(state));
                     if !ignored && !(self.replace)(state) {
                         continue;
@@ -186,11 +209,11 @@ impl<'a, L: FeatureLevel> Fill<'a, L> {
             }
             next.clear();
         }
-        self.place(level, random, found);
+        found
     }
 
     /// `fillArea`: everything of the shape between two corners, both given as the box's own edges.
-    pub fn area(mut self, level: &mut L, random: &mut L::Random, center: [i32; 3], min: [f64; 3], max: [f64; 3]) {
+    pub fn area<L: FeatureLevel<Random = R>>(mut self, level: &mut L, random: &mut R, center: [i32; 3], min: [f64; 3], max: [f64; 3]) {
         let mut found = Found::default();
         let range = |axis: usize| (min[axis] as i32..).take_while(move |&at| f64::from(at) <= max[axis]);
         for y in range(1) {
@@ -211,28 +234,27 @@ impl<'a, L: FeatureLevel> Fill<'a, L> {
         self.place(level, random, found);
     }
 
-    fn change(&mut self, level: &L, random: &mut L::Random, found: &mut Found, listed: &[usize]) {
-        let biomes = |position| level.biome(position);
+    fn change(&mut self, biomes: &dyn Fn([i32; 3]) -> Biome, random: &mut R, found: &mut Found, listed: &[usize]) {
         for post in &mut self.posts {
             for &entry in listed {
-                let state = post(&mut Info { found, entry, biomes: &biomes }, random);
+                let state = post(&mut Info { found, entry, biomes }, random);
                 found.entries[entry].1 = state;
             }
         }
     }
 
-    fn place(mut self, level: &mut L, random: &mut L::Random, mut found: Found) {
+    fn place<L: FeatureLevel<Random = R>>(mut self, level: &mut L, random: &mut R, mut found: Found) {
         let shape = found.sorted(&found.blocks);
         if shape.is_empty() {
             return;
         }
-        self.change(level, random, &mut found, &shape);
+        self.change(&|position| level.biome(position), random, &mut found, &shape);
         for entry in shape {
             let (position, state) = found.entries[entry];
             level.set_block(random, position, state, SILENT);
         }
         let added = found.sorted(&found.added);
-        self.change(level, random, &mut found, &added);
+        self.change(&|position| level.biome(position), random, &mut found, &added);
         for entry in added {
             let (position, state) = found.entries[entry];
             if self.may_write(position) && (self.replace)(level.block(position)) {

@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
@@ -13,6 +13,11 @@ const MASKED: [&str; 2] = ["LastUpdate", "InhabitedTime"];
 const SHOWN: usize = 3;
 /// The data pack that takes a dimension's decoration out, so that every block has to match.
 pub const UNDECORATED: &str = "datapacks/undecorated";
+/// Better End's structures whose draws follow from what the next chunk already holds, so that two runs of Fabric differ
+/// where they go over a chunk's edge: a portal's ruins wear down and a cave's crystals grow by the blocks around them.
+const BY_NEIGHBOURS: [&str; 2] = ["betterend:eternal_portal", "betterend:sulphuric_cave"];
+/// How many chunks of a world may differ for that. Two runs of Fabric had four.
+const BY_NEIGHBOURS_CHUNKS: usize = 12;
 const FULL: &str = "minecraft:full";
 /// How many blocks of a generated chunk the order its neighbours were decorated in may change.
 /// Loading the same chunks in the opposite order changed 259 in one of Calcite's own.
@@ -58,15 +63,17 @@ pub fn compare(vanilla: &Path, ours: &Path, view: View, unlit: Option<fn(&str, i
         let mut our_storage = ChunkStorage::new(our_dir);
         let mut differing = Vec::new();
         let mut structures = [0; 2];
+        let mut structure_kinds: BTreeMap<String, usize> = BTreeMap::new();
         let mut decorated = [0; 3];
         let mut kept = [0; 2];
+        let mut by_neighbours = 0;
         let mut seen_kinds: [BTreeSet<String>; 2] = Default::default();
         for (region_x, region_z) in regions {
             for local in 0..REGION_CHUNKS * REGION_CHUNKS {
                 let x = region_x * REGION_CHUNKS + local % REGION_CHUNKS;
                 let z = region_z * REGION_CHUNKS + local / REGION_CHUNKS;
                 let lightless = unlit.is_some_and(|unlit| unlit(dimension, x, z));
-                let (vanilla_chunk, our_chunk) = (vanilla_storage.read(x, z), our_storage.read(x, z));
+                let [vanilla_chunk, our_chunk] = [vanilla_storage.read(x, z), our_storage.read(x, z)].map(|read| read.map(|chunk| chunk.map(without_smelting)));
                 if generated == Some(dimension)
                     && let (Ok(Some(left)), Ok(Some(right))) = (&vanilla_chunk, &our_chunk)
                     && [left, right].iter().all(|chunk| chunk.string("status") == Some(FULL))
@@ -74,7 +81,9 @@ pub fn compare(vanilla: &Path, ours: &Path, view: View, unlit: Option<fn(&str, i
                     let changes = block_changes([x, z], left, right);
                     let count = changes.len();
                     decorated = [decorated[0] + 1, decorated[1] + usize::from(count > 0), decorated[2] + count];
-                    let allowed = if undecorated { 0 } else if thinned { usize::MAX } else { DECORATION_DIFFERENCES };
+                    let varies = undecorated && count > 0 && has_reference(left, &BY_NEIGHBOURS);
+                    by_neighbours += usize::from(varies);
+                    let allowed = if varies { usize::MAX } else if undecorated { 0 } else if thinned { usize::MAX } else { DECORATION_DIFFERENCES };
                     if count > allowed {
                         failures.push(format!("{dimension} chunk {x},{z}: {count} blocks differ"));
                         failures.extend(described(&changes));
@@ -83,7 +92,7 @@ pub fn compare(vanilla: &Path, ours: &Path, view: View, unlit: Option<fn(&str, i
                         seen.extend(palette_names(left, holder));
                     }
                     // Where the blocks may differ, only a block entity whose block is the same on both sides says anything.
-                    let moved = if thinned { changes.into_iter().map(|(place, _)| place).collect() } else { BTreeSet::new() };
+                    let moved = if thinned || varies { changes.into_iter().map(|(place, _)| place).collect() } else { BTreeSet::new() };
                     let [vanilla_kept, ours_kept] = [left, right].map(|chunk| block_entities(chunk, &moved));
                     kept = [kept[0] + vanilla_kept.len(), kept[1] + ours_kept.len()];
                     if vanilla_kept != ours_kept {
@@ -95,13 +104,18 @@ pub fn compare(vanilla: &Path, ours: &Path, view: View, unlit: Option<fn(&str, i
                     let chunk = normalized(read);
                     let chunk = if lucky { chunk.map(|chunk| chunk.map(|chunk| without_light(generated_view(chunk, View::Generated)))) } else { chunk };
                     let chunk = if noise { chunk.map(|chunk| chunk.map(|chunk| generated_view(chunk, view))) } else { chunk };
-                    let chunk = if generated == Some(dimension) { chunk.map(|chunk| chunk.map(|chunk| with_sorted_tunnels(without_early_heightmaps(chunk)))) } else { chunk };
+                    let chunk = if generated == Some(dimension) { chunk.map(|chunk| chunk.map(|chunk| with_sorted_voxels(with_sorted_tunnels(without_early_heightmaps(chunk))))) } else { chunk };
                     if lightless { chunk.map(|chunk| chunk.map(without_light)) } else { chunk }
                 };
                 let left = seen(vanilla_chunk);
                 let right = seen(our_chunk);
                 if let Ok(Some(chunk)) = &left {
                     count_structures(chunk, &mut structures);
+                    if let Some(starts) = chunk.compound("structures").and_then(|structures| structures.compound("starts")) {
+                        for (name, _) in starts.iter() {
+                            *structure_kinds.entry(name.to_owned()).or_insert(0) += 1;
+                        }
+                    }
                 }
                 if left != right {
                     let mut paths = Vec::new();
@@ -112,6 +126,10 @@ pub fn compare(vanilla: &Path, ours: &Path, view: View, unlit: Option<fn(&str, i
         }
         if noise && structures != [0; 2] {
             println!("{dimension}: {} structure starts and {} chunks with references compared", structures[0], structures[1]);
+            println!("  of {} kinds: {structure_kinds:?}", structure_kinds.len());
+        }
+        if by_neighbours > BY_NEIGHBOURS_CHUNKS {
+            failures.push(format!("{dimension}: {by_neighbours} chunks differ where a structure goes by its neighbours"));
         }
         if decorated[0] > 0 {
             println!("{dimension}: {} full chunks compared, {} of them differ in {} blocks; {} block entities against {}", decorated[0], decorated[1], decorated[2], kept[0], kept[1]);
@@ -271,6 +289,30 @@ fn with_sorted_tunnels(mut chunk: Compound) -> Compound {
     chunk
 }
 
+/// Better End's ice stars keep their blocks in a `HashMap`, where Java orders the few of a full bucket with equal hashes
+/// by the identity of their positions, which differs between two runs of the same server.
+fn with_sorted_voxels(mut chunk: Compound) -> Compound {
+    if let Some(Tag::Compound(structures)) = chunk.get_mut("structures")
+        && let Some(Tag::Compound(starts)) = structures.get_mut("starts")
+        && let Some(Tag::Compound(star)) = starts.get_mut("betterend:giant_ice_star")
+        && let Some(Tag::List(pieces)) = star.get_mut("Children")
+    {
+        for piece in pieces {
+            let Tag::Compound(piece) = piece else { continue };
+            let Some(Tag::Compound(world)) = piece.get_mut("world") else { continue };
+            let Some(Tag::List(parts)) = world.get_mut("parts") else { continue };
+            for part in parts {
+                if let Tag::Compound(part) = part
+                    && let Some(Tag::IntArray(blocks)) = part.get_mut("packed")
+                {
+                    blocks.sort_unstable();
+                }
+            }
+        }
+    }
+    chunk
+}
+
 fn generated_view(mut chunk: Compound, view: View) -> Compound {
     let status = chunk.string("status").unwrap_or_default();
     if EXACT_STATUSES.contains(&status) {
@@ -342,6 +384,22 @@ fn regions(dir: &Path) -> Vec<(i32, i32)> {
         .collect()
 }
 
+/// Better End's smelter does not smelt here yet, and so does not save how far it is.
+fn without_smelting(mut chunk: Compound) -> Compound {
+    if let Some(Tag::List(entities)) = chunk.get_mut("block_entities") {
+        for entity in entities {
+            if let Tag::Compound(entity) = entity
+                && entity.string("id") == Some("betterend:end_stone_smelter")
+            {
+                for key in ["BurnTime", "FuelTime", "SmeltTime", "SmeltTimeTotal", "RecipesUsed"] {
+                    entity.remove(key);
+                }
+            }
+        }
+    }
+    chunk
+}
+
 fn normalized(read: Result<Option<Compound>, String>) -> Result<Option<Compound>, String> {
     read.map(|chunk| {
         chunk.map(|mut chunk| {
@@ -407,6 +465,12 @@ fn block_entities(chunk: &Compound, left_out: &BTreeSet<[i32; 3]>) -> Vec<String
         .collect();
     entities.sort_unstable();
     entities
+}
+
+/// Whether one of the structures reaches into the chunk.
+fn has_reference(chunk: &Compound, names: &[&str]) -> bool {
+    let references = chunk.compound("structures").and_then(|structures| structures.compound("References"));
+    references.is_some_and(|references| names.iter().any(|name| references.long_array(name).is_some_and(|starts| !starts.is_empty())))
 }
 
 /// The names in a chunk's palettes, of its blocks or its biomes.

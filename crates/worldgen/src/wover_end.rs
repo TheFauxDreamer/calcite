@@ -117,7 +117,10 @@ pub fn biome_data(registries: &[LoadedRegistry]) -> Vec<EndBiomeData> {
             intended_placement: data.intended_placement().map(str::to_owned),
             has_caves: data.has_caves().unwrap_or(true),
             terrain_height: data.terrain_height(),
-            surface: data.surface().map(|[top, under, _]| [state(top), state(under)]),
+            surface: match data.surface() {
+                Some([top, under, _]) => Some([state(top), state(under)]),
+                None => data.is_end_biome().then(|| [crate::state!("minecraft:end_stone"); 2]),
+            },
             cave: cave_kind(BIOME_DATA_ENTRY.case_name(value.case().0)),
             made_up: false,
         })
@@ -241,7 +244,8 @@ pub struct WoverEnd {
     caves: Option<Caves>,
     possible: Vec<Biome>,
     carving: EndCaves,
-    islands: Option<Islands>,
+    /// Set up whether or not the terrain is made of them: Better End's small islands are only placed where these have none.
+    islands: Islands,
     max_height: i32,
     terrain_heights: HashMap<Biome, f32>,
 }
@@ -325,7 +329,7 @@ impl WoverEnd {
             }),
             possible,
             carving: EndCaves::new(obfuscate_seed(seed), config.cave_top_y),
-            islands: config.island_layers.then(|| Islands::new(obfuscate_seed(seed), options, config.center_size, config.inner_void_radius_squared)),
+            islands: Islands::new(obfuscate_seed(seed), options, config.center_size, config.inner_void_radius_squared),
             max_height,
             terrain_heights: data.iter().filter_map(|entry| Some((entry.biome, entry.terrain_height?))).collect(),
         }
@@ -340,7 +344,12 @@ impl WoverEnd {
     }
 
     pub fn has_islands(&self) -> bool {
-        self.islands.is_some()
+        self.config.island_layers
+    }
+
+    /// `TerrainGenerator.isLand`, for a column of biomes in a world of some height.
+    pub fn is_land(&self, x: i32, z: i32, max_height: i32) -> bool {
+        self.islands.is_land(x, z, max_height)
     }
 
     /// The land biome of a column, wherever there is land.
@@ -359,8 +368,8 @@ impl WoverEnd {
         };
         let in_center = distance <= i64::from(radius);
         // `EndLandBiomeDecider.suggestType` for the first branch.
-        let region = if let Some(islands) = self.islands.as_ref().filter(|islands| islands.places_biomes) {
-            match (islands.is_land(quart[0], quart[2], self.max_height), in_center) {
+        let region = if self.config.island_layers && self.islands.places_biomes {
+            match (self.islands.is_land(quart[0], quart[2], self.max_height), in_center) {
                 (true, true) => Suggested::Center,
                 (true, false) => Suggested::Land,
                 (false, true) => Suggested::Barrens,
@@ -397,12 +406,11 @@ impl WoverEnd {
 
     /// The densities of the islands in a column of cells, whose corner is at a block (`TerrainGenerator.fillTerrainDensity`).
     pub(crate) fn sample_islands(&self, erosion: &mut dyn FnMut([i32; 3]) -> f32, [x, z]: [i32; 2], shape: &IslandShape, cells: impl Iterator<Item = i32>) -> Vec<f32> {
-        let islands = self.islands.as_ref().expect("the terrain has islands only if the End has");
         let cell = [x, z].map(|block| block.div_euclid(shape.cell_size[0]));
         let y = (self.config.cave_top_y + self.config.cave_top_jitter + 8) >> 2;
         let mut height_at = |[x, z]: [i32; 2]| self.terrain_heights.get(&self.at(erosion, [x, y, z])).copied();
         let height = islands::average_height(cell.map(|along| along << 1), &mut height_at) * 0.5;
-        islands.sample_column(cell, shape.cell_size, shape.height, height, cells)
+        self.islands.sample_column(cell, shape.cell_size, shape.height, height, cells)
     }
 
     /// `TerrainGenerator.getSurfaceHeight`: the highest block of the islands in a column, or the lowest there can be.

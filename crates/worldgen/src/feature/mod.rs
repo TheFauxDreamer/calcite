@@ -6,7 +6,7 @@ mod cave_defs;
 pub mod defs;
 mod decorate;
 pub(crate) mod edges;
-mod java_set;
+pub mod java_set;
 mod nether_defs;
 mod kinds;
 pub mod level;

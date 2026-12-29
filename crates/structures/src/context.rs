@@ -163,6 +163,24 @@ impl<'a> Dimension<'a> {
     }
 }
 
+/// What a piece may still ask of the generator while it is placed.
+pub trait Ground {
+    /// The first free height over the terrain as the generator makes it.
+    fn height(&self, x: i32, z: i32) -> i32;
+
+    fn column(&self, x: i32, z: i32) -> NoiseColumn;
+}
+
+impl Ground for Dimension<'_> {
+    fn height(&self, x: i32, z: i32) -> i32 {
+        self.base_height(x, z, HeightmapKind::WorldSurfaceWg)
+    }
+
+    fn column(&self, x: i32, z: i32) -> NoiseColumn {
+        self.base_column(x, z)
+    }
+}
+
 pub fn biome_mask(biomes: &[Biome]) -> BiomeMask {
     BiomeMask::of(biomes.iter().copied())
 }

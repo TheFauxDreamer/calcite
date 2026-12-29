@@ -51,7 +51,7 @@ pub fn bush<L: FeatureLevel>(level: &mut L, random: &mut L::Random, position: [i
     let noise = OpenSimplexNoise::new(i64::from(random.next_int()));
     let zone = Zone::of(level);
     let mut cleared = Vec::new();
-    Fill::<L>::new(dome(radius, leaves, &noise))
+    Fill::<L::Random>::new(dome(radius, leaves, &noise))
         .replacing(replaceable_or_plant)
         .within(zone)
         .post(|info, _| {
@@ -88,7 +88,7 @@ pub fn bush_with_outer<L: FeatureLevel>(
     let zone = Zone::of(level);
     let mut directions = Direction::ALL;
     let placed = std::cell::RefCell::new(Vec::new());
-    Fill::<L>::new(dome(radius, leaves, &noise))
+    Fill::<L::Random>::new(dome(radius, leaves, &noise))
         .replacing(replaceable_or_plant)
         .within(zone)
         .post(|info, _| {

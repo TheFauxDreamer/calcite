@@ -39,7 +39,7 @@ pub fn overworld_island<L: FeatureLevel>(level: &mut L, random: &mut L::Random, 
         let [x, y, z] = std::array::from_fn(|axis| f64::from(center[axis] as f32 + at[axis]));
         noise.eval(x, y, z) as f32
     });
-    Fill::<L>::new(island)
+    Fill::<L::Random>::new(island)
         .replacing(|state| is_liquid(state) || can_be_replaced(state))
         .within(Zone::of(level))
         .from(level, random, below(center));

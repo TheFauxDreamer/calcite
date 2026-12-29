@@ -284,6 +284,11 @@ impl<'v> BiomeData<'v> {
         self.end.map(|end| end.at(1).boolean())
     }
 
+    /// Whether the entry is one of Better End's own (`EndBiome`), which all say what their ground is made of.
+    pub fn is_end_biome(&self) -> bool {
+        self.end.is_some()
+    }
+
     /// The top, under and alternative top blocks (`SurfaceMaterialProvider`), none for plain end stone.
     pub fn surface(&self) -> Option<[&'v Value; 3]> {
         self.end.and_then(|end| end.field(2)).map(|surface| [surface.at(0), surface.at(1), surface.at(2)])

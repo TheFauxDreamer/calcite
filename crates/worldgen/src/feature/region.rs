@@ -337,6 +337,33 @@ impl<'a> Region<'a> {
         }
     }
 
+    pub fn replace_chunk_block(&mut self, position: [i32; 3], state: BlockState) {
+        if let Some(index) = self.index(position) {
+            let [x, y, z] = position;
+            let old = self.chunks[index].set_block(x, y, z, state);
+            if old.has_block_entity() && old.block() != state.block() {
+                self.chunks[index].remove_block_entity(position);
+            }
+        }
+    }
+
+    pub fn forget_block_entity(&mut self, position: [i32; 3]) {
+        if let Some(index) = self.index(position) {
+            self.chunks[index].remove_block_entity(position);
+        }
+    }
+
+    pub fn primed_surface(&self, x: i32, z: i32) -> Option<i32> {
+        let chunk = &self.chunks[self.index([x, 0, z])?];
+        chunk.has_heightmap(HeightmapKind::WorldSurfaceWg).then(|| chunk.first_available(HeightmapKind::WorldSurfaceWg, x & 15, z & 15))
+    }
+
+    pub fn prime_worldgen_heights(&mut self, [x, z]: [i32; 2]) {
+        if let Some(index) = self.index([x << 4, 0, z << 4]) {
+            self.chunks[index].prime_heightmaps(&HeightmapKind::WORLDGEN);
+        }
+    }
+
     #[inline]
     pub fn set_section_block(&mut self, position: [i32; 3], state: BlockState) {
         if let Some(index) = self.index(position) {

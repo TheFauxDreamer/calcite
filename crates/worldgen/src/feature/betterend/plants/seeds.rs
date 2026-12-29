@@ -159,6 +159,22 @@ pub fn hydralux<L: FeatureLevel>(level: &mut L, random: &mut L::Random, position
 
 /// `EndLotusSeedBlock.grow`: a stem through the water, a leaf beside it where the pond is wide enough, and a flower.
 pub fn end_lotus<L: FeatureLevel>(level: &mut L, random: &mut L::Random, position: [i32; 3]) {
+    end_lotus_drawn(level, random, position, lotus_shape);
+}
+
+/// How far the flower is over the water, and the side with the leaf.
+pub fn lotus_shape<R: RandomSource>(random: &mut R) -> (i32, Direction) {
+    let height = if random.next_boolean() {
+        0
+    } else if random.next_boolean() || random.next_boolean() {
+        1
+    } else {
+        -1
+    };
+    (height, random_horizontal(random))
+}
+
+pub fn end_lotus_drawn<L: FeatureLevel>(level: &mut L, random: &mut L::Random, position: [i32; 3], shape: impl FnOnce(&mut L::Random) -> (i32, Direction)) {
     let mut surface = position;
     while is_water_source(level, surface) {
         surface = above(surface);
@@ -174,15 +190,8 @@ pub fn end_lotus<L: FeatureLevel>(level: &mut L, random: &mut L::Random, positio
         placer.set(level, random, at, with_flag(stem, WATERLOGGED, true));
         at = above(at);
     }
-    let height = if random.next_boolean() {
-        0
-    } else if random.next_boolean() || random.next_boolean() {
-        1
-    } else {
-        -1
-    };
+    let (height, side) = shape(random);
     let shape = if height == 0 { "top" } else { "middle" };
-    let side = random_horizontal(random);
     let leaf = side.relative(at);
     if lotus_leaf_fits(level, leaf) {
         for (at, state) in lotus_leaf(leaf) {

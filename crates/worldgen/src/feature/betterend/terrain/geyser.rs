@@ -9,7 +9,7 @@ use super::super::ground::{is_end_stone, is_water_block, known, on_surface};
 use super::super::maths::{HORIZONTAL, Vec3, between, floor, length_2d, lerp, shuffle};
 use super::super::sdf::{Block, Sdf};
 use super::super::zone::Zone;
-use super::fixer::fix_blocks;
+use super::fixer::fix_blocks_in_zone;
 use super::sulphur::{BRIMSTONE, ROCK, VENT, floor_mix, is_deposit, sulphuric_lake};
 use super::{named, stone_or_plant};
 use crate::chunk::HeightmapKind;
@@ -84,10 +84,10 @@ fn dig<L: FeatureLevel>(level: &mut L, random: &mut L::Random, position: [i32; 3
         .displace(move |at| float_scaled(&noise, at, 0.1) * 2.0)
         .translate(0.0, (-half_height - 10) as f32, 0.0);
     let whole = cave.clone().smooth_union(5.0, shaft);
-    Fill::<L>::new(whole.clone()).replacing(dug_through).within(zone).from(level, random, position);
+    Fill::<L::Random>::new(whole.clone()).replacing(dug_through).within(zone).from(level, random, position);
     for (shape, thickness, lining) in [(whole, 2.0, BRIMSTONE), (cave.clone(), 4.0, ROCK), (cave, 6.0, "minecraft:end_stone")] {
         made_of.set(named(lining));
-        Fill::<L>::new(shape.displace(move |_| -thickness))
+        Fill::<L::Random>::new(shape.displace(move |_| -thickness))
             .replacing(lined)
             .ignoring(passed_over)
             .within(zone)
@@ -173,7 +173,7 @@ pub fn geyser<L: FeatureLevel>(level: &mut L, random: &mut L::Random, origin: [i
     let half_height = between(10, 20, random);
     let radii = [half_height as f32 * 0.5, half_height as f32 * 0.1 + 0.5];
     let chimney = chimney(half_height, radii, random);
-    Fill::<L>::new(chimney).replacing(dug_through).within(zone).from(level, random, position);
+    Fill::<L::Random>::new(chimney).replacing(dug_through).within(zone).from(level, random, position);
     dig(level, random, position, half_height, radii);
     let water = known().water;
     set(level, random, position, water);
@@ -197,7 +197,7 @@ pub fn geyser<L: FeatureLevel>(level: &mut L, random: &mut L::Random, origin: [i
     };
     let from = corner(-1, f64::from(-half_height - 15) - reach);
     let to = corner(1, f64::from(-half_height - 5) + reach);
-    fix_blocks(level, random, from, to, zone);
+    fix_blocks_in_zone(level, random, from, to, zone);
     mix_floor(level, random, from, to, zone);
     true
 }

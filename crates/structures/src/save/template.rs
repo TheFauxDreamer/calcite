@@ -1,5 +1,6 @@
 use std::sync::Mutex;
 
+use calcite_data::{Block, identifier};
 use calcite_nbt::{Compound, Tag};
 use calcite_worldgen::tables::structures::load_processors;
 use calcite_worldgen::template::{template, template_id};
@@ -8,6 +9,7 @@ use super::{Problem, Writer};
 use super::element::{decode, encode};
 use super::names::{LIQUID_SETTINGS, MIRRORS, OCEAN_RUIN_TYPES, PROJECTIONS, ROTATIONS, VERTICAL_PLACEMENTS, name_of, value_of};
 use crate::aether::{GlowstonePortal, GlowstoneProperties, sets_pivot};
+use crate::betterend::Weathering;
 use crate::definition::{SavedProcessors, TemplateId};
 use crate::geometry::{Mirror, Rotation};
 use crate::jigsaw::{JigsawPiece, Junction};
@@ -18,7 +20,12 @@ use crate::legacy::{end_city, mansion};
 use crate::piece::TemplatePiece;
 use crate::tuning::legacy;
 
+const PIVOT_KEYS: [&str; 3] = ["RX", "RY", "RZ"];
+
 fn rotation_key(kind: PieceKind) -> &'static str {
+    if kind == PieceKind::WeatheredTemplate {
+        return "R";
+    }
     if kind == PieceKind::RuinedPortal || kind.id().starts_with("aether:") { "Rotation" } else { "Rot" }
 }
 
@@ -26,6 +33,7 @@ fn mirror_key(kind: PieceKind) -> Option<&'static str> {
     match kind {
         PieceKind::RuinedPortal | PieceKind::GlowstoneRuinedPortal => Some("Mirror"),
         PieceKind::WoodlandMansionPiece => Some("Mi"),
+        PieceKind::WeatheredTemplate => Some("M"),
         _ => None,
     }
 }
@@ -84,6 +92,17 @@ pub fn save_template(kind: PieceKind, piece: &TemplatePiece, tag: &mut Writer) {
             saved.boolean("vines", properties.vines);
             saved.boolean("replace_with_holystone", properties.replace_with_holystone);
             tag.put("Properties", Tag::Compound(saved.0));
+        }
+        LegacyData::Weathered(weathering) => {
+            for (key, value) in PIVOT_KEYS.into_iter().zip(piece.pivot) {
+                tag.int(key, value);
+            }
+            tag.int("E", weathering.erosion);
+            tag.boolean("C", weathering.cover);
+            if let Some((block, index)) = weathering.broken {
+                tag.string("B", block.name());
+                tag.int("BI", index);
+            }
         }
         LegacyData::EndCity { overwrite } => tag.boolean("OW", *overwrite),
         _ => {}
@@ -177,6 +196,11 @@ fn extra(kind: PieceKind, tag: &Compound, problems: &mut Vec<Problem>) -> Option
                 return None;
             }
         },
+        PieceKind::WeatheredTemplate => LegacyData::Weathered(Weathering {
+            erosion: tag.int("E").unwrap_or(0),
+            cover: tag.boolean("C").unwrap_or(true),
+            broken: tag.string("B").and_then(identifier::parse).and_then(|id| Block::from_name(&id)).map(|block| (block, tag.int("BI").unwrap_or(0))),
+        }),
         PieceKind::EndCityPiece => LegacyData::EndCity { overwrite: flag("OW") },
         _ => LegacyData::None,
     })
@@ -188,11 +212,17 @@ pub fn load_template(kind: PieceKind, tag: &Compound, problems: &mut Vec<Problem
     let full = if prefix.is_empty() { qualified(stored) } else { format!("{prefix}{stored}") };
     let template = template_named(&full)?;
     let position = [tag.int("TPX").unwrap_or(0), tag.int("TPY").unwrap_or(0), tag.int("TPZ").unwrap_or(0)];
-    let rotation: Rotation = value_of(&ROTATIONS, tag.string(rotation_key(kind))?)?;
+    // BCLib's piece reads what is not there as not turned.
+    let turned = |key: &str| tag.string(key).or((kind == PieceKind::WeatheredTemplate).then_some("NONE"));
+    let rotation: Rotation = value_of(&ROTATIONS, turned(rotation_key(kind))?)?;
     let mirror = match mirror_key(kind) {
-        Some(key) => value_of(&MIRRORS, tag.string(key)?)?,
+        Some(key) => value_of(&MIRRORS, turned(key)?)?,
         None => Mirror::None,
     };
+    if kind == PieceKind::WeatheredTemplate {
+        let pivot = PIVOT_KEYS.map(|key| tag.int(key).unwrap_or(0));
+        return Some(TemplatePiece::new(template, position, rotation, mirror, pivot).with(extra(kind, tag, problems)?));
+    }
     let pivot = tag.long("RotationPivot").filter(|_| sets_pivot(kind)).map_or_else(|| pivot(kind, template), block_pos_of);
     let mut piece = TemplatePiece::new(template, position, rotation, mirror, pivot).with(extra(kind, tag, problems)?);
     piece.name = &piece.name[prefix.len()..];

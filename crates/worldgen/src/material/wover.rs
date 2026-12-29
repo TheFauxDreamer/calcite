@@ -15,6 +15,7 @@ const RANDOM_SPREAD: f64 = 0.1;
 const SPLIT_NOISE: i64 = 4141;
 const SPLIT_SEED: i32 = 1_936_747_636;
 const SPLIT_SPREAD: f32 = 0.4;
+const MOUNTAIN_SPREAD: f32 = 0.2;
 const SULPHURIC_NOISE: i64 = 5123;
 const SULPHURIC_SEED: i32 = 1_937_075_302;
 const UMBRA_NOISE: i64 = 1512;
@@ -105,6 +106,13 @@ fn umbra_patch(noise: &OpenSimplexNoise, position: [i32; 3]) -> i32 {
 pub fn umbra_depth(x: i32, z: i32) -> i32 {
     static NOISE: LazyLock<OpenSimplexNoise> = LazyLock::new(|| OpenSimplexNoise::new(UMBRA_NOISE));
     umbra_patch(&NOISE, [x, 0, z])
+}
+
+/// `SplitNoiseCondition.getNoise`, which Better End's mountains ask for themselves.
+pub fn split_noise(x: i32, z: i32) -> f32 {
+    static NOISE: LazyLock<OpenSimplexNoise> = LazyLock::new(|| OpenSimplexNoise::new(SPLIT_NOISE));
+    let mut random = random_at([x, 0, z], SPLIT_SEED);
+    NOISE.eval_2d(f64::from(x) * 0.1, f64::from(z) * 0.1) as f32 + between(&mut random, -MOUNTAIN_SPREAD, MOUNTAIN_SPREAD)
 }
 
 impl Selector {

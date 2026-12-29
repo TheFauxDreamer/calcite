@@ -32,9 +32,14 @@ struct Column([i32; 2]);
 
 impl JavaHash for Column {
     fn java_hash(&self) -> i32 {
-        let [x, z] = [self.0[0], self.0[1] ^ -559_038_737].map(|part| part.wrapping_mul(1_664_525).wrapping_add(1_013_904_223));
-        x ^ z
+        chunk_hash(self.0)
     }
+}
+
+/// `ChunkPos.hash`.
+pub fn chunk_hash([x, z]: [i32; 2]) -> i32 {
+    let [x, z] = [x, z ^ -559_038_737].map(|part| part.wrapping_mul(1_664_525).wrapping_add(1_013_904_223));
+    x ^ z
 }
 
 /// The order a Java `HashSet` walks what was added to it, on which the order of saved clouds depends.

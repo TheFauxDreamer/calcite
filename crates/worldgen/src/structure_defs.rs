@@ -164,8 +164,8 @@ impl BetterEndStructure {
             BetterEndStructure::EternalPortal => "EternalPortalStructure",
             BetterEndStructure::GiantIceStar => "GiantIceStarStructure",
             BetterEndStructure::GiantMossyGlowshroom => "GiantMossyGlowshroomStructure",
-            BetterEndStructure::Megalake => "MegalakeStructure",
-            BetterEndStructure::MegalakeSmall => "MegalakeSmallStructure",
+            BetterEndStructure::Megalake => "MegaLakeStructure",
+            BetterEndStructure::MegalakeSmall => "MegaLakeSmallStructure",
             BetterEndStructure::Mountain => "MountainStructure",
             BetterEndStructure::PaintedMountain => "PaintedMountainStructure",
             BetterEndStructure::SmallIsland => "SmallIslandStructure",
@@ -379,6 +379,8 @@ pub enum ElementDef {
     Single {
         template: TemplateId,
         legacy: bool,
+        /// World Weaver's `SingleEndPoolElement`, which is left out where there is no room for it.
+        end: bool,
         projection: Projection,
         processors: u16,
         processors_tag: &'static Tag,

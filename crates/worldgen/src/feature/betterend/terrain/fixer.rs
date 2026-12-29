@@ -15,14 +15,18 @@ use crate::feature::traits::fluid;
 const CHORUS_ROUNDS: usize = 64;
 
 /// `BlockFixer.fixBlocksInZone`.
-pub fn fix_blocks<L: FeatureLevel>(level: &mut L, random: &mut L::Random, from: [i32; 3], to: [i32; 3], zone: Zone) {
-    let inner = Zone { min: zone.min.map(|edge| edge + 1), max: zone.max.map(|edge| edge - 1) };
-    let bounds = if zone.is_unbounded() { zone } else { inner };
-    let (from, to) = if zone.is_unbounded() {
-        (from, to)
-    } else {
-        ([from[0].max(inner.min[0]), from[1], from[2].max(inner.min[1])], [to[0].min(inner.max[0]), to[1], to[2].min(inner.max[1])])
-    };
+pub fn fix_blocks_in_zone<L: FeatureLevel>(level: &mut L, random: &mut L::Random, from: [i32; 3], to: [i32; 3], zone: Zone) {
+    if zone.is_unbounded() {
+        return fix_blocks(level, random, from, to, zone);
+    }
+    let bounds = Zone { min: zone.min.map(|edge| edge + 1), max: zone.max.map(|edge| edge - 1) };
+    let from = [from[0].max(bounds.min[0]), from[1], from[2].max(bounds.min[1])];
+    let to = [to[0].min(bounds.max[0]), to[1], to[2].min(bounds.max[1])];
+    fix_blocks(level, random, from, to, bounds);
+}
+
+/// `BlockFixer.fixBlocks`, which clears chorus only within the bounds.
+pub fn fix_blocks<L: FeatureLevel>(level: &mut L, random: &mut L::Random, from: [i32; 3], to: [i32; 3], bounds: Zone) {
     let mut fur = Vec::new();
     for z in from[2]..=to[2] {
         for x in from[0]..=to[0] {

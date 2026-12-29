@@ -1,3 +1,5 @@
+use std::sync::atomic::{AtomicI32, Ordering};
+
 use calcite_random::{LegacyRandom, RandomSource};
 
 use crate::context::Context;
@@ -225,7 +227,20 @@ fn start_house_tower(random: &mut LegacyRandom, origin: [i32; 3], rotation: Rota
     pieces
 }
 
+/// One in so many End cities stands, for Better End, or 0 without the mod.
+static STANDS_ONE_IN: AtomicI32 = AtomicI32::new(0);
+
+/// Better End's `EndCityFeatureMixin`: draws for each city whether it stands at all, which moves every city's later
+/// draws on too.
+pub fn thin_out_end_cities(one_in: i32) {
+    STANDS_ONE_IN.store(one_in, Ordering::Relaxed);
+}
+
 pub fn end_city<'g>(ctx: &mut Context) -> Option<Stub<'g>> {
+    let one_in = STANDS_ONE_IN.load(Ordering::Relaxed);
+    if one_in > 0 && ctx.random.next_int_bounded(one_in) != 0 {
+        return None;
+    }
     let [x, z] = [ctx.block_x(START_OFFSET), ctx.block_z(START_OFFSET)];
     if !ctx.could_valid_biome_exist_in_terrain_column(x, z) {
         return None;

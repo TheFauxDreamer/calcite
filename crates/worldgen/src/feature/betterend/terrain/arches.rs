@@ -29,7 +29,7 @@ fn foot<L: FeatureLevel>(level: &L, [x, _, z]: [i32; 3]) -> Option<[i32; 3]> {
 }
 
 /// Fills in what of an arch is in a box around its foot.
-fn fill_box<L: FeatureLevel>(fill: Fill<'_, L>, level: &mut L, random: &mut L::Random, position: [i32; 3], side: f32) {
+fn fill_box<L: FeatureLevel>(fill: Fill<'_, L::Random>, level: &mut L, random: &mut L::Random, position: [i32; 3], side: f32) {
     let half = f64::from(if side > WIDEST { WIDEST } else { side }) / 2.0;
     let center = position.map(|axis| f64::from(axis) + 0.5);
     fill.area(level, random, position, center.map(|axis| axis - half), center.map(|axis| axis + half));
@@ -47,7 +47,7 @@ pub fn arch<L: FeatureLevel>(level: &mut L, random: &mut L::Random, origin: [i32
     let noise = OpenSimplexNoise::new(random.next_long());
     let shape = shape.displace(move |at| bumps(&noise, at) as f32 - small * (1.0 - at[1] / big).abs());
     let ground: [BlockState; 5] = UMBRA_GROUND.map(named);
-    let fill = Fill::<L>::new(shape).post(move |info, _| {
+    let fill = Fill::<L::Random>::new(shape).post(move |info, _| {
         if !info.above().is_air() {
             return info.state();
         }
@@ -88,6 +88,6 @@ pub fn thin_arch<L: FeatureLevel>(level: &mut L, random: &mut L::Random, origin:
             std::array::from_fn(|axis| at[axis] + bend[axis] as f32 * 10.0)
         })
         .displace(move |at| java_clamp((at[1] / big - 0.5) * 3.0, -10.0, 0.0));
-    fill_box(Fill::<L>::new(shape), level, random, position, (big + 2.5) * 2.0);
+    fill_box(Fill::<L::Random>::new(shape), level, random, position, (big + 2.5) * 2.0);
     true
 }

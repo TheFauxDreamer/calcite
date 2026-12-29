@@ -27,6 +27,14 @@ impl<T: Copy> PosMap<T> {
         self.keys.index(position).map(|index| self.values[index])
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.keys.is_empty()
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = ([i32; 3], T)> + '_ {
+        self.keys.iter().zip(self.values())
+    }
+
     pub fn values(&self) -> impl Iterator<Item = T> + '_ {
         self.keys.order().map(|index| self.values[index])
     }

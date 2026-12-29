@@ -1,5 +1,6 @@
 use std::f32::consts::PI;
 
+use calcite_data::BlockState;
 use calcite_math::{acos, cos, sin};
 use calcite_random::RandomSource;
 
@@ -20,34 +21,48 @@ pub struct IceStarDef {
 }
 
 pub fn ice_star<L: FeatureLevel>(level: &mut L, random: &mut L::Random, origin: [i32; 3], def: &IceStarDef) -> bool {
-    let size = float_between(def.min_size, def.max_size, random);
-    let count = between(def.min_count, def.max_count, random);
-    let spike = Sdf::capped_cone(3.0 + (size - 5.0) * 0.2, 0.0, size, named("betterend:dense_snow")).translate(0.0, size - 0.5, 0.0);
-    let star = points(count).into_iter().map(|point| aim(&spike, point)).reduce(Sdf::union);
+    let star = IceStar::draw(random, def);
     let start = |axis: usize| origin[axis] >> 4 << 4;
     let x = start(0) + random.next_int_bounded(16);
     let y = between(32, 128, random);
     let center = [x, y, start(2) + random.next_int_bounded(16)];
-    let Some(star) = star else {
-        return true;
-    };
-    let layers = [
-        (size * 0.7, named("betterend:ancient_emerald_ice")),
-        (size * 0.9, named("betterend:dense_emerald_ice")),
-        (if size < 7.0 { size * 5.0 } else { size * 1.3 }, named("betterend:emerald_ice")),
-    ];
-    let spread = size * 0.3;
-    let whole = star.clone();
-    Fill::<L>::new(star)
-        .within(Zone::of(level))
-        .post(move |info, random| {
+    if let Some(star) = star {
+        star.fill(center).within(Zone::of(level)).from(level, random, center);
+    }
+    true
+}
+
+/// A ball of spikes, icier the deeper in.
+pub struct IceStar {
+    shape: Sdf<'static>,
+    layers: [(f32, BlockState); 3],
+    spread: f32,
+}
+
+impl IceStar {
+    /// None without a single spike.
+    pub fn draw(random: &mut impl RandomSource, def: &IceStarDef) -> Option<IceStar> {
+        let size = float_between(def.min_size, def.max_size, random);
+        let count = between(def.min_count, def.max_count, random);
+        let spike = Sdf::capped_cone(3.0 + (size - 5.0) * 0.2, 0.0, size, named("betterend:dense_snow")).translate(0.0, size - 0.5, 0.0);
+        let shape = points(count).into_iter().map(|point| aim(&spike, point)).reduce(Sdf::union)?;
+        let layers = [
+            (size * 0.7, named("betterend:ancient_emerald_ice")),
+            (size * 0.9, named("betterend:dense_emerald_ice")),
+            (if size < 7.0 { size * 5.0 } else { size * 1.3 }, named("betterend:emerald_ice")),
+        ];
+        Some(IceStar { shape, layers, spread: size * 0.3 })
+    }
+
+    pub fn fill<R: RandomSource>(self, center: [i32; 3]) -> Fill<'static, R> {
+        let IceStar { shape, layers, spread } = self;
+        Fill::new(shape.clone()).post(move |info, random: &mut R| {
             let position = info.position();
             let at: Vec3 = std::array::from_fn(|axis| (position[axis] - center[axis]) as f32);
-            let distance = length(at) + whole.distance(at, random) * 0.4 + random.next_float() * spread;
+            let distance = length(at) + shape.distance(at, random) * 0.4 + random.next_float() * spread;
             layers.iter().find(|(radius, _)| distance < *radius).map_or(info.state(), |&(_, ice)| ice)
         })
-        .from(level, random, center);
-    true
+    }
 }
 
 /// Points spread evenly over a sphere, along a spiral.

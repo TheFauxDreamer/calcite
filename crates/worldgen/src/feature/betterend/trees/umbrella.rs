@@ -79,7 +79,7 @@ pub fn umbrella_tree<L: FeatureLevel>(level: &mut L, random: &mut L::Random, pos
     if scale > 1.0 {
         shape = shape.scale(scale);
     }
-    Fill::<L>::new(shape)
+    Fill::<L::Random>::new(shape)
         .replacing(replace)
         .within(zone)
         .post(|info, _| {

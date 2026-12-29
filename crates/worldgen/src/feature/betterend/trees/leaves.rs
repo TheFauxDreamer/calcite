@@ -56,7 +56,7 @@ pub(super) fn shorten_distances(info: &mut Info<'_>) {
 
 /// Fills in a ball with logs scattered through its inside.
 pub(super) fn place_ball<L: FeatureLevel>(level: &mut L, random: &mut L::Random, position: [i32; 3], shape: Sdf<'_>, wood: Wood, zone: Zone) {
-    Fill::<L>::new(shape)
+    Fill::<L::Random>::new(shape)
         .ignoring(move |state| wood.has(state))
         .within(zone)
         .post(move |info, random| {

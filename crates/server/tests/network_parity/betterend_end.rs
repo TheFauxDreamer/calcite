@@ -11,6 +11,10 @@
 //! `betterend-features`: the End with its decoration, of which most is left out by chance. A chunk's neighbours may be
 //! decorated in any order, so what is left has to be too sparse to overlap often.
 //!
+//! `betterend-structures`: the End without its decoration, but with structures, which stand closer together than usual.
+//!
+//! `betterend-place-structures`: each of the structures placed by command in such an End that has none of its own.
+//!
 //! `betterend-new-world`: a world that the servers make themselves with the mod's preset. Its End and its overworld have
 //! to be stored alike; its Nether stays vanilla's here, which the mod's preset changes on Fabric.
 
@@ -43,13 +47,18 @@ pub const VANILLA_GROUP: &str = "betterend-vanilla-end";
 pub const NEW_GROUP: &str = "betterend-new-world";
 pub const FEATURES_GROUP: &str = "betterend-features";
 pub const NEW_PROPERTIES: &str = "level-type=wover\\:normal\nlevel-seed=-60221407\ngenerate-structures=false\n";
-pub const GROUPS: [&str; 6] = [GROUP, GROUP_2, ISLANDS_GROUP, VANILLA_GROUP, FEATURES_GROUP, NEW_GROUP];
+pub const STRUCTURES_GROUP: &str = "betterend-structures";
+pub const PLACE_GROUP: &str = "betterend-place-structures";
+pub const GROUPS: [&str; 8] = [GROUP, GROUP_2, ISLANDS_GROUP, VANILLA_GROUP, FEATURES_GROUP, NEW_GROUP, STRUCTURES_GROUP, PLACE_GROUP];
 const GENERATORS_FILE: &str = "data/wover-generator.nbt";
 const SETTINGS_FILE: &str = "data/minecraft/world_gen_settings.dat";
 pub const END: &str = "dimensions/minecraft/the_end";
 const SECOND_SEED: i64 = -7_318_403_126_845_119_043;
 
 const BIOMES: &str = "worldgen/biome";
+const STRUCTURE_SETS: &str = "data/betterend/worldgen/structure_set";
+/// How many chunks apart the structures of a set are at most, for `betterend-structures`, and at least.
+const CLOSE: [u64; 2] = [8, 3];
 /// What World Weaver adds to the End's biomes when the server starts, whatever their files hold.
 const ADDED_FEATURES: [&str; 4] = ["cave_surface_coat", "flavolite_layer", "thallasium_ore", "ender_ore"];
 const VANILLA_END: [&str; 5] = ["the_end", "end_barrens", "end_midlands", "end_highlands", "small_end_islands"];
@@ -153,7 +162,13 @@ pub fn prepare_world(group: &str, world: &Path) {
         }
     }
     if group == GROUP_2 {
-        reseed(world, SECOND_SEED);
+        change_settings(world, "seed", Tag::Long(SECOND_SEED));
+    }
+    if group == STRUCTURES_GROUP {
+        change_settings(world, "generate_structures", Tag::Byte(1));
+        for (name, set) in closer_structures(&modpack) {
+            write(&format!("{STRUCTURE_SETS}/{name}"), set.to_string());
+        }
     }
     let text = |value: &str| Tag::String(value.to_owned());
     if group == ISLANDS_GROUP {
@@ -200,13 +215,27 @@ fn read_gzip(path: &Path) -> calcite_nbt::Compound {
     read_named(&raw, &mut Accounter::unlimited()).expect("the file is NBT")
 }
 
-fn reseed(world: &Path, seed: i64) {
+/// The mod's structure sets, with the rarer ones closer together.
+fn closer_structures(modpack: &Path) -> Vec<(String, Value)> {
+    let sets = fs::read_dir(modpack.join("packs/betterend").join(STRUCTURE_SETS)).expect("the modpack has Better End's structure sets");
+    let closer = |entry: fs::DirEntry| {
+        let mut set: Value = serde_json::from_str(&fs::read_to_string(entry.path()).expect("a structure set is readable")).expect("a structure set is JSON");
+        for (key, most) in ["spacing", "separation"].into_iter().zip(CLOSE) {
+            let placement = &mut set["placement"][key];
+            *placement = json!(placement.as_u64().expect("a random spread has both distances").min(most));
+        }
+        (entry.file_name().to_string_lossy().into_owned(), set)
+    };
+    sets.flatten().map(closer).collect()
+}
+
+fn change_settings(world: &Path, key: &str, value: Tag) {
     let path = world.join(SETTINGS_FILE);
     let mut root = read_gzip(&path);
     let Some(Tag::Compound(data)) = root.get_mut("data") else {
         panic!("the generation settings have no data");
     };
-    data.insert("seed".to_owned(), Tag::Long(seed));
+    data.insert(key.to_owned(), value);
     write_gzip(&path, &root);
 }
 
@@ -222,6 +251,50 @@ pub fn set_up(pair: &mut Pair) {
             pair.run_console_until(&format!("execute in minecraft:the_end if loaded {x} 64 {z}"), "Test passed");
         }
     }
+}
+
+/// The mod's structure templates, by the names the game gives them.
+fn templates(modpack: &Path) -> Vec<String> {
+    let root = modpack.join("packs/betterend/data/betterend/structure");
+    let mut folders = vec![root.clone()];
+    let mut names = Vec::new();
+    while let Some(folder) = folders.pop() {
+        for entry in fs::read_dir(&folder).expect("the modpack has Better End's templates").flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.extension().is_some_and(|extension| extension == "nbt") {
+                let name = path.strip_prefix(&root).expect("a template is in its folder").with_extension("");
+                names.push(format!("betterend:{}", name.display()));
+            }
+        }
+    }
+    names.sort();
+    names
+}
+
+/// The mod's structures, by name.
+fn structures() -> Vec<String> {
+    let modpack = calcite_vanilla::modpack_dir().expect("a Fabric group runs on a modpack build");
+    let folder = modpack.join("packs/betterend/data/betterend/worldgen/structure");
+    let files = fs::read_dir(folder).expect("the modpack has Better End's structures").flatten();
+    let mut names: Vec<String> = files.filter_map(|entry| Some(format!("betterend:{}", entry.file_name().to_str()?.strip_suffix(".json")?))).collect();
+    names.sort();
+    names
+}
+
+/// Reads every template of the mod before any structure needs one. They are from an older version, so the game upgrades
+/// each when it reads it, and a thread that waits for that may begin another structure and read a second template inside
+/// the first, which Java refuses: Fabric's generation then hangs. The place is loaded and what is one further isn't, so
+/// nothing is built.
+pub fn read_templates(pair: &mut Pair) {
+    let modpack = calcite_vanilla::modpack_dir().expect("a Fabric group runs on a modpack build");
+    pair.run_console_answered(&["execute in minecraft:overworld run forceload add 0 0"]);
+    pair.run_console_until("execute in minecraft:overworld if block 47 100 47 air", "Test passed");
+    for template in templates(&modpack) {
+        pair.run_console_answered(&[&format!("execute in minecraft:overworld run place template {template} 47 100 47")]);
+    }
+    pair.run_console_answered(&["execute in minecraft:overworld run forceload remove 0 0"]);
 }
 
 /// Compares the generators the servers stored of the world: what the library holds it to, and its own settings.
@@ -261,4 +334,61 @@ fn locate(session: &mut Session) {
         search("-1200 64 900", &format!("minecraft:{name}"));
     }
     search("1200 40 -1200", "#betterend:is_end_cave");
+}
+
+pub fn compare_structures(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_scenarios((fabric, None), (ours, None), STRUCTURES_GROUP, &[(OPERATOR, locate_structures)])
+}
+
+fn locate_structures(session: &mut Session) {
+    for name in structures() {
+        let command = format!("execute in minecraft:the_end positioned 1200 64 1200 run locate structure {name}");
+        session.awaiting_up_to(&format!("/{command}"), &[play::chat_command(&command)], is_chat, STEP, SEARCH_LIMIT);
+    }
+}
+
+/// Where `betterend-place-structures` puts each structure: in the middles of squares that are 16 chunks wide.
+const PLACE_SQUARES: [[i32; 2]; 5] = [[1280, 1280], [-1504, 624], [2208, -816], [-1184, -1696], [-160, 160]];
+const PLACE_HALF: i32 = 128;
+/// How far apart the structures of a square are.
+const PLACE_STEP: i32 = 48;
+const PLACE_SETUP: &[&str] = &["gamerule random_tick_speed 0", "gamerule spawn_mobs false", "gamerule block_drops false", "tick freeze"];
+
+/// Generates the squares, whose ground has neither decoration nor structures, before anyone joins.
+///
+/// Also the world's middle: a big shape that goes over a barrel makes Fabric tell its neighbours there, as the mod hands
+/// the chunk a place within it, and that loads the middle chunk.
+pub fn set_up_squares(pair: &mut Pair) {
+    pair.run_console_answered(PLACE_SETUP);
+    pair.run_console_answered(&["execute in minecraft:the_end run forceload add 0 0"]);
+    for [x, z] in PLACE_SQUARES {
+        let [west, north, east, south] = [x - PLACE_HALF, z - PLACE_HALF, x + PLACE_HALF - 1, z + PLACE_HALF - 1];
+        pair.run_console_answered(&[&format!("execute in minecraft:the_end run forceload add {west} {north} {east} {south}")]);
+        for (x, z) in [(west, north), (east, north), (west, south), (east, south), (x, z)] {
+            pair.run_console_until(&format!("execute in minecraft:the_end if loaded {x} 64 {z}"), "Test passed");
+        }
+    }
+}
+
+pub fn compare_placed(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_scenarios((fabric, None), (ours, None), PLACE_GROUP, &[(OPERATOR, place_structures)])
+}
+
+/// The ice star of the second square reaches below the world, where Fabric's command breaks off halfway: the mod writes
+/// straight into the chunk, which only refuses such a block while it is being generated.
+const TOO_LOW: (usize, &str) = (1, "betterend:giant_ice_star");
+
+/// Every structure once in each square, where they build over each other.
+fn place_structures(session: &mut Session) {
+    let names = structures();
+    for (turn, [x, z]) in PLACE_SQUARES.into_iter().enumerate() {
+        for (index, name) in names.iter().enumerate().filter(|(_, name)| (turn, name.as_str()) != TOO_LOW) {
+            let spot = (index + turn * 7) as i32;
+            let [x, z] = [x + (spot % 3 - 1) * PLACE_STEP, z + (spot / 3 % 3 - 1) * PLACE_STEP];
+            // Freezing also puts the levels' shared random back to its start, so that no structure depends on those before it.
+            session.awaiting_up_to("/tick freeze", &[play::chat_command("tick freeze")], is_chat, STEP, SEARCH_LIMIT);
+            let command = format!("execute in minecraft:the_end run place structure {name} {x} 64 {z}");
+            session.awaiting_up_to(&format!("/{command}"), &[play::chat_command(&command)], is_chat, STEP, SEARCH_LIMIT);
+        }
+    }
 }

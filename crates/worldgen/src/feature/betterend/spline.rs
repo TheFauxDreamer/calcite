@@ -1,7 +1,6 @@
 //! BCLib's `SplineHelper`: lines of points, in blocks from the feature's position.
 
 use calcite_data::BlockState;
-use calcite_java::mth;
 use calcite_math::pow;
 use calcite_random::RandomSource;
 
@@ -30,19 +29,6 @@ pub fn make([x1, y1, z1]: Vec3, [x2, y2, z2]: Vec3, points: i32) -> Spline {
 
 pub fn last(spline: &[Vec3]) -> Vec3 {
     *spline.last().expect("a spline has points")
-}
-
-pub fn smooth(spline: &[Vec3], segment_points: i32) -> Spline {
-    let mut result = Vec::new();
-    for pair in spline.windows(2) {
-        for at in 0..segment_points {
-            let delta = at as f32 / segment_points as f32;
-            let delta = 0.5 - 0.5 * mth::cos(f64::from(delta * 3.14159_f32));
-            result.push(std::array::from_fn(|axis| lerp(delta, pair[0][axis], pair[1][axis])));
-        }
-    }
-    result.push(last(spline));
-    result
 }
 
 /// `fitSpline`: cut off where it leaves the zone.

@@ -11,7 +11,7 @@ use calcite_structures::commands::{PiecesRequest, generate_anywhere, jigsaw_piec
 use calcite_structures::jigsaw::Unplaced;
 use calcite_structures::context::Logged;
 use calcite_structures::definition::structure_tag;
-use calcite_structures::{Beardifier, Dimension, Piece, References, StructureStart, StructureState, can_create, create_structures_logged};
+use calcite_structures::{Beardifier, Dimension, Ground, Piece, References, StructureStart, StructureState, can_create, create_structures_logged};
 
 use super::super::structure_commands::JigsawRequest;
 use calcite_worldgen::biome::{Checkerboard, biome_names};
@@ -383,7 +383,7 @@ impl Worldgen {
             return Vec::new();
         }
         let blacklisted = aether_dungeons(&references, starts);
-        let mut placer = ChunkPlacer::new(self.seed, references, starts, self.finalize.under(conditions));
+        let mut placer = ChunkPlacer::new(self.seed, references, starts, self.finalize.under(conditions)).with_ground(self);
         let uncached_biome = |block: [i32; 3]| self.uncached_biome(level, block) as Biome;
         let mut region = Region::new(self.seed, shape, chunks).with_light(light).with_uncached_biome(&uncached_biome).with_blacklisted(blacklisted).with_structures(has_structures).with_aether_terrain(self.has_aether_terrain());
         self.decorator.decorate_with_structures(&mut region, &mut |step, region, random, seed| {
@@ -403,6 +403,16 @@ impl Worldgen {
         let mut entities = placer.entities;
         entities.iter_mut().for_each(self.create);
         entities
+    }
+}
+
+impl Ground for Worldgen {
+    fn height(&self, x: i32, z: i32) -> i32 {
+        self.with_dimension(|dimension| dimension.height(x, z))
+    }
+
+    fn column(&self, x: i32, z: i32) -> calcite_worldgen::NoiseColumn {
+        self.with_dimension(|dimension| dimension.column(x, z))
     }
 }
 

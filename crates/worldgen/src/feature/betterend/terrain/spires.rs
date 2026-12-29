@@ -64,7 +64,7 @@ pub fn spire<L: FeatureLevel>(level: &mut L, random: &mut L::Random, origin: [i3
     }
     let shape = roughened(shape, random);
     let top = sample_top(level, below(position));
-    Fill::<L>::new(shape)
+    Fill::<L::Random>::new(shape)
         .replacing(replaced)
         .within(Zone::of(level))
         .post(move |info, random| {
@@ -93,7 +93,7 @@ pub fn floating_spire<L: FeatureLevel>(level: &mut L, random: &mut L::Random, [x
     }
     let shape = roughened(shape, random);
     let bushes = RefCell::new(Vec::new());
-    Fill::<L>::new(shape)
+    Fill::<L::Random>::new(shape)
         .replacing(replaced)
         .within(Zone::of(level))
         .post(|info, random| {

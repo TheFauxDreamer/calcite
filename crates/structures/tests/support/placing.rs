@@ -130,7 +130,7 @@ pub fn place_targets(placing: &Placing, last: &mut LastResult, (collected, timin
         let references = create_references(target, |source| summaries(starts_in(&generated, source)));
         let placed = references.clone();
         let mut store = Store(&mut generated);
-        let mut placer = ChunkPlacer::new(placing.seed, references, &mut store, Finalize::new(draw_finalize));
+        let mut placer = ChunkPlacer::new(placing.seed, references, &mut store, Finalize::new(draw_finalize)).with_ground(placing.dimension);
         let mut region = Region::new(placing.seed, placing.shape, &mut chunks);
         placing.decorator.decorate_with_structures(&mut region, &mut |step, region, random, seed| {
             let begin = Instant::now();

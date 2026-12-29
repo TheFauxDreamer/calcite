@@ -68,7 +68,8 @@ impl LevelReader for Level {
     }
 
     fn biome(&self, pos: Pos) -> Biome {
-        self.biome_at(pos).expect("features only read biomes in loaded chunks")
+        // A biome at the edge of a loaded chunk may be its neighbour's, which the generator tells if it isn't loaded.
+        self.level_biome(pos).and_then(|biome| Biome::try_from(biome).ok()).expect("a level where features are placed has a generator")
     }
 
     fn generation(&self) -> Generation {
@@ -293,6 +294,23 @@ impl LevelReader for Growing<'_> {
         let level = self.level.get_mut();
         level.load_chunk_at(pos);
         level.set_block_in_chunk(pos, state);
+    }
+
+    fn forget_block_entity(&mut self, pos: Pos) {
+        self.level.get_mut().remove_block_entity(pos);
+    }
+
+    fn primed_surface(&self, x: i32, z: i32) -> Option<i32> {
+        let level = self.loaded_at([x, 0, z]);
+        let Slot { chunk, worldgen_heights, .. } = level.chunks.get(&(x >> 4, z >> 4))?;
+        worldgen_heights.primed_surface(chunk, x, z)
+    }
+
+    fn prime_worldgen_heights(&mut self, [x, z]: [i32; 2]) {
+        let level = self.level.get_mut();
+        if let Some(kept) = level.chunks.kept_mut(&(x, z)) {
+            kept.worldgen_heights.prime(kept.chunk);
+        }
     }
 
     fn set_processor_block(&mut self, pos: Pos, state: BlockState) {

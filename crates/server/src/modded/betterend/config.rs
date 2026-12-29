@@ -119,6 +119,9 @@ pub fn load(root: &Path) {
     let mut file = ConfigFile::load(root, FOLDER, FILE, VERSION);
     let config = Config::of(&mut file);
     file.save();
+    if config.islands.places_biomes {
+        calcite_structures::thin_out_end_cities(config.end_city_fail_chance);
+    }
     CONFIG.set(config).expect("the settings are read once, before anything uses them");
 }
 

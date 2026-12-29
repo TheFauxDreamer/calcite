@@ -13,7 +13,7 @@ pub use scatter::{
     blue_vines, double_plants, end_lilies, end_lotuses, end_lotus_leaves, filaluxes, glowing_pillars, hydraluxes, lanceleaves, menger_sponges, single_plants,
     underwater_plants,
 };
-pub use seeds::grow_adult;
+pub use seeds::{end_lotus_drawn, grow_adult, lotus_shape};
 pub use small::{cave_pumpkin, large_amaranita, lumecorn, silk_moth_nest, single_block};
 pub use walls::wall_plants;
 

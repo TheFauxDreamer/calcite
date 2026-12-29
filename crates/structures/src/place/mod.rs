@@ -1,4 +1,5 @@
 mod aether;
+mod betterend;
 pub mod builder;
 mod buried_treasure;
 mod desert_pyramid;
@@ -37,6 +38,7 @@ use calcite_worldgen::feature::{Region, WorldgenRandom};
 use calcite_worldgen::seeding::{AnyRandom, Seeding};
 use calcite_worldgen::template::{SettingsRandom, Spawning, Target, TemplateLevel};
 
+use crate::context::Ground;
 use crate::definition::{StructureKind, structures};
 use crate::generate::StructureStart;
 use crate::geometry::BoundingBox;
@@ -62,6 +64,8 @@ pub struct Placing<'w, L: TemplateLevel> {
     pub chunk_bb: BoundingBox,
     pub reference: [i32; 3],
     pub keep_jigsaws: bool,
+    /// None in a test that places nothing which asks for it.
+    pub ground: Option<&'w dyn Ground>,
 }
 
 impl<L: TemplateLevel> Placing<'_, L> {
@@ -102,6 +106,7 @@ pub struct ChunkPlacer<'s> {
     seed: i64,
     finalize: Finalize,
     pub entities: Vec<SpawnedEntity>,
+    ground: Option<&'s dyn Ground>,
 }
 
 pub fn is_ported(structure: usize) -> bool {
@@ -124,6 +129,7 @@ pub fn is_ported(structure: usize) -> bool {
             | StructureKind::RuinedPortal { .. }
             | StructureKind::WoodlandMansion
             | StructureKind::Aether(_)
+            | StructureKind::BetterEnd(_)
     )
 }
 
@@ -161,7 +167,12 @@ impl<'s> ChunkPlacer<'s> {
             seed,
             finalize,
             entities: Vec::new(),
+            ground: None,
         }
+    }
+
+    pub fn with_ground(self, ground: &'s dyn Ground) -> ChunkPlacer<'s> {
+        ChunkPlacer { ground: Some(ground), ..self }
     }
 
     pub fn place_step(&mut self, step: usize, region: &mut Region, random: &mut WorldgenRandom, decoration_seed: i64) {
@@ -173,7 +184,7 @@ impl<'s> ChunkPlacer<'s> {
             if !is_ported(structure) {
                 continue;
             }
-            let ChunkPlacer { references, starts, seed, entities, finalize } = self;
+            let ChunkPlacer { references, starts, seed, entities, finalize, ground } = self;
             for source in references.for_structure(structure) {
                 starts.with_start(structure, source, &mut |start| {
                     let chunk_bb = writable_area(region);
@@ -186,6 +197,7 @@ impl<'s> ChunkPlacer<'s> {
                         chunk_bb,
                         reference: [0; 3],
                         keep_jigsaws: false,
+                        ground: *ground,
                     };
                     place_start(start, &mut placing);
                 });
@@ -225,6 +237,8 @@ fn place_in_chunk<L: TemplateLevel>(start: &mut StructureStart, placing: &mut Pl
 
 fn post_process<L: TemplateLevel>(piece: &mut Piece, placing: &mut Placing<L>) {
     match piece.kind {
+        PieceKind::WeatheredTemplate => betterend::post_process(piece, placing),
+        kind if crate::betterend::is_piece(kind) => betterend::post_process(piece, placing),
         PieceKind::LargeAercloud
         | PieceKind::BronzeBossRoom
         | PieceKind::BronzeDungeonRoom

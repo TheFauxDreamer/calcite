@@ -1873,6 +1873,36 @@ const GROUPS: &[Group] = &[
         },
     },
     Group {
+        name: betterend_end::STRUCTURES_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.generated_dimension = Some(betterend_end::END);
+            betterend_end::read_templates(pair);
+            // The shulkers of the cities would move about otherwise.
+            pair.run_console_answered(&["tick freeze"]);
+            betterend_end::set_up(pair);
+            let (fabric, ours) = pair.addresses();
+            let failures = betterend_end::compare_structures(fabric, ours);
+            pair.run_console_answered(&["save-all flush"]);
+            failures
+        },
+    },
+    Group {
+        name: betterend_end::PLACE_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.generated_dimension = Some(betterend_end::END);
+            betterend_end::read_templates(pair);
+            betterend_end::set_up_squares(pair);
+            let (fabric, ours) = pair.addresses();
+            let failures = betterend_end::compare_placed(fabric, ours);
+            pair.run_console_answered(&["save-all flush"]);
+            failures
+        },
+    },
+    Group {
         name: betterend_end::NEW_GROUP,
         mode: Mode::Offline,
         whitelisted: &[],

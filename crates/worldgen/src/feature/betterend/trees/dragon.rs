@@ -49,7 +49,7 @@ pub fn dragon_tree<L: FeatureLevel>(level: &mut L, random: &mut L::Random, posit
     let roots = Roots { curve: &ROOT, state: wood.bark, replace: &replace, fitted: true, forced: false };
     roots.place(level, random, offset_cut(position, trunk[0]), radius, (radius * 1.5) as i32, zone);
     let radius = float_between(1.2, 2.3, random);
-    Fill::<L>::new(spline::shape(&trunk, radius, 1.2, wood.bark))
+    Fill::<L::Random>::new(spline::shape(&trunk, radius, 1.2, wood.bark))
         .replacing(replace)
         .ignoring(move |state| wood.has(state))
         .within(zone)

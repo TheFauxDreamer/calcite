@@ -29,7 +29,7 @@ pub fn jellyshroom<L: FeatureLevel>(level: &mut L, random: &mut L::Random, posit
     let radius = if radius < SMALLEST_CAP { SMALLEST_CAP } else { radius };
     let [x, y, z] = spline::last(&stem);
     let cap = cap(radius, random, membrane).translate(x, y, z);
-    Fill::<L>::new(trunk.smooth_union(3.0, cap))
+    Fill::<L::Random>::new(trunk.smooth_union(3.0, cap))
         .replacing(replaceable_or_plant)
         .within(zone)
         .post(move |info, _| {

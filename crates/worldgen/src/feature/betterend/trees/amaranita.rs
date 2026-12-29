@@ -69,7 +69,7 @@ pub fn gigantic_amaranita<L: FeatureLevel>(level: &mut L, random: &mut L::Random
     // The mod asks for dragon tree logs here, which a mushroom has none of.
     let dragon = Wood::of("dragon_tree");
     let (inner, outer) = (blocks.stem, blocks.hyphae);
-    Fill::<L>::new(shape)
+    Fill::<L::Random>::new(shape)
         .replacing(replaceable_or_plant)
         .ignoring(move |state| dragon.has(state))
         .within(zone)

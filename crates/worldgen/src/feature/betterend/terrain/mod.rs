@@ -21,15 +21,16 @@ pub use arches::{arch, thin_arch};
 pub use coat::{CoatDef, coat};
 pub use crystals::{big_aurora_crystal, smaragdant_crystal};
 pub use desert_lake::desert_lake;
+pub use fixer::fix_blocks;
 pub use geyser::geyser;
-pub use ice_star::{IceStarDef, ice_star};
+pub use ice_star::{IceStar, IceStarDef, ice_star};
 pub use island::overworld_island;
 pub use obsidian::{fallen_pillar, obsidian_boulder, obsidian_pillar_basement};
 pub use ore_layer::{OreLayerDef, ore_layer};
 pub use pond::pond_with_waterfall;
 pub use spires::{floating_spire, spire};
 pub use stalactites::{StalactiteClusterDef, StalactiteDef, stalactite, stalactite_cluster};
-pub use sulphur::{sulphur_hill, sulphuric_lake, surface_vent};
+pub use sulphur::{deposit, is_deposit, sulphur_hill, sulphuric_lake, surface_vent};
 
 use super::ground::{is_end_stone, replaceable_or_plant};
 use super::maths::Vec3;

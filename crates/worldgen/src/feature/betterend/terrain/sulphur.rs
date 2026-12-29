@@ -30,7 +30,7 @@ static LAKE_NOISE: LazyLock<OpenSimplexNoise> = LazyLock::new(|| OpenSimplexNois
 static KIND_NOISE: LazyLock<OpenSimplexNoise> = LazyLock::new(|| OpenSimplexNoise::new(70_021));
 static CINNABAR_NOISE: LazyLock<OpenSimplexNoise> = LazyLock::new(|| OpenSimplexNoise::new(70_022));
 
-pub(super) fn is_deposit(state: BlockState) -> bool {
+pub fn is_deposit(state: BlockState) -> bool {
     state.block() == block("minecraft:sulfur") || state.block() == block("minecraft:cinnabar")
 }
 
@@ -53,6 +53,11 @@ pub(super) fn floor_mix<L: LevelReader>(level: &L, zone: Zone, position: [i32; 3
     if current.is_air() || !fluid(current).is_empty() {
         return None;
     }
+    deposit(position)
+}
+
+/// `SulphurFloorMix.pickByNoise`.
+pub fn deposit(position: [i32; 3]) -> Option<BlockState> {
     let sample = |noise: &OpenSimplexNoise, scale: f64| {
         let [x, y, z] = position.map(|axis| f64::from(axis) * scale);
         noise.eval(x, y, z)

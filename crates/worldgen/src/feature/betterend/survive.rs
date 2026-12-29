@@ -188,6 +188,15 @@ pub(in crate::feature) fn can_survive<L: LevelReader + ?Sized>(class: BetterEndS
     }
 }
 
+/// `BaseDoublePlantBlock.canStayAt`, for a block of that class.
+pub fn double_plant_stays<L: LevelReader + ?Sized>(state: BlockState, level: &L, position: [i32; 3]) -> bool {
+    if flag(state, "top") {
+        level.block(below(position)).block() == state.block()
+    } else {
+        double_plant_ground(state, level, position) && level.block(above(position)).block() == state.block()
+    }
+}
+
 /// `BaseDoublePlantBlock.isTerrain`.
 pub(super) fn double_plant_ground<L: LevelReader + ?Sized>(state: BlockState, level: &L, position: [i32; 3]) -> bool {
     let ground = level.block(below(position));

@@ -58,6 +58,11 @@ pub fn create_structure_entity(spawned: &mut SpawnedEntity) {
     let Some(mut entity) = entity_type_id(spawned.kind).and_then(|kind| create_entity(kind, UNSET_ID)) else {
         return;
     };
+    // `EndCityPieces` only moves its sentries into place, so they keep the yaw every living entity is created with.
+    if spawned.kind == "minecraft:shulker" && spawned.tag.get("Rotation").is_none() {
+        let rotation = entity.body.rotation.map(Tag::Float).to_vec();
+        spawned.tag.insert("Rotation".to_owned(), Tag::List(rotation));
+    }
     entity.load(&spawned.tag);
     super::hanging::keep_placed_yaw(&mut entity, &spawned.tag);
     let riders = spawned.tag.remove(PASSENGERS);

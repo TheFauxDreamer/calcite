@@ -9,6 +9,7 @@ use super::ground::known;
 use crate::biome::Biome;
 use crate::feature::blocks::{block, with};
 use crate::feature::level::LevelReader;
+pub use crate::material::wover::split_noise;
 use crate::noise::OpenSimplexNoise;
 use crate::tables::tables;
 use crate::wover_end::{CaveKind, EndBiomeData};
@@ -30,6 +31,11 @@ const fn java_hash(text: &str) -> i32 {
 
 fn data(biome: Biome) -> Option<&'static EndBiomeData> {
     tables().end_biomes.iter().find(|entry| entry.biome == biome)
+}
+
+/// The top material of a biome that says what its ground is made of (`SurfaceMaterialProvider`).
+pub fn provided_top(biome: Biome) -> Option<BlockState> {
+    data(biome)?.surface.map(|[top, _]| top)
 }
 
 fn materials(biome: Biome) -> [BlockState; 2] {

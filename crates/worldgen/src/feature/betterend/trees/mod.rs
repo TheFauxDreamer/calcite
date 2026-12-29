@@ -23,7 +23,7 @@ pub use bushes::{bush, bush_with_outer};
 pub use dragon::dragon_tree;
 pub use dragon_helix::dragon_helix_tree;
 pub use furred::{lucernia, tenanea, tenanea_bush};
-pub use glowshroom::{grow_mossy_glowshroom, mossy_glowshroom};
+pub use glowshroom::{giant_mossy_glowshroom, grow_mossy_glowshroom, mossy_glowshroom};
 pub use helix::helix_tree;
 pub use jellyshroom::jellyshroom;
 pub use lacugrove::{grow_lacugrove, lacugrove};

@@ -2,7 +2,7 @@ use calcite_worldgen::biome_manager::BiomeMask;
 use calcite_worldgen::template::{Finalize, SpawnedEntity, TemplateLevel};
 use calcite_worldgen::{LastResult, SamplerContext};
 
-use crate::context::{Context, Dimension, Logged};
+use crate::context::{Context, Dimension, Ground, Logged};
 use crate::definition::{NameId, PoolId};
 use crate::generate::{StructureStart, try_generate};
 use crate::geometry::BoundingBox;
@@ -17,6 +17,7 @@ pub struct LiveTarget<'w, L: TemplateLevel> {
     pub random: &'w mut L::Random,
     pub finalize: Finalize,
     pub seed: i64,
+    pub ground: &'w dyn Ground,
 }
 
 pub fn generate_anywhere(dimension: &Dimension, seed: i64, structure: usize, chunk: [i32; 2], last: &mut LastResult, logs: &mut Vec<Logged>) -> Option<StructureStart> {
@@ -26,12 +27,12 @@ pub fn generate_anywhere(dimension: &Dimension, seed: i64, structure: usize, chu
 pub fn place_in_chunks<L: TemplateLevel>(start: &mut StructureStart, target: LiveTarget<L>, [min_y, max_y]: [i32; 2]) -> Vec<SpawnedEntity> {
     let bb = start.bounding_box();
     let mut entities = Vec::new();
-    let LiveTarget { level, random, finalize, seed } = target;
+    let LiveTarget { level, random, finalize, seed, ground } = target;
     for chunk_z in bb.min_z >> 4..=bb.max_z >> 4 {
         for chunk_x in bb.min_x >> 4..=bb.max_x >> 4 {
             let [x, z] = [chunk_x << 4, chunk_z << 4];
             let chunk_bb = BoundingBox::new(x, min_y, z, x + 15, max_y + 1, z + 15);
-            let mut placing = Placing { level: &mut *level, random: &mut *random, entities: &mut entities, finalize, seed, chunk_bb, reference: [0; 3], keep_jigsaws: false };
+            let mut placing = Placing { level: &mut *level, random: &mut *random, entities: &mut entities, finalize, seed, chunk_bb, reference: [0; 3], keep_jigsaws: false, ground: Some(ground) };
             place_start(start, &mut placing);
         }
     }
@@ -68,8 +69,8 @@ pub fn jigsaw_pieces(dimension: &Dimension, seed: i64, request: PiecesRequest, l
 
 pub fn place_jigsaw<L: TemplateLevel>(pieces: &[Piece], target: LiveTarget<L>, position: [i32; 3], keep_jigsaws: bool) -> Vec<SpawnedEntity> {
     let mut entities = Vec::new();
-    let LiveTarget { level, random, finalize, seed } = target;
-    let mut placing = Placing { level, random, entities: &mut entities, finalize, seed, chunk_bb: BoundingBox::infinite(), reference: position, keep_jigsaws };
+    let LiveTarget { level, random, finalize, seed, ground } = target;
+    let mut placing = Placing { level, random, entities: &mut entities, finalize, seed, chunk_bb: BoundingBox::infinite(), reference: position, keep_jigsaws, ground: Some(ground) };
     for piece in pieces {
         jigsaw_post_process(piece, &mut placing);
     }

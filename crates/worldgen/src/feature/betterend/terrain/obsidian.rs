@@ -24,7 +24,7 @@ pub(super) fn scattered<L: FeatureLevel>(level: &L, random: &mut L::Random, [x, 
 /// Fills a shape in with obsidian that is mostly mossy on top.
 fn fill_mossy<L: FeatureLevel>(shape: Sdf<'_>, level: &mut L, random: &mut L::Random, position: [i32; 3]) {
     let mossy = named("betterend:mossy_obsidian");
-    Fill::<L>::new(shape)
+    Fill::<L::Random>::new(shape)
         .replacing(stone_or_plant)
         .within(Zone::of(level))
         .post(move |info, random| if info.above().is_air() && random.next_float() > 0.1 { mossy } else { info.state() })

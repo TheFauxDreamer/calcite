@@ -8,7 +8,7 @@ use super::super::ground::{is_end_stone, known, on_surface, ray, replaceable_or_
 use super::super::maths::{double_between, floor};
 use super::super::surface::sample_top;
 use super::super::zone::Zone;
-use super::fixer::fix_blocks;
+use super::fixer::fix_blocks_in_zone;
 use super::named;
 use crate::chunk::HeightmapKind;
 use crate::feature::blocks::{above, below, block, offset, relative};
@@ -192,6 +192,6 @@ pub fn desert_lake<L: FeatureLevel>(level: &mut L, random: &mut L::Random, origi
         }
     }
     let from = [min[0] - 2, water - 2, min[1] - 2];
-    fix_blocks(level, random, from, [max[0] + 2, center[1] + OVERHEAD, max[1] + 2], zone);
+    fix_blocks_in_zone(level, random, from, [max[0] + 2, center[1] + OVERHEAD, max[1] + 2], zone);
     true
 }

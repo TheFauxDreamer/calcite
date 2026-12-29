@@ -45,7 +45,7 @@ fn generate<L: FeatureLevel>(level: &mut L, random: &mut L::Random, position: [i
     place_ball(level, random, center, shell, wood, zone);
     fill_heart(level, random, center, radius, wood, leaves);
     let radius = float_between(1.2, 1.8, random);
-    Fill::<L>::new(spline::shape(&trunk, radius, 0.7, wood.bark))
+    Fill::<L::Random>::new(spline::shape(&trunk, radius, 0.7, wood.bark))
         .replacing(replace)
         .within(zone)
         .post(wood.log_inside())

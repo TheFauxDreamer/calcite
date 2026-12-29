@@ -29,6 +29,11 @@ pub fn floor(x: f64) -> i32 {
     if x < 0.0 { (x - 1.0) as i32 } else { x as i32 }
 }
 
+/// `MHelper.getSeed` of a column.
+pub fn column_seed(seed: i32, x: i32, z: i32) -> i32 {
+    crate::material::wover::hash([x, z, 0], seed)
+}
+
 pub fn min(a: f32, b: f32) -> f32 {
     if a < b { a } else { b }
 }

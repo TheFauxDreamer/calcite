@@ -29,7 +29,7 @@ pub fn big_aurora_crystal<L: FeatureLevel>(level: &mut L, random: &mut L::Random
     let prism = Sdf::hex_prism(float_between(1.7, 3.0, random), height, crystal);
     let axis = random_flat_vector(random);
     let leaves = tag("wunder:vegetation/leaves");
-    Fill::<L>::new(prism.rotate(axis, random.next_float()))
+    Fill::<L::Random>::new(prism.rotate(axis, random.next_float()))
         .replacing(|state| is_end_stone(state) || replaceable_or_plant(state) || leaves.contains(state.block()))
         .within(Zone::of(level))
         .from(level, random, position);

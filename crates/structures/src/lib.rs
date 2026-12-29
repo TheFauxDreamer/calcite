@@ -1,4 +1,5 @@
 pub mod aether;
+pub mod betterend;
 pub mod beardifier;
 pub mod commands;
 pub mod context;
@@ -21,7 +22,8 @@ mod structures;
 pub mod tuning;
 
 pub use beardifier::Beardifier;
-pub use context::{Dimension, Generator};
+pub use context::{Dimension, Generator, Ground};
+pub use legacy::end_city::thin_out_end_cities;
 pub use generate::{StructureStart, can_create, create_structures, create_structures_logged};
 pub use piece::{Piece, PieceData};
 pub use references::{References, add_references, create_references};

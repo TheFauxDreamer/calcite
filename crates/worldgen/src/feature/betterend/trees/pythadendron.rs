@@ -36,7 +36,7 @@ pub fn pythadendron_tree<L: FeatureLevel>(level: &mut L, random: &mut L::Random,
     let spread = (10.0 - (size - 10.0)) / 10.0 + 1.5;
     let angle = float_between(0.0, TAU, random);
     tree.branch(level, random, spline::last(&trunk), size * spread, angle, depth);
-    Fill::<L>::new(spline::shape(&trunk, 1.7, 1.1, tree.wood.bark))
+    Fill::<L::Random>::new(spline::shape(&trunk, 1.7, 1.1, tree.wood.bark))
         .replacing(or_plant(tree.leaves.block()))
         .within(zone)
         .post(tree.wood.log_inside())

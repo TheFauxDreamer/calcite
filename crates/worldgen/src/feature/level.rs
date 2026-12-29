@@ -112,6 +112,22 @@ pub trait LevelReader {
     /// `ChunkAccess.setBlockState` on the chunk holding the position, which a mod's structure processor calls directly.
     fn set_chunk_block(&mut self, _position: [i32; 3], _state: BlockState) {}
 
+    /// Better End's `BasePiece.setChunkBlock`: as above, and a block entity of the block that was there goes.
+    fn replace_chunk_block(&mut self, position: [i32; 3], state: BlockState) {
+        self.set_chunk_block(position, state);
+    }
+
+    /// `ChunkAccess.removeBlockEntity`, which drops nothing.
+    fn forget_block_entity(&mut self, _position: [i32; 3]) {}
+
+    /// The height the terrain was made with, while the chunk still has it (`hasPrimedHeightmap(WORLD_SURFACE_WG)`).
+    fn primed_surface(&self, _x: i32, _z: i32) -> Option<i32> {
+        None
+    }
+
+    /// `Heightmap.primeHeightmaps` of both world generation heightmaps, from the blocks the chunk has now.
+    fn prime_worldgen_heights(&mut self, _chunk: [i32; 2]) {}
+
     /// `LevelWriter.setBlock` with flags 2, for a structure processor that changes the world itself.
     fn set_processor_block(&mut self, _position: [i32; 3], _state: BlockState) {}
 
@@ -369,6 +385,22 @@ impl LevelReader for Region<'_> {
 
     fn set_chunk_block(&mut self, position: [i32; 3], state: BlockState) {
         Region::set_chunk_block(self, position, state);
+    }
+
+    fn replace_chunk_block(&mut self, position: [i32; 3], state: BlockState) {
+        Region::replace_chunk_block(self, position, state);
+    }
+
+    fn forget_block_entity(&mut self, position: [i32; 3]) {
+        Region::forget_block_entity(self, position);
+    }
+
+    fn primed_surface(&self, x: i32, z: i32) -> Option<i32> {
+        Region::primed_surface(self, x, z)
+    }
+
+    fn prime_worldgen_heights(&mut self, chunk: [i32; 2]) {
+        Region::prime_worldgen_heights(self, chunk);
     }
 
     fn set_processor_block(&mut self, position: [i32; 3], state: BlockState) {

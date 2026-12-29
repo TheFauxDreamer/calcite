@@ -44,7 +44,7 @@ pub fn helix_tree<L: FeatureLevel>(level: &mut L, random: &mut L::Random, positi
     let [x, y, z] = position;
     let (wide, down, up) = ((30.0 * scale) as i32, (-20.0 * scale) as i32, (100.0 * scale) as i32);
     let corner = |wide: i32, up: i32| zone.clamp([x + wide, y + up, z + wide]).map(|axis| f64::from(axis) + 0.5);
-    Fill::<L>::new(shape).post(wood.log_inside()).area(level, random, position, corner(-wide, down), corner(wide, up));
+    Fill::<L::Random>::new(shape).post(wood.log_inside()).area(level, random, position, corner(-wide, down), corner(wide, up));
     spline::scale(&mut strand, scale, scale, scale);
     spline::fill_force(&strand, level, random, wood.bark, position, can_be_replaced, None);
     spline::rotate(&mut strand, std::f32::consts::PI);

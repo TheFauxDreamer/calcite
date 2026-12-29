@@ -1,7 +1,7 @@
 # Better End on Calcite: plan
 
-**Status (2026-12-28): started at Paul's request on branch `better-end`, cut from `mod-api` (which has the Aether now). Milestones
-1 to 4 are done; see "Progress" at the end.** The work is in its own worktree, `~/Documents/GitHub/calcite-better-end`, with its own
+**Status (2026-12-29): started at Paul's request on branch `better-end`, cut from `mod-api` (which has the Aether now). Milestones
+1 to 5 are done; see "Progress" at the end.** The work is in its own worktree, `~/Documents/GitHub/calcite-better-end`, with its own
 `.vanilla` and `.modpacks`. 26.401.4 is still the newest matching set of the four mods.
 
 ## Context
@@ -165,3 +165,28 @@ running alongside. On that pace Better End is about 30 to 36 hours elapsed. Worl
 - **A fault in the Rust compiler to know about:** with optimisation on, rustc 1.100.1 works out `a + (0.0 / 0.0) * c` as `a` where it
   should be NaN, if it can see the zeroes. Better End leans on that NaN (a glowshroom whose stem has a single segment builds nothing),
   so `spline.rs` writes the NaN out.
+
+### Milestone 5: structures (2026-12-29)
+
+- **Every structure of the mod is in**: mountains, painted mountains, big lakes, sulphuric caves, ice stars, giant glowshrooms, small
+  islands, the bridge, the portal ruins, the village, and the ruins, logs, cabins and houses of the biomes. `/place structure` and
+  `/locate structure` know them, and a world saved by the mod on Fabric keeps its half-built ones.
+- **End cities stand where they do with the mod.** It draws once more per city, which moves all of them, and the setting
+  `end_city_fail_chance` in `config/betterend/generator.json` makes them rarer.
+- **Villagers of the End village** get the mod's own look (`betterend:end`), which a library picks by biome tag.
+- **Compared with Fabric:**
+  - `betterend-place-structures`: every structure tried by command once in each of five areas, where they build over each other.
+    25 of the 38 find a place there; the others are refused by both servers. Nothing may differ, down to the seeds of the chests.
+  - `betterend-structures`: 2448 chunks of a generated End with the structures closer together: 522 of them, with each of the
+    38 kinds at least once, and End cities. Also the answer of `/locate` for each kind.
+- **What may differ in a generated world:** where the portal ruins and the sulphuric caves go over a chunk's edge, the result depends
+  on which chunk comes first. Fabric differs from itself there too. The test lets up to 12 chunks differ for that, and only at these two.
+- **Found and fixed on the way, for every world:** `/place structure` at the edge of loaded land could stop the server, as a feature
+  asked for the biome of a chunk that was not loaded. The shulkers of End cities now face any way, as in vanilla, not always south.
+- **Faults of the mod that Calcite does not have:** Fabric hangs if two of the mod's old templates load at the same moment while it
+  generates land (`Recursive update`, then the watchdog ends the server). Fabric's `/place structure` of an ice star that reaches
+  below the world stops halfway; Calcite places it. A big shape placed by command over a container makes Fabric load the chunk in
+  the middle of the world.
+- **Not needed:** World Weaver's changes to structures only matter for a kind of village part (`wover:sdf`) that Better End has none of.
+  Two kinds of pieces that this version never makes (`CavePiece`, `NBTPiece`) load and build if an old world has them.
+- **For milestone 7:** the end stone smelter's block entity does not save its progress yet, and the comparison leaves that out.

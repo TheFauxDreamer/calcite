@@ -26,6 +26,6 @@ pub fn ore_layer<L: FeatureLevel>(level: &mut L, random: &mut L::Random, origin:
         let along = |at: f32, axis: usize| f64::from(at + origin[axis] as f32) * 0.1;
         [x, y + noise.eval_2d(along(x, 0), along(z, 2)) as f32 * 8.0, z]
     });
-    Fill::<L>::new(layer).replacing(|state| state.block() == known().end_stone.block()).from(level, random, [x, y, z]);
+    Fill::<L::Random>::new(layer).replacing(|state| state.block() == known().end_stone.block()).from(level, random, [x, y, z]);
     true
 }
