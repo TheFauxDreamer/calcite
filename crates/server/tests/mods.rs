@@ -10,6 +10,8 @@
 mod climb;
 #[path = "mods/seats.rs"]
 mod seats;
+#[path = "mods/time_limit.rs"]
+mod time_limit;
 
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
@@ -127,6 +129,10 @@ struct Player {
     position: Option<Position>,
     /// The body of the `fabric:registry/sync` payload, when the server sent one.
     synced: Option<Vec<u8>>,
+    /// Whether the server may disconnect them, which fails the test otherwise.
+    may_be_kicked: bool,
+    /// The reason they were disconnected with.
+    kicked: Option<String>,
 }
 
 fn information() -> ClientInformation {
@@ -145,11 +151,7 @@ fn information() -> ClientInformation {
 
 impl Player {
     fn join(address: SocketAddr, name: &'static str) -> Player {
-        let mut client = Client::connect(address).expect("the server accepts connections");
-        let intention = Intention { protocol_version: PROTOCOL_VERSION, host: "localhost".to_owned(), port: address.port(), intent: Intent::Login };
-        client.send(&intention.encode().expect("the handshake encodes")).expect("the handshake goes out");
-        client.send(&login::hello(name, 0).expect("hello encodes")).expect("hello goes out");
-        let mut player = Player { name, client, state: State::Login, packets: Vec::new(), seen: 0, position: None, synced: None };
+        let mut player = Player::connect(address, name);
         let deadline = Instant::now() + STARTUP;
         while player.position.is_none() {
             assert!(Instant::now() < deadline, "{name} never got into the world");
@@ -157,6 +159,28 @@ impl Player {
         }
         player.client.send(&play::player_loaded()).expect("loaded goes out");
         player
+    }
+
+    /// Says hello to the server, which goes on as packets are received.
+    fn connect(address: SocketAddr, name: &'static str) -> Player {
+        let mut client = Client::connect(address).expect("the server accepts connections");
+        let intention = Intention { protocol_version: PROTOCOL_VERSION, host: "localhost".to_owned(), port: address.port(), intent: Intent::Login };
+        client.send(&intention.encode().expect("the handshake encodes")).expect("the handshake goes out");
+        client.send(&login::hello(name, 0).expect("hello encodes")).expect("hello goes out");
+        Player { name, client, state: State::Login, packets: Vec::new(), seen: 0, position: None, synced: None, may_be_kicked: false, kicked: None }
+    }
+
+    /// Reads until the server disconnects the player, and gives the reason.
+    fn until_kicked(&mut self, within: Duration) -> String {
+        self.may_be_kicked = true;
+        let deadline = Instant::now() + within;
+        loop {
+            if let Some(reason) = self.kicked.take() {
+                return reason;
+            }
+            assert!(Instant::now() < deadline, "{} was never disconnected", self.name);
+            self.receive_one();
+        }
     }
 
     fn send(&mut self, packet: &[u8]) {
@@ -172,6 +196,12 @@ impl Player {
         let mut reader = Reader::new(&packet);
         let id = reader.varint().expect("packets start with their id");
         match (self.state, id) {
+            (State::Configuration, configuration_out::DISCONNECT) | (State::Play, play_out::DISCONNECT) if self.may_be_kicked => {
+                let (tag, _) = read_any_prefix(reader.rest(), &mut Accounter::unlimited()).expect("the reason is NBT");
+                let mut text = String::new();
+                literal_text(&tag.expect("a reason"), &mut text);
+                self.kicked = Some(text);
+            }
             (State::Login, login_out::SETUP_COMPRESSION) => {
                 let threshold = reader.varint().expect("a threshold");
                 self.client.setup_compression(usize::try_from(threshold).unwrap_or(0));

@@ -575,6 +575,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "calcite-mod-players-time-limit"
+version = "0.1.0"
+dependencies = [
+ "calcite-mod-api",
+ "jiff",
+ "serde",
+ "toml",
+]
+
+[[package]]
 name = "calcite-mod-shulker-box-tooltip"
 version = "0.1.0"
 dependencies = [
@@ -620,6 +630,7 @@ dependencies = [
  "calcite-mod-homes",
  "calcite-mod-no-chat-reports",
  "calcite-mod-passive-shield",
+ "calcite-mod-players-time-limit",
  "calcite-mod-shulker-box-tooltip",
  "calcite-mod-voice-chat",
  "calcite-mod-welcome",

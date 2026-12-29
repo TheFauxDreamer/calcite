@@ -1,0 +1,50 @@
+# Daily playtime limits. After changing this file, run /plt reload (or restart the server).
+# If the file has a mistake, /plt reload says what it is and keeps the settings it had.
+
+# Hours each player may play per day. 1.5 is an hour and a half, 0 closes the server to players that day, and 24 means
+# no limit. Time that isn't used is gone at the reset.
+[daily_time]
+monday = 2.0
+tuesday = 2.0
+wednesday = 2.0
+thursday = 2.0
+friday = 2.0
+saturday = 4.0
+sunday = 4.0
+
+# When a new day starts. Playing after midnight but before this time still counts towards the day before.
+# timezone is "system" for this computer's own, or a name such as "Australia/Perth" or "Europe/London".
+[reset]
+time = "04:00"
+timezone = "system"
+
+# The bar at the top of the screen, shown for the last minutes of a player's time: 0 never shows it, 1440 always does.
+# color is pink, blue, red, green, yellow, purple or white.
+[bossbar]
+show_last_minutes = 30
+color = "white"
+message = "Time left today: %hours%h %minutes%m %seconds%s"
+
+# What players read. An empty message ("") is not sent, but time_expired is always given as the reason.
+# %time% is the time left; in time_added and time_removed it is the time added or removed. %reset% is the reset time.
+[messages]
+welcome = "You have %time% of playtime left today."
+time_expired = "Your playtime for today is used up. You can play again after %reset%."
+time_added = "You got %time% more playtime for today."
+time_removed = "%time% of playtime was taken off for today."
+time_reset = "Your playtime starts afresh: %time% for today."
+paused = "Your playtime clock is paused."
+resumed = "Your playtime clock is running again: %time% left today."
+
+# Chat warnings, each when this many minutes are left. Add or remove as many as you like.
+[[warnings]]
+minutes = 30
+message = "30 minutes of playtime left today."
+
+[[warnings]]
+minutes = 15
+message = "15 minutes of playtime left today."
+
+[[warnings]]
+minutes = 2
+message = "2 minutes of playtime left. Find a safe spot!"

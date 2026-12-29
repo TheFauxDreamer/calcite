@@ -30,6 +30,7 @@ fn listed() -> Vec<(&'static str, Entrypoint, Constructor)> {
         ("homes", Main, || load(calcite_mod_homes::Homes::from_file())),
         ("nochatreports", Main, || load(calcite_mod_no_chat_reports::NoChatReports::from_file())),
         ("passiveshield", Main, || load(calcite_mod_passive_shield::PassiveShield::default())),
+        ("playertimelimit", Main, || load(calcite_mod_players_time_limit::PlayersTimeLimit::from_file())),
         ("shulkerboxtooltip", Main, || load(calcite_mod_shulker_box_tooltip::ShulkerBoxTooltip::default())),
         ("voicechat", Main, || load(calcite_mod_voice_chat::VoiceChat::default())),
         ("welcome", Main, || load(calcite_mod_welcome::Welcome::default())),
