@@ -136,6 +136,23 @@ pub fn converted(old: &MobState, new: &mut MobState) {
     new.accessory_chances.clone_from(&old.accessory_chances);
 }
 
+/// Whether a mod's gear or accessories may do something to their wearer each tick, which only a mob's whole tick sees to.
+pub fn acts_on(mob: &MobState) -> bool {
+    let decked = mob.worn.as_deref().is_some_and(|worn| {
+        let Accessories { items, last, .. } = &worn.accessories;
+        !worn.attached.get() || items.iter().chain(last).any(Option::is_some)
+    });
+    decked || !mob.equipment.is_bare() && has_mod_gear() && EquipmentSlot::VALUES.into_iter().filter_map(|slot| mob.equipment.get(slot)).any(is_from_mod)
+}
+
+fn has_mod_gear() -> bool {
+    crate::modded::aether::present() || crate::modded::betterend::present()
+}
+
+fn is_from_mod(stack: &ItemStack) -> bool {
+    calcite_data::registry(ITEMS).and_then(|items| items.name_of(stack.item as usize)).is_some_and(|name| !name.starts_with("minecraft:"))
+}
+
 /// `AccessoryInventory.tick`, at the end of a living entity's own.
 pub fn tick(entity: &mut Entity, effects: &mut Vec<Effect>) {
     let Some(worn) = state(entity).and_then(|mob| mob.worn.as_deref()) else {

@@ -24,7 +24,7 @@ use super::{MobKind, MobState, mob_mut, state, swimming};
 use crate::game::entities::data::{FLAGS, ON_FIRE_FLAG, SHIFT_KEY_FLAG, SPRINTING_FLAG, STANDING, SWIMMING_FLAG, SynchedData};
 use crate::game::entities::entity::Entity;
 use crate::game::entities::pushing::Crowd;
-use crate::game::entities::resize::refit;
+use crate::game::entities::resize::{refit, refit_if_changed};
 use crate::game::entities::tick::Effect;
 use crate::game::play::DamageSource;
 use crate::game::play::body::Place;
@@ -88,6 +88,7 @@ fn suits(entity: &Entity, mob: &MobState) -> bool {
         && !living.swinging.is_swinging()
         && mob.combat.hurt_by_mob.is_none()
         && mob.equipment.is_settled()
+        && !super::aether::worn::acts_on(mob)
         && !is_curing(mob)
         && mob.thinker.is_none()
         && mob.reins.is_none()
@@ -147,7 +148,7 @@ pub(super) fn tick(entity: &mut Entity, crowd: &Crowd, seers: (&[PlayerGlimpse],
         pass(entity, quiet, ground.game_time());
         glance(entity, (world, level), size);
         if reshaped {
-            refit(entity, ground, size);
+            refit_if_changed(entity, ground, size);
         }
         (None, false)
     } else {
@@ -220,7 +221,7 @@ fn grow(entity: &mut Entity, crowd: &Crowd, size: Dimensions, effects: &mut Vec<
         effects.extend(animal.ai_step(data, random, alive, &spot).into_iter().map(|(particle, at)| Effect::Particle(particle, at)));
     }
     if mob.baby() != was_baby || mob.living.attributes.has_updates() {
-        refit(entity, &crowd.world.levels[crowd.level], size);
+        refit_if_changed(entity, &crowd.world.levels[crowd.level], size);
     }
     let Entity { body, behavior, .. } = entity;
     if let MobKind::Chicken(chicken) = &mut mob_mut(behavior).kind {

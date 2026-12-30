@@ -595,3 +595,28 @@ What porting F&F's mobs taught (milestone 3):
 - **Locator bar after a teleport.** `teleportSetPosition` moves a teleported player before the position packet goes
   out, and `setPosRaw` updates waypoints, so a waypoint the move brings back comes before the position. Calcite sent it
   after; fixed for `/tp` and `/teleport` (`waypoints_before_teleport`), with the `waypoint-teleports` vanilla group; the voice chat scenes no longer turn the locator bar off.
+
+## Upstream's shortcuts, and what the mods need of them (2026-12-30)
+
+Upstream's commit `4a00e79a` skips work that can't change anything in vanilla. Some of it can with mods, so check these
+places again whenever upstream changes them:
+
+- **A short tick for common mobs** (`entities/mob/plain/`, `entities/resting.rs`). `suits` in `plain/mod.rs` decides who
+  gets it. A mob that wears an accessory or any gear from a mod has the whole tick instead (`aether::worn::acts_on`), for
+  Aether sets, accessories and crystalite armour all act from the end of it. A mob of a mod's own is never "plain".
+  Whatever a mod adds to the end of every mob's tick has to be looked for in `suits` too.
+- **A mob's new size** (`resize.rs`). The short tick uses `refit_if_changed` where the whole one does, or a new `scale`
+  counts before the tick is over.
+- **Mobs on their own** (`roams_alone` in `entities/tick.rs`) skip what looks after riders and vehicles. The Aether's mobs
+  never count as such.
+- **Random ticks for many chunks at once** (`random_ticks/plans.rs`). While Friends & Foes' zombie horse trap may roll,
+  each chunk gets its turn in order (`tick_planned_chunks_one_by_one`). The quiet turf of `surface.rs` goes by the
+  `Spreading` rule alone, so a mod's grass needs a rule of its own if it does anything but spread.
+- **Spawning by what is known of a chunk** (`spawning/packs.rs`, `seen.rs`). The illusioner's swap, the swet cape and
+  Better End's rules that count entities hang in `packs.rs` now.
+- **Ground rules written out per biome** (`material/program.rs`). World Weaver's `Switch` is an op with a table of jumps.
+  Its rough noise draws its luck in order, so a block it is asked about can't be skipped.
+- **Remembered carver starts** (`carver/starts.rs`). The End's round caves draw their place and size there, and its
+  tunnels are carved only by the chunk they start in.
+- **Tiles and cells of noise** (`sampler/tiles.rs`, `sampler/cells/`). A node they don't know is sampled the ordinary way,
+  which is what Better End's islands get.

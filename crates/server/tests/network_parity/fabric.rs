@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use super::{MANIFEST_DIR, aether, aether_bosses, aether_foes, aether_gear, aircraft, aircraft_cargo, aircraft_flying, aircraft_weapons, backpacks, betterend, betterend_end, betterend_growth, betterend_mobs, betterend_rituals, betterend_world, chunky, clumps, copper_rails, distant_horizons, friendsandfoes, no_chat_reports, passive_shield, shulker_box_tooltip, sit, voice_chat, xaero};
 
 /// Groups that run against the modpack's Fabric server, each with the jar its mod comes in.
-const FABRIC_GROUPS: [(&str, &str); 120] = [
+const FABRIC_GROUPS: [(&str, &str); 121] = [
     (copper_rails::GROUP, "copper_rails-"),
     (clumps::GROUP, "Clumps-"),
     (shulker_box_tooltip::GROUP, "shulkerboxtooltip-"),
@@ -97,6 +97,7 @@ const FABRIC_GROUPS: [(&str, &str); 120] = [
     (aether_bosses::SUN_SPIRIT_GROUP, "aether-"),
     (aether_gear::GEAR_GROUP, "aether-"),
     (aether_gear::WORN_GROUP, "aether-"),
+    (aether_gear::WEARERS_GROUP, "aether-"),
     (betterend::PLACING_GROUP, "better-end-"),
     (betterend::PLACING_2_GROUP, "better-end-"),
     (betterend::PLACING_3_GROUP, "better-end-"),

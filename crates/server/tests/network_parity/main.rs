@@ -2294,6 +2294,15 @@ const GROUPS: &[Group] = &[
         },
     },
     Group {
+        name: aether_gear::WEARERS_GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (fabric, ours) = pair.addresses();
+            aether_gear::compare_wearers(fabric, ours)
+        },
+    },
+    Group {
         name: aether::START_GROUP,
         mode: Mode::Offline,
         whitelisted: &[],

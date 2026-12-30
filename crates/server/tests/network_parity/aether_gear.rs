@@ -6,6 +6,8 @@
 //!
 //! `aether-worn`: accessories on armor stands and mobs, by hand and by dispenser, saved, dropped and at work; what else
 //! dispensers do with the Aether's items; piglins that see golden gloves.
+//!
+//! `aether-wearers`: common mobs with their wits, first left to come to rest, then given the mods' gear or another size.
 
 use std::net::SocketAddr;
 
@@ -22,6 +24,7 @@ use super::scenario::compare_scenarios;
 
 pub const GEAR_GROUP: &str = "aether-gear";
 pub const WORN_GROUP: &str = "aether-worn";
+pub const WEARERS_GROUP: &str = "aether-wearers";
 const FACE: [f32; 3] = [0.5, 1.0, 0.5];
 const AHEAD: [f32; 2] = [0.0, 0.0];
 const FIELD: &[&str] = &[
@@ -595,4 +598,110 @@ fn onlookers(session: &mut Session) {
         run(session, &["fill 5 -60 5 7 -58 7 minecraft:air"]);
         undress(session);
     }
+}
+
+const WEARER: &[&str] = &["data get entity @e[tag=foe,limit=1] Pos", "data get entity @e[tag=foe,limit=1] Motion", "data get entity @e[tag=foe,limit=1] Health", "data get entity @e[tag=foe,limit=1] Fire"];
+/// Long enough for a mob that stands still to come to rest.
+const REST: u64 = 60;
+const PENDANT: usize = 0;
+const GLOVES: usize = 5;
+
+pub fn compare_wearers(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
+    compare_scenarios((fabric, None), (ours, None), WEARERS_GROUP, &[(OPERATOR, wearers)])
+}
+
+/// Out of the player's sight, as which tick a tracker sends in depends on when a step lands.
+fn wearers(session: &mut Session) {
+    run(session, FIELD);
+    run(session, &["forceload add 384 -16 431 31", "fill 386 -61 -6 420 -61 6 minecraft:stone"]);
+    session.step("lets the far chunks load", &[], MOB_SETTLE);
+    froze_beside(session);
+    renewed(session);
+    bathed(session);
+    resized(session);
+}
+
+/// A mob that can't walk off, once it has come to rest.
+fn resting(session: &mut Session, kind: &str) {
+    run(session, &[&format!(
+        r#"summon {kind} 400.5 -60 0.5 {{Silent:1b,PersistenceRequired:1b,UUID:[I;1,2,11,1],Tags:["foe"],attributes:[{{id:"minecraft:movement_speed",base:0.0d}}]}}"#
+    )]);
+    step_ticks_at_once(session, REST);
+}
+
+/// Gives it an accessory, which no command of the game's can.
+fn decked(session: &mut Session, item: &str, worn_in: usize) {
+    let items = (0..SLOTS).map(|slot| if slot == worn_in { format!(r#"{{id:"aether:{item}",count:1}}"#) } else { "{}".to_owned() }).collect::<Vec<_>>().join(",");
+    run(session, &[&format!(r#"data merge entity @e[tag=foe,limit=1] {{"fabric:attachments":{{"aether:accessories":{{items:[{items}],hidden:[0b,0b,0b,0b,0b,0b,0b,0b]}}}}}}"#)]);
+}
+
+fn gone(session: &mut Session) {
+    run(session, &["kill @e[tag=foe]"]);
+    step_ticks_at_once(session, 25);
+    run(session, &["kill @e[type=minecraft:item]", "kill @e[type=minecraft:experience_orb]"]);
+}
+
+/// Water that turns up beside a mob at rest freezes by what it wears.
+fn froze_beside(session: &mut Session) {
+    for kind in ["minecraft:husk", "minecraft:skeleton"] {
+        resting(session, kind);
+        decked(session, "ice_pendant", PENDANT);
+        step_ticks_at_once(session, REST);
+        run(session, &["setblock 399 -61 0 minecraft:water"]);
+        step_ticks_at_once(session, 3);
+        run(session, &["execute if block 399 -61 0 minecraft:ice", "setblock 399 -61 0 minecraft:stone"]);
+        gone(session);
+    }
+}
+
+/// Crystalite armor gives its effects anew every so often.
+fn renewed(session: &mut Session) {
+    resting(session, "minecraft:husk");
+    for (slot, piece) in [("feet", "boots"), ("legs", "leggings"), ("head", "helmet"), ("chest", "chestplate")] {
+        run(session, &[&format!("item replace entity @e[tag=foe] armor.{slot} with betterend:crystalite_{piece}")]);
+        for ticks in [1, 40] {
+            step_ticks_at_once(session, ticks);
+            for effect in ["speed", "haste", "regeneration"] {
+                run(session, &[&format!(r#"data get entity @e[tag=foe,limit=1] active_effects[{{id:"minecraft:{effect}"}}].duration"#)]);
+            }
+        }
+    }
+    gone(session);
+}
+
+/// Whole sets of armor, in what they are made for.
+fn bathed(session: &mut Session) {
+    for (set, fluid) in [("phoenix", "lava"), ("neptune", "water"), ("phoenix", "water"), ("neptune", "lava")] {
+        resting(session, "minecraft:husk");
+        decked(session, &format!("{set}_gloves"), GLOVES);
+        for (slot, piece) in PIECES {
+            run(session, &[&format!("item replace entity @e[tag=foe] armor.{slot} with aether:{set}_{piece}")]);
+        }
+        step_ticks_at_once(session, REST);
+        run(session, &["fill 399 -60 -1 401 -59 1 minecraft:barrier", &format!("fill 400 -60 0 400 -59 0 minecraft:{fluid}")]);
+        for ticks in [1, 5, 20] {
+            step_ticks_at_once(session, ticks);
+            run(session, WEARER);
+        }
+        run(session, &["fill 399 -60 -1 401 -59 1 minecraft:air"]);
+        gone(session);
+    }
+}
+
+/// A mob's new size counts from the end of its tick, and moves it out of the walls it grew into.
+fn resized(session: &mut Session) {
+    run(session, &["fill 399 -60 -1 399 -57 1 minecraft:stone", "fill 400 -60 -1 402 -57 -1 minecraft:stone"]);
+    for kind in ["minecraft:pig", "minecraft:husk", "minecraft:chicken"] {
+        resting(session, kind);
+        for scale in ["1.5", "3.0", "0.5", "2.0"] {
+            run(session, &[&format!("attribute @e[tag=foe,limit=1] minecraft:scale base set {scale}")]);
+            for _ in 0..3 {
+                step_ticks_at_once(session, 1);
+                run(session, &WEARER[..2]);
+            }
+            step_ticks_at_once(session, REST);
+        }
+        gone(session);
+    }
+    run(session, &["fill 399 -60 -1 402 -57 1 minecraft:air"]);
 }
