@@ -41,9 +41,20 @@ impl Game {
         now.calendar += jiff::SignedDuration::from_secs(seconds);
     }
 
+    /// Lets time go by with a tick after it, and everyone doing something.
     fn play(&mut self, seconds: i64) {
+        self.server.idle.clear();
         self.skip(seconds);
         self.server.tick(&mut *self.limits);
+    }
+
+    /// Lets time go by, second by second, with this player doing nothing.
+    fn stand(&mut self, id: PlayerId, seconds: i64) {
+        for _ in 0..seconds {
+            self.skip(1);
+            *self.server.idle.entry(id).or_default() += Duration::from_secs(1);
+            self.server.tick(&mut *self.limits);
+        }
     }
 
     fn join(&mut self, name: &str) -> Result<PlayerId, String> {
@@ -288,6 +299,71 @@ fn settings_reload_and_a_mistake_changes_nothing() {
     std::fs::write(&game.path, "daily_time.friday = 30").unwrap();
     assert!(game.run(op, "plt reload").unwrap_err().contains("friday = 30 must be from 0 to 24 hours"));
     assert_eq!(game.run(op, "plt check"), Ok(vec!["You have 1h 59m of playtime left today".to_owned()]));
+}
+
+const AFK_WARNING: &str = "Are you still there? Move within 1 minute, or you will be disconnected to save your playtime.";
+
+#[test]
+fn an_afk_player_is_warned_then_disconnected_and_their_idle_minutes_count() {
+    let mut game = Game::new(FRIDAY_EVENING, "");
+    let steve = game.operator();
+    game.stand(steve, 539);
+    assert_eq!(game.said(steve).len(), 1);
+    game.stand(steve, 1);
+    assert_eq!(game.said(steve)[1..], [AFK_WARNING]);
+    game.stand(steve, 59);
+    assert_eq!(game.said(steve).len(), 2, "one warning is enough");
+    assert!(game.server.kicked.is_empty());
+    game.stand(steve, 1);
+    let reason = "You were AFK for 10 minutes, so you were disconnected to save your playtime. You have 1h 50m left today.";
+    assert_eq!(game.server.kicked, [(steve, reason.to_owned())]);
+    // Straight back in, with the ten minutes gone and a new wait.
+    game.server.idle.clear();
+    game.skip(HOUR);
+    game.join("Op").unwrap();
+    assert_eq!(game.said(steve).last().unwrap(), "You have 1h 50m of playtime left today.");
+    game.stand(steve, 599);
+    assert_eq!(game.server.kicked.len(), 1);
+}
+
+#[test]
+fn doing_something_starts_the_wait_again() {
+    let mut game = Game::new(FRIDAY_EVENING, "");
+    let steve = game.join("Steve").unwrap();
+    game.stand(steve, 599);
+    game.play(1);
+    game.stand(steve, 599);
+    assert!(game.server.kicked.is_empty());
+    assert_eq!(game.said(steve)[1..], [AFK_WARNING, AFK_WARNING]);
+}
+
+#[test]
+fn whoever_loses_no_time_may_stand_still() {
+    // Switched off, no limit today, an exempt player, and a paused clock.
+    for (settings, exempt, paused) in [("afk.minutes = 0\n", false, false), ("daily_time.friday = 24\n", false, false), ("", true, false), ("", false, true)] {
+        let mut game = Game::new(FRIDAY_EVENING, settings);
+        let op = game.operator();
+        let steve = game.join("Steve").unwrap();
+        if exempt {
+            game.server.permissions.insert((steve, BYPASS.to_owned()), true);
+        }
+        if paused {
+            game.run(op, "plt pause Steve").unwrap();
+        }
+        let before = game.said(steve).len();
+        game.stand(steve, 1200);
+        assert_eq!((game.said(steve).len(), game.server.kicked.len()), (before, 0), "{settings:?} {exempt} {paused}");
+        if paused {
+            // The clock runs again: a warning first, not a disconnect for the time it stood still.
+            game.run(op, "plt resume Steve").unwrap();
+            game.stand(steve, 1);
+            assert_eq!(game.said(steve).last().unwrap(), AFK_WARNING);
+            game.stand(steve, 59);
+            assert!(game.server.kicked.is_empty());
+            game.stand(steve, 1);
+            assert_eq!(game.server.kicked.len(), 1);
+        }
+    }
 }
 
 #[test]

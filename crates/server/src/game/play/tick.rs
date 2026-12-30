@@ -163,6 +163,12 @@ impl PlayListener {
         self.tick_throttles(now, commands, shared)
     }
 
+    /// How long the player has done nothing.
+    #[cfg_attr(not(feature = "mods"), allow(dead_code))]
+    pub fn idle_millis(&self, now: u64) -> u64 {
+        now.saturating_sub(self.last_action)
+    }
+
     fn tick_throttles(&mut self, now: u64, commands: &Outbox, shared: &mut Shared) -> Option<Component> {
         let interval = shared.settings.keep_alive_millis;
         let owner = shared.players.is_owner(self.profile.id);
@@ -177,7 +183,7 @@ impl PlayListener {
         self.suggestions.tick();
         let idle_minutes = shared.properties.player_idle_timeout;
         if idle_minutes > 0
-            && now.saturating_sub(self.last_action) > idle_minutes as u64 * MILLIS_PER_MINUTE
+            && self.idle_millis(now) > idle_minutes as u64 * MILLIS_PER_MINUTE
             && !self.has_won_game()
         {
             return Some(translatable("multiplayer.disconnect.idling"));

@@ -56,6 +56,8 @@ pub struct FakeServer {
     pub signals: Vec<crate::Signal>,
     /// Each player's experience level, 0 when unset.
     pub experience: HashMap<PlayerId, i32>,
+    /// Each player's [`Server::idle_time`], zero when unset.
+    pub idle: HashMap<PlayerId, std::time::Duration>,
     /// The boss bars shown now, by id, each with who sees it.
     pub boss_bars: BTreeMap<u128, (crate::BossBar, Vec<PlayerId>)>,
     /// Players not in the game whom [`ArgType::GameProfile`] finds by name, as the server's user cache does.
@@ -228,6 +230,10 @@ impl FakeServer {
 impl Server for FakeServer {
     fn signal(&mut self, signal: &crate::Signal) {
         self.signals.push(signal.clone());
+    }
+
+    fn idle_time(&self, player: PlayerId) -> Option<std::time::Duration> {
+        self.player(player).map(|_| self.idle.get(&player).copied().unwrap_or_default())
     }
 
     fn experience_level(&self, player: PlayerId) -> Option<i32> {

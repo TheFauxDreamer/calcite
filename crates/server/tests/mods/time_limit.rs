@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use calcite_data::packets::play::clientbound as play_out;
 
-use super::climb::start;
-use super::{ANSWER, Player, Server, packet_id};
+use super::climb::{self, start};
+use super::{ANSWER, Player, Server, packet_id, system_chat};
 
 const EXPIRED: &str = "Your playtime for today is used up. You can play again after 04:00.";
 const MOMENT: Duration = Duration::from_millis(400);
@@ -88,6 +88,45 @@ fn a_player_out_of_time_leaves_and_stays_out() {
     server.wait_for_line("Banned Alex", ANSWER);
     let _alex = Player::connect(server.address, "Alex");
     server.wait_for_line("lost connection: You are banned from this server.", ANSWER);
+    server.stop();
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// Whoever does nothing is warned and disconnected with their time still theirs; whoever does something stays.
+#[test]
+fn an_afk_player_is_warned_and_disconnected() {
+    let (mut server, dir) = start("-afk", 32800..33800, None);
+    let file = dir.join("config/playertimelimit.toml");
+    // 0.1 minutes is 6 seconds, with the warning after 3.
+    fs::write(&file, format!("{}afk.minutes = 0.1\nafk.warn_minutes_before = 0.05\n", settings(7200.0))).unwrap();
+    server.console("plt reload");
+    server.wait_for_line("Reloaded the playtime limits", ANSWER);
+
+    let mut busy = Player::join(server.address, "Busy");
+    let mut alex = Player::join(server.address, "Alex");
+    alex.until_chat("Are you still there? Move within 3s,");
+    busy.command("plt check");
+    busy.settle(Duration::from_millis(100));
+    let reason = alex.until_kicked(Duration::from_secs(10));
+    assert!(reason.starts_with("You were AFK for 6s, so you were disconnected to save your playtime. You have 1h 59m"), "{reason}");
+    server.wait_for_line("Alex was AFK for 6s", ANSWER);
+    drop(alex);
+    for _ in 0..8 {
+        busy.command("plt check");
+        busy.settle(Duration::from_secs(1));
+    }
+    let mut alex = Player::join(server.address, "Alex");
+    alex.until_chat("You have 1h 59m of playtime left today.");
+    // A pilot who only holds their course is not idle.
+    if climb::built_in() {
+        let mut nora = Player::join(server.address, "Nora");
+        climb::board(&mut server, "biplane", &mut [&mut nora], [8.5, 200.0, 8.5]);
+        let start = server.position(climb::FLOWN);
+        nora.fly(start, [0.2, 0.0, 0.1], 200, climb::steer);
+        assert!(!nora.packets.iter().any(|packet| system_chat(packet).is_some_and(|(line, _)| line.contains("Are you still there?"))), "a pilot was warned");
+        server.console("plt check Nora");
+        server.wait_for_line("Nora has 1h 59m", ANSWER);
+    }
     server.stop();
     let _ = fs::remove_dir_all(&dir);
 }

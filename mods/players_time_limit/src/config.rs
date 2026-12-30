@@ -27,8 +27,20 @@ pub struct Settings {
     pub bar_color: BossBarColor,
     pub bar_message: String,
     pub messages: Messages,
+    pub afk: Afk,
     /// Milliseconds left and the message, the most time first.
     pub warnings: Vec<(i64, String)>,
+}
+
+/// Disconnecting players who do nothing, whose time would run out for nothing.
+#[derive(Debug, Clone)]
+pub struct Afk {
+    /// Milliseconds without doing anything, or `None` to let them stand.
+    pub after: Option<i64>,
+    /// The warning comes this many milliseconds earlier; 0 is no warning.
+    pub warn_before: i64,
+    pub warning: String,
+    pub message: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -49,6 +61,7 @@ struct File {
     daily_time: DailyTime,
     reset: Reset,
     bossbar: Bar,
+    afk: AfkTable,
     messages: Messages,
     warnings: Vec<Warning>,
 }
@@ -78,6 +91,25 @@ struct Bar {
     show_last_minutes: f64,
     color: String,
     message: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AfkTable {
+    minutes: f64,
+    warn_minutes_before: f64,
+    warning: String,
+    message: String,
+}
+
+impl AfkTable {
+    fn check(self) -> Result<Afk, String> {
+        let after = Some(minutes("afk minutes", self.minutes)?).filter(|after| *after > 0);
+        let warn_before = minutes("warn_minutes_before", self.warn_minutes_before)?;
+        // There is no moment to warn at when it is as long as the wait itself.
+        let warn_before = if after.is_some_and(|after| warn_before < after) { warn_before } else { 0 };
+        Ok(Afk { after, warn_before, warning: self.warning, message: self.message })
+    }
 }
 
 #[derive(Deserialize)]
@@ -175,6 +207,7 @@ impl File {
             bar_color: color(&self.bossbar.color)?,
             bar_message: self.bossbar.message,
             messages: self.messages,
+            afk: self.afk.check()?,
             warnings,
         })
     }
@@ -213,6 +246,7 @@ mod tests {
         assert_eq!(settings.limit(Weekday::Sunday), Some(4 * HOUR));
         assert_eq!(settings.reset_text(), "04:00");
         assert_eq!(settings.bar_from, HOUR / 2);
+        assert_eq!((settings.afk.after, settings.afk.warn_before), (Some(HOUR / 6), HOUR / 60));
         assert_eq!(settings.warnings.iter().map(|(left, _)| left / 60_000).collect::<Vec<_>>(), [30, 15, 2]);
     }
 
@@ -228,6 +262,15 @@ mod tests {
     }
 
     #[test]
+    fn afk_players_may_stay_or_go_unwarned() {
+        let afk = |text: &str| Settings::parse(text).map(|settings| (settings.afk.after, settings.afk.warn_before)).unwrap();
+        assert_eq!(afk("afk.minutes = 0"), (None, 0));
+        assert_eq!(afk("afk.minutes = 5"), (Some(HOUR / 12), HOUR / 60));
+        assert_eq!(afk("afk.warn_minutes_before = 0"), (Some(HOUR / 6), 0));
+        assert_eq!(afk("afk.minutes = 1"), (Some(HOUR / 60), 0));
+    }
+
+    #[test]
     fn mistakes_are_named() {
         for (text, part) in [
             ("[daily_time]\nmonday = 25", "monday = 25 must be"),
@@ -240,6 +283,8 @@ mod tests {
             ("[reset]\ntimezone = \"Perth\"", "no time zone \"Perth\""),
             ("[bossbar]\ncolor = \"orange\"", "no bar color \"orange\""),
             ("[[warnings]]\nminutes = -1\nmessage = \"\"", "must be from 0 to 1440"),
+            ("[afk]\nminutes = -5", "afk minutes = -5 must be from 0 to 1440"),
+            ("[afk]\nminute = 5", "minute"),
             ("[daily_time", "TOML parse error"),
         ] {
             let error = Settings::parse(text).unwrap_err();

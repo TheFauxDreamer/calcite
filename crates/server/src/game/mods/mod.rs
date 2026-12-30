@@ -1096,6 +1096,12 @@ impl Server for GameView<'_> {
         remote::remote(&self.game.shared.events)
     }
 
+    fn idle_time(&self, player: PlayerId) -> Option<std::time::Duration> {
+        let listener = self.game.player(self.game.mod_connection(player)?)?;
+        let now = self.game.shared.millis(crate::clock::Moment::now());
+        Some(std::time::Duration::from_millis(listener.idle_millis(now)))
+    }
+
     fn experience_level(&self, player: PlayerId) -> Option<i32> {
         let connection = self.game.mod_connection(player)?;
         self.game.player(connection).map(PlayListener::experience_level)

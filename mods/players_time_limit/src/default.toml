@@ -25,6 +25,16 @@ show_last_minutes = 30
 color = "white"
 message = "Time left today: %hours%h %minutes%m %seconds%s"
 
+# Players who do nothing for this many minutes are disconnected, so standing still doesn't use up their day. The minutes
+# they stood still do count, and they can join again at once. minutes = 0 never disconnects them. The chat warning comes
+# warn_minutes_before earlier: 0 is no warning. Players without a limit, or whose clock is paused, may stand as long as
+# they like. %afk% is how long they did nothing, %soon% the time from warning to disconnect, and %time% the time left.
+[afk]
+minutes = 10
+warn_minutes_before = 1
+warning = "Are you still there? Move within %soon%, or you will be disconnected to save your playtime."
+message = "You were AFK for %afk%, so you were disconnected to save your playtime. You have %time% left today."
+
 # What players read. An empty message ("") is not sent, but time_expired is always given as the reason.
 # %time% is the time left; in time_added and time_removed it is the time added or removed. %reset% is the reset time.
 [messages]

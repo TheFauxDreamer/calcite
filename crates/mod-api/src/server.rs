@@ -178,6 +178,12 @@ pub trait Server {
         None
     }
 
+    /// How long ago the player last moved, clicked, typed or did anything else that keeps vanilla's
+    /// `player-idle-timeout` from ending, or `None` when they are not in the game.
+    fn idle_time(&self, _player: PlayerId) -> Option<std::time::Duration> {
+        None
+    }
+
     /// `player.experienceLevel`: the player's experience level, or `None` when they are not in the game.
     fn experience_level(&self, _player: PlayerId) -> Option<i32> {
         None

@@ -1,6 +1,7 @@
 //! Daily playtime limits: each player may play so long a day, set for each day of the week in
 //! `config/playertimelimit.toml`. They read how much is left when they join, get warnings and a countdown bar near the
-//! end, are disconnected when it runs out and cannot join again until the reset. `/plt` checks and changes it.
+//! end, are disconnected when it runs out and cannot join again until the reset. `/plt` checks and changes it. Whoever
+//! does nothing for a while is warned and disconnected too, with the rest of their time still theirs.
 //!
 //! It does what the Fabric mod Players Time Limit (TNTStudios, Minecraft 1.20.1) describes on its page, and shares no
 //! code with it. Different here: a limit for each weekday, `/plt check` without a name for every player, and the
@@ -78,6 +79,8 @@ struct Session {
     /// What was left then, to notice when it passes a warning.
     left: Option<i64>,
     bar: bool,
+    /// When they were warned that they do nothing, until they do something again.
+    afk_warned: Option<Duration>,
 }
 
 pub struct PlayersTimeLimit {
@@ -225,7 +228,7 @@ impl PlayersTimeLimit {
         }
         self.collect_names();
         let left = self.left(player.id, &player.name);
-        self.sessions.insert(player.id, Session { counted: (self.clock)().running, left, bar: false });
+        self.sessions.insert(player.id, Session { counted: (self.clock)().running, left, bar: false, afk_warned: None });
         if ctx.has_permission(player.id, BYPASS, BYPASS_LEVEL) {
             return;
         }
@@ -303,6 +306,33 @@ impl PlayersTimeLimit {
             }
         }
         self.update_bar(ctx, id, Some(left));
+        self.check_afk(ctx, player, left);
+    }
+
+    /// Warns a player who does nothing, then disconnects them. Nobody goes without the warning first, so a clock that
+    /// is resumed, or a shorter wait, never catches a player who stood still before it.
+    fn check_afk(&mut self, ctx: &mut PltCtx<'_>, player: &PlayerInfo, left: i64) {
+        let afk = &self.settings.afk;
+        let (Some(after), Some(idle), Some(session)) = (afk.after, ctx.idle_time(player.id), self.sessions.get_mut(&player.id)) else {
+            return;
+        };
+        let idle = i64::try_from(idle.as_millis()).unwrap_or(i64::MAX);
+        if idle < after - afk.warn_before {
+            session.afk_warned = None;
+            return;
+        }
+        let now = (self.clock)().running;
+        let new = session.afk_warned.is_none();
+        let warned = *session.afk_warned.get_or_insert(now);
+        let fill = |message: &str| message.replace("%afk%", &minutes(after)).replace("%soon%", &minutes(afk.warn_before));
+        if idle >= after && now.saturating_sub(warned) >= Duration::from_millis(afk.warn_before.unsigned_abs()) {
+            let reason = self.fill(&fill(&afk.message), left);
+            self.end_session(ctx, player.id);
+            ctx.kick(player.id, &Text::literal(reason));
+            ctx.info(&format!("{} was AFK for {}", player.name, minutes(after)));
+        } else if new && afk.warn_before > 0 {
+            self.tell(ctx, player.id, &fill(&afk.warning), left, Color::Yellow);
+        }
     }
 
     /// Draws the countdown bar, or takes it away when there is more time left than it shows.
@@ -351,6 +381,15 @@ impl PlayersTimeLimit {
 /// Whole seconds, a started one counting: the bar reaches 0 as the time does.
 fn seconds(millis: i64) -> i64 {
     millis.max(0).saturating_add(MILLIS - 1) / MILLIS
+}
+
+/// `1 minute`, `10 minutes`, or `1m 30s` when it isn't whole minutes.
+fn minutes(millis: i64) -> String {
+    match (millis / MILLIS / 60, millis % (60 * MILLIS)) {
+        (1, 0) => "1 minute".to_owned(),
+        (whole, 0) => format!("{whole} minutes"),
+        _ => length(seconds(millis)),
+    }
 }
 
 /// The commands.
