@@ -16,6 +16,8 @@ const ENCHANTED_BOOK: &str = "minecraft:enchanted_book";
 const ENCHANTMENT_REGISTRY: &str = "minecraft:enchantment";
 const IN_ENCHANTING_TABLE: &str = "minecraft:in_enchanting_table";
 const POWER_PROVIDER: &str = "minecraft:enchantment_power_provider";
+/// What WunderLib also counts as a bookshelf.
+const MAGIC_SOURCE: &str = "wunder:magic_source";
 const POWER_TRANSMITTER: &str = "minecraft:enchantment_power_transmitter";
 const CUSTOM: &str = "minecraft:custom";
 const ENCHANT_ITEM: &str = "minecraft:enchant_item";
@@ -87,7 +89,8 @@ fn bookshelf_offsets() -> impl Iterator<Item = [i32; 3]> {
 }
 
 fn valid_bookshelf(level: &Level, [x, y, z]: Pos, [dx, dy, dz]: [i32; 3]) -> bool {
-    has_tag(level.block([x + dx, y + dy, z + dz]), POWER_PROVIDER)
+    let source = level.block([x + dx, y + dy, z + dz]);
+    (has_tag(source, POWER_PROVIDER) || has_tag(source, MAGIC_SOURCE))
         && has_tag(level.block([x + dx / 2, y + dy, z + dz / 2]), POWER_TRANSMITTER)
 }
 

@@ -76,7 +76,7 @@ pub fn extra_int_range(input: &JsonElement, min: i32, max: i32) -> DataResult<'_
     })
 }
 
-fn patch(input: &JsonElement) -> DataResult<'_, Box<[u8]>> {
+pub fn patch(input: &JsonElement) -> DataResult<'_, Box<[u8]>> {
     calcite_codec::json_nbt::decode_json(input, |tag| {
         decode_patch(&Stored, tag)
             .map(|mut patch| {

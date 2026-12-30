@@ -5,7 +5,7 @@ use calcite_nbt::{Accounter, Compound, Tag, read_any};
 
 use crate::patch;
 use crate::registries;
-use crate::decode::Stored;
+use crate::decode::BuiltIn;
 use crate::value::{Patch, Value};
 use calcite_codec::DataResult;
 
@@ -35,7 +35,7 @@ fn decode_one(item: u32) -> Result<Patch, String> {
         .ok()
         .flatten()
         .ok_or_else(|| format!("the default components of {name} are not NBT"))?;
-    if let DataResult::Success(Value::Patch(patch)) = patch::decode(&Stored, &tag, true) {
+    if let DataResult::Success(Value::Patch(patch)) = patch::decode(&BuiltIn, &tag, true) {
         return Ok(patch);
     }
     let Tag::Compound(components) = &tag else {
@@ -46,7 +46,7 @@ fn decode_one(item: u32) -> Result<Patch, String> {
         .find(|(key, value)| {
             let mut single = Compound::new();
             single.insert((*key).to_owned(), (*value).clone());
-            !patch::decode(&Stored, &Tag::Compound(single), true).is_success()
+            !patch::decode(&BuiltIn, &Tag::Compound(single), true).is_success()
         })
         .map_or("its components", |(key, _)| key);
     Err(format!("the default {failing} of {name} doesn't decode"))

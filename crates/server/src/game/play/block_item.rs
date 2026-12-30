@@ -2,7 +2,7 @@ use crate::outbox::Outbox;
 use std::sync::LazyLock;
 
 use calcite_data::game_rule_ids::SEND_COMMAND_FEEDBACK;
-use calcite_data::{Block, BlockState, Direction, ItemPlaceRule, PlaceRule, PlacedByRule, item_interaction};
+use calcite_data::{BetterEndBlock, Block, BlockState, Direction, ItemPlaceRule, PlaceRule, PlacedByRule, item_interaction};
 use calcite_items::ItemStack;
 use calcite_physics::CollisionContext;
 use calcite_protocol::play::BlockHit;
@@ -16,6 +16,7 @@ use crate::game::scoreboard::Scoreboard;
 use crate::physics::Aabb;
 use crate::world::game_events::{BLOCK_PLACE, Context};
 use crate::world::Level;
+use crate::world::modded::betterend::anvil_from_item;
 use crate::world::blocks::{UPDATE_ALL, UPDATE_KNOWN_SHAPE};
 use crate::world::interaction::{
     Extended, Looking, NotPorted, PlaceContext, Placer, can_survive, extend_scaffolding, roll_for_placement, set_placed_by, state_for_placement, unobstructed,
@@ -111,7 +112,7 @@ impl PlayListener {
         }
         if interaction.place == ItemPlaceRule::Block {
             roll_for_placement(&mut shared.world.levels[self.level], block, &mut context);
-            if block.place_rule() == PlaceRule::DirtPath
+            if is_path(block)
                 && let Some(dirt) = state_for_placement(&shared.world.levels[self.level], block, &context)?.filter(|state| pushes_up(block, *state))
             {
                 let level = &mut shared.world.levels[self.level];
@@ -121,7 +122,7 @@ impl PlayListener {
                 self.apply_effects(commands, pushed);
             }
         }
-        let Some(state) = self.placement_state(stack.item, block, &context, obstacles, shared)? else {
+        let Some(state) = self.placement_state(stack, block, &context, obstacles, shared)? else {
             return Ok(false);
         };
         let pos = context.pos();
@@ -175,7 +176,7 @@ impl PlayListener {
 
     fn placement_state(
         &self,
-        item: u32,
+        stack: &ItemStack,
         block: Block,
         context: &PlaceContext,
         obstacles: &[Aabb],
@@ -183,18 +184,22 @@ impl PlayListener {
     ) -> Result<Option<BlockState>, NotPorted> {
         let level = &shared.world.levels[self.level];
         let pos = context.pos();
+        let item = stack.item;
         let interaction = item_interaction(item);
         match interaction.place {
-            ItemPlaceRule::Block | ItemPlaceRule::DoubleHigh | ItemPlaceRule::Scaffolding => {}
+            ItemPlaceRule::Block | ItemPlaceRule::DoubleHigh | ItemPlaceRule::Scaffolding | ItemPlaceRule::BetterEnd(_) => {}
             ItemPlaceRule::GameMaster if self.can_use_game_master_blocks(shared) => {}
             ItemPlaceRule::GameMaster => return Ok(None),
             ItemPlaceRule::StandingAndWall => return standing_or_wall(level, item, block, context, obstacles, &self.placement_context(), false),
             ItemPlaceRule::HangingSign => return standing_or_wall(level, item, block, context, obstacles, &self.placement_context(), true),
             ItemPlaceRule::None => return Err(NotPorted),
         }
-        let Some(state) = state_for_placement(level, block, context)? else {
+        let Some(mut state) = state_for_placement(level, block, context)? else {
             return Ok(None);
         };
+        if interaction.place == ItemPlaceRule::BetterEnd(BetterEndBlock::BaseAnvilItem) {
+            state = anvil_from_item(state, stack);
+        }
         let grown = pushes_up(block, state).then(|| level.grown_shape(block.default_state(), state, pos)).flatten();
         let lifted: Vec<Aabb>;
         let obstacles = match &grown {
@@ -215,7 +220,11 @@ impl PlayListener {
 }
 
 fn pushes_up(block: Block, state: BlockState) -> bool {
-    block.place_rule() == PlaceRule::DirtPath && state.block() != block
+    is_path(block) && state.block() != block
+}
+
+fn is_path(block: Block) -> bool {
+    matches!(block.place_rule(), PlaceRule::DirtPath | PlaceRule::BetterEnd(BetterEndBlock::EndPathBlock))
 }
 
 fn standing_or_wall(

@@ -17,9 +17,12 @@ pub(crate) use ops::{GradientNode, MapOp, ZipOp, round};
 pub(crate) use upscale::{Upscaler, modify_range};
 pub(crate) use corners::{CornerColumns, SharedCorners};
 
+use std::sync::Arc;
+
 use crate::context::{Field, SamplerContext};
 use crate::definition::{Axis, Metric};
 use crate::volume::Volume;
+use crate::wover_end::{IslandShape, WoverEnd};
 use crate::noise::{NoiseStack, SimplexNoise};
 
 pub type NodeId = u32;
@@ -64,6 +67,7 @@ pub enum Node {
     },
     ShiftB(u32),
     EndIslands,
+    BetterEndIslands { shape: IslandShape, erosion: NodeId },
     Distance([i32; 3], Metric),
     Gradient(GradientNode),
     Map(NodeId, MapOp),
@@ -181,6 +185,7 @@ pub struct Program {
     pub(crate) noises: Vec<NoiseStack>,
     pub(crate) splines: Vec<SplineProgram>,
     pub(crate) islands: Option<SimplexNoise>,
+    pub(crate) end: Option<Arc<WoverEnd>>,
 }
 
 impl Program {
@@ -275,7 +280,7 @@ impl Program {
 
     fn inputs(&self, node: &Node) -> Vec<NodeId> {
         match node {
-            Node::Constant(_) | Node::Noise { .. } | Node::ShiftB(_) | Node::EndIslands | Node::Distance(..) | Node::Gradient(_) | Node::External(..) => Vec::new(),
+            Node::Constant(_) | Node::Noise { .. } | Node::ShiftB(_) | Node::EndIslands | Node::BetterEndIslands { .. } | Node::Distance(..) | Node::Gradient(_) | Node::External(..) => Vec::new(),
             Node::ShiftedXz { shift_x, shift_z, .. } => vec![*shift_x, *shift_z],
             Node::ShiftedXyz { shift, .. } => shift.to_vec(),
             Node::Map(input, _)
@@ -346,6 +351,17 @@ impl Program {
         let id = u32::try_from(self.noises.len()).expect("fewer than 2^32 noises");
         self.noises.push(noise);
         id
+    }
+
+    /// Better End's islands in the column of cells that a block is in.
+    fn better_end_islands(&self, shape: &IslandShape, erosion: NodeId, column: [i32; 2], cells: impl Iterator<Item = i32>) -> Vec<f32> {
+        let end = self.end.as_ref().expect("the islands are compiled with their End");
+        end.sample_islands(&mut self.erosion_sampler(erosion), column, shape, cells)
+    }
+
+    pub(crate) fn erosion_sampler(&self, erosion: NodeId) -> impl FnMut([i32; 3]) -> f32 {
+        let mut ctx = SamplerContext::uncached();
+        move |[x, y, z]| self.sample(&mut ctx, erosion, x, y, z)
     }
 
     fn islands(&self) -> &SimplexNoise {

@@ -112,6 +112,10 @@ pub trait Insider {
         false
     }
 
+    fn blinded(&self) -> bool {
+        false
+    }
+
     fn loose_item(&self) -> bool {
         false
     }

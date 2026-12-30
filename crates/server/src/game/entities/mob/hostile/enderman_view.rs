@@ -55,7 +55,7 @@ impl MobCtx<'_> {
     }
 
     fn looked_at_by(&self, player: &PlayerGlimpse) -> bool {
-        if in_item_tag(player.head, GAZE_DISGUISE) {
+        if in_item_tag(player.head, GAZE_DISGUISE) || player.veiled || player.creative && crate::modded::betterend::present() {
             return false;
         }
         is_looking_at_me(&self.me.world.levels[self.me.level], self.me.body.position, player, &STARE, &[self.me.eye_y()])

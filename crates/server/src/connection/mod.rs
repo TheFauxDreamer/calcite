@@ -124,6 +124,14 @@ pub async fn run(
     }
 }
 
+/// Waits for a moment, or forever when there is none.
+async fn wait_until(deadline: Option<Instant>) {
+    match deadline {
+        Some(deadline) => sleep_until(deadline).await,
+        None => std::future::pending().await,
+    }
+}
+
 impl Connection<'_> {
     async fn serve(
         &mut self,
@@ -181,6 +189,12 @@ impl Connection<'_> {
                     }
                     timeout_sleep.as_mut().reset(next_deadline);
                     Flow::Continue
+                }
+                () = wait_until(self.fabric.as_ref().and_then(fabric::Handshake::deadline)) => {
+                    match self.fabric.as_mut().and_then(fabric::Handshake::time_out) {
+                        Some(reason) => self.disconnect(&reason),
+                        None => Flow::Continue,
+                    }
                 }
                 _ = second.tick(), if !self.joined => {
                     if self.link.over_rate_limit(self.state.rate_limit) {

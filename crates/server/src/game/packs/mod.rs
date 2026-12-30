@@ -17,7 +17,7 @@ mod world_registries;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use calcite_data::{ModFile, ModPack, PackFile};
+use calcite_data::{FabricBuiltIn, ModFile, ModPack, PackFile};
 use calcite_nbt::Tag;
 
 use super::text::Text;
@@ -28,7 +28,7 @@ pub use features::{Features, hash_set_order};
 pub use resources::Resources;
 pub use selection::Packs;
 pub use reload::{LoadedResources, load_startup_resources};
-pub use startup::{LOAD_FAILED, StartupPacks, failure_with, load_startup_registries, select_startup_packs};
+pub use startup::{LOAD_FAILED, StartupPacks, WorldOrigin, failure_with, load_startup_registries, select_startup_packs};
 pub use tags::{build_tags, load_tags, tags_dir};
 
 const NAME_AND_SOURCE: &str = "pack.nameAndSource";
@@ -44,22 +44,26 @@ pub enum PackSource {
     Mod,
     /// A pack a mod offers beside its own, built into a modpack build.
     ModBuiltIn { automatic: bool },
+    /// The same, registered through Fabric API, which names the mod as the source (`BuiltinModPackSource`).
+    FabricBuiltIn { automatic: bool, fabric: FabricBuiltIn },
 }
 
 impl PackSource {
-    fn decoration(self) -> &'static str {
-        match self {
-            PackSource::BuiltIn | PackSource::ModBuiltIn { .. } => "pack.source.builtin",
-            PackSource::Feature => "pack.source.feature",
-            PackSource::World => "pack.source.world",
-            PackSource::Mod => "pack.source.fabricmod",
-        }
+    fn decoration(self) -> Tag {
+        let (key, arguments) = match self {
+            PackSource::BuiltIn | PackSource::ModBuiltIn { .. } => ("pack.source.builtin", Vec::new()),
+            PackSource::Feature => ("pack.source.feature", Vec::new()),
+            PackSource::World => ("pack.source.world", Vec::new()),
+            PackSource::Mod => ("pack.source.fabricmod", Vec::new()),
+            PackSource::FabricBuiltIn { fabric, .. } => ("pack.source.builtinMod", vec![Tag::String(fabric.mod_name.to_owned())]),
+        };
+        Text::translatable(key, arguments).into_tag()
     }
 
     pub fn adds_automatically(self) -> bool {
         match self {
             PackSource::Feature => false,
-            PackSource::ModBuiltIn { automatic } => automatic,
+            PackSource::ModBuiltIn { automatic } | PackSource::FabricBuiltIn { automatic, .. } => automatic,
             PackSource::BuiltIn | PackSource::World | PackSource::Mod => true,
         }
     }
@@ -120,7 +124,7 @@ impl Pack {
             NAME_AND_SOURCE,
             vec![
                 Tag::String(self.id.clone()),
-                Text::translatable(self.source.decoration(), Vec::new()).into_tag(),
+                self.source.decoration(),
             ],
         );
         // Fabric's mod pack source decorates without vanilla's gray.
@@ -274,6 +278,16 @@ mod tests {
         assert_eq!(repository.selected_ids(), ids(&["file/extra", "vanilla", "copper_rails", "fabric-convention-tags-v2"]));
         repository.set_selected(&ids(&["file/extra"]));
         assert_eq!(repository.selected_ids(), ids(&["file/extra"]), "without vanilla, no mod pack");
+    }
+
+    #[test]
+    fn a_pack_registered_through_fabric_names_its_mod() {
+        let fabric = FabricBuiltIn { mod_name: "Better End", version: "26.401.4" };
+        let source = PackSource::FabricBuiltIn { automatic: false, fabric };
+        let expected = Text::translatable("pack.source.builtinMod", vec![Tag::String("Better End".to_owned())]).into_tag();
+        assert_eq!(source.decoration(), expected);
+        assert!(!source.adds_automatically());
+        assert!(!pack("betterend:nourish_extensions", source).hidden(), "players can turn it on");
     }
 
     #[test]

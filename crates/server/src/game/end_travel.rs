@@ -3,7 +3,7 @@ use super::dimensions::{PortalTicket, PortalTravel, portal_transition};
 use super::play::{Arrival, Broadcast, PlayListener, PortalUse, Relatives, Transition};
 use super::respawning::find_destination;
 use crate::messages::ConnectionId;
-use crate::world::end_platform::END_SPAWN_POINT;
+use crate::world::end_platform::end_spawn_point;
 use crate::world::portal_kind::{END, OVERWORLD};
 use crate::world::spawn::SpawnRule;
 
@@ -22,16 +22,16 @@ impl Game {
 
     fn end_entrance(&mut self, spectator: bool) -> Option<PortalTravel> {
         let to = self.shared.world.level_index(END)?;
-        let [x, y, z] = END_SPAWN_POINT;
+        let [x, y, z] = end_spawn_point();
         if !spectator {
-            self.shared.world.create_end_platform(to, [x, y - 1, z]);
+            self.shared.world.create_end_platform(to);
             self.send_level_events(to);
         }
         let position = [f64::from(x) + 0.5, f64::from(y) - PLAYER_DROP, f64::from(z) + 0.5];
         let mut transition = portal_transition(to, position, 0.0);
         transition.rotation = [WEST, 0.0];
         transition.relatives = Relatives::DELTA.union(Relatives::rotation(false, true));
-        Some(PortalTravel { transition, ticket: Some(PortalTicket { level: to, at: None }) })
+        Some(PortalTravel { transition, ticket: Some(PortalTicket { level: to, at: None, eternal: false }) })
     }
 
     fn end_exit(&mut self, id: ConnectionId) -> Option<PortalTravel> {
@@ -59,7 +59,7 @@ impl Game {
         let position = self.shared.world.levels[level].gateway_destination(used.entry)?;
         let mut transition = portal_transition(level, position, 0.0);
         transition.arrival = Arrival::Quiet;
-        Some(PortalTravel { transition, ticket: Some(PortalTicket { level, at: None }) })
+        Some(PortalTravel { transition, ticket: Some(PortalTicket { level, at: None, eternal: false }) })
     }
 
     pub(super) fn trigger_credits_return(&mut self, id: ConnectionId) {

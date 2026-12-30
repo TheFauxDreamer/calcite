@@ -24,6 +24,7 @@ use crate::game::entities::data::SynchedData;
 use crate::game::entities::Entities;
 use crate::game::entities::entity::{Behavior, Entity};
 use crate::game::entities::tick::Effect;
+use crate::game::play::attributes::Attributes;
 use crate::game::play::body::{Body, Physique, Place, StepSound};
 use crate::physics::Dimensions;
 pub use breath::handle_air_supply;
@@ -31,9 +32,10 @@ pub use dolphin::{Dolphin, MAX_AIR as DOLPHIN_MAX_AIR, MAX_HEAD_ROT as DOLPHIN_M
 pub use dolphin_view::{Thrown, after_think, attack_sound, dolphin_interact, dolphin_pick_up, probe_treasure, tick_end};
 pub use squid::Squid;
 pub use bucket::{bucket_pickup, copy_from_bucket, load_bucket_data};
-pub use fish::{Fish, FishKind, flop as fish_flop};
+pub use fish::{Fish, FishKind, constructed_data as fish_constructed_data, flop as fish_flop};
 pub use fish_spawn::{add_follower, finalize_fish};
 pub use pufferfish::{is_pufferfish, puff_state, scale as pufferfish_scale, tick_start};
+pub use fish::{is_cubozoa, stings};
 pub use fish_variants::{implicit_components as fish_components, salmon_scale};
 pub use tadpole::{after_brain as tadpole_after_brain, grown_on_load, grows_on_load, interact as tadpole_interact, make_brain as tadpole_brain};
 pub use fish_view::{Schooling, fish_of, school, school_tick, schooled};
@@ -128,11 +130,11 @@ impl Aquatic {
         }
     }
 
-    pub fn load(&mut self, tag: &Compound, data: &mut SynchedData) {
+    pub fn load(&mut self, tag: &Compound, data: &mut SynchedData, attributes: &mut Attributes) {
         match self {
             Aquatic::Squid(squid) => squid.load(tag, data),
             Aquatic::Dolphin(_) => Dolphin::load(tag, data),
-            Aquatic::Fish(fish) => fish.load(tag, data),
+            Aquatic::Fish(fish) => fish.load(tag, data, attributes),
         }
     }
 

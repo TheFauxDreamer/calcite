@@ -7,7 +7,7 @@ use crate::decode::{Decoding, decode};
 use crate::schema::{Custom, Schema, by_name};
 use crate::value::Value;
 
-const MULTIFACE_SPREADEABLE: [&str; 2] = ["minecraft:glow_lichen", "minecraft:sculk_vein"];
+const MULTIFACE_SPREADEABLE: [&str; 3] = ["minecraft:glow_lichen", "minecraft:sculk_vein", "betterend:crystal_moss_cover"];
 const FLUIDS: Schema = by_name("minecraft:fluid");
 
 pub struct Unported(pub &'static str);

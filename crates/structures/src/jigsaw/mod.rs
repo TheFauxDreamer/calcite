@@ -37,6 +37,7 @@ impl JigsawPiece {
 pub fn describe(element: &ElementDef) -> String {
     match element {
         ElementDef::Empty => "empty".to_owned(),
+        ElementDef::Single { template, end: true, .. } => format!("SingleEnd[Left[{}]]", template_name(*template)),
         ElementDef::Single { template, legacy, .. } => {
             let kind = if *legacy { "legacy_single" } else { "single" };
             format!("{kind}:{}", template_name(*template))

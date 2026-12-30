@@ -4,7 +4,7 @@ use calcite_registries::LoadedRegistry;
 use calcite_registries::codecs::carvers::CARVER_DIRECT;
 use calcite_registries::value::Value;
 
-use crate::definition::{BiomeCarvers, BiomeDef, CanyonDef, CarverDef, CaveDef};
+use crate::definition::{BiomeCarvers, BiomeDef, CanyonDef, CarverDef, CaveDef, EndRoundCaveDef, EndTunnelDef};
 use crate::tables::leak;
 use crate::tables::values::{float_def, height_def, int_def};
 
@@ -66,6 +66,13 @@ fn carver(value: &Value) -> CarverDef {
             start_vertical_radius_multiplier: float_def(body.at(8)),
             floor_level: float_def(body.at(9)),
         }),
+        "betterend:end_round_cave" => CarverDef::EndRoundCave(EndRoundCaveDef {
+            probability: body.at(0).float(),
+            y: height_def(body.at(1)),
+            radius: int_def(body.at(2)),
+            vertical_squash: body.at(3).float(),
+        }),
+        "betterend:end_tunnel_cave" => CarverDef::EndTunnel(EndTunnelDef { probability: body.at(0).float(), threshold: body.at(1).float() }),
         _ => {
             let shape = body.at(3);
             CarverDef::Canyon(CanyonDef {

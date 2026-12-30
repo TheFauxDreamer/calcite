@@ -1,6 +1,8 @@
 use calcite_data::Block;
 
 use crate::feature::FeatureLevel;
+use crate::feature::betterend::landmarks;
+use crate::template::TemplateLevel;
 use crate::feature::blocks::{HORIZONTAL, block, offset, with};
 
 const UPDATE_ALL: u32 = 3;
@@ -26,7 +28,12 @@ fn replace<L: FeatureLevel>(level: &mut L, random: &mut L::Random, position: [i3
     }
 }
 
-pub fn place<L: FeatureLevel>(level: &mut L, random: &mut L::Random, origin: [i32; 3], active: bool) -> bool {
+pub fn place<L: TemplateLevel>(level: &mut L, random: &mut L::Random, origin: [i32; 3], active: bool) -> bool {
+    let origin = match landmarks::changes().map(|changes| landmarks::place_podium(changes, level, random, active)) {
+        Some(Ok(placed)) => return placed,
+        Some(Err(moved)) => moved,
+        None => origin,
+    };
     let bedrock = block("minecraft:bedrock");
     for dz in -RADIUS..=RADIUS {
         for dy in -1..=HEIGHT {

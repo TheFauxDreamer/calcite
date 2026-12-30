@@ -7,7 +7,8 @@ use super::layout::Kind;
 use super::{Acting, Holders};
 use crate::world::block_entities::Data;
 use crate::world::blocks::Pos;
-use crate::world::cooking::{cooking_recipe, is_fuel};
+use crate::world::cooking::is_fuel;
+use crate::world::modded::betterend::{is_smeltable, is_smelter_fuel, used_recipe};
 
 const CRAFTED: &str = "minecraft:crafted";
 const EMPTY_ITEM: &str = "minecraft:air";
@@ -55,6 +56,30 @@ pub(super) fn is_incubator_fuel(stack: &ItemStack) -> bool {
     calcite_data::block_recipes::burn_times().incubator(stack.item).is_some()
 }
 
+pub(super) fn smelter_data(holders: &Holders, pos: Pos) -> [i32; 4] {
+    match holders.level.block_entity(pos).map(|entity| &entity.data) {
+        Some(Data::Smelter(smelter)) => smelter.data(),
+        _ => [0; 4],
+    }
+}
+
+/// `EndStoneSmelterMenu.quickMoveStack`.
+pub(super) fn smelter_moves(index: usize, clicked: &ItemStack) -> (usize, usize, bool) {
+    const FUEL: usize = 2;
+    const RESULT: usize = 3;
+    const START: usize = 4;
+    const HOTBAR: usize = 31;
+    const END: usize = 40;
+    match index {
+        RESULT => (START, END, true),
+        0..RESULT => (START, END, false),
+        _ if is_smeltable(clicked.item) => (0, FUEL, false),
+        _ if is_smelter_fuel(clicked) => (FUEL, RESULT, false),
+        START..HOTBAR => (HOTBAR, END, false),
+        _ => (START, HOTBAR, false),
+    }
+}
+
 fn accepts_input(cooking: CookingKind, item: u32) -> bool {
     recipes().property_set(match cooking {
         CookingKind::Blasting => "minecraft:blast_furnace_input",
@@ -94,29 +119,31 @@ impl PlayListener {
                 .expect("crafted items are registered")
         };
         self.award_named_stat(CRAFTED, item, count, acting.commands, acting.scores);
-        if let Kind::Furnace { pos, .. } = self.menus.active().kind {
+        if let Kind::Furnace { pos, .. } | Kind::Smelter(pos) = self.menus.active().kind {
             self.award_used_recipes(pos, acting);
         }
         self.menus.active_mut().contents.remove_count = 0;
     }
 
     fn award_used_recipes(&mut self, pos: Pos, acting: &mut Acting) {
-        let Some(Data::Furnace(furnace)) = acting.world_level_mut().block_entity_mut(pos).map(|entity| &mut entity.data) else {
-            return;
+        let (items, recipes_used) = match acting.world_level_mut().block_entity_mut(pos).map(|entity| &mut entity.data) {
+            Some(Data::Furnace(furnace)) => (&furnace.items, &mut furnace.recipes_used),
+            Some(Data::Smelter(smelter)) => (&smelter.items, &mut smelter.recipes_used),
+            _ => return,
         };
-        let ingredients = super::crafting::used_items(&furnace.items);
-        let used = std::mem::take(&mut furnace.recipes_used);
+        let ingredients = super::crafting::used_items(items);
+        let used = std::mem::take(recipes_used);
         let data = recipes();
         let mut recipes = Vec::new();
         for (name, count) in used {
-            let Some(recipe) = cooking_recipe(&data, &name) else {
+            let Some((recipe, experience)) = used_recipe(&data, &name) else {
                 continue;
             };
-            recipes.push(recipe.recipe);
+            recipes.push(recipe);
             acting.pop_experience(Experience {
                 position: self.position(),
                 count,
-                experience: recipe.experience,
+                experience,
             });
         }
         let board = &*acting.scores.board;

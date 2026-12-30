@@ -2938,7 +2938,20 @@ pub fn compare(wild: &Wild, vanilla: SocketAddr, ours: SocketAddr) -> Vec<String
     compare_scenarios((vanilla, None), (ours, None), wild.group, &[(OPERATOR, wild.script)])
 }
 
-const SEEDED_SCENES: [&str; 130] = [
+const SEEDED_SCENES: [&str; 145] = [
+    super::betterend_end::PLACE_GROUP,
+    super::betterend_mobs::SLIMES_GROUP,
+    super::betterend_mobs::FLIERS_GROUP,
+    super::betterend_mobs::WALKERS_GROUP,
+    super::betterend_mobs::FISH_GROUP,
+    super::betterend_mobs::DROPS_GROUP,
+    super::betterend_rituals::INFUSION_GROUP,
+    super::betterend_rituals::PORTAL_GROUP,
+    super::betterend_rituals::STATIONS_GROUP,
+    super::betterend_rituals::GEAR_GROUP,
+    super::betterend_world::DRAGON_GROUP,
+    super::betterend_world::GROUND_GROUP,
+    super::betterend_world::SPAWN_GROUP,
     super::aircraft::GROUP,
     super::aircraft::BREAK_GROUP,
     super::aircraft::SEATS_GROUP,
@@ -2992,6 +3005,8 @@ const SEEDED_SCENES: [&str; 130] = [
     super::fire_spread::GROUP,
     super::tick_growth::GROUP,
     super::sapling_growth::GROUP,
+    super::betterend_growth::PLACED_GROUP,
+    super::betterend_growth::GROWING_GROUP,
     super::looting_drops::GROUP,
     super::anvil_repairs::GROUP,
     super::voice_variants::GROUP,

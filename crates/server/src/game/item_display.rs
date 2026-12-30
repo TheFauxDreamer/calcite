@@ -11,6 +11,8 @@ const LODESTONE_COMPASS_NAME: &str = "item.minecraft.lodestone_compass";
 const LODESTONE_TRACKER: &str = "minecraft:lodestone_tracker";
 const PROFILE: &str = "minecraft:profile";
 const BASE_COLOR: &str = "minecraft:base_color";
+const BLOCK_STATE: &str = "minecraft:block_state";
+const KIND: &str = "kind";
 const PROFILE_NAME_FIELDS: [usize; 2] = [1, 0];
 
 pub fn hover_name(stack: &ItemStack) -> Tag {
@@ -30,6 +32,10 @@ pub fn item_name(stack: &ItemStack) -> Tag {
         ItemNameRule::Air => stack.default_item_name().cloned().unwrap_or_else(|| Tag::String(String::new())),
         ItemNameRule::Compass if stack.component(LODESTONE_TRACKER).is_some() => Text::translatable(LODESTONE_COMPASS_NAME, Vec::new()).into_tag(),
         ItemNameRule::Compass => plain(),
+        ItemNameRule::Marker(description) => {
+            let kind = stack.component(BLOCK_STATE).and_then(marker_kind).unwrap_or_else(|| default_marker_kind(stack.item));
+            Text::translatable(&format!("{description}.{kind}"), Vec::new()).into_tag()
+        }
         ItemNameRule::PlayerHead(description) => match stack.component(PROFILE).and_then(profile_name) {
             Some(name) => Text::translatable(&format!("{description}.named"), vec![Tag::String(name.to_owned())]).into_tag(),
             None => plain(),
@@ -49,6 +55,22 @@ pub fn item_name(stack: &ItemStack) -> Tag {
             _ => plain(),
         },
     }
+}
+
+/// The kind a marker's block state component sets.
+fn marker_kind(states: &Value) -> Option<&str> {
+    let Value::Map(states) = states else {
+        return None;
+    };
+    states.iter().find_map(|(name, value)| match (name, value) {
+        (Value::String(name), Value::String(value)) if name == KIND => Some(value.as_str()),
+        _ => None,
+    })
+}
+
+fn default_marker_kind(item: u32) -> &'static str {
+    let block = u16::try_from(calcite_data::item_interaction(item).block).ok().and_then(calcite_data::Block::from_id);
+    block.and_then(|block| crate::world::interaction::value(block.default_state(), KIND)).unwrap_or_default()
 }
 
 fn profile_name(profile: &Value) -> Option<&str> {

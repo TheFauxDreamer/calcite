@@ -31,6 +31,10 @@ impl Body {
     pub(super) fn travel_fall_flying(&mut self, place: &Place, physique: &Physique) {
         let last_speed = horizontal_squared(self.delta).sqrt();
         self.delta = self.fall_flying_movement(physique);
+        if let Some(factor) = physique.glide_factor {
+            self.delta[X] *= factor;
+            self.delta[Z] *= factor;
+        }
         self.move_by(place, physique, self.delta);
         let new_speed = horizontal_squared(self.delta).sqrt();
         if self.horizontal_collision {

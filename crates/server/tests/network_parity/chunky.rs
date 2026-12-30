@@ -15,8 +15,8 @@ use std::time::Duration;
 use calcite_protocol::play;
 
 use super::boats::run;
+use super::command_order::drop_library_help;
 use super::join::Session;
-use super::passive_shield;
 use super::players::OPERATOR;
 use super::scenario::compare_scattered_scenarios;
 
@@ -131,9 +131,7 @@ fn refused(session: &mut Session) {
     for command in ["chunky", "chunky progress", "chunky nonsense", "chunky radius", "execute run chunky", "help", "help chunky", "help chunky start"] {
         run(session, command);
     }
-    // The command of Passive Shield's library, which isn't ported.
-    let line: String = format!("/{} ", passive_shield::LIBRARY_COMMAND).bytes().map(|byte| format!("{byte:02x}")).collect();
-    session.transcript.packets.retain(|packet| !packet.contains(&line));
+    drop_library_help(session);
 }
 
 /// `/chunky debug map`: its answer comes once the image is written.

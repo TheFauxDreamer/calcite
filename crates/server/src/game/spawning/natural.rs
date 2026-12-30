@@ -239,7 +239,7 @@ impl Spawning<'_> {
         if !definition.summon || !(picked_here || can_spawn_at(level, category, spawner, pos)) || !is_spawn_position_ok(level, kind, pos) {
             return false;
         }
-        let mut context = RuleContext { level, players: self.players.all(), peaceful: self.difficulty == PEACEFUL, reason: SpawnReason::Natural };
+        let mut context = RuleContext { level, players: self.players.all(), entities: Some(&*self.entities), peaceful: self.difficulty == PEACEFUL, reason: SpawnReason::Natural };
         if check_spawn_rules(&mut context, kind, pos) != Some(true) || super::aether::is_swet(kind) && self.near_swet_cape(pos) {
             return false;
         }

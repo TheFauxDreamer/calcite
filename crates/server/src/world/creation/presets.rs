@@ -2,7 +2,7 @@ use calcite_data::identifier;
 use calcite_nbt::{Compound, Tag};
 use calcite_registries::codecs::presets::LEVEL_STEM;
 use calcite_registries::value::Value;
-use calcite_registries::{elements, encode};
+use calcite_registries::{LoadedRegistry, elements, encode};
 use calcite_world::Dimension;
 
 use super::flat_settings;
@@ -19,9 +19,24 @@ fn preset(id: &str) -> Option<&'static (String, Value)> {
     elements(PRESETS).iter().find(|(name, _)| name == id)
 }
 
+fn requested_id(level_type: &str) -> Option<String> {
+    identifier::parse(level_type).or_else(|| LEGACY_NAMES.iter().find(|(legacy, _)| *legacy == level_type).map(|(_, id)| (*id).to_owned()))
+}
+
 fn requested(level_type: &str) -> Option<&'static (String, Value)> {
-    let id = identifier::parse(level_type).or_else(|| LEGACY_NAMES.iter().find(|(legacy, _)| *legacy == level_type).map(|(_, id)| (*id).to_owned()))?;
-    preset(&id)
+    preset(&requested_id(level_type)?)
+}
+
+/// The generator a new world of this type gets for a dimension, for code that runs before the registries are installed.
+pub fn generator_of(registries: &[LoadedRegistry], level_type: &str, dimension: &str) -> Option<Compound> {
+    let presets = &registries.iter().find(|registry| registry.data.name == PRESETS)?.entries;
+    let named = |id: &str| presets.iter().find(|entry| entry.id == id);
+    let preset = requested_id(level_type).and_then(|id| named(&id)).or_else(|| named(NORMAL)).or_else(|| presets.first())?;
+    let Value::Map(stems) = preset.value.at(0) else {
+        return None;
+    };
+    let (_, stem) = stems.iter().find(|(name, _)| name.text() == dimension)?;
+    stem_compound(dimension, stem).ok()?.compound("generator").cloned()
 }
 
 pub fn dimensions(level_type: &str, generator_settings: &str, thread: &str) -> Result<Vec<Dimension>, String> {
@@ -46,6 +61,14 @@ pub fn dimensions(level_type: &str, generator_settings: &str, thread: &str) -> R
             Dimension::from_stem(name.text(), &stem).ok_or_else(|| format!("{id}'s dimension {} is invalid", name.text()))
         })
         .collect()
+}
+
+/// The dimensions of a preset, if there is one with this id.
+pub fn preset_dimensions(id: &str) -> Option<Vec<Dimension>> {
+    let Value::Map(stems) = preset(id)?.1.at(0) else {
+        return None;
+    };
+    stems.iter().map(|(name, stem)| Dimension::from_stem(name.text(), &stem_compound(name.text(), stem).ok()?)).collect()
 }
 
 fn stem_compound(name: &str, stem: &Value) -> Result<Compound, String> {

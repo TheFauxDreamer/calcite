@@ -1,4 +1,4 @@
-use calcite_worldgen::feature::spikes_for;
+use calcite_worldgen::feature::{spike_height, spikes_for};
 
 use super::Game;
 use super::entities::{Entity, SILENT};
@@ -79,19 +79,20 @@ impl Game {
             return;
         };
         if start {
-            self.aim_crystals(level, crystals, Some([spike.x, spike.height + 1, spike.z]));
+            self.aim_crystals(level, crystals, Some([spike.x, spike_height(spike) + 1, spike.z]));
             return;
         }
+        let middle = spike_height(spike);
         let place = &mut self.shared.world.levels[level];
         for z in spike.z - PILLAR_CLEARING..=spike.z + PILLAR_CLEARING {
-            for y in spike.height - PILLAR_CLEARING..=spike.height + PILLAR_CLEARING {
+            for y in middle - PILLAR_CLEARING..=middle + PILLAR_CLEARING {
                 for x in spike.x - PILLAR_CLEARING..=spike.x + PILLAR_CLEARING {
                     place.remove_block([x, y, z]);
                 }
             }
         }
         self.send_level_events(level);
-        let center = [f64::from(spike.x as f32 + 0.5), f64::from(spike.height), f64::from(spike.z as f32 + 0.5)];
+        let center = [f64::from(spike.x as f32 + 0.5), f64::from(middle), f64::from(spike.z as f32 + 0.5)];
         self.explode(level, Explosion { center, radius: PILLAR_BLAST, fire: false, interaction: Interaction::Block, calculator: Calculator::Default, source: None, owner: None, silent: false, damage: None, wind: None, shaped: None });
         self.shared.world.levels[level].place_respawn_spike(spike, [spike.x, SPIKE_BASE, spike.z], BEAM_CENTER);
         self.send_level_events(level);

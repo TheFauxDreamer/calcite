@@ -24,6 +24,9 @@ const SPAWN_MEMORIES: [&str; 2] = ["minecraft:long_jump_cooling_down", "minecraf
 const TIMED_MEMORIES: [&str; 1] = ["minecraft:last_woken"];
 const BOOST_TIME_TOTAL: &str = "boost_time_total";
 
+/// An End city's shulkers keep the yaw they were created with, which follows from how many entities came before them.
+const SENTRY: &str = "minecraft:shulker";
+
 fn mask_memories(brain: &mut Tag, finalized: bool) {
     let Tag::Compound(brain) = brain else {
         return;
@@ -110,6 +113,7 @@ const BOSS_NAMES: [&str; 2] = ["CustomName", "BossName"];
 fn mask_random(compound: &mut Compound) {
     let thrown = compound.string("id").is_some_and(|id| THROWN.contains(&id));
     let boss = compound.string("id").is_some_and(|id| NAMED_BY_LUCK.contains(&id));
+    let sentry = compound.string("id") == Some(SENTRY);
     let finalized = compound.get(ATTRIBUTES).is_some_and(|attributes| format!("{attributes:?}").contains(RANDOM_SPAWN_BONUS));
     if compound.string("id") == Some(RANDOM_SPAWN_BONUS) {
         compound.insert(AMOUNT.to_owned(), Tag::String(MASKED.to_owned()));
@@ -123,6 +127,7 @@ fn mask_random(compound: &mut Compound) {
             _ if TIMED.contains(&key.as_str()) || UNSEEDED.contains(&key.as_str()) || finalized && SPAWN_RANDOM.contains(&key.as_str()) => *value = Tag::String(MASKED.to_owned()),
             Tag::Int(total) if key == BOOST_TIME_TOTAL && *total != 0 => *value = Tag::String(MASKED.to_owned()),
             _ if thrown && THROWN_RANDOM.contains(&key.as_str()) => *value = Tag::String(MASKED.to_owned()),
+            Tag::List(turns) if sentry && key == "Rotation" && turns.first() != Some(&Tag::Float(0.0)) => *value = Tag::String(MASKED.to_owned()),
             _ if boss && BOSS_NAMES.contains(&key.as_str()) => *value = Tag::String(MASKED.to_owned()),
             _ if key == BRAIN => mask_memories(value, finalized),
             Tag::Compound(inner) => mask_random(inner),

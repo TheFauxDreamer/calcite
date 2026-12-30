@@ -3,6 +3,7 @@ mod brewing;
 mod crafting;
 mod display;
 mod finalize;
+mod library;
 mod parts;
 mod recipe;
 mod special;
@@ -55,6 +56,9 @@ fn typed<'a>(kind: &str, members: &'a Members) -> DataResult<'a, Decoded> {
             blocks::conversion(kind, members)
         }
         "aether:item_placement_ban" | "aether:block_placement_ban" => blocks::ban(kind, members),
+        library::ALLOYING => library::alloying(members),
+        library::ANVIL => library::anvil(members),
+        library::INFUSION => library::infusion(members),
         special => special::decode(special, members),
     }
 }

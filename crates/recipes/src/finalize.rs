@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use calcite_data::library_recipes::{AlloyingRecipe, AnvilRecipe, InfusionRecipe};
 use calcite_data::block_recipes::{BlockConversion, Incubation, PlacementBan};
 use calcite_data::{
     BrewingRecipe, CookingRecipe, CraftingRule, RecipeData, RecipeDefinition, SmithingRecipe, StonecutterRecipe, entry_id,
@@ -8,6 +9,7 @@ use calcite_protocol::{write_utf, write_varint};
 
 use crate::display::{self, Slot, holder_set};
 use crate::parts::Source;
+use crate::library::ALLOYING;
 use crate::recipe::{Decoded, Station};
 
 /// The Aether's property sets (`AetherRecipePropertySets`), which a build without it leaves out.
@@ -167,7 +169,25 @@ pub fn finalize_unmapping(recipes: Vec<(String, Decoded)>, unmapped: &[String]) 
     data.display_bytes = displays.bytes;
     data.display_offsets = displays.offsets;
     data.display_ranges = displays.ranges;
+    if entry_id("minecraft:recipe_type", ALLOYING).is_some() {
+        data.ranks = library_ranks(&data);
+    }
     Finalized { data, warnings }
+}
+
+/// `RecipeManagerMixin.bcl_compare`: vanilla's recipes after every mod's, then by namespace and path.
+fn library_ranks(data: &RecipeData) -> Vec<u16> {
+    let split = |id: &u16| {
+        let (namespace, path) = data.recipe(*id).name.split_once(':').expect("a recipe has a namespace");
+        (namespace == "minecraft", namespace, path)
+    };
+    let mut order: Vec<u16> = (0..data.recipes.len() as u16).collect();
+    order.sort_by(|first, second| split(first).cmp(&split(second)));
+    let mut ranks = vec![0; order.len()];
+    for (rank, id) in order.into_iter().enumerate() {
+        ranks[usize::from(id)] = rank as u16;
+    }
+    ranks
 }
 
 fn station_parts(data: &mut RecipeData, recipe: u16, station: Station) -> CraftingRule {
@@ -181,6 +201,9 @@ fn station_parts(data: &mut RecipeData, recipe: u16, station: Station) -> Crafti
         Station::Conversion(conversion) => data.mods.conversions.push(BlockConversion { recipe, ..conversion }),
         Station::Ban(ban) => data.mods.bans.push(PlacementBan { recipe, ..ban }),
         Station::Incubation(incubation) => data.mods.incubations.push(Incubation { recipe, ..incubation }),
+        Station::Alloying(alloying) => data.mods.alloying.push(AlloyingRecipe { recipe, ..alloying }),
+        Station::Anvil(anvil) => data.mods.anvil.push(AnvilRecipe { recipe, ..anvil }),
+        Station::Infusion(infusion) => data.mods.infusion.push(InfusionRecipe { recipe, ..infusion }),
         Station::Stonecutting { .. } => {}
     }
     CraftingRule::None

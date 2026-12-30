@@ -221,6 +221,7 @@ impl Level {
             }
             RandomTickRule::BerryBushStem => self.berry_bush_stem_random_tick(state, pos),
             RandomTickRule::UnstableObsidian => self.melting_block_tick(state, pos),
+            RandomTickRule::BetterEnd(class) => self.better_end_random_tick(class, state, pos),
             RandomTickRule::None => {}
         }
     }

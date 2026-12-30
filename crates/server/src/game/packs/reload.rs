@@ -51,8 +51,16 @@ pub fn load_startup_resources(packs: &Packs, world: &[LoadedRegistry], function_
     let selected = packs.repository.selected();
     let resources = Resources::open(&selected, None);
     let previous = tags();
-    install_tags(load_registry_tags(&resources, None, WORKER_THREAD));
+    let mut loaded = load_registry_tags(&resources, None, WORKER_THREAD);
+    if crate::modded::betterend::present() {
+        crate::modded::betterend::end_tags::add(&mut loaded);
+        crate::modded::betterend::end_tags::load_exclusions(&resources);
+    }
+    install_tags(loaded);
     calcite_worldgen::tables::install(world);
+    if crate::modded::betterend::present() {
+        crate::modded::betterend::pottable::load(&resources, WORKER_THREAD);
+    }
     commands::set_features(packs.features.names());
     LazyLock::force(&commands::COMMANDS);
     let compilation: Source = Rc::new(CommandSource::compilation(function_permission_level));

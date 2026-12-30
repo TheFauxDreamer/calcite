@@ -13,6 +13,7 @@ pub fn remove_when_far_away(kind: &MobKind, (data, tick_count): (&SynchedData, i
         MobKind::Fauna(fauna) => fauna.remove_when_far_away(data, tick_count),
         MobKind::Fnf(fnf) => fnf.remove_when_far_away(),
         MobKind::Aether(aether) => aether.animal().is_none(),
+        MobKind::BetterEnd(own) => own.remove_when_far_away(data),
         MobKind::Pig(_) | MobKind::Cow(_) | MobKind::Mooshroom(_) | MobKind::Moobloom(_) | MobKind::Sheep(_) | MobKind::Rabbit(_) | MobKind::Armadillo(_) | MobKind::Goat(_) | MobKind::Sniffer(_) | MobKind::Frog(_) | MobKind::Villager(_) | MobKind::Trader(_) | MobKind::HappyGhast(_) => false,
         MobKind::Chicken(chicken) => chicken.jockey,
         MobKind::Equine(equine) => equine.breed.mob_controllable(),

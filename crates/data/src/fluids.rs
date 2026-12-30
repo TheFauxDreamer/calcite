@@ -30,6 +30,8 @@ pub enum LiquidContainer {
     Candle,
     DriedGhast,
     Refuses,
+    /// Better End\'s crystals: any liquid is taken while the block is dry, and it stays dry.
+    Swallows,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

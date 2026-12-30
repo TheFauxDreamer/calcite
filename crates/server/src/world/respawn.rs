@@ -1,11 +1,15 @@
+use std::sync::Mutex;
+
 use calcite_data::{BedRule, BlockState, Direction, RespawnRole};
 use calcite_java::mth;
+use calcite_random::RandomSource;
 
 use super::World;
 use super::beds::bed_facing;
-use super::interaction::{anchor_charges, with_anchor_charges, within_bounds};
+use super::interaction::{anchor_charges, value, with_anchor_charges, within_bounds};
 use crate::physics::{Aabb, Dimensions, Fluids, no_collision, no_collision_without};
 
+const OBELISK: &str = "betterend:respawn_obelisk";
 const FORCED_HEIGHT: f64 = 0.1;
 const LOOK_EPSILON: f32 = 1.0e-5;
 const BORDER_MARGIN: f32 = 1.0e-5;
@@ -94,6 +98,11 @@ pub fn find_spawn_block(world: &mut World, level: usize, config: &RespawnConfig,
     let bed_sets_spawn = |rule| sets_spawn[usize::from(rule == BedRule::Straw)];
     let mut ground = Ground { footing: Loading { world, level }, level, size };
     let state = ground.state(at);
+    if state.block().name() == OBELISK
+        && let Some(position) = ground.obelisk_stand_up(at, state)
+    {
+        return Some(SpawnBlock { arrival: Arrival { position, yaw: config.yaw, pitch: 0.0 }, depleted: None });
+    }
     match state.respawn_role() {
         RespawnRole::Anchor if (config.forced || anchor_charges(state) > 0) && anchor_works => {
             let position = ground.anchor_stand_up(at)?;
@@ -188,6 +197,35 @@ fn above_bed_offsets(forward: Direction) -> [[i32; 2]; 2] {
 impl<F: Footing> Ground<F> {
     fn state(&mut self, position: [i32; 3]) -> BlockState {
         self.footing.state(position)
+    }
+
+    /// `PlayerMixin.be_obeliskRespawnPosition`.
+    fn obelisk_stand_up(&mut self, at: [i32; 3], state: BlockState) -> Option<[f64; 3]> {
+        static SIDES: Mutex<[Direction; 4]> = Mutex::new([Direction::North, Direction::East, Direction::South, Direction::West]);
+        let sunk = match value(state, "shape") {
+            Some("top") => 2,
+            Some("middle") => 1,
+            _ => 0,
+        };
+        let bottom = [at[0], at[1] - sunk, at[2]];
+        let sides = {
+            // They stay shuffled from one respawn to the next.
+            let mut sides = SIDES.lock().expect("shuffling never fails");
+            self.footing.world().levels[self.level].random.draw_shared(|random| {
+                for index in 0..sides.len() {
+                    sides.swap(index, random.next_int_bounded(4) as usize);
+                }
+            });
+            *sides
+        };
+        [true, false].into_iter().find_map(|check| {
+            [0, -1].into_iter().find_map(|dy| {
+                sides.iter().find_map(|side| {
+                    let [x, y, z] = side.relative(bottom);
+                    self.safe_dismount([x, y + dy, z], check)
+                })
+            })
+        })
     }
 
     fn anchor_stand_up(&mut self, at: [i32; 3]) -> Option<[f64; 3]> {

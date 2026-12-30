@@ -222,7 +222,7 @@ impl NoiseGenerator {
         let mut carver_biome = |quart: [i32; 3]| {
             *carver_biomes.0.entry([quart[0] >> 2, quart[2] >> 2]).or_insert_with(|| source.noise_biome(state, quart, last))
         };
-        let mut mask = carver::carve(state.seed(), &anchors, [min_y, max_y], &mut carver_biome, [chunk.x(), chunk.z()]);
+        let mut mask = carver::carve(state.seed(), &anchors, [min_y, max_y], &mut carver_biome, [chunk.x(), chunk.z()], source.end_caves());
         if let Some(filter) = blender.and_then(Blender::carving_filter) {
             mask.apply_filter(|x, y, z| filter.test(x, y, z));
         }

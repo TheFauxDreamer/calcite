@@ -2,6 +2,7 @@ use calcite_data::damage_type_ids::MOB_ATTACK;
 use calcite_data::effect_ids::POISON;
 use calcite_java::uuid::uuid_to_string;
 use calcite_protocol::play;
+use calcite_random::RandomSource;
 
 use super::mob;
 use crate::game::play::body::Footstep;
@@ -15,6 +16,8 @@ use crate::messages::ConnectionId;
 const STING_SOUND: &str = "minecraft:entity.puffer_fish.sting";
 const STING_EVENT: u8 = 9;
 const POISON_TICKS_PER_STATE: i32 = 60;
+const CUBOZOA_DAMAGE: f32 = 0.5;
+const CUBOZOA_POISON_TICKS: i32 = 20;
 
 struct Sting {
     source: DamageSource,
@@ -68,10 +71,12 @@ impl Game {
         let Some(sting) = self.sting_from(level, puffer, victim_team.as_deref()) else {
             return;
         };
-        if sting.state <= 0 {
+        let cubozoa = self.entities[level].get(puffer).is_some_and(mob::is_cubozoa);
+        if sting.state <= 0 && !cubozoa {
             return;
         }
-        let hurt = self.player_suffers(connection, |player, arena| player.hurt(&sting.source, (1 + sting.state) as f32, arena));
+        let damage = if cubozoa { CUBOZOA_DAMAGE } else { (1 + sting.state) as f32 };
+        let hurt = self.player_suffers(connection, |player, arena| player.hurt(&sting.source, damage, arena));
         if hurt != Some(true) {
             return;
         }
@@ -80,10 +85,14 @@ impl Game {
         {
             send(&peer.commands, play::game_event(STING_EVENT, 0.0));
         }
-        let poison = EffectInstance::new(POISON, POISON_TICKS_PER_STATE * sting.state, 0, false, true);
-        let facts = self.loot_facts(Target::Entity(level, puffer));
+        let poisoned = !cubozoa || self.entities[level].get_mut(puffer).is_some_and(|entity| entity.random.next_boolean());
+        let ticks = if cubozoa { CUBOZOA_POISON_TICKS } else { POISON_TICKS_PER_STATE * sting.state };
+        let poison = EffectInstance::new(POISON, ticks, 0, false, true);
+        let facts = if cubozoa { None } else { self.loot_facts(Target::Entity(level, puffer)) };
         self.player_suffers(connection, |player, arena| {
-            player.add_effect_from(poison, facts.as_ref(), arena);
+            if poisoned {
+                player.add_effect_from(poison, facts.as_ref(), arena);
+            }
             player.send_touched_health(arena);
         });
     }

@@ -407,7 +407,7 @@ pub fn pick_up(entity: &mut Entity, store: &crate::game::entities::Entities, mob
         let nutrition = stack.food().map_or(1.0, |food| food.nutrition as f32);
         let (eaten, rest) = (stack.copy_with_count(1), (stack.count > 1).then(|| stack.copy_with_count(stack.count - 1)));
         if let Some(rest) = rest {
-            effects.push(Effect::GlareDropped(rest, entity.body.position));
+            effects.push(Effect::NewItem(rest, entity.body.position));
         }
         super::super::afflictions::heal(entity, 2.0 * nutrition);
         effects.extend(sound_at(&entity.data, entity.body.position, EAT_SOUND, 1.0, 1.0));

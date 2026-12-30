@@ -1,4 +1,4 @@
-use calcite_ai::{CubeAttackGoal, CubeFloatGoal, CubeKeepOnJumpingGoal, CubeRandomDirectionGoal, NearestAttackableTargetGoal, Prey};
+use calcite_ai::{CubeAttackGoal, CubeFloatGoal, CubeKeepOnJumpingGoal, CubeRandomDirectionGoal, EndSlimeFaceTowardTargetGoal, EndSlimeMoveGoal, EndSlimeRandomLookGoal, EndSlimeSwimmingGoal, NearestAttackableTargetGoal, Prey};
 use calcite_data::attribute_ids::{ARMOR, ATTACK_DAMAGE, MAX_HEALTH, MOVEMENT_SPEED};
 use calcite_data::entity_data_ids::ABSTRACT_CUBE_MOB_ID_SIZE;
 use calcite_nbt::{Compound, Tag};
@@ -15,6 +15,10 @@ use crate::physics::Dimensions;
 pub const SLIME: &str = "minecraft:slime";
 pub const MAGMA_CUBE: &str = "minecraft:magma_cube";
 pub const SULFUR_CUBE: &str = "minecraft:sulfur_cube";
+pub const END_SLIME: &str = "betterend:end_slime";
+/// `EndSlimeEntity.VARIANT`, the slot after the size.
+pub const END_VARIANT: u8 = SIZE + 1;
+const VARIANT_KEY: &str = "Variant";
 pub const SIZE: u8 = ABSTRACT_CUBE_MOB_ID_SIZE;
 const MIN_SIZE: i32 = 1;
 const MAX_SIZE: i32 = 127;
@@ -46,6 +50,8 @@ pub enum Breed {
     Slime,
     Magma,
     Sulfur(Box<Sulfur>),
+    /// Better End's, a `Slime` with goals of its own.
+    End,
 }
 
 struct Sounds {
@@ -65,6 +71,7 @@ impl Cube {
             SLIME => Breed::Slime,
             MAGMA_CUBE => Breed::Magma,
             SULFUR_CUBE => Breed::Sulfur(Box::default()),
+            END_SLIME => Breed::End,
             _ => return None,
         };
         Some(Cube { breed, size: MIN_SIZE, was_on_ground: false })
@@ -75,6 +82,7 @@ impl Cube {
             Breed::Slime => "Slime",
             Breed::Magma => "MagmaCube",
             Breed::Sulfur(_) => "SulfurCube",
+            Breed::End => "EndSlimeEntity",
         }
     }
 
@@ -90,6 +98,10 @@ impl Cube {
             Breed::Sulfur(sulfur) => Some(sulfur),
             _ => None,
         }
+    }
+
+    pub fn end(&self) -> bool {
+        matches!(self.breed, Breed::End)
     }
 
     fn magma(&self) -> bool {
@@ -111,7 +123,7 @@ impl Cube {
         self.size = actual;
         let health = match self.breed {
             Breed::Sulfur(_) => SULFUR_HEALTH_PER_SIZE * actual,
-            Breed::Slime | Breed::Magma => actual * actual,
+            Breed::Slime | Breed::Magma | Breed::End => actual * actual,
         };
         attributes.set_base(MAX_HEALTH, f64::from(health));
         attributes.set_base(MOVEMENT_SPEED, f64::from(BASE_SPEED + SPEED_PER_SIZE * actual as f32));
@@ -134,7 +146,7 @@ impl Cube {
 
     fn sound(&self, slime: Sounds, magma: Sounds, sulfur: Sounds) -> u32 {
         let sounds = match self.breed {
-            Breed::Slime => slime,
+            Breed::Slime | Breed::End => slime,
             Breed::Magma => magma,
             Breed::Sulfur(_) => sulfur,
         };
@@ -186,7 +198,7 @@ impl Cube {
 
     pub fn deals_damage(&self, effective_ai: bool) -> bool {
         match self.breed {
-            Breed::Slime => !self.tiny() && effective_ai,
+            Breed::Slime | Breed::End => !self.tiny() && effective_ai,
             Breed::Magma => effective_ai,
             Breed::Sulfur(_) => false,
         }
@@ -219,6 +231,9 @@ impl Cube {
         if let Breed::Sulfur(sulfur) = &self.breed {
             sulfur.save(data, put);
         }
+        if self.end() {
+            put(VARIANT_KEY, Tag::Int(data.int(END_VARIANT)));
+        }
     }
 
     pub fn load_size(&mut self, tag: &Compound, data: &mut SynchedData, attributes: &mut Attributes) {
@@ -228,23 +243,36 @@ impl Cube {
         self.set_size(tag.int(SIZE_KEY).unwrap_or(0).wrapping_add(1), data, attributes);
     }
 
-    pub fn load(&mut self, tag: &Compound) {
+    pub fn load(&mut self, tag: &Compound, data: &mut SynchedData) {
         self.was_on_ground = tag.boolean(WAS_ON_GROUND_KEY).unwrap_or(false);
+        if self.end()
+            && let Some(variant) = tag.int(VARIANT_KEY)
+        {
+            data.set(END_VARIANT, EntityValue::Int(variant));
+        }
     }
 }
 
 pub fn register_goals(mob: &mut MobState) {
     let sulfur = matches!(&mob.kind, super::super::MobKind::Hostile(super::Hostile::Cube(cube)) if cube.sulfur().is_some());
-    let goals = &mut mob.selectors.goals;
-    goals.add_goal(1, Box::new(CubeFloatGoal));
-    goals.add_goal(4, Box::new(CubeRandomDirectionGoal::default()));
-    goals.add_goal(5, Box::new(CubeKeepOnJumpingGoal));
+    let end = matches!(&mob.kind, super::super::MobKind::Hostile(super::Hostile::Cube(cube)) if cube.end());
     mob.navigation.path.set_can_float(true);
-    if sulfur {
-        super::sulfur_goals::add_behaviour_goals(mob);
-        return;
+    let goals = &mut mob.selectors.goals;
+    if end {
+        goals.add_goal(1, Box::new(EndSlimeSwimmingGoal));
+        goals.add_goal(2, Box::new(EndSlimeFaceTowardTargetGoal::default()));
+        goals.add_goal(3, Box::new(EndSlimeRandomLookGoal::default()));
+        goals.add_goal(5, Box::new(EndSlimeMoveGoal));
+    } else {
+        goals.add_goal(1, Box::new(CubeFloatGoal));
+        goals.add_goal(4, Box::new(CubeRandomDirectionGoal::default()));
+        goals.add_goal(5, Box::new(CubeKeepOnJumpingGoal));
+        if sulfur {
+            super::sulfur_goals::add_behaviour_goals(mob);
+            return;
+        }
+        goals.add_goal(2, Box::new(CubeAttackGoal::default()));
     }
-    mob.selectors.goals.add_goal(2, Box::new(CubeAttackGoal::default()));
     let targets = &mut mob.selectors.targets;
     let players = NearestAttackableTargetGoal::with(Prey::Players, PLAYER_TARGET_INTERVAL, true, None).within_height(PLAYER_TARGET_HEIGHT);
     targets.add_goal(1, Box::new(players));

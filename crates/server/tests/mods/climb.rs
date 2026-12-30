@@ -136,11 +136,37 @@ impl Player {
         (false, position)
     }
 
-    fn told_throttle(&self, since: usize, throttle: f32) -> bool {
-        let mut told = vec![THROTTLE_SLOT, FLOAT];
-        told.extend_from_slice(&throttle.to_be_bytes());
-        self.packets[since..].iter().any(|packet| packet_id(packet) == Some(play_out::SET_ENTITY_DATA) && packet.windows(told.len()).any(|window| window == told))
+    /// What an aircraft's data told this player from packet `since` on, one packet each.
+    fn told_of(&self, vehicle: i32, since: usize) -> Vec<&[u8]> {
+        let about = |packet: &&Vec<u8>| {
+            let mut reader = Reader::new(packet);
+            reader.varint().ok() == Some(play_out::SET_ENTITY_DATA) && reader.varint().ok() == Some(vehicle)
+        };
+        self.packets[since..].iter().filter(about).map(Vec::as_slice).collect()
     }
+
+    /// Whether the first word this player got of an aircraft came with its throttle.
+    fn announced_running(&self, vehicle: i32, throttle: f32) -> bool {
+        let added = |packet: &Vec<u8>| {
+            let mut reader = Reader::new(packet);
+            reader.varint().ok() == Some(play_out::ADD_ENTITY) && reader.varint().ok() == Some(vehicle)
+        };
+        let told = self.packets.iter().position(added).and_then(|added| self.packets.get(added + 1));
+        told.is_some_and(|told| packet_id(told) == Some(play_out::SET_ENTITY_DATA) && tells_throttle(told, throttle))
+    }
+
+    /// The aircraft this player flew into another dimension had its throttle from the first this player heard of it,
+    /// and kept it.
+    fn kept_throttle(&self, since: usize, throttle: f32) -> bool {
+        let told = self.told_of(self.vehicle(), since);
+        told.first().is_some_and(|first| tells_throttle(first, throttle)) && !told.iter().any(|packet| tells_throttle(packet, 0.0))
+    }
+}
+
+fn tells_throttle(packet: &[u8], throttle: f32) -> bool {
+    let mut told = vec![THROTTLE_SLOT, FLOAT];
+    told.extend_from_slice(&throttle.to_be_bytes());
+    packet.windows(told.len()).any(|window| window == told)
 }
 
 fn steer(position: [f64; 3]) -> Vec<u8> {
@@ -179,6 +205,11 @@ fn aircraft_and_gliders_fly_into_the_aether_and_back() {
     assert!(fs::read_to_string(dir.join("config/aether-climb.toml")).expect("the settings were written").contains("climb_height = 400"));
     let mut alex = Player::join(server.address, "Alex");
     let mut steve = Player::join(server.address, "Steve");
+    // Someone who is in the Aether already, where the others will arrive.
+    let mut nora = Player::join(server.address, "Nora");
+    server.console(&format!("execute in {AETHER} run tp Nora 8.5 90 8.5"));
+    server.wait_for_line("Teleported", ANSWER);
+    nora.settle(A_WHILE);
 
     // Two in a warship, Steve in its third seat, where he would not sit if they boarded again.
     board(&mut server, "warship", &mut [&mut alex, &mut steve], [8.5, 394.0, 8.5]);
@@ -189,11 +220,11 @@ fn aircraft_and_gliders_fly_into_the_aether_and_back() {
     alex.send(&payload("engine_power", &0.73f32.to_be_bytes()));
     steve.settle(Duration::from_millis(300));
     alex.settle(Duration::from_millis(300));
-    assert!(alex.told_throttle(0, 0.73), "the throttle is set");
+    assert!(alex.told_of(alex.vehicle(), 0).iter().any(|packet| tells_throttle(packet, 0.73)), "the throttle is set");
     let seats = server.seats(FLOWN);
     assert!(seats.len() == 2 && seats[0].ends_with(": 0") != seats[1].ends_with(": 0") && seats.iter().any(|seat| seat.ends_with(": 2")), "{seats:?}");
 
-    let (before, step) = (alex.packets.len(), [0.2, 0.25, 0.1]);
+    let (before, others, step) = (alex.packets.len(), steve.packets.len(), [0.2, 0.25, 0.1]);
     let start = server.position(FLOWN);
     let (crossed, left) = alex.fly(start, step, 60, steer);
     assert!(crossed && left[1] >= CLIMB && left[1] < CLIMB + 2.0, "they went at {left:?}");
@@ -204,10 +235,16 @@ fn aircraft_and_gliders_fly_into_the_aether_and_back() {
     let motion = server.motion(FLOWN);
     assert!(near(motion, step, 0.02), "they fly on with {motion:?}");
     assert_eq!(server.seats(FLOWN), seats, "everyone keeps their seat");
-    assert!(alex.told_throttle(before, 0.73), "the pilot's engine keeps its throttle");
+    // Long enough for the server to turn it off again, if anything there does.
+    alex.settle(A_WHILE);
+    steve.settle(Duration::from_millis(200));
+    assert!(alex.kept_throttle(before, 0.73), "the pilot's engine keeps its throttle");
+    assert!(steve.kept_throttle(others, 0.73), "and so it does for whoever flies along");
+    nora.settle(Duration::from_millis(200));
+    assert!(nora.announced_running(alex.vehicle(), 0.73), "whoever is there sees it arrive with its engine on");
 
     // Down again. The way back up starts well above where it comes out, so it stays there.
-    let before = alex.packets.len();
+    let (before, others) = (alex.packets.len(), steve.packets.len());
     let down = [0.1, -1.5, 0.2];
     let (crossed, left) = alex.fly(arrived, down, 200, steer);
     assert!(crossed && left[1] <= 0.0 && left[1] > -5.0, "they fell out at {left:?}");
@@ -219,7 +256,7 @@ fn aircraft_and_gliders_fly_into_the_aether_and_back() {
     let motion = server.motion(FLOWN);
     assert!(near(motion, down, 0.05), "they fall on with {motion:?}");
     assert_eq!(server.seats(FLOWN), seats, "everyone keeps their seat on the way down");
-    assert!(alex.told_throttle(before, 0.73), "the pilot's engine keeps its throttle on the way down");
+    assert!(alex.kept_throttle(before, 0.73) && steve.kept_throttle(others, 0.73), "the engine keeps its throttle on the way down");
 
     // An island where they would come out: they arrive above it, clear of it by what an aircraft may sink.
     server.console(&format!("execute in {AETHER} run forceload add -16 -16 31 31"));

@@ -6,7 +6,7 @@ use super::Structures;
 use super::pools::{provider, saved_processors, waterlogging};
 use crate::names::intern;
 use crate::structure_defs::{
-    AetherStructure, BronzeDungeonDef, GlowstoneSetupDef, GoldDungeonDef, SilverDungeonDef, JigsawStructureDef, ModdedJigsaw, PortalPlacement, PortalSetupDef, SpawnOverrideDef, StructureDef, StructureKind, TerrainAdjustment,
+    AetherStructure, BetterEndStructure, BronzeDungeonDef, GlowstoneSetupDef, GoldDungeonDef, SilverDungeonDef, JigsawStructureDef, ModdedJigsaw, PortalPlacement, PortalSetupDef, SpawnOverrideDef, StructureDef, StructureKind, TerrainAdjustment,
 };
 use crate::tables::features::heightmap;
 use crate::tables::leak;
@@ -139,7 +139,8 @@ impl Structures<'_, '_, '_> {
             17 => StructureKind::Jigsaw(self.mod_jigsaw(body, ModdedJigsaw::IceologerCabin)),
             18 => StructureKind::Jigsaw(self.mod_jigsaw(body, ModdedJigsaw::IllusionerShack)),
             19 => StructureKind::Jigsaw(self.mod_jigsaw(body, ModdedJigsaw::IllusionerTrainingGrounds)),
-            _ => StructureKind::Aether(self.aether(kind, body)),
+            20..=24 => StructureKind::Aether(self.aether(kind, body)),
+            _ => StructureKind::BetterEnd(BetterEndStructure::ALL[usize::from(kind) - 25]),
         }
     }
 

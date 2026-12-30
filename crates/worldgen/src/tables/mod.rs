@@ -12,6 +12,7 @@ pub mod values;
 use std::sync::OnceLock;
 
 use calcite_nbt::Compound;
+use calcite_registries::codecs::betterend::SURFACE_RULES;
 use calcite_registries::{LoadedRegistry, level_stems, registry, vanilla_registries};
 
 use crate::definition::{BiomeDef, CarverDef, ConditionDef, Def, DensityFunctionDef, NoiseDef, OreVeinDef, RuleDef, SettingsDef};
@@ -20,6 +21,7 @@ use features::{FeatureTables, Sources};
 use materials::Materials;
 use processors::Processors;
 use crate::template::processor::Processor;
+use crate::wover_end::{EndBiomeData, biome_data};
 use structures::{StructureSources, StructureTables, structure_tables};
 
 pub use materials::anchor;
@@ -38,6 +40,7 @@ pub struct Tables {
     pub features: FeatureTables,
     pub processors: Vec<Vec<Processor>>,
     pub structures: StructureTables,
+    pub end_biomes: Vec<EndBiomeData>,
 }
 
 static TABLES: OnceLock<Tables> = OnceLock::new();
@@ -78,10 +81,14 @@ fn build(registries: &[LoadedRegistry]) -> Tables {
     };
     let (features, structures) = features::feature_tables(sources, &mut processors, |builder| structure_tables(structure_sources, builder, &mut density));
     let mut settings = settings::noise_settings(registry(registries, "minecraft:worldgen/noise_settings"), &mut density, &mut materials);
+    let biome_rules = materials.biome_rules(registries.iter().find(|registry| registry.data.name == SURFACE_RULES), &mut density);
     let mut inline_settings = Vec::new();
     for (compound, def) in settings::inline_noise_settings(level_stems(registries), &mut density, &mut materials) {
         inline_settings.push((compound, settings.len()));
         settings.push(def);
+    }
+    for def in &mut settings {
+        def.material_rule = materials.with_biome_rules(def.material_rule, &biome_rules);
     }
     Tables {
         noises: density.noises,
@@ -97,5 +104,6 @@ fn build(registries: &[LoadedRegistry]) -> Tables {
         features,
         processors: processors.lists,
         structures,
+        end_biomes: biome_data(registries),
     }
 }

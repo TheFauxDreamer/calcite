@@ -91,7 +91,17 @@ pub fn find(grid: &Grid, maps: &mut dyn MapScales) -> Option<u16> {
         return None;
     }
     let data = recipes();
-    (0..data.rules.len() as u16).find(|&id| matches(data.rule(id), grid, maps))
+    let ids = 0..data.rules.len() as u16;
+    if data.ranks.is_empty() {
+        return ids.into_iter().find(|&id| matches(data.rule(id), grid, maps));
+    }
+    let mut best: Option<u16> = None;
+    for id in ids {
+        if best.is_none_or(|best| data.ranks[usize::from(id)] < data.ranks[usize::from(best)]) && matches(data.rule(id), grid, maps) {
+            best = Some(id);
+        }
+    }
+    best
 }
 
 fn matches(rule: &CraftingRule, grid: &Grid, maps: &mut dyn MapScales) -> bool {

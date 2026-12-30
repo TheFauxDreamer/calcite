@@ -1,3 +1,4 @@
+mod betterend;
 mod biomes;
 mod blocks;
 mod caves;

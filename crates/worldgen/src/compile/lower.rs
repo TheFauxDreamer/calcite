@@ -33,6 +33,10 @@ impl Compiler<'_> {
                 }
                 self.program.push(Node::EndIslands)
             }
+            Ir::BetterEndIslands(shape) => {
+                let erosion = self.erosion.expect("the islands are compiled after the climate");
+                self.program.push(Node::BetterEndIslands { shape, erosion })
+            }
             Ir::Distance(point, metric) => self.program.push(Node::Distance(point, metric)),
             Ir::Gradient {
                 axis,

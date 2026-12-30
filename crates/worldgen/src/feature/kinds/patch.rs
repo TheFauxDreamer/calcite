@@ -86,13 +86,20 @@ fn ground_patch<L: FeatureLevel>(def: &PatchDef, region: &mut L, random: &mut L:
                 let sampled = def.depth.sample(random);
                 let extra = def.extra_bottom > 0.0 && random.next_float() < def.extra_bottom;
                 let depth = sampled + i32::from(extra);
-                if place_ground(def, region, random, below, depth, inwards) {
+                let exposed = def.only_in_caves && is_exposed(def, region, below, depth);
+                if !exposed && place_ground(def, region, random, below, depth, inwards) {
                     surface.insert(below);
                 }
             }
         }
     }
     surface
+}
+
+/// `CaveVegetationPatchFeature.isExposed`: whether the ground is the land's own surface.
+fn is_exposed<L: LevelReader>(def: &PatchDef, region: &L, [x, y, z]: [i32; 3], depth: i32) -> bool {
+    let top = if def.ceiling { y + depth.max(1) - 1 } else { y };
+    region.height(HeightmapKind::OceanFloorWg, x, z) <= top + 1
 }
 
 fn place_ground<L: FeatureLevel>(def: &PatchDef, region: &mut L, random: &mut L::Random, start: [i32; 3], depth: i32, inwards: Direction) -> bool {

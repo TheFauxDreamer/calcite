@@ -74,6 +74,8 @@ pub struct CrevasseDef {
 
 pub struct PatchDef {
     pub waterlogged: bool,
+    /// Whether it keeps off the land's own surface, as Better End's does.
+    pub only_in_caves: bool,
     pub replaceable: BlockSet,
     pub ground: ProviderDef,
     pub vegetation: PlacedId,

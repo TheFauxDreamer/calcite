@@ -68,9 +68,15 @@ pub fn discover(folder: &Path, validator: &DirectoryValidator) -> BTreeMap<Strin
     for pack in mod_built_in_packs() {
         let pack = Pack {
             id: pack.id.to_owned(),
-            title: Text::translatable(pack.title, Vec::new()).into_tag(),
+            title: match pack.fabric {
+                Some(_) => Tag::String(pack.title.to_owned()),
+                None => Text::translatable(pack.title, Vec::new()).into_tag(),
+            },
             description: Text::translatable(pack.description, Vec::new()).into_tag(),
-            source: PackSource::ModBuiltIn { automatic: crate::modded::aether::adds_pack(pack.id).unwrap_or(pack.automatic) },
+            source: match pack.fabric {
+                Some(fabric) => PackSource::FabricBuiltIn { automatic: pack.automatic, fabric },
+                None => PackSource::ModBuiltIn { automatic: crate::modded::aether::adds_pack(pack.id).unwrap_or(pack.automatic) },
+            },
             compatible: true,
             features: Features::default(),
             position: Position::Top,

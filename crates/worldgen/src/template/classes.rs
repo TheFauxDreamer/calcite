@@ -13,6 +13,8 @@ pub enum LiquidContainer {
     Waterlogged,
     Slab,
     Unlit,
+    /// Better End\'s crystals: takes the liquid and stays as it is.
+    Swallows,
 }
 
 struct Classes {
@@ -40,6 +42,7 @@ fn classes() -> &'static Classes {
                         "waterlogged" => LiquidContainer::Waterlogged,
                         "slab" => LiquidContainer::Slab,
                         "unlit" => LiquidContainer::Unlit,
+                        "swallowed" => LiquidContainer::Swallows,
                         other => panic!("{other} is not a liquid container kind"),
                     };
                 }

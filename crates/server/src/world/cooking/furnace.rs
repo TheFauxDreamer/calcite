@@ -101,11 +101,11 @@ fn burn_in_aether_machine(items: &mut [Option<ItemStack>], result: &ItemStack) {
     }
 }
 
-fn use_recipe(furnace: &mut Furnace, data: &RecipeData, recipe: &CookingRecipe) {
-    let name = &*data.recipe(recipe.recipe).name;
-    match furnace.recipes_used.iter_mut().find(|(used, _)| used == name) {
+pub(in crate::world) fn use_recipe(recipes_used: &mut Vec<(String, i32)>, data: &RecipeData, recipe: u16) {
+    let name = &*data.recipe(recipe).name;
+    match recipes_used.iter_mut().find(|(used, _)| used == name) {
         Some((_, count)) => *count += 1,
-        None => furnace.recipes_used.push((name.to_owned(), 1)),
+        None => recipes_used.push((name.to_owned(), 1)),
     }
 }
 
@@ -179,7 +179,7 @@ fn cook(furnace: &mut Furnace, (kind, data): (CookingKind, &RecipeData), recipe:
         } else {
             burn(&mut furnace.items, result);
         }
-        use_recipe(furnace, data, recipe);
+        use_recipe(&mut furnace.recipes_used, data, recipe.recipe);
         step.changed = true;
     }
 }

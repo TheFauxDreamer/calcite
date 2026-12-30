@@ -16,7 +16,9 @@ const TIMING_DEPENDENT: [&str; 7] = [
     "Failed to deliver packet, sending fallback",
     "tried to set invalid beacon effects",
 ];
-const NOT_PORTED: [&str; 6] = [
+/// `Added 9 recipes in 1ms`, from the recipe part of Better End's libraries.
+const ADDED_RECIPES: [&str; 2] = ["]: Added ", " recipes in "];
+const NOT_PORTED: [&str; 12] = [
     "Error sending packet clientbound/minecraft:disconnect",
     "Flushed metrics to ",
     "Negative index in crash report handler",
@@ -24,6 +26,13 @@ const NOT_PORTED: [&str; 6] = [
     "No caveless density candidates found, using final density.",
     "Caveless density doesn't match the world's terrain, using slower final density.",
     "Unable to use caveless density, using slower final density.",
+    // What Better End's libraries say of the data they load; Calcite loads it without a word.
+    " datapack loot addition(s) from ",
+    " additional pool(s) in ",
+    " recipe(s): [bclib:test_star]",
+    "]: Portal index: ",
+    "recipe id in data/bclib/config/recipes.json matches no recipe",
+    "recipe ids in data/bclib/config/recipes.json match no recipe",
 ];
 /// Distant Horizons' own threads, named `DH-…`, which log while the server thread runs.
 const DH_PREFIX: &str = "[DH-";
@@ -47,6 +56,7 @@ const AUTHENTICATOR_PREFIX: &str = "[User Authenticator #";
 const HARNESS_FOLDER: &str = "/crates/server/tests/network_parity/";
 const REPOSITORY: &str = "<repository>";
 const POOLED_THREADS: [&str; 2] = ["[Worker-Main-", "[Chat-Filter-Worker-"];
+const LOCATING: &str = "Locating element ";
 const CONTEXT_KEYS: &str = " in context [";
 
 pub fn compare(vanilla: &Path, ours: &Path) -> Vec<String> {
@@ -160,6 +170,7 @@ fn records(dir: &Path) -> Vec<String> {
                 .chain(&NOT_PORTED)
                 .chain(&super::chunky::TIMING_DEPENDENT)
                 .any(|skipped| record.contains(skipped))
+                && !(record.contains(ADDED_RECIPES[0]) && record.contains(ADDED_RECIPES[1]))
         })
         .map(|record| normalize(&without_probes(&record, probes)))
         .collect();
@@ -259,8 +270,18 @@ fn normalize(record: &str) -> String {
         rest = &rest[digits..];
     }
     masked.push_str(rest);
+    let masked = masked_locate_time(&masked);
     let timed = super::voice_chat::masked_console(&super::profiling::masked_profiling(&masked));
     sorted_context_keys(&sorted_rule_choices(&super::debug_trace::masked_trace_name(&masked_game_time(&masked_worker(&masked_identity(&masked_repository(&timed)))))))
+}
+
+/// `/locate` says how many milliseconds its search took.
+fn masked_locate_time(record: &str) -> String {
+    let Some(start) = record.find(LOCATING) else { return record.to_owned() };
+    let Some((name, _)) = record[start..].rsplit_once(" took ").filter(|(_, rest)| rest.trim_end().ends_with(" ms")) else {
+        return record.to_owned();
+    };
+    format!("{}{name} took some ms", &record[..start])
 }
 
 fn sorted_context_keys(record: &str) -> String {

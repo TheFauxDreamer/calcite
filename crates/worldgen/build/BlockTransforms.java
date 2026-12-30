@@ -32,6 +32,20 @@ public class BlockTransforms {
             case "SlabBlock" -> "slab";
             case "CampfireBlock", "CandleBlock" -> "unlit";
             case "KelpBlock", "KelpPlantBlock", "SeagrassBlock", "TallSeagrassBlock" -> "inert";
+            // Better End and its libraries.
+            case "EndLanternBlock", "EndUnderwaterWallPlantBlock", "HydrothermalVentBlock", "StalactiteBlock", "UnderwaterPlantBlock",
+                "VentBubbleColumnBlock" -> "inert";
+            case "SulphurCrystalBlock", "SmaragdantCrystalShardBlock" -> "swallowed";
+            case "FluidLoggedClusterBlock", "TallClusterBlock" -> {
+                java.lang.reflect.Field field = declaring.getDeclaredField("fluid");
+                field.setAccessible(true);
+                Object fluid = field.get(block);
+                Object kind = fluid.getClass().getMethod("fluid").invoke(fluid);
+                if (kind != net.minecraft.world.level.material.Fluids.WATER) {
+                    throw new IllegalStateException(block + " is logged with " + kind + ", which isn't ported");
+                }
+                yield "waterlogged";
+            }
             default -> throw new IllegalStateException(block + " fills with liquid through " + declaring + ", which isn't ported");
         };
     }

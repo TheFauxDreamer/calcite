@@ -114,6 +114,8 @@ pub struct MobCtx<'a> {
     pub fnf: super::friendsandfoes::FnfParts<'a>,
     /// One of the Aether's mobs that isn't an animal.
     pub aether: Option<&'a mut super::aether::Aether>,
+    /// Where a silk moth of Better End's lives.
+    pub silk_moth: Option<&'a mut Option<super::betterend::Hive>>,
     pub feline: Option<&'a mut super::fauna::Feline>,
     pub fox_crouch: Option<&'a mut f32>,
     pub bear_warning: Option<&'a mut i32>,

@@ -221,7 +221,7 @@ impl GenerationSpace<'_> {
         let at = [fx, f64::from(pos[1]), fz];
         let block = at.map(|value| value.floor() as i32);
         let peaceful = self.spawn.conditions.difficulty == PEACEFUL;
-        if !self.no_collision(spawn_box(kind, at)) || check_spawn_rules(&mut RuleContext { level: self, players: &[], peaceful, reason: SpawnReason::ChunkGeneration }, kind, block) != Some(true) {
+        if !self.no_collision(spawn_box(kind, at)) || check_spawn_rules(&mut RuleContext { level: self, players: &[], entities: None, peaceful, reason: SpawnReason::ChunkGeneration }, kind, block) != Some(true) {
             return Attempt::Retry;
         }
         *created += 1;

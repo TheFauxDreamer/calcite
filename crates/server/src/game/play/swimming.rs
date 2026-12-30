@@ -27,7 +27,7 @@ impl PlayListener {
     }
 
     pub(super) fn physique(&self, shared: &Shared) -> Physique {
-        Physique::of(&self.attributes, &self.entity_data, &self.bearing(), self.immersion(shared), self.afflicted()).colliding(self.collider()).after_powder_snow(self.timers.was_in_powder_snow)
+        Physique::of(&self.attributes, &self.entity_data, &self.bearing(), self.immersion(shared), self.afflicted()).colliding(self.collider()).after_powder_snow(self.timers.was_in_powder_snow).gliding_with(self.inventory.item_by_slot(calcite_items::EquipmentSlot::Chest))
     }
 
     pub(super) fn bearing(&self) -> Bearing {

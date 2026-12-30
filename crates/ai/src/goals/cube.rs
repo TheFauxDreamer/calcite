@@ -46,7 +46,7 @@ fn steering<C: MobView>(mob: &mut C) -> Option<&mut CubeSteering> {
     }
 }
 
-fn set_direction<C: MobView>(mob: &mut C, y_rot: f32, aggressive: bool) {
+pub(crate) fn set_direction<C: MobView>(mob: &mut C, y_rot: f32, aggressive: bool) {
     if let Some(steering) = steering(mob) {
         steering.y_rot = y_rot;
         steering.aggressive = aggressive;

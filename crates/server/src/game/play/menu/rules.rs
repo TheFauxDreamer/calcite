@@ -10,6 +10,7 @@ use crate::game::send;
 use crate::modded::aircraft::slots;
 use crate::world::brewing::{is_brewing_fuel, is_potion_input, is_reagent};
 use crate::world::cooking::{is_bucket, is_fuel};
+use crate::world::modded::betterend::is_smelter_fuel;
 
 const ARMOR_MAX_STACK_SIZE: i32 = 1;
 const BUCKET_MAX_STACK_SIZE: i32 = 1;
@@ -181,6 +182,7 @@ impl PlayListener {
             Rule::Aircraft(vehicle, slot) => self.aircraft_may_place((vehicle, slot), stack, acting),
             Rule::Backpack => crate::modded::backpacks::can_store(stack),
             Rule::Fuel => is_fuel(CookingKind::Smelting, stack) || is_bucket(stack),
+            Rule::SmelterFuel => is_smelter_fuel(stack) || is_bucket(stack),
             Rule::MachineFuel(kind) => is_fuel(kind, stack),
             Rule::IncubatorFuel => super::furnace::is_incubator_fuel(stack),
             Rule::IncubatorEgg => true,
@@ -213,7 +215,7 @@ impl PlayListener {
     pub(super) fn slot_max_stack_size(&self, index: usize, stack: &ItemStack) -> i32 {
         let container = match self.rule(index) {
             Rule::Armor(_) | Rule::Gear(_) | Rule::Accessory(_) => ARMOR_MAX_STACK_SIZE,
-            Rule::Fuel if is_bucket(stack) => BUCKET_MAX_STACK_SIZE,
+            Rule::Fuel | Rule::SmelterFuel if is_bucket(stack) => BUCKET_MAX_STACK_SIZE,
             Rule::Potion => POTION_MAX_STACK_SIZE,
             Rule::Input(station, slot) if station.single_item_slot(slot) => SINGLE_ITEM_MAX_STACK_SIZE,
             Rule::Lectern => SINGLE_ITEM_MAX_STACK_SIZE,
@@ -237,6 +239,7 @@ impl PlayListener {
                         | Rule::Fuel
                         | Rule::MachineFuel(_)
                         | Rule::IncubatorFuel
+                        | Rule::SmelterFuel
                         | Rule::FurnaceResult
                         | Rule::Product(_)
                         | Rule::Trade

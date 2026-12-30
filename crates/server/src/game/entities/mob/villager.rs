@@ -33,6 +33,8 @@ const FIRE_MALUS: f32 = -1.0;
 const TYPES: &str = "minecraft:villager_type";
 const PROFESSIONS: &str = "minecraft:villager_profession";
 const BIOMES: &str = "minecraft:worldgen/biome";
+const VANILLA: &str = "minecraft:";
+const TYPE_TAGS: &str = "villager_type";
 const DEFAULT_TYPE: &str = "minecraft:plains";
 const DEFAULT_PROFESSION: &str = "minecraft:none";
 const MIN_LEVEL: i32 = 1;
@@ -110,7 +112,19 @@ impl VillagerData {
     }
 }
 
+/// WunderLib's `VillagerTypeMixin`: the first mod's type whose own biome tag has the biome.
+fn mod_type_of_biome(biome: Option<u32>) -> Option<&'static str> {
+    let types = calcite_data::registry(TYPES)?.entries.iter().filter(|name| !name.starts_with(VANILLA));
+    types.copied().find(|name| {
+        let tag = name.split_once(':').map(|(space, path)| format!("{space}:{TYPE_TAGS}/{path}"));
+        tag.is_some_and(|tag| super::sheep::in_biome_tag(&tag, biome))
+    })
+}
+
 pub fn type_of_biome(biome: Option<u32>) -> i32 {
+    if let Some(kind) = mod_type_of_biome(biome) {
+        return entry_id(TYPES, kind).expect("the type is from the registry");
+    }
     let biome = biome.and_then(|biome| registry_entries(BIOMES)?.get(biome as usize).copied());
     let kind = biome.and_then(villager_type_of_biome).unwrap_or(DEFAULT_TYPE);
     entry_id(TYPES, kind).expect("villager types by biome are registered")

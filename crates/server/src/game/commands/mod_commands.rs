@@ -50,6 +50,10 @@ pub(super) fn add(commands: &mut Commands) {
         add_built_in(commands, ROOT, "", spec, (super::aether::EXECUTORS, super::aether::SUGGESTERS));
         added.push(spec);
     }
+    if let Some(spec) = super::better_end::tree() {
+        add_built_in(commands, ROOT, "", spec, (super::better_end::EXECUTORS, &[]));
+        added.push(spec);
+    }
     for (slot, spec) in host::commands() {
         if commands.tree.child(ROOT, &spec.name).is_some() || added.iter().any(|known: &&CommandSpec| known.name == spec.name) {
             let owner = host::mod_id(*slot).unwrap_or("?");

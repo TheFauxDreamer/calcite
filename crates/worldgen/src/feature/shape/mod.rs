@@ -15,6 +15,7 @@ use std::sync::LazyLock;
 
 use calcite_data::{Block, BlockState, Direction};
 
+use crate::feature::betterend;
 use crate::feature::blocks::{block, flag, property, with_flag};
 use crate::feature::level::LevelReader;
 use crate::feature::survive::can_survive;
@@ -51,6 +52,17 @@ pub trait ShapeLevel: LevelReader {
     fn control_input_signal(&self, position: [i32; 3], direction: Direction, only_diodes: bool) -> i32;
     fn release_bees(&mut self, position: [i32; 3]);
     fn jukebox_playlist_mode(&mut self, position: [i32; 3]) -> bool;
+
+    /// `BlocksHelper.setWithoutUpdate` of Better End's libraries: a block another block's shape update puts in the world.
+    fn set_without_update(&mut self, position: [i32; 3], state: BlockState);
+
+    /// `MengerSpongeBlock.absorbWater`, and whether it took any. A generation region never updates a sponge's shape.
+    fn sponge_absorbs(&mut self, _position: [i32; 3]) -> bool {
+        false
+    }
+
+    /// `PedestalBlock.moveStoredStack`, for a pedestal whose new shape holds no item. Generated pedestals hold none.
+    fn move_pedestal_item(&mut self, _position: [i32; 3], _state: BlockState) {}
 }
 
 pub fn holds_jukebox_playlist(above: BlockState, container: bool) -> bool {
@@ -74,10 +86,10 @@ pub fn update_shape<L: ShapeLevel + ?Sized>(
     update.run(level, shape_classes(state.block()), state)
 }
 
-struct Update {
-    position: [i32; 3],
-    direction: Direction,
-    neighbor: BlockState,
+pub(in crate::feature) struct Update {
+    pub(in crate::feature) position: [i32; 3],
+    pub(in crate::feature) direction: Direction,
+    pub(in crate::feature) neighbor: BlockState,
 }
 
 impl Update {
@@ -189,16 +201,17 @@ impl Update {
             }
             ShapeClass::RedstoneWire => Some(wire::update_shape(level, state, position, direction, neighbor)),
             ShapeClass::NetherPortal => portal::update_shape(self, level, state),
+            ShapeClass::BetterEnd(class) => betterend::update_shape(self, level, class, state),
             _ => plants::update_shape(self, level, class, state),
         };
         finished.unwrap_or_else(|| self.run(level, rest, state))
     }
 
-    fn survives<L: LevelReader + ?Sized>(&self, level: &L, state: BlockState) -> bool {
+    pub(in crate::feature) fn survives<L: LevelReader + ?Sized>(&self, level: &L, state: BlockState) -> bool {
         can_survive(state, level, self.position)
     }
 
-    fn waterlogged_tick<L: ShapeLevel + ?Sized>(&self, level: &mut L, state: BlockState) {
+    pub(in crate::feature) fn waterlogged_tick<L: ShapeLevel + ?Sized>(&self, level: &mut L, state: BlockState) {
         if flag(state, "waterlogged") {
             level.schedule_fluid_tick(self.position, FluidKind::Water);
         }

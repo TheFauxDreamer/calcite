@@ -58,6 +58,15 @@ pub fn step_at_sync(session: &mut Session, sync: u64, label: &str, packets: &[Ve
     session.step(label, packets, quiet);
 }
 
+/// A burst sent right after a tick's time sync, so that the server handles all of it before the tick after ends.
+pub fn burst_after_sync(session: &mut Session, label: &str, packets: &[Vec<u8>]) {
+    let next = session.transcript.time_syncs + 1;
+    if !session.listen_for_sync(next, SYNC_LIMIT) {
+        session.transcript.note(missed_sync(label));
+    }
+    session.burst(label, packets);
+}
+
 pub fn in_forced_send_phase(session: &Session, summoned: u64) -> u64 {
     let passed = session.transcript.time_syncs + 1 - summoned;
     summoned + passed.div_ceil(FORCED_SEND_SYNCS) * FORCED_SEND_SYNCS

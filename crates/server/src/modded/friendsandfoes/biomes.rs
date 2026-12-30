@@ -14,19 +14,14 @@ use calcite_registries::codecs::attribute_values::SPAWNERS;
 use calcite_registries::value::Value;
 
 use super::config::{Config, config};
+use crate::modded::biome_changes::{add_features, add_spawners};
 
 pub const BIOMES: &str = "minecraft:worldgen/biome";
 const OVERWORLD: &str = "minecraft:is_overworld";
-const NATURAL_MOB_SPAWNS: &str = "minecraft:gameplay/natural_mob_spawns";
-const OVERLAY: &str = "overlay";
 const BUTTERCUP_BIOMES: &str = "friendsandfoes:has_buttercup_patch";
 const BUTTERCUP_PATCH: &str = "friendsandfoes:buttercup_patch";
 /// `GenerationStep.Decoration.VEGETAL_DECORATION`.
 const VEGETAL_DECORATION: usize = 9;
-/// The biome record's attributes, and its generation settings' features (`codecs::biome::BIOME`).
-const ATTRIBUTES: usize = 1;
-const GENERATION: usize = 3;
-const FEATURES: usize = 1;
 
 /// A spawn F&F adds: biomes with the tag (and in the overworld), the category, and the spawner.
 struct Spawn {
@@ -88,66 +83,6 @@ fn spawner(spawn: &Spawn) -> Value {
     }
 }
 
-/// `MobSpawnSettingsContext.addSpawn`, with Fabric's rebuild at the end: the biome's spawn settings, overlaid if they
-/// were, else set outright, with the spawner after its category's others.
-fn add_spawn(biome: &mut Value, spawn: &Spawn) {
-    let Value::Record(fields) = biome else {
-        panic!("a biome decodes to a record");
-    };
-    let attributes = fields[ATTRIBUTES].get_or_insert_with(|| Value::Map(Vec::new()));
-    let Value::Map(entries) = attributes else {
-        panic!("a biome's attributes decode to a map");
-    };
-    let position = match entries.iter().position(|(name, _)| name.text() == NATURAL_MOB_SPAWNS) {
-        Some(position) => position,
-        None => {
-            let empty = Value::Record(vec![Some(Value::Map(Vec::new())), Some(Value::Map(Vec::new()))]);
-            entries.push((Value::String(NATURAL_MOB_SPAWNS.to_owned()), Value::First(Box::new(empty))));
-            entries.len() - 1
-        }
-    };
-    let settings = match &mut entries[position].1 {
-        Value::First(settings) => settings.as_mut(),
-        Value::Second(full) if full.at(0).text() == OVERLAY => match full.as_mut() {
-            Value::Record(parts) => parts[1].as_mut().expect("a modifier has an argument"),
-            other => panic!("a modified attribute decodes to a record, not {other:?}"),
-        },
-        other => panic!("natural mob spawns decode to an override or an overlay, not {other:?}"),
-    };
-    let Value::Record(parts) = settings else {
-        panic!("spawn settings decode to a record");
-    };
-    let Some(Value::Map(categories)) = parts[0].as_mut() else {
-        panic!("spawn settings hold their categories in a map");
-    };
-    match categories.iter_mut().find(|(name, _)| name.text() == spawn.category) {
-        Some((_, Value::List(spawners))) => spawners.push(spawner(spawn)),
-        Some((_, other)) => panic!("a spawn category holds a list, not {other:?}"),
-        None => categories.push((Value::String(spawn.category.to_owned()), Value::List(vec![spawner(spawn)]))),
-    }
-}
-
-/// `GenerationSettingsContext.addFeature`: the feature after the step's others, with empty steps added up to it. A
-/// step decodes to a list of placed feature references (`codecs::features::PLACED_STEP`).
-fn add_feature(biome: &mut Value, step: usize, feature: &str) {
-    let Value::Record(fields) = biome else {
-        panic!("a biome decodes to a record");
-    };
-    let Some(Value::Record(generation)) = fields[GENERATION].as_mut() else {
-        panic!("a biome's generation settings decode to a record");
-    };
-    let Some(Value::List(steps)) = generation[FEATURES].as_mut() else {
-        panic!("a biome's features decode to a list of steps");
-    };
-    while steps.len() <= step {
-        steps.push(Value::List(Vec::new()));
-    }
-    match &mut steps[step] {
-        Value::List(features) => features.push(Value::Reference(feature.to_owned())),
-        other => panic!("a feature step decodes to a list, not {other:?}"),
-    }
-}
-
 /// Applies the modifications to the loaded biome registry. `tags` holds each biome tag's members, as indices into the
 /// registry's entries.
 pub fn modify(world: &mut [LoadedRegistry], tags: &HashMap<String, Vec<usize>>) {
@@ -162,11 +97,11 @@ pub fn modify(world: &mut [LoadedRegistry], tags: &HashMap<String, Vec<usize>>) 
         for change in &changes {
             match change {
                 Change::Buttercups if has(BUTTERCUP_BIOMES, index) => {
-                    add_feature(&mut entry.value, VEGETAL_DECORATION, BUTTERCUP_PATCH);
+                    add_features(&mut entry.value, VEGETAL_DECORATION, None, [Value::Reference(BUTTERCUP_PATCH.to_owned())]);
                     modified = true;
                 }
                 Change::Spawn(spawn) if has(spawn.tag, index) && has(OVERWORLD, index) => {
-                    add_spawn(&mut entry.value, spawn);
+                    add_spawners(&mut entry.value, spawn.category, [spawner(spawn)]);
                     modified = true;
                 }
                 _ => {}

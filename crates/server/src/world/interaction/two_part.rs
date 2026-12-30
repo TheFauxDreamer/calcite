@@ -5,6 +5,7 @@ use calcite_data::{Block, BlockState, Direction, WillDestroyRule};
 use super::super::game_events::{BLOCK_DESTROY, Context, Source};
 use super::super::Level;
 use super::super::blocks::{Pos, UPDATE_ALL, UPDATE_SUPPRESS_DROPS};
+use super::super::modded::betterend;
 use super::{Effect, NotPorted, facing, value, with_bool};
 use crate::world::destroy_event::DESTROY_BLOCK;
 
@@ -42,6 +43,13 @@ pub fn will_destroy(
 ) -> Result<BlockState, NotPorted> {
     match state.block().will_destroy_rule() {
         WillDestroyRule::Plain => {}
+        WillDestroyRule::BetterEnd(class) => {
+            let gone = betterend::will_destroy(level, class, pos, state, breaker);
+            level.drain_events(effects);
+            if gone {
+                return Ok(state);
+            }
+        }
         WillDestroyRule::Door => {
             if breaker.prevents_drops || !breaker.correct_tool {
                 remove_lower_half(level, pos, state, effects);

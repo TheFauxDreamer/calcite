@@ -148,7 +148,7 @@ impl Game {
         let difficulty = self.shared.difficulty();
         let (world, ids) = self.shared.world_and_ids();
         let thunder = ThunderRules { difficulty, spawn_mobs, clocks: &world.clocks };
-        let respawn = (world.respawn_level() == level).then_some([world.respawn_data.x, world.respawn_data.y, world.respawn_data.z]);
+        let respawn = world.spawn_within(level);
         let mut spawning = Spawning {
             level: &mut world.levels[level],
             respawn,

@@ -115,12 +115,12 @@ impl Level {
         }
     }
 
-    pub(super) fn glow_lichen_can_spread(&self, state: BlockState, pos: Pos) -> bool {
+    pub(in crate::world) fn glow_lichen_can_spread(&self, state: BlockState, pos: Pos) -> bool {
         let spreader = lichen_spreader(state.block());
         Direction::ALL.into_iter().any(|face| spreader.can_spread_from(self, state, pos, face.opposite()))
     }
 
-    pub(super) fn spread_glow_lichen(&mut self, state: BlockState, pos: Pos) {
+    pub(in crate::world) fn spread_glow_lichen(&mut self, state: BlockState, pos: Pos) {
         let spreader = lichen_spreader(state.block());
         self.grow_feature(|level, random| spreader.spread_from_random_face(level, random, state, pos));
     }

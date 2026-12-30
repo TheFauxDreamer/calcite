@@ -12,6 +12,7 @@ macro_rules! float_provider {
 
 pub mod attribute_values;
 pub mod attributes;
+pub mod betterend;
 pub mod biome;
 pub mod feature_domain;
 pub mod block_predicates;

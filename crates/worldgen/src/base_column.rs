@@ -78,10 +78,16 @@ impl NoiseColumn {
 
 impl NoiseGenerator {
     pub fn base_height(&self, state: &RandomState, position: [i32; 2], level: [i32; 2], kind: HeightmapKind) -> i32 {
-        self.base_column(state, position, level).first_free_height(kind)
+        // `NoiseBasedChunkGeneratorHeightMixin` gives the top block itself, not the one above it.
+        state.island_surface(position).unwrap_or_else(|| self.base_column(state, position, level).first_free_height(kind))
     }
 
     pub fn base_column(&self, state: &RandomState, [x, z]: [i32; 2], [level_min_y, level_height]: [i32; 2]) -> NoiseColumn {
+        if let Some(surface) = state.island_surface([x, z]) {
+            let mut column = NoiseColumn::new(level_min_y, level_height as usize);
+            (level_min_y..=surface.min(level_min_y + level_height - 1)).for_each(|y| column.set_solid(y));
+            return column;
+        }
         let settings = self.settings();
         let min_y = settings.min_y.max(level_min_y);
         let height = (settings.min_y + settings.height).min(level_min_y + level_height) - min_y;

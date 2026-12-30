@@ -1,7 +1,8 @@
 //! Recipes that turn one block into another or keep one from being placed, and recipes for stations of a mod's own:
 //! The Aether's recipe types, on Nitrogen's `BlockStateIngredient` and `BlockPropertyPair`.
 
-use crate::recipes::{CraftedStack, Ingredient};
+use crate::library_recipes::{AlloyingRecipe, AnvilRecipe, InfusionRecipe};
+use crate::recipes::Ingredient;
 use crate::{Block, BlockState};
 
 /// `BlockPropertyPair`: a block, and the values its state must have. Names the block lacks were dropped on reading.
@@ -131,6 +132,9 @@ pub struct ModRecipes {
     pub conversions: Vec<BlockConversion>,
     pub bans: Vec<PlacementBan>,
     pub incubations: Vec<Incubation>,
+    pub alloying: Vec<AlloyingRecipe>,
+    pub anvil: Vec<AnvilRecipe>,
+    pub infusion: Vec<InfusionRecipe>,
 }
 
 /// NeoForge's data maps as Nitrogen loads them: how long an item burns in a mod's station.

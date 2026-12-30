@@ -4,6 +4,10 @@ use calcite_protocol::{Reader, write_varint, write_varlong};
 
 const AGE: &str = "age";
 const UNAGED: &str = "0";
+const ROTATION: &str = "rotation";
+const UNTURNED: &str = "0";
+/// Better End's plants that are placed with a rotation from the level's random.
+const TURNED: [&str; 2] = ["betterend:umbrella_moss_tall", "betterend:twisted_umbrella_moss_tall"];
 const SECTION_POSITION_BITS: u32 = 12;
 const DESTROY_BLOCK_EVENT: i32 = 2001;
 const SECTION_POSITION_MASK: i64 = (1 << SECTION_POSITION_BITS) - 1;
@@ -12,6 +16,9 @@ fn unaged(state: i64) -> i64 {
     let Some(placed) = u16::try_from(state).ok().and_then(BlockState::from_id) else {
         return state;
     };
+    if TURNED.contains(&placed.block().name()) {
+        return placed.with_named(ROTATION, UNTURNED).map_or(state, |unturned| i64::from(unturned.id()));
+    }
     if !is_plant_head(placed.block()) {
         return state;
     }

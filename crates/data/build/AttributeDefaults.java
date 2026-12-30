@@ -26,15 +26,17 @@ public class AttributeDefaults {
         for (int id = 0; id < BuiltInRegistries.ATTRIBUTE.size(); id++) {
             Attribute attribute = BuiltInRegistries.ATTRIBUTE.byId(id);
             Holder<Attribute> holder = BuiltInRegistries.ATTRIBUTE.wrapAsHolder(attribute);
-            if (!(attribute instanceof RangedAttribute ranged)) {
-                throw new IllegalStateException(holder.getRegisteredName() + " is not a ranged attribute");
+            // A mod's attribute without a range keeps any value; every vanilla one has a range.
+            RangedAttribute ranged = attribute instanceof RangedAttribute range ? range : null;
+            if (ranged == null && attribute.getClass().getMethod("sanitizeValue", double.class).getDeclaringClass() != Attribute.class) {
+                throw new IllegalStateException(holder.getRegisteredName() + " sanitizes its values in a way that isn't ported");
             }
             JsonObject entry = new JsonObject();
             entry.addProperty("id", holder.getRegisteredName());
             entry.addProperty("description", attribute.getDescriptionId());
             entry.addProperty("default", bits(attribute.getDefaultValue()));
-            entry.addProperty("min", bits(ranged.getMinValue()));
-            entry.addProperty("max", bits(ranged.getMaxValue()));
+            entry.addProperty("min", bits(ranged == null ? Double.NEGATIVE_INFINITY : ranged.getMinValue()));
+            entry.addProperty("max", bits(ranged == null ? Double.POSITIVE_INFINITY : ranged.getMaxValue()));
             entry.addProperty("syncable", attribute.isClientSyncable());
             attributes.add(entry);
         }

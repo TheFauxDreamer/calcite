@@ -4,6 +4,7 @@ use calcite_items::EquipmentSlot;
 use super::stations::Station;
 use crate::world::blocks::Pos;
 use crate::world::cooking::is_aether_machine;
+use crate::world::modded::betterend::SMELTER_SIZE;
 
 const MENU_TYPES: &str = "minecraft:menu";
 const ROW: usize = 9;
@@ -79,6 +80,8 @@ pub enum Kind {
     Furnace { pos: Pos, cooking: CookingKind },
     /// The Aether's incubator.
     Incubator(Pos),
+    /// Better End's End stone smelter.
+    Smelter(Pos),
     Station { pos: Pos, station: Station },
     Lectern(Pos),
     Crafter(Pos),
@@ -120,6 +123,8 @@ pub enum Rule {
     MachineFuel(CookingKind),
     IncubatorEgg,
     IncubatorFuel,
+    /// The fuel slot of Better End's smelter.
+    SmelterFuel,
     FurnaceResult,
     Potion,
     Reagent,
@@ -193,6 +198,7 @@ impl Kind {
             Kind::Brewing(_) => BREWING_SIZE,
             Kind::Furnace { .. } => FURNACE_SIZE,
             Kind::Incubator(_) => INCUBATOR_SIZE,
+            Kind::Smelter(_) => SMELTER_SIZE,
             Kind::Station { station, .. } => station.inputs() + usize::from(station.has_result()),
             Kind::Lectern(_) => LECTERN_SLOTS,
             Kind::Crafter(_) => CRAFTER_SIZE,
@@ -215,7 +221,7 @@ impl Kind {
 
     pub fn data_count(self) -> usize {
         match self {
-            Kind::Furnace { .. } => FURNACE_DATA,
+            Kind::Furnace { .. } | Kind::Smelter(_) => FURNACE_DATA,
             Kind::Incubator(_) => INCUBATOR_DATA,
             Kind::Brewing(_) => BREWING_DATA,
             Kind::Station { station, .. } => station.data_count(),
@@ -262,6 +268,7 @@ impl Kind {
                 CookingKind::Freezer => "aether:freezer",
             },
             Kind::Incubator(_) => "aether:incubator",
+            Kind::Smelter(_) => "betterend:end_stone_smelter",
             Kind::Station { station, .. } => station.menu_type(),
             Kind::Lectern(_) => "minecraft:lectern",
             Kind::Crafter(_) => "minecraft:crafter_3x3",
@@ -296,6 +303,14 @@ impl Kind {
                 self.container_slot(index, |slot| Place::Block(pos, slot), rule)
             }
             Kind::Incubator(pos) => self.container_slot(index, |slot| Place::Block(pos, slot), if index == 0 { Rule::IncubatorEgg } else { Rule::IncubatorFuel }),
+            Kind::Smelter(pos) => {
+                let rule = match index {
+                    2 => Rule::SmelterFuel,
+                    3 => Rule::FurnaceResult,
+                    _ => Rule::Plain,
+                };
+                self.container_slot(index, |slot| Place::Block(pos, slot), rule)
+            }
             Kind::Furnace { pos, cooking } => {
                 let rule = match index {
                     1 if is_aether_machine(cooking) => Rule::MachineFuel(cooking),

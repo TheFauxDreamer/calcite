@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 use super::super::game_events::Context;
 use calcite_items::ItemStack;
 
-use super::super::Level;
+use super::super::{Fed, Level};
 use super::super::blocks::{named, sound_event};
 use super::super::interaction::{MAX_ANCHOR_CHARGES, anchor_charges};
 use super::fluids::full_hive;
@@ -51,14 +51,16 @@ impl Level {
 
     pub fn grow_plant(&mut self, source: Source, stack: &mut ItemStack) -> Outcome {
         let target = source.target();
-        let grown = match self.grow_crop(target) {
-            Ok(grown) => grown,
+        let fed = match self.grow_crop(target) {
+            Ok(fed) => fed,
             Err(_) => return Outcome::Failure,
         };
-        if !grown && !self.grow_water_plant(target, None) {
+        if fed == Fed::Refused && !self.grow_water_plant(target, None) {
             return Outcome::Failure;
         }
-        stack.count -= 1;
+        if fed != Fed::Kept {
+            stack.count -= 1;
+        }
         self.level_event(GROWTH_EVENT, target, GROWTH_PARTICLES);
         Outcome::Success
     }

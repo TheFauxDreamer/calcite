@@ -12,6 +12,7 @@ use calcite_nbt::{Compound, Tag, write_any};
 use calcite_protocol::{write_utf, write_varint};
 
 use crate::display::holder_set;
+use crate::library;
 use crate::parts::{Source, ingredient_field};
 use crate::recipe::{Decoded, Station};
 
@@ -214,6 +215,13 @@ pub fn synced(data: &RecipeData, supported: &[String]) -> Option<Vec<u8>> {
             }
         }
         if !recipes.is_empty() {
+            entries.push((serializer, recipes));
+        }
+    }
+    for serializer in [library::ALLOYING, library::ANVIL, library::INFUSION] {
+        if supported.iter().any(|known| known == serializer)
+            && let Some(recipes) = library::synced(data, serializer).filter(|recipes| !recipes.is_empty())
+        {
             entries.push((serializer, recipes));
         }
     }

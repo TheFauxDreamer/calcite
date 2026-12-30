@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use crate::definition::{Axis, Binary, Metric, Rounding, Tiling, Unary, UpscaleAxis};
 use crate::interval::Interval;
+use crate::wover_end::IslandShape;
 
 pub type IrId = u32;
 
@@ -18,6 +19,7 @@ pub enum Ir {
     ShiftB(u16),
     Shift(u16),
     EndIslands,
+    BetterEndIslands(IslandShape),
     Distance([i32; 3], Metric),
     Gradient {
         axis: Axis,

@@ -239,6 +239,7 @@ impl Level {
                 }
                 let mut starts = self.structures.referenced(pos);
                 let references = self.structures.references(pos).cloned().unwrap_or_default();
+                let has_structures = neighbours(pos).map(|other| self.structures.references(other).is_some_and(|references| !references.is_empty()));
                 let light = self.region_light(pos);
                 let conditions = self.placing_conditions();
                 Some(Box::new(move || {
@@ -249,7 +250,7 @@ impl Level {
                             ((other, draft.proto, kept), draft.raw)
                         })
                         .unzip();
-                    let decorated = catch_unwind(AssertUnwindSafe(|| noise.decorate(level, &mut raws, (references, &light), &mut starts, conditions)));
+                    let decorated = catch_unwind(AssertUnwindSafe(|| noise.decorate(level, &mut raws, (references, has_structures, &light), &mut starts, conditions)));
                     let spawned = match decorated {
                         Ok(spawned) => spawned,
                         Err(panic) => {

@@ -205,16 +205,19 @@ cargo test --release -p calcite-server --features mods --test mods
 ### Flying up into the Aether
 
 In neither mod: Calcite's own, in builds with both the Aether and Immersive Aircraft (gliding needs only the Aether).
-It is all on the server, so clients need nothing more. The code is `crates/server/src/game/aether_climb.rs`, and
-`game/entities/aircraft/crossing.rs` for what an aircraft keeps.
+It works with any client that has the mods; how smoothly the engine runs on depends on the pilot's jar, see below. The
+code is `crates/server/src/game/aether_climb.rs`, and `game/entities/aircraft/crossing.rs` for what an aircraft keeps.
 
 - A ridden aircraft, or a player gliding on an elytra, at Y 400 or higher in the Overworld goes to the Aether at the
   same X and Z, with its riders, seats, rotation and speed. Flying below the Aether still puts it at the top of the
   Overworld, as the Aether does.
-- It arrives at Y 64, or the first height above with room for the whole aircraft. The pilot's client starts the engine
-  again from nothing, whatever the server sends, so aircraft sink first: on a real client a biplane 5 blocks, an
-  airship 20 and a warship 41.
-- The throttle is kept both ways. Immersive Aircraft does not save it, so on Fabric the engine stops at a crossing.
+- It arrives at Y 64, or the first height above with room for the whole aircraft.
+- The throttle is kept both ways, and clients hear of it with the new aircraft. Immersive Aircraft does not save it, so on
+  Fabric the engine stops at a crossing, and here it still does in a portal.
+- The engine's power is the pilot's client's own. The private jar takes it over from the throttle when an aircraft is new
+  to the client (`EngineVehicle.tick`), so nothing sinks: on a real client a warship lost less than half a block. Builds of
+  that jar from before 2026-12-29 can still join, but start the engine again from nothing and sink first: a biplane
+  5 blocks, an airship 20 and a warship 41. The room kept free below an arrival is for them.
 - An empty aircraft does not climb, and one that falls out of the Aether is lost, as with the Aether on Fabric.
 - `config/aether-climb.toml` has `enabled`, `climb_height` (at least 336, so that nothing bounces off the top of the
   Overworld) and `arrival_height` (16 to 256). A value outside its range gets a warning in the log and the default.

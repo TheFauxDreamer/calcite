@@ -27,6 +27,8 @@ impl BiomeSource<'_> {
             }
             BiomeSource::TheEnd(biomes) => biomes.at(state, ctx, [x, y, z]),
             BiomeSource::Fixed(biome) => *biome,
+            BiomeSource::FabricEnd(biomes, fabric) => fabric.pick(biomes, biomes.at(state, ctx, [x, y, z]), [x, z]),
+            BiomeSource::WoverEnd(end) => end.at(&mut |block| state.erosion(ctx, block), [x, y, z]),
             BiomeSource::Checkerboard(checkerboard) => checkerboard.at([x, y, z]),
         }
     }
@@ -96,7 +98,7 @@ impl BiomeSource<'_> {
                     buffer
                 }))
             }
-            BiomeSource::TheEnd(_) | BiomeSource::Fixed(_) | BiomeSource::Checkerboard(_) => None,
+            _ => None,
         };
         ColumnResolver { min_quart_y, climate }
     }

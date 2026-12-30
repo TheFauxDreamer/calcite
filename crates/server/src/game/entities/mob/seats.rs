@@ -133,7 +133,7 @@ impl MobState {
                 return match fish.kind {
                     FishKind::Salmon => of_type.grown(super::aquatic::salmon_scale(data)),
                     FishKind::Pufferfish => of_type.grown(super::aquatic::pufferfish_scale(data)),
-                    FishKind::Cod | FishKind::TropicalFish | FishKind::Tadpole(_) => of_type,
+                    FishKind::Cod | FishKind::TropicalFish | FishKind::Tadpole(_) | FishKind::EndFish | FishKind::Cubozoa => of_type,
                 };
             }
             MobKind::Hostile(hostile) if hostile.buried(data) => return Seats::top(WARDEN_HIDDEN_HEIGHT).fixed(),

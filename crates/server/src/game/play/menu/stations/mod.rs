@@ -4,6 +4,7 @@ mod cartography;
 mod enchanting;
 mod enchantments;
 mod grindstone;
+mod hammering;
 mod loom;
 mod smithing;
 mod stonecutter;
@@ -14,7 +15,9 @@ use calcite_items::ItemStack;
 use super::super::PlayListener;
 use super::layout::{Kind, Rule};
 use super::{Acting, present};
+use crate::world::Level;
 use crate::world::blocks::Pos;
+use crate::world::modded::betterend::anvil_level;
 
 pub(super) use beacon::beacon_data;
 
@@ -26,6 +29,7 @@ const MAP_ID: &str = "minecraft:map_id";
 const CARTOGRAPHY_ADDITIONS: [&str; 3] = ["minecraft:paper", "minecraft:map", "minecraft:glass_pane"];
 const ENCHANTING_DATA: usize = 10;
 const BEACON_DATA: usize = 3;
+const ANVIL_LIBRARY_DATA: usize = 3;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Station {
@@ -51,6 +55,7 @@ pub(super) struct StationState {
     pub only_renaming: bool,
     pub recipe_error: i32,
     pub last_sound: Option<u64>,
+    pub hammering: hammering::Hammering,
     offers: enchanting::Offers,
 }
 
@@ -59,6 +64,7 @@ impl StationState {
         match station {
             Station::Stonecutter | Station::Loom => vec![self.selected],
             Station::Smithing => vec![self.recipe_error],
+            Station::Anvil if hammering::has_library() => vec![self.cost, self.hammering.level, self.hammering.recipes.len() as i32],
             Station::Anvil => vec![self.cost],
             Station::Enchanting => self.offers.data(),
             Station::Grindstone | Station::Cartography | Station::Beacon => Vec::new(),
@@ -111,6 +117,7 @@ impl Station {
             Station::Grindstone | Station::Cartography => 0,
             Station::Enchanting => ENCHANTING_DATA,
             Station::Beacon => BEACON_DATA,
+            Station::Anvil if hammering::has_library() => ANVIL_LIBRARY_DATA,
             _ => 1,
         }
     }
@@ -199,6 +206,10 @@ impl PlayListener {
 
     fn set_input(&mut self, slot: usize, stack: Option<ItemStack>, acting: &mut Acting) {
         self.menus.active_mut().contents.craft[slot] = present(stack);
+        // These menus' `slotsChanged` broadcasts first, which tells advancements what is in the inventory by now.
+        if matches!(self.station(), Some((_, Station::Smithing | Station::Anvil | Station::Grindstone))) {
+            self.broadcast_open_menu(acting);
+        }
         self.station_changed(acting);
     }
 
@@ -276,7 +287,10 @@ impl PlayListener {
         }
     }
 
-    pub(super) fn station_opened(&mut self) {
+    pub(super) fn station_opened(&mut self, level: &Level) {
+        if let Some((pos, Station::Anvil)) = self.station() {
+            self.state().hammering.level = anvil_level(level.block(pos).block());
+        }
         if let Some((_, Station::Enchanting)) = self.station() {
             let seed = self.carried.xp_seed();
             self.state().offers = enchanting::Offers::opened(seed);
@@ -343,6 +357,7 @@ impl PlayListener {
             Some((_, Station::Stonecutter)) => self.select_cut(button, acting),
             Some((_, Station::Loom)) => self.select_pattern(button),
             Some((_, Station::Enchanting)) => self.enchant(button, acting),
+            Some((_, Station::Anvil)) => self.choose_hammered(button, acting),
             _ => false,
         }
     }

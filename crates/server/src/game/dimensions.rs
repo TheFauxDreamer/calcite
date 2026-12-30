@@ -23,6 +23,8 @@ pub struct PortalTravel {
 pub struct PortalTicket {
     pub level: usize,
     pub at: Option<Pos>,
+    /// The player came through an eternal portal, which Better End has an advancement for.
+    pub eternal: bool,
 }
 
 impl Game {
@@ -53,7 +55,7 @@ impl Game {
 
     pub(super) fn portal_destination(&mut self, id: ConnectionId, used: PortalUse) -> Option<PortalTravel> {
         let travel = match used.kind {
-            PortalKind::Nether | PortalKind::Aether => self.framed_portal_destination(id, used),
+            PortalKind::Nether | PortalKind::Aether | PortalKind::Eternal => self.framed_portal_destination(id, used),
             PortalKind::End => self.end_portal_destination(id),
             PortalKind::Gateway => self.gateway_destination(id, used),
         };
@@ -82,13 +84,13 @@ impl Game {
         let (rotation, delta) = (player.rotation(), player.own_motion());
         let exit = self.shared.world.framed_exit(used.kind, from, &traveler)?;
         let mut transition = portal_transition(exit.level, exit.position, exit.y_turn);
-        if used.kind == PortalKind::Aether {
+        if used.kind.turns_traveler() {
             let (rotation, delta) = through_portal(rotation, delta, exit.y_turn);
-            transition = Transition { rotation, relatives: Relatives::NONE, delta: Some(delta), arrival: Arrival::AetherPortalSound, ..transition };
+            transition = Transition { rotation, relatives: Relatives::NONE, delta: Some(delta), arrival: Arrival::through(used.kind), ..transition };
         }
         Some(PortalTravel {
             transition,
-            ticket: Some(PortalTicket { level: exit.level, at: exit.ticket }),
+            ticket: Some(PortalTicket { level: exit.level, at: exit.ticket, eternal: used.kind == PortalKind::Eternal }),
         })
     }
 
@@ -192,6 +194,9 @@ impl Game {
         let at = ticket.at.unwrap_or(position.map(|value| value.floor() as i32));
         let chunk_map = &mut self.shared.world.levels[ticket.level].chunk_map;
         chunk_map.add_ticket_with_radius((at[0] >> 4, at[2] >> 4), KINDS.portal, PORTAL_TICKET_RADIUS);
+        if ticket.eternal {
+            self.player_suffers(id, PlayListener::trigger_portal_travel);
+        }
     }
 }
 

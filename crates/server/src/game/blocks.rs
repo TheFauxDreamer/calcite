@@ -217,6 +217,18 @@ impl Game {
                     self.pop_block_experience(level, pos, amount);
                     continue;
                 }
+                Effect::Chair(pos, state) => {
+                    self.create_chair(level, pos, state);
+                    continue;
+                }
+                Effect::BetterEnd(event) => {
+                    self.end_event(level, *event);
+                    continue;
+                }
+                Effect::SilkMoth(pos, state) => {
+                    self.silk_moth_leaves(level, pos, state);
+                    continue;
+                }
                 Effect::Hatch(hatchling) => {
                     self.spawn_hatchling(level, &hatchling);
                     continue;
@@ -317,7 +329,7 @@ impl Game {
         }
     }
 
-    fn send_block_particles(&self, level: usize, position: [f64; 3], packet: &[u8]) {
+    pub(super) fn send_block_particles(&self, level: usize, position: [f64; 3], packet: &[u8]) {
         for (id, player) in self.in_game() {
             if player.level_index() == level && player.block_center_within(position, PARTICLE_RANGE) {
                 send(&self.peers[&id].commands, packet.to_vec());

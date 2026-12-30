@@ -75,7 +75,7 @@ fn find_recipe<'a>(data: &'a RecipeData, input: &ItemStack, reagent: &ItemStack,
     if let Some(recipe) = hinted.filter(|recipe| matches(recipe, input, reagent)) {
         return Some(recipe);
     }
-    recipes.iter().find(|recipe| matches(recipe, input, reagent))
+    data.choose(recipes.iter(), |recipe| recipe.recipe, |recipe| matches(recipe, input, reagent))
 }
 
 impl Level {

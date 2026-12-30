@@ -1,4 +1,4 @@
-use calcite_data::{Block, enchantment_rules};
+use calcite_data::{Block, BlockState, enchantment_rules};
 use calcite_java::character::is_blank;
 use calcite_items::{ItemStack, Value};
 use calcite_random::RandomSource;
@@ -9,8 +9,9 @@ use super::enchantments::{can_store, compatible, is_book, set};
 use super::grindstone::increased_repair_cost;
 use crate::game::component::{self, Component};
 use crate::game::item_display::hover_name;
-use crate::world::blocks::{UPDATE_ALL, UPDATE_CLIENTS};
+use crate::world::blocks::{Pos, UPDATE_ALL, UPDATE_CLIENTS};
 use crate::world::interaction::value;
+use crate::world::modded::betterend::{is_leveled_anvil, worn_by_fall, worn_by_use};
 
 const REPAIR_COST: &str = "minecraft:repair_cost";
 const STORED_ENCHANTMENTS: &str = "minecraft:stored_enchantments";
@@ -22,8 +23,9 @@ const AIR: &str = "minecraft:air";
 const TOO_EXPENSIVE: i32 = 40;
 const DURABILITY_BONUS_PERCENT: i32 = 12;
 const DAMAGE_CHANCE: f32 = 0.12;
+const LEVELED_DAMAGE_CHANCE: f64 = 0.12;
 const ANVIL_DESTROYED: i32 = 1029;
-const ANVIL_USED: i32 = 1030;
+pub(super) const ANVIL_USED: i32 = 1030;
 const DAMAGED_ANVILS: [(&str, Option<&str>); 3] = [
     ("minecraft:anvil", Some("minecraft:chipped_anvil")),
     ("minecraft:chipped_anvil", Some("minecraft:damaged_anvil")),
@@ -175,11 +177,17 @@ fn price(input: Option<&ItemStack>, addition: Option<&ItemStack>, name: Option<&
 
 impl PlayListener {
     pub(super) fn anvil_may_pickup(&self) -> bool {
+        if let Some(lasts) = self.hammer_lasts() {
+            return lasts;
+        }
         let cost = self.menus.active().contents.station.cost;
         (self.game_mode == CREATIVE || self.vitals.experience().1 >= cost) && cost > 0
     }
 
     pub(super) fn anvil_changed(&mut self, acting: &mut Acting) {
+        if self.hammering_changed(acting) {
+            return;
+        }
         let creative = self.game_mode == CREATIVE;
         let state = &self.menus.active().contents.station;
         let priced = price(self.input(0), self.input(1), state.item_name.as_deref(), creative);
@@ -195,6 +203,9 @@ impl PlayListener {
     }
 
     pub(super) fn anvil_rename(&mut self, name: &str, acting: &mut Acting) {
+        if self.state().hammering.current.is_some() {
+            return;
+        }
         let filtered: String = name.chars().filter(|&c| c != '\u{a7}' && c >= ' ' && c != '\u{7f}').collect();
         if filtered.encode_utf16().count() > MAX_NAME_LENGTH || self.state().item_name.as_deref() == Some(&filtered) {
             return;
@@ -204,6 +215,9 @@ impl PlayListener {
     }
 
     pub(super) fn take_repaired(&mut self, acting: &mut Acting) {
+        if self.take_hammered(acting) {
+            return;
+        }
         let Some((pos, _)) = self.station() else {
             return;
         };
@@ -233,22 +247,40 @@ impl PlayListener {
         }
         self.set_input(0, None, acting);
         let state = acting.world_level().block(pos);
-        let anvil = DAMAGED_ANVILS.iter().find(|(name, _)| *name == state.block().name());
-        let damaged = anvil.is_some() && !creative && self.random().next_float() < DAMAGE_CHANCE;
-        match anvil.filter(|_| damaged) {
-            Some((_, Some(next))) => {
-                let block = Block::from_name(next).expect("vanilla has damaged anvils");
-                let facing = value(state, FACING).unwrap_or_default();
-                let next = block.default_state().with_named(FACING, facing).unwrap_or(block.default_state());
-                acting.world_level_mut().set_block(pos, next, UPDATE_CLIENTS);
+        if is_leveled_anvil(state.block()) {
+            // The mod's chance to wear the anvil a little comes before vanilla's to wear it a lot.
+            if !creative && self.random().next_double() < LEVELED_DAMAGE_CHANCE {
+                self.wear_leveled_anvil(pos, state, acting);
+            } else if !creative && self.random().next_float() < DAMAGE_CHANCE {
+                self.replace_anvil(pos, worn_by_fall(state), acting);
+            } else {
                 self.station_event(pos, ANVIL_USED, acting);
             }
-            Some((_, None)) => {
-                let air = Block::from_name(AIR).expect("vanilla has air").default_state();
-                acting.world_level_mut().set_block(pos, air, UPDATE_ALL);
-                self.station_event(pos, ANVIL_DESTROYED, acting);
+            return;
+        }
+        let anvil = DAMAGED_ANVILS.iter().find(|(name, _)| *name == state.block().name());
+        match anvil.filter(|_| !creative && self.random().next_float() < DAMAGE_CHANCE) {
+            Some((_, next)) => {
+                let next = next.map(|next| {
+                    let block = Block::from_name(next).expect("vanilla has damaged anvils");
+                    let facing = value(state, FACING).unwrap_or_default();
+                    block.default_state().with_named(FACING, facing).unwrap_or(block.default_state())
+                });
+                self.replace_anvil(pos, next, acting);
             }
             None => self.station_event(pos, ANVIL_USED, acting),
         }
+    }
+
+    pub(super) fn wear_leveled_anvil(&mut self, pos: Pos, state: BlockState, acting: &mut Acting) {
+        self.replace_anvil(pos, worn_by_use(state), acting);
+    }
+
+    /// `destroyWhenNull`.
+    fn replace_anvil(&mut self, pos: Pos, worn: Option<BlockState>, acting: &mut Acting) {
+        let air = || Block::from_name(AIR).expect("vanilla has air").default_state();
+        let (next, flags, event) = worn.map_or_else(|| (air(), UPDATE_ALL, ANVIL_DESTROYED), |next| (next, UPDATE_CLIENTS, ANVIL_USED));
+        acting.world_level_mut().set_block(pos, next, flags);
+        self.station_event(pos, event, acting);
     }
 }

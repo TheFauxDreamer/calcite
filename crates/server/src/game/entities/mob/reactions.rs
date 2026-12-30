@@ -88,6 +88,7 @@ pub fn on_hit(entity: &mut Entity, (difficulty, world_difficulty): (f32, u8), at
     match &mob_mut(behavior).kind {
         MobKind::Zombie(zombie) => zombie.on_hit(random, difficulty, attack.empty_hand, attack.on_fire),
         MobKind::Hostile(hostile) => Hit { inflicted: hostile.hit_effect(world_difficulty), ..Hit::default() },
+        MobKind::BetterEnd(own) => own.on_hit(),
         _ => Hit::default(),
     }
 }

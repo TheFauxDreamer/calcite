@@ -6,6 +6,7 @@ use super::super::brewing::{brewing_can_place, is_potion_input};
 use super::super::block_entities::incubator_burn_time;
 use super::super::cooking::furnace_can_place;
 use super::super::hoppers::Kind;
+use super::super::modded::betterend::smelter_can_place;
 
 const BOOKSHELF_BOOKS: &str = "minecraft:bookshelf_books";
 const JUKEBOX_PLAYABLE: &str = "minecraft:jukebox_playable";
@@ -73,6 +74,7 @@ impl Level {
         let inside = slot < length;
         match kind {
             Kind::Furnace(cooking) if inside => Ok(furnace_can_place(cooking, items(), slot, stack)),
+            Kind::Smelter if inside => Ok(smelter_can_place(items(), slot, stack)),
             Kind::Incubator => Ok(slot != 1 || incubator_burn_time(Some(stack)) > 0),
             Kind::Brewing if inside => Ok(brewing_can_place(items(), slot, stack)),
             Kind::Brewing if is_potion_input(stack) => past_end,
@@ -83,6 +85,7 @@ impl Level {
             Kind::Jukebox => Ok(stack.component(JUKEBOX_PLAYABLE).is_some() && (slot != 0 || self.jukebox_record(pos).is_none())),
             Kind::Bookshelf if !item_tag(BOOKSHELF_BOOKS).is_some_and(|books| books.contains(&stack.item)) => Ok(false),
             Kind::Bookshelf if inside => Ok(is_vacant(&items()[slot])),
+            Kind::Pedestal => Ok(items().iter().all(is_vacant)),
             Kind::Shelf if inside => Ok(items()[slot].as_ref().is_none_or(|current| current.is_empty() || current.count < SHELF_MAX_STACK_SIZE.min(stack.max_stack_size()))),
             Kind::Bookshelf | Kind::Shelf => past_end,
             _ => Ok(true),

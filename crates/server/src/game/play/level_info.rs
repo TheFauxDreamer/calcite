@@ -68,7 +68,7 @@ pub fn send_level_info(commands: &Outbox, shared: &Shared, level: usize) {
         }),
     );
     send(commands, play::set_time(world.data.game_time, &clock_updates(world)));
-    send(commands, spawn_position(&world.respawn_data));
+    send(commands, spawn_position(&world.respawn_data_in(level)));
     let sky = &world.levels[level].weather;
     if sky.is_raining() {
         send(commands, play::game_event(START_RAINING, 0.0));

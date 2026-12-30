@@ -1,6 +1,8 @@
+mod better_end;
 mod bounds;
 mod attributes;
 pub mod block_recipes;
+pub mod library_recipes;
 mod block_rules;
 mod block_transformers;
 mod blocks;
@@ -55,6 +57,7 @@ mod variants;
 mod villagers;
 
 pub use name_hash::{NameHasher, NameMap};
+pub use better_end::BetterEndBlock;
 pub use bounds::{DoubleBounds, IntBounds};
 pub use attributes::{AttributeDefinition, attribute_id, attribute_supplier, attributes};
 pub use block_rules::{BounceRule, Direction, FallRule, FellFromRule, ShapeRule, WallTest};
@@ -99,7 +102,7 @@ pub use loot_kinds::{ContainerKind, FloatProvider};
 pub use snapshot::Snapshot;
 pub use network::{RegistryTags, SynchronizedRegistry, Tag};
 pub use pack_files::{
-    FeaturePack, GameFiles, GameJar, ModBuiltInPack, ModFile, ModPack, PackFile, Stored, feature_packs, fabric_channels, fabric_registry_entries, fabric_synced_registries, mod_built_in_packs, mod_pack_defines_tag, install_game_files, mod_packs, modpack_build, mod_translations, vanilla_pack_files, vanilla_structure,
+    FabricBuiltIn, FeaturePack, GameFiles, GameJar, ModBuiltInPack, ModFile, ModPack, PackFile, Stored, feature_packs, fabric_channels, fabric_registry_entries, fabric_synced_registries, mod_built_in_packs, mod_pack_defines_tag, install_game_files, mod_packs, modpack_build, mod_translations, vanilla_pack_files, vanilla_structure, wunder_definitions,
     vanilla_structure_names,
 };
 pub use random_ticks::{BonemealRule, PrecipitationRule, RandomTickRule, TreeGrower, tree_grower, tree_growers};
@@ -125,6 +128,8 @@ pub use translations::translation;
 
 #[allow(clippy::all)]
 mod generated {
+    #[allow(unused_imports)]
+    use crate::better_end::BetterEndBlock;
     use crate::attributes::AttributeDefinition;
     use crate::block_rules::{BlockRules, BounceRule, FallRule, FellFromRule, ShapeRule, StateRules};
     use crate::blocks::{BlockDefinition, PropertyDefinition};

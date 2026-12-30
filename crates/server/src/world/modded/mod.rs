@@ -2,4 +2,5 @@
 //! blocks, so nothing here applies to it.
 
 pub mod aether;
+pub mod betterend;
 pub mod friendsandfoes;

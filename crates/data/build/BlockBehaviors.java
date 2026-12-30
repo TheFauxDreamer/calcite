@@ -78,11 +78,24 @@ public class BlockBehaviors {
         {"spawnDestroyByEntityParticles", new Class<?>[] {Level.class, Entity.class, BlockPos.class, BlockState.class}},
     };
 
+    /** The class's simple name, or the full one of a mod's class that shares its simple name with a vanilla block class. */
+    static String ruleName(Class<?> type) {
+        String name = type.getSimpleName();
+        if (!type.getName().startsWith("net.minecraft.")) {
+            try {
+                Class.forName("net.minecraft.world.level.block." + name, false, type.getClassLoader());
+                return type.getName();
+            } catch (ClassNotFoundException own) {
+            }
+        }
+        return name;
+    }
+
     static String declaringClass(Class<?> type, String name, Class<?>[] parameters) {
         for (Class<?> current = type; current != null; current = current.getSuperclass()) {
             try {
                 current.getDeclaredMethod(name, parameters);
-                return current.getSimpleName();
+                return ruleName(current);
             } catch (NoSuchMethodException missing) {
             }
         }

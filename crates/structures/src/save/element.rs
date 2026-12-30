@@ -11,6 +11,7 @@ use crate::definition::{ElementDef, pools};
 const EMPTY: &str = "minecraft:empty_pool_element";
 const SINGLE: &str = "minecraft:single_pool_element";
 const LEGACY_SINGLE: &str = "minecraft:legacy_single_pool_element";
+const END_SINGLE: &str = "wover:single_end_pool_element";
 const FEATURE: &str = "minecraft:feature_pool_element";
 const LIST: &str = "minecraft:list_pool_element";
 
@@ -29,8 +30,8 @@ pub fn encode(element: &ElementDef) -> Compound {
     };
     match element {
         ElementDef::Empty => put("element_type", string(EMPTY)),
-        ElementDef::Single { template, legacy, projection, processors_tag, override_waterlogging, .. } => {
-            put("element_type", string(if *legacy { LEGACY_SINGLE } else { SINGLE }));
+        ElementDef::Single { template, legacy, end, projection, processors_tag, override_waterlogging, .. } => {
+            put("element_type", string(if *end { END_SINGLE } else if *legacy { LEGACY_SINGLE } else { SINGLE }));
             put("location", string(template_name(*template)));
             put("processors", (*processors_tag).clone());
             put("projection", string(name_of(&PROJECTIONS, *projection)));

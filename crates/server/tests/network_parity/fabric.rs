@@ -8,10 +8,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
 
-use super::{MANIFEST_DIR, aether, aether_bosses, aether_foes, aether_gear, aircraft, aircraft_cargo, aircraft_flying, aircraft_weapons, backpacks, chunky, clumps, copper_rails, distant_horizons, friendsandfoes, no_chat_reports, passive_shield, shulker_box_tooltip, sit, voice_chat, xaero};
+use super::{MANIFEST_DIR, aether, aether_bosses, aether_foes, aether_gear, aircraft, aircraft_cargo, aircraft_flying, aircraft_weapons, backpacks, betterend, betterend_end, betterend_growth, betterend_mobs, betterend_rituals, betterend_world, chunky, clumps, copper_rails, distant_horizons, friendsandfoes, no_chat_reports, passive_shield, shulker_box_tooltip, sit, voice_chat, xaero};
 
 /// Groups that run against the modpack's Fabric server, each with the jar its mod comes in.
-const FABRIC_GROUPS: [(&str, &str); 94] = [
+const FABRIC_GROUPS: [(&str, &str); 120] = [
     (copper_rails::GROUP, "copper_rails-"),
     (clumps::GROUP, "Clumps-"),
     (shulker_box_tooltip::GROUP, "shulkerboxtooltip-"),
@@ -97,6 +97,32 @@ const FABRIC_GROUPS: [(&str, &str); 94] = [
     (aether_bosses::SUN_SPIRIT_GROUP, "aether-"),
     (aether_gear::GEAR_GROUP, "aether-"),
     (aether_gear::WORN_GROUP, "aether-"),
+    (betterend::PLACING_GROUP, "better-end-"),
+    (betterend::PLACING_2_GROUP, "better-end-"),
+    (betterend::PLACING_3_GROUP, "better-end-"),
+    (betterend::BLOCKS_GROUP, "better-end-"),
+    (betterend_growth::PLACED_GROUP, "better-end-"),
+    (betterend_growth::GROWING_GROUP, "better-end-"),
+    (betterend_end::GROUP, "better-end-"),
+    (betterend_end::GROUP_2, "better-end-"),
+    (betterend_end::ISLANDS_GROUP, "better-end-"),
+    (betterend_end::VANILLA_GROUP, "better-end-"),
+    (betterend_end::FEATURES_GROUP, "better-end-"),
+    (betterend_end::STRUCTURES_GROUP, "better-end-"),
+    (betterend_end::PLACE_GROUP, "better-end-"),
+    (betterend_end::NEW_GROUP, "better-end-"),
+    (betterend_mobs::SLIMES_GROUP, "better-end-"),
+    (betterend_mobs::FLIERS_GROUP, "better-end-"),
+    (betterend_mobs::WALKERS_GROUP, "better-end-"),
+    (betterend_mobs::FISH_GROUP, "better-end-"),
+    (betterend_mobs::DROPS_GROUP, "better-end-"),
+    (betterend_rituals::INFUSION_GROUP, "better-end-"),
+    (betterend_rituals::PORTAL_GROUP, "better-end-"),
+    (betterend_rituals::STATIONS_GROUP, "better-end-"),
+    (betterend_rituals::GEAR_GROUP, "better-end-"),
+    (betterend_world::DRAGON_GROUP, "better-end-"),
+    (betterend_world::GROUND_GROUP, "better-end-"),
+    (betterend_world::SPAWN_GROUP, "better-end-"),
     (sit::GROUP, "sit-fabric-"),
     (sit::CONDITIONS_GROUP, "sit-fabric-"),
     (sit::STANDING_GROUP, "sit-fabric-"),
@@ -229,9 +255,16 @@ pub fn server(server: &Path, dir: &Path, jvm_args: &[String]) -> Command {
     command
 }
 
-/// Whether a tag is in one of the modpack's tag alias groups. Fabric API keeps an aliased tag's entries in an identity
-/// hash set, so their order changes from run to run, and both sides' are compared sorted.
-pub fn aliased_tag(tag: &str) -> bool {
+/// The tag World Weaver adds the End's biomes to as the server starts, from an identity hash set.
+const END_LAND_TAG: &str = "wunder:is_end/highland";
+
+/// Whether a tag's entries come in an order that changes from run to run, so that both sides' are compared sorted: Fabric
+/// API keeps those of a tag in one of the modpack's tag alias groups in an identity hash set.
+pub fn unordered_tag(tag: &str) -> bool {
+    tag == END_LAND_TAG || aliased_tag(tag)
+}
+
+fn aliased_tag(tag: &str) -> bool {
     static ALIASED: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
     ALIASED
         .get_or_init(|| {

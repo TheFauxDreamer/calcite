@@ -45,6 +45,7 @@ impl Program {
                 self.noises[*noise as usize].get(f64::from(z) * 0.25, f64::from(x) * 0.25, 0.0) * 4.0
             }
             Node::EndIslands => island_density(self.islands(), x, z),
+            Node::BetterEndIslands { shape, erosion } => self.better_end_islands(shape, *erosion, [x, z], std::iter::once(shape.cell_of(y)))[0],
             Node::Distance([px, py, pz], metric) => {
                 distance(*metric, [px.wrapping_sub(x) as f32, py.wrapping_sub(y) as f32, pz.wrapping_sub(z) as f32])
             }

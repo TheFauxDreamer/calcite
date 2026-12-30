@@ -1,5 +1,6 @@
 use calcite_nbt::Compound;
 
+use super::aircraft::Underway;
 use super::create_entity;
 use crate::game::Game;
 use crate::game::mounting::Mount;
@@ -7,11 +8,12 @@ use crate::game::dimensions::PortalTicket;
 use crate::game::play::{Arrival, Relatives, Transition};
 use crate::messages::ConnectionId;
 use crate::world::blocks::Pos;
+use crate::world::portal_kind::PortalKind;
 
 #[derive(Clone, Copy)]
 pub enum Arriving {
     Command,
-    Portal { ticket: Option<Pos>, aether: bool },
+    Portal { ticket: Option<Pos>, kind: PortalKind },
 }
 
 #[derive(Clone, Copy)]
@@ -24,6 +26,9 @@ pub struct Crossing {
     /// The motion it all arrives with, where the crossing gives one of its own.
     pub delta: Option<[f64; 3]>,
 }
+
+/// What was saved of an entity that leaves, and where and how it stood.
+type Departure = (Compound, ([f64; 3], [f32; 2]));
 
 enum Carried {
     Entity(i32),
@@ -45,7 +50,7 @@ impl Crossing {
     fn player_transition(&self) -> (Transition, Option<PortalTicket>) {
         let (arrival, ticket) = match self.arriving {
             Arriving::Command => (Arrival::Quiet, None),
-            Arriving::Portal { ticket, aether } => (if aether { Arrival::AetherPortalSound } else { Arrival::PortalSound }, Some(PortalTicket { level: self.level, at: ticket })),
+            Arriving::Portal { ticket, kind } => (Arrival::through(kind), Some(PortalTicket { level: self.level, at: ticket, eternal: kind == PortalKind::Eternal })),
         };
         let transition = Transition {
             level: self.level,
@@ -62,15 +67,24 @@ impl Crossing {
 
 impl Game {
     pub(in crate::game) fn move_entity_across(&mut self, from: usize, id: i32, crossing: &Crossing) -> Option<i32> {
+        self.move_underway_across(from, id, crossing, None)
+    }
+
+    /// `move_entity_across` for an aircraft that keeps flying.
+    pub(in crate::game) fn move_underway_across(&mut self, from: usize, id: i32, crossing: &Crossing, underway: Option<&Underway>) -> Option<i32> {
         self.stop_entity_riding(from, id);
         let entity = self.entities[from].member_or_limb(id).filter(|entity| !entity.removed)?;
         let departure = (entity.save_alone()?, (entity.body.position, entity.body.rotation));
-        let moved = self.move_departed_across(from, id, crossing, departure)?;
+        let moved = self.move_copy_across(from, id, crossing, departure, underway)?;
         self.finish_entity_teleport(crossing.level, moved);
         Some(moved)
     }
 
-    pub(in crate::game) fn move_departed_across(&mut self, from: usize, id: i32, crossing: &Crossing, (tag, place): (Compound, ([f64; 3], [f32; 2]))) -> Option<i32> {
+    pub(in crate::game) fn move_departed_across(&mut self, from: usize, id: i32, crossing: &Crossing, departure: Departure) -> Option<i32> {
+        self.move_copy_across(from, id, crossing, departure, None)
+    }
+
+    fn move_copy_across(&mut self, from: usize, id: i32, crossing: &Crossing, (tag, place): Departure, underway: Option<&Underway>) -> Option<i32> {
         let entity = self.entities[from].member_or_limb(id)?;
         let kind = entity.kind;
         let passengers = entity.passengers.clone();
@@ -96,6 +110,9 @@ impl Game {
         moved.body.teleport_to(crossing.position, crossing.rotation, crossing.relatives);
         if let Some(delta) = crossing.delta {
             moved.body.delta = delta;
+        }
+        if let Some(underway) = underway {
+            super::aircraft::keep_running(&mut moved, underway);
         }
         let new_id = moved.id;
         self.spawn_entity(crossing.level, moved);

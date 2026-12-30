@@ -69,7 +69,7 @@ pub fn holder<'a>(context: &dyn Context, registry: &'static str, inline: &Schema
     }
 }
 
-pub fn holder_set<'a>(registry: &'static str, tag: &'a Tag) -> DataResult<'a, Value> {
+pub fn holder_set<'a>(context: &dyn Context, registry: &'static str, tag: &'a Tag) -> DataResult<'a, Value> {
     let direct = || {
         either(codec::list(tag, |tag| set_element(registry, tag)), || set_element(registry, tag))
             .map(|entries| match entries {
@@ -77,9 +77,10 @@ pub fn holder_set<'a>(registry: &'static str, tag: &'a Tag) -> DataResult<'a, Va
                 Either::Right(entry) => Value::List(vec![entry]),
             })
     };
+    let unfilled = context.allows_unfilled_tags();
     either(tag_name(tag), direct).flat_map(move |set| match set {
         Either::Left(name) => {
-            if registries::tag_exists(registry, &name) {
+            if unfilled || registries::tag_exists(registry, &name) {
                 DataResult::Success(Value::Named(name))
             } else {
                 DataResult::error(move || format!("Missing tag: '{name}' in '{registry}'"))

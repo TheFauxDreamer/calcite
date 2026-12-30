@@ -2,7 +2,7 @@ use calcite_codec::json::{self, Members};
 use calcite_codec::{DataResult, Fields};
 use calcite_loot::decode::{LootDecoder, int_bounds, tool_test};
 
-pub const NAMES: [&str; 63] = [
+pub const NAMES: [&str; 66] = [
     "impossible", "player_killed_entity", "entity_killed_player", "enter_block", "inventory_changed", "recipe_unlocked",
     "player_hurt_entity", "entity_hurt_player", "enchanted_item", "filled_bucket", "brewed_potion", "construct_beacon",
     "used_ender_eye", "summoned_entity", "bred_animals", "location", "slept_in_bed", "cured_zombie_villager",
@@ -18,6 +18,8 @@ pub const NAMES: [&str; 63] = [
     "friendsandfoes:tame_glare", "friendsandfoes:activate_zombie_horse_trap", "friendsandfoes:complete_hide_and_seek_game",
     // The Aether's.
     "aether:incubation_trigger", "aether:lore_entry",
+    // Better End's.
+    "betterend:portal_on", "betterend:portal_travel", "betterend:infusion_finished",
 ];
 
 const UNFIRED: [&str; 0] = [];

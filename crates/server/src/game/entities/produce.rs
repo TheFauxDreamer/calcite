@@ -251,9 +251,14 @@ impl Game {
         }
     }
 
-    /// `GlareEntity.dropItem`: what it left of a stack drops anew where it is, at once collectable.
-    pub(super) fn glare_dropped(&mut self, level: usize, rest: ItemStack, at: [f64; 3]) {
-        if let Some(dropped) = crate::game::block_drops::item_entity(&self.shared, at, None, rest, 0) {
+    /// `addFreshEntity(new ItemEntity(level, x, y, z, stack))`: an item at a spot, at once collectable.
+    pub(super) fn drop_new_item(&mut self, level: usize, stack: ItemStack, at: [f64; 3]) {
+        let empty = stack.is_empty().then(|| stack.clone());
+        if let Some(mut dropped) = crate::game::block_drops::item_entity(&self.shared, at, None, stack, 0) {
+            // A stack of nothing isn't the nothing an item starts as, so clients are told of it.
+            if let (Some(empty), crate::game::entities::Behavior::Item(item)) = (empty, &mut dropped.behavior) {
+                item.set_stack(&mut dropped.data, empty);
+            }
             self.spawn_entity(level, dropped);
         }
     }
