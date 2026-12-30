@@ -14,7 +14,9 @@ use super::{ANSWER, Player, Server, entity_position, free_port_in, packet_id, sc
 const AETHER: &str = "aether:the_aether";
 const OVERWORLD: &str = "minecraft:overworld";
 const CLIMB: f64 = 400.0;
-const ARRIVAL: f64 = 64.0;
+const ARRIVAL: f64 = -64.0;
+/// Where the Aether ends and things fall out of it.
+const BOTTOM: f64 = -128.0;
 const FALL: f64 = 320.0;
 const TICK: Duration = Duration::from_millis(50);
 /// Long enough for whatever bounces to have bounced.
@@ -23,7 +25,7 @@ const A_WHILE: Duration = Duration::from_secs(2);
 const THROTTLE_SLOT: u8 = 18;
 const FLOAT: u8 = 3;
 
-fn built_in() -> bool {
+pub fn built_in() -> bool {
     let built = ["aether:moa", "immersive_aircraft:warship"].iter().all(|kind| calcite_data::entity_type_id(kind).is_some());
     if !built {
         eprintln!("skipped: this build lacks The Aether or Immersive Aircraft");
@@ -69,7 +71,7 @@ impl Server {
         self.ask(&format!("data get entity {who} Dimension")).rsplit('"').nth(1).expect("a quoted name").to_owned()
     }
 
-    fn position(&mut self, who: &str) -> [f64; 3] {
+    pub fn position(&mut self, who: &str) -> [f64; 3] {
         entity_position(&self.ask(&format!("data get entity {who} Pos")))
     }
 
@@ -117,7 +119,7 @@ impl Player {
 
     /// Moves by `step` each tick with `packet`, until the server moves the player to another dimension or `ticks` have
     /// gone by. Whether it did, and where it was then.
-    fn fly(&mut self, mut position: [f64; 3], step: [f64; 3], ticks: usize, packet: impl Fn([f64; 3]) -> Vec<u8>) -> (bool, [f64; 3]) {
+    pub fn fly(&mut self, mut position: [f64; 3], step: [f64; 3], ticks: usize, packet: impl Fn([f64; 3]) -> Vec<u8>) -> (bool, [f64; 3]) {
         let before = self.respawns();
         for _ in 0..ticks {
             let next = Instant::now() + TICK;
@@ -169,7 +171,7 @@ fn tells_throttle(packet: &[u8], throttle: f32) -> bool {
     packet.windows(told.len()).any(|window| window == told)
 }
 
-fn steer(position: [f64; 3]) -> Vec<u8> {
+pub fn steer(position: [f64; 3]) -> Vec<u8> {
     play::move_vehicle(&MoveVehicle { position, rotation: [30.0, 0.0], on_ground: false })
 }
 
@@ -178,7 +180,7 @@ fn glide(position: [f64; 3]) -> Vec<u8> {
 }
 
 /// Puts players into a new aircraft high up, the first of them in the pilot's seat.
-fn board(server: &mut Server, kind: &str, players: &mut [&mut Player], [x, y, z]: [f64; 3]) {
+pub fn board(server: &mut Server, kind: &str, players: &mut [&mut Player], [x, y, z]: [f64; 3]) {
     for player in players.iter_mut() {
         server.console(&format!("execute in {OVERWORLD} run tp {} {x} {y} {z}", player.name));
         server.wait_for_line("Teleported", ANSWER);
@@ -194,7 +196,7 @@ fn board(server: &mut Server, kind: &str, players: &mut [&mut Player], [x, y, z]
     }
 }
 
-const FLOWN: &str = "@e[tag=flown,limit=1]";
+pub const FLOWN: &str = "@e[tag=flown,limit=1]";
 
 #[test]
 fn aircraft_and_gliders_fly_into_the_aether_and_back() {
@@ -231,7 +233,7 @@ fn aircraft_and_gliders_fly_into_the_aether_and_back() {
     steve.settle(Duration::from_millis(300));
     assert_eq!([server.dimension("Alex"), server.dimension("Steve")], [AETHER, AETHER]);
     let arrived = server.position(FLOWN);
-    assert!(arrived[1] >= ARRIVAL && (arrived[0] - left[0]).abs() < 1.0 && (arrived[2] - left[2]).abs() < 1.0, "they left at {left:?} and arrived at {arrived:?}");
+    assert!((ARRIVAL..ARRIVAL + 5.0).contains(&arrived[1]) && (arrived[0] - left[0]).abs() < 1.0 && (arrived[2] - left[2]).abs() < 1.0, "they left at {left:?} and arrived at {arrived:?}");
     let motion = server.motion(FLOWN);
     assert!(near(motion, step, 0.02), "they fly on with {motion:?}");
     assert_eq!(server.seats(FLOWN), seats, "everyone keeps their seat");
@@ -247,7 +249,7 @@ fn aircraft_and_gliders_fly_into_the_aether_and_back() {
     let (before, others) = (alex.packets.len(), steve.packets.len());
     let down = [0.1, -1.5, 0.2];
     let (crossed, left) = alex.fly(arrived, down, 200, steer);
-    assert!(crossed && left[1] <= 0.0 && left[1] > -5.0, "they fell out at {left:?}");
+    assert!(crossed && left[1] <= BOTTOM && left[1] > BOTTOM - 5.0, "they fell out at {left:?}");
     steve.settle(A_WHILE);
     alex.settle(Duration::from_millis(200));
     assert_eq!([server.dimension("Alex"), server.dimension("Steve")], [OVERWORLD, OVERWORLD]);
@@ -261,7 +263,7 @@ fn aircraft_and_gliders_fly_into_the_aether_and_back() {
     // An island where they would come out: they arrive above it, clear of it by what an aircraft may sink.
     server.console(&format!("execute in {AETHER} run forceload add -16 -16 31 31"));
     server.wait_for_line("force loaded", ANSWER);
-    server.console(&format!("execute in {AETHER} run fill -8 45 -8 28 61 28 minecraft:stone"));
+    server.console(&format!("execute in {AETHER} run fill -8 -83 -8 28 -67 28 minecraft:stone"));
     server.wait_for_line("Successfully filled", ANSWER);
     server.console(&format!("execute in {OVERWORLD} run tp {FLOWN} 8.5 398 8.5 30 0"));
     server.wait_for_line("Teleported", ANSWER);
@@ -270,7 +272,7 @@ fn aircraft_and_gliders_fly_into_the_aether_and_back() {
     assert!(crossed, "they went up again");
     steve.settle(Duration::from_millis(300));
     let arrived = server.position(FLOWN);
-    assert!(arrived[1] >= 62.0 + 24.0, "they arrived at {arrived:?}, over an island up to 61");
+    assert!((-66.0 + 24.0..0.0).contains(&arrived[1]), "they arrived at {arrived:?}, over an island up to -67");
     assert_eq!(server.dimension("Steve"), AETHER);
     server.console("kill @e[tag=flown]");
     server.wait_for_line("Killed", ANSWER);
@@ -301,11 +303,11 @@ fn aircraft_and_gliders_fly_into_the_aether_and_back() {
     assert_eq!(server.dimension("Alex"), AETHER);
     assert!(server.ask("data get entity Alex FallFlying").ends_with("1b"), "still gliding");
     let arrived = server.position("Alex");
-    assert!(arrived[1] >= ARRIVAL && (arrived[0] - left[0]).abs() < 1.0, "the glider left at {left:?} and arrived at {arrived:?}");
+    assert!((ARRIVAL..ARRIVAL + 10.0).contains(&arrived[1]) && (arrived[0] - left[0]).abs() < 1.0, "the glider left at {left:?} and arrived at {arrived:?}");
     let told = alex.position.as_ref().expect("a position");
     assert!((told.yaw - 30.0).abs() < 0.01 && (told.pitch + 20.0).abs() < 0.01, "facing {} {}", told.yaw, told.pitch);
     let (crossed, left) = alex.fly(arrived, [0.3, -1.5, 0.2], 200, glide);
-    assert!(crossed && left[1] <= 0.0, "the glider fell out at {left:?}");
+    assert!(crossed && left[1] <= BOTTOM, "the glider fell out at {left:?}");
     alex.settle(A_WHILE);
     assert_eq!(server.dimension("Alex"), OVERWORLD);
     assert!(server.position("Alex")[1] < FALL);

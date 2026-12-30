@@ -211,7 +211,11 @@ code is `crates/server/src/game/aether_climb.rs`, and `game/entities/aircraft/cr
 - A ridden aircraft, or a player gliding on an elytra, at Y 400 or higher in the Overworld goes to the Aether at the
   same X and Z, with its riders, seats, rotation and speed. Flying below the Aether still puts it at the top of the
   Overworld, as the Aether does.
-- It arrives at Y 64, or the first height above with room for the whole aircraft.
+- It arrives at Y -64, or the first height above with room for the whole aircraft. The private Aether jar (1.5.11+1) makes
+  the dimension 128 blocks deeper, from Y -128, for room to fly in below the islands. The land stays where it was: large
+  aerclouds and Bronze dungeons count from its bottom (Y 0), and so do natural spawns, aerwhales and zephyrs
+  (`Level::lowest_land`, the jar's `AetherDimensions.lowestLand`). A world whose Aether was made before that does not fit.
+- A few small aerclouds between Y -40 and -8 (the jar's placed feature `aether:low_aercloud`) show new arrivals the way up.
 - The throttle is kept both ways, and clients hear of it with the new aircraft. Immersive Aircraft does not save it, so on
   Fabric the engine stops at a crossing, and here it still does in a portal.
 - The engine's power is the pilot's client's own. The private jar takes it over from the throttle when an aircraft is new
@@ -220,4 +224,4 @@ code is `crates/server/src/game/aether_climb.rs`, and `game/entities/aircraft/cr
   5 blocks, an airship 20 and a warship 41. The room kept free below an arrival is for them.
 - An empty aircraft does not climb, and one that falls out of the Aether is lost, as with the Aether on Fabric.
 - `config/aether-climb.toml` has `enabled`, `climb_height` (at least 336, so that nothing bounces off the top of the
-  Overworld) and `arrival_height` (16 to 256). A value outside its range gets a warning in the log and the default.
+  Overworld) and `arrival_height` (-112 to 256). A value outside its range gets a warning in the log and the default.

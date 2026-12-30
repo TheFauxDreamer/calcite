@@ -23,14 +23,14 @@ const RUINS_INSET: i32 = 3;
 const RUINS_ABOVE_GROUND: i32 = 4;
 
 pub fn find<'g>(ctx: &mut Context, def: &'static BronzeDungeonDef) -> Option<Stub<'g>> {
-    let min_y = ctx.dimension.min_y;
+    let bottom = ctx.dimension.land_bottom();
     let [chunk_x, chunk_z] = ctx.chunk;
     let nearby = (-1..=1).flat_map(|x| (-1..=1).map(move |z| [x, z])).filter(|&step| step != [0, 0]);
     let (chunk, height) = std::iter::once([0, 0])
         .chain(nearby)
         .map(|[x, z]| [chunk_x + x, chunk_z + z])
         .map(|chunk| (chunk, starting_height(ctx.dimension, chunk, def)))
-        .find(|&(_, height)| height > min_y)?;
+        .find(|&(_, height)| height > bottom)?;
     let start = [chunk[0] << 4, height, chunk[1] << 4];
     Some(Stub::new(start, move |ctx| pieces(ctx, def, start)))
 }
@@ -39,10 +39,11 @@ pub fn find<'g>(ctx: &mut Context, def: &'static BronzeDungeonDef) -> Option<Stu
 fn starting_height(dimension: &Dimension, chunk: [i32; 2], def: &BronzeDungeonDef) -> i32 {
     let columns = chunk_corner_columns(dimension, chunk);
     let room_height = size_of(template_id(BOSS_ROOM))[1];
-    let mut height = dimension.min_y;
+    let bottom = dimension.land_bottom();
+    let mut height = bottom;
     let mut thickness = room_height + 2;
     let mut current = 0;
-    for y in dimension.min_y + def.above_bottom..=dimension.max_y() + 1 - def.below_top {
+    for y in bottom + def.above_bottom..=dimension.max_y() + 1 - def.below_top {
         if columns.iter().all(|column| is_suitable(column, y, &NON_BRONZE_SPAWNABLE)) {
             current += 1;
             continue;

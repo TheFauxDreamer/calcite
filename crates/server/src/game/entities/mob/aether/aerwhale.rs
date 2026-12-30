@@ -133,7 +133,7 @@ impl<'a> Goal<MobCtx<'a>> for SetTravelCourse {
         let further = |way: f64| if way >= 0.0 { way + FAR } else { way - FAR };
         let position = mob.me.body.position;
         let level = &mob.me.world.levels[mob.me.level];
-        let height = (position[1] + y).clamp(f64::from(level.min_y()), f64::from(level.max_y() + 1));
+        let height = (position[1] + y).clamp(f64::from(level.lowest_land()), f64::from(level.max_y() + 1));
         mob.controls.movement.set_wanted_position([further(x) + position[0], height, further(z) + position[2]], 1.0);
     }
 }

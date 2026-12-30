@@ -474,18 +474,18 @@ const SETTLE: Duration = Duration::from_secs(3);
 const LEDGE: &[&str] = &[
     "gamemode creative",
 ];
-const TO_LEDGE: &str = "execute in aether:the_aether run tp @s 8.5 3 8.5 0 0";
-const CLEARED: &[&str] = &["execute in aether:the_aether run fill 4 0 4 12 6 12 air"];
+const TO_LEDGE: &str = "execute in aether:the_aether run tp @s 8.5 -125 8.5 0 0";
+const CLEARED: &[&str] = &["execute in aether:the_aether run fill 4 -128 4 12 -122 12 air"];
 const DROPPED: &[&str] = &["execute in minecraft:overworld if entity @e[type=item,x=0,dx=16,y=-64,dy=400,z=0,dz=16]", "execute in minecraft:overworld run kill @e[type=item]"];
 const PIGS: &[&str] = &[
-    r#"execute in aether:the_aether run summon pig 6.5 1 6.5 {NoAI:1b,Silent:1b,NoGravity:1b,Tags:["plain"]}"#,
-    r#"execute in aether:the_aether run summon pig 10.5 1 10.5 {NoAI:1b,Silent:1b,NoGravity:1b,Tags:["saddled"],Motion:[0.0d,0.0d,0.0d],equipment:{saddle:{id:"minecraft:saddle"}}}"#,
-    "execute as @e[type=pig] at @s run tp @s ~ 0 ~",
+    r#"execute in aether:the_aether run summon pig 6.5 -127 6.5 {NoAI:1b,Silent:1b,NoGravity:1b,Tags:["plain"]}"#,
+    r#"execute in aether:the_aether run summon pig 10.5 -127 10.5 {NoAI:1b,Silent:1b,NoGravity:1b,Tags:["saddled"],Motion:[0.0d,0.0d,0.0d],equipment:{saddle:{id:"minecraft:saddle"}}}"#,
+    "execute as @e[type=pig] at @s run tp @s ~ -128 ~",
 ];
 const FALLEN_PIGS: &[&str] = &["data get entity @e[tag=saddled,limit=1] Pos", "data get entity @e[tag=plain,limit=1] Pos", "kill @e[type=pig]"];
 const PARACHUTED: &str = r#"summon aether:cold_parachute 3.5 -52 3.5 {Motion:[0.2d,0.0d,0.1d],Passengers:[{id:"minecraft:pig",NoAI:1b,Silent:1b}]}"#;
 const PARACHUTE: &[&str] = &["data get entity @e[type=aether:cold_parachute,limit=1] Pos", "data get entity @e[type=pig,limit=1] Pos"];
-const FALL: &str = "execute in aether:the_aether run tp @s 8.5 -1 8.5 0 0";
+const FALL: &str = "execute in aether:the_aether run tp @s 8.5 -129 8.5 0 0";
 
 pub fn compare_world(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
     compare_scenarios((fabric, None), (ours, None), WORLD_GROUP, &[(OPERATOR, world)])
@@ -552,7 +552,7 @@ const STARTED: &[&str] = &[
     "data get entity @s respawn",
     "data get entity @s fabric:attachments.aether:aether_player.can_spawn_in_aether",
 ];
-const FLOATING: &[&str] = &["gamemode creative", "execute in aether:the_aether run tp @s 200.5 -3 200.5 0 0"];
+const FLOATING: &[&str] = &["gamemode creative", "execute in aether:the_aether run tp @s 200.5 -131 200.5 0 0"];
 
 pub fn compare_start(fabric: SocketAddr, ours: SocketAddr) -> Vec<String> {
     compare_scenarios((fabric, None), (ours, None), START_GROUP, &[(OPERATOR, started)])

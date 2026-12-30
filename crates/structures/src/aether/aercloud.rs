@@ -131,10 +131,10 @@ pub fn find<'g>(ctx: &mut Context, blocks: SavedProvider, size: i32, range_y: i3
     let position = ctx.on_top_of_chunk_center(HeightmapKind::WorldSurfaceWg);
     Stub::new(position, move |ctx| {
         let [mut x, mut z] = [ctx.min_block_x(), ctx.min_block_z()];
-        let min_y = ctx.dimension.min_y;
+        let bottom = ctx.dimension.land_bottom();
         let random = &mut ctx.random;
         let southward = random.next_boolean();
-        let first_y = min_y + random.next_int_bounded(range_y);
+        let first_y = bottom + random.next_int_bounded(range_y);
         let mut y = first_y;
         let x_tendency = random.next_int_bounded(3) - 1;
         let z_tendency = random.next_int_bounded(3) - 1;

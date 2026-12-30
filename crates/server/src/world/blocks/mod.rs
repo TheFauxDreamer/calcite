@@ -112,9 +112,18 @@ impl LevelBlocks {
     }
 }
 
+/// `AetherDimensions.LAND_BOTTOM`.
+const AETHER_LAND_BOTTOM: i32 = 0;
+
 impl Level {
     pub fn min_y(&self) -> i32 {
         self.dimension_type.min_y
+    }
+
+    /// The lowest height for what belongs among the Aether's islands (`AetherDimensions.lowestLand`): the dimension goes
+    /// on for 128 empty blocks below its land. Everywhere else it is the bottom of the dimension.
+    pub fn lowest_land(&self) -> i32 {
+        if self.name == crate::world::AETHER { self.min_y().max(AETHER_LAND_BOTTOM) } else { self.min_y() }
     }
 
     pub fn max_y(&self) -> i32 {

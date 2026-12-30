@@ -54,7 +54,7 @@ pub fn constructed(mob: &mut MobState) {
 pub fn ai_step_end(entity: &Entity, (world, level): (&World, usize), effects: &mut Vec<Effect>) {
     let level = &world.levels[level];
     let y = entity.body.position[1];
-    if y < f64::from(level.min_y()) - BELOW_WORLD || y > f64::from(level.max_y()) + ABOVE_WORLD {
+    if y < f64::from(level.lowest_land()) - BELOW_WORLD || y > f64::from(level.max_y()) + ABOVE_WORLD {
         effects.push(Effect::Discard);
     }
 }

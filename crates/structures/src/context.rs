@@ -50,6 +50,11 @@ impl<'a> Dimension<'a> {
         }
     }
 
+    /// The bottom of the land: the generator's own, as the Aether goes on below it.
+    pub fn land_bottom(&self) -> i32 {
+        self.min_y.max(self.shape().min_y)
+    }
+
     fn shape(&self) -> GeneratorShape {
         match self.generator {
             Generator::Noise { noise, .. } => noise.shape(),

@@ -345,7 +345,7 @@ pub struct LoadedEntities {
     pub entities: Vec<calcite_nbt::Compound>,
 }
 
-const AETHER: &str = "aether:the_aether";
+pub(crate) const AETHER: &str = "aether:the_aether";
 
 pub struct World {
     pub dir: PathBuf,

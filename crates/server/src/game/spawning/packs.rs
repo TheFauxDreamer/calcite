@@ -81,8 +81,12 @@ impl Spawning<'_> {
         let x = (ground.pos.0 << 4) + random.next_int_bounded(16);
         let z = (ground.pos.1 << 4) + random.next_int_bounded(16);
         let top = ground.surface().unwrap_or_else(|| level.height(HeightmapKind::WorldSurface, x, z));
-        let min_y = level.min_y();
-        let y = level.random.next_int_between_inclusive(min_y, top);
+        let (min_y, lowest) = (level.min_y(), level.lowest_land());
+        let mut y = level.random.next_int_between_inclusive(lowest, top.max(lowest));
+        // The Aether's `NaturalSpawnerMixin`: the bottom of its land spawns nothing, as the bottom of a dimension does.
+        if y == lowest {
+            y = min_y;
+        }
         [x, y, z]
     }
 

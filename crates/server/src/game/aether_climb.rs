@@ -14,7 +14,8 @@ use crate::physics::Aabb;
 
 const FILE: &str = "config/aether-climb.toml";
 const DEFAULT_CLIMB: i32 = 400;
-const DEFAULT_ARRIVAL: i32 = 64;
+/// Well below the islands, which start a little above 0, and as far above where things fall out.
+const DEFAULT_ARRIVAL: i32 = -64;
 /// What falls out of the Aether comes in at the top of the Overworld. The climb starts at least this far above it, so
 /// nothing goes straight back up.
 const ABOVE_THE_TOP: i32 = 16;
@@ -22,7 +23,7 @@ const ABOVE_THE_TOP: i32 = 16;
 const ABOVE_THE_BOTTOM: i32 = 16;
 /// The top of the Overworld, unless a data pack moves it.
 const OVERWORLD_TOP: i32 = 320;
-const AETHER_BOTTOM: i32 = 0;
+const AETHER_BOTTOM: i32 = -128;
 const AETHER_TOP: i32 = 256;
 
 static CONFIG: OnceLock<Config> = OnceLock::new();
@@ -61,6 +62,7 @@ impl Config {
              climb_height = {}\n\
              \n\
              # The height in the Aether at which they arrive, or the first above it with nothing in the way. From {} to {}.\n\
+             # The islands start a little above 0, and what gets down to {AETHER_BOTTOM} falls back to the Overworld.\n\
              # With an Immersive Aircraft jar from before 2026-12-29 an airship sinks about 20 blocks first, and a warship about 40.\n\
              arrival_height = {}\n",
             self.enabled,
@@ -269,10 +271,10 @@ mod tests {
 
     #[test]
     fn heights_that_would_bounce_are_refused() {
-        let (config, wrong) = Config::read("enabled = false\nclimb_height = 321\narrival_height = 5\n");
+        let (config, wrong) = Config::read("enabled = false\nclimb_height = 321\narrival_height = -120\n");
         assert_eq!(config, Config { enabled: false, ..Config::default() });
         assert_eq!(wrong.len(), 2);
-        assert!(wrong[0].contains("climb_height is 321") && wrong[1].contains("arrival_height is 5"));
+        assert!(wrong[0].contains("climb_height is 321") && wrong[1].contains("arrival_height is -120"));
         assert_eq!(Config::read("climb_height = 336\narrival_height = 100").0, Config { enabled: true, climb_height: 336, arrival_height: 100 });
         assert_eq!(Config::read("climb_height = \"high\"").0, Config::default());
         assert_eq!(Config::read("no toml").1.len(), 1);
