@@ -307,8 +307,12 @@ impl BlockState {
         self.rule_flag(CONNECTION_EXCEPTION) || self.tag_flag(tag_flags::SHULKER_BOXES)
     }
 
+    pub fn sturdy_faces(self) -> u8 {
+        self.state_rules().sturdy
+    }
+
     pub fn is_face_sturdy(self, direction: Direction) -> bool {
-        self.state_rules().sturdy & (1 << direction as u8) != 0
+        self.sturdy_faces() & (1 << direction as u8) != 0
     }
 
     pub fn covers_wall_test(self, test: WallTest) -> bool {

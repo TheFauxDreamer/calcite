@@ -3,6 +3,7 @@ use calcite_random::RandomSource;
 use crate::controls::Controlled;
 use crate::flags::{Flag, Flags};
 use crate::mob::AnimalView;
+use crate::opening::Opening;
 use crate::selector::{Goal, adjusted_tick_delay};
 
 const BABY_CHANCE: i32 = 50;
@@ -58,6 +59,10 @@ impl<C: GrazerView> Goal<C> for EatBlockGoal {
         }
         let block = block_position(mob);
         mob.edible(block) || mob.grass(below(block))
+    }
+
+    fn opening(&self) -> Opening {
+        Opening::Roll { adult: adjusted_tick_delay(false, ADULT_CHANCE) as u16, baby: adjusted_tick_delay(false, BABY_CHANCE) as u16 }
     }
 
     fn can_continue_to_use(&mut self, _mob: &mut C) -> bool {

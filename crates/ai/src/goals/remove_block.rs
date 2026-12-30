@@ -4,6 +4,7 @@ use super::move_to_block::MoveToBlock;
 use crate::controls::Controlled;
 use crate::flags::{Flag, Flags};
 use crate::mob::MobView;
+use crate::opening::Opening;
 use crate::selector::{Goal, reduced_tick_delay};
 
 const SEARCH_RANGE: i32 = 24;
@@ -87,6 +88,16 @@ impl<C: BlockRemoverView> Goal<C> for RemoveBlockGoal {
         }
         self.seek.next_start_tick = MoveToBlock::draw_next_start_tick(mob);
         false
+    }
+
+    fn opening(&self) -> Opening {
+        Opening::Dig { wait: self.seek.next_start_tick }
+    }
+
+    fn reclaim(&mut self, opening: Opening) {
+        if let Opening::Dig { wait } = opening {
+            self.seek.next_start_tick = wait;
+        }
     }
 
     fn can_continue_to_use(&mut self, mob: &mut C) -> bool {

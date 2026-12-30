@@ -59,6 +59,7 @@ pub struct NoiseTerrain {
     state: RandomState,
     generator: NoiseGenerator,
     biomes: Biomes,
+    carver_biomes: CarverBiomes,
 }
 
 pub struct FlatSetup {
@@ -98,7 +99,7 @@ pub struct WorldgenSetup {
 }
 
 thread_local! {
-    static CACHES: RefCell<HashMap<usize, (LastResult, CarverBiomes)>> = RefCell::new(HashMap::new());
+    static LAST_RESULTS: RefCell<HashMap<usize, LastResult>> = RefCell::new(HashMap::new());
 }
 
 fn terrain_shape(terrain: &Terrain) -> GeneratorShape {
@@ -134,7 +135,7 @@ impl Worldgen {
             Biomes::WoverEnd(end) if end.has_islands() => Some(Arc::clone(end)),
             _ => None,
         };
-        let terrain = NoiseTerrain { state: RandomState::for_level(setup.seed, settings, anchors, islands), generator, biomes };
+        let terrain = NoiseTerrain { state: RandomState::for_level(setup.seed, settings, anchors, islands), generator, biomes, carver_biomes: CarverBiomes::default() };
         Ok(Some(Worldgen::build(setup, Terrain::Noise(Box::new(terrain)), decorator)))
     }
 
@@ -195,12 +196,8 @@ impl Worldgen {
         terrain_shape(&self.terrain)
     }
 
-    fn with_caches<T>(&self, level: usize, work: impl FnOnce(&mut LastResult, &mut CarverBiomes) -> T) -> T {
-        CACHES.with(|caches| {
-            let mut caches = caches.borrow_mut();
-            let (last, carvers) = caches.entry(level).or_default();
-            work(last, carvers)
-        })
+    fn with_last_result<T>(&self, level: usize, work: impl FnOnce(&mut LastResult) -> T) -> T {
+        LAST_RESULTS.with(|results| work(results.borrow_mut().entry(level).or_default()))
     }
 
     pub fn gen_depth(&self) -> i32 {
@@ -267,7 +264,7 @@ impl Worldgen {
             return Vec::new();
         };
         let mut logs = Vec::new();
-        let starts = self.with_dimension(|dimension| self.with_caches(level, |last, _| create_structures_logged(dimension, state, chunk, existing, last, &mut logs)));
+        let starts = self.with_dimension(|dimension| self.with_last_result(level, |last| create_structures_logged(dimension, state, chunk, existing, last, &mut logs)));
         let thread = std::thread::current();
         print_logs(thread.name().unwrap_or(WORKER_THREAD), logs);
         starts
@@ -275,7 +272,7 @@ impl Worldgen {
 
     pub fn generate_structure_anywhere(&self, level: usize, structure: usize, chunk: [i32; 2]) -> Result<Option<StructureStart>, String> {
         let mut logs = Vec::new();
-        let start = self.with_dimension(|dimension| self.with_caches(level, |last, _| generate_anywhere(dimension, self.seed, structure, chunk, last, &mut logs)));
+        let start = self.with_dimension(|dimension| self.with_last_result(level, |last| generate_anywhere(dimension, self.seed, structure, chunk, last, &mut logs)));
         if let Some(index) = logs.iter().position(|logged| matches!(logged, Logged::Thrown(_)))
             && let Logged::Thrown(exception) = logs.swap_remove(index)
         {
@@ -289,7 +286,7 @@ impl Worldgen {
         let JigsawRequest { pool, target, max_depth, position, .. } = *request;
         let pieces_request = PiecesRequest { pool, target, max_depth, position };
         let mut logs = Vec::new();
-        let pieces = self.with_dimension(|dimension| self.with_caches(level, |last, _| jigsaw_pieces(dimension, self.seed, pieces_request, last, &mut logs)));
+        let pieces = self.with_dimension(|dimension| self.with_last_result(level, |last| jigsaw_pieces(dimension, self.seed, pieces_request, last, &mut logs)));
         print_logs(SERVER_THREAD, logs);
         pieces
     }
@@ -300,7 +297,7 @@ impl Worldgen {
 
     pub fn can_create(&self, level: usize, chunk: [i32; 2], structure: usize) -> bool {
         let mut logs = Vec::new();
-        let creatable = self.with_dimension(|dimension| self.with_caches(level, |last, _| can_create(dimension, self.seed, chunk, structure, last, &mut logs)));
+        let creatable = self.with_dimension(|dimension| self.with_last_result(level, |last| can_create(dimension, self.seed, chunk, structure, last, &mut logs)));
         print_logs(SERVER_THREAD, logs);
         creatable
     }
@@ -317,7 +314,7 @@ impl Worldgen {
         match &self.terrain {
             Terrain::Noise(noise) => {
                 let source = source_of(&noise.biomes);
-                u32::from(self.with_caches(level, |last, _| source.noise_biome(&noise.state, quart, last)))
+                u32::from(self.with_last_result(level, |last| source.noise_biome(&noise.state, quart, last)))
             }
             Terrain::Flat(flat) => u32::from(flat.terrain.biome()),
             Terrain::Debug(biome) => u32::from(*biome),
@@ -335,7 +332,7 @@ impl Worldgen {
     pub fn create_noise_biomes(&self, level: usize, chunk: &mut ProtoChunk, blender: Option<&Blender>) {
         if let Some(noise) = self.noise_terrain() {
             let source = source_of(&noise.biomes);
-            self.with_caches(level, |last, _| source.create_noise_biomes(&noise.state, blender, chunk, last));
+            self.with_last_result(level, |last| source.create_noise_biomes(&noise.state, blender, chunk, last));
         }
     }
 
@@ -344,9 +341,9 @@ impl Worldgen {
             return;
         };
         let source = source_of(&noise.biomes);
-        self.with_caches(level, |last, carvers| {
+        self.with_last_result(level, |last| {
             let hooks = (Some(beardifier as &dyn ContextSampler), blender);
-            noise.generator.build_terrain(&noise.state, (&source, last, carvers), hooks, chunk);
+            noise.generator.build_terrain(&noise.state, (&source, last, &mut noise.carver_biomes.clone()), hooks, chunk);
         });
     }
 

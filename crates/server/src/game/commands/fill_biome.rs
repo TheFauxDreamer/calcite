@@ -46,7 +46,7 @@ fn fill(game: &mut Game, context: &Ctx, filter: Option<ResourceOrTag>) -> Result
     let mut chunks = Vec::new();
     for chunk_z in (min[2] >> 4)..=(max[2] >> 4) {
         for chunk_x in (min[0] >> 4)..=(max[0] >> 4) {
-            if !world.levels[level].has_chunk(chunk_x, chunk_z) {
+            if !world.levels[level].bring_in((chunk_x, chunk_z)) {
                 return Err(unloaded());
             }
             chunks.push((chunk_x, chunk_z));

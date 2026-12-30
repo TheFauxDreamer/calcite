@@ -8,7 +8,7 @@ use crate::biome::{Biome, biome_names};
 use crate::chunk::HeightmapKind;
 use crate::feature::aether;
 use crate::feature::betterend::placement as betterend;
-use crate::feature::defs::{ModifierDef, PlacedId, biome_features};
+use crate::feature::defs::{ModifierDef, PlacedDef, PlacedId, biome_features, placed_def};
 use crate::feature::level::{FeatureLevel, LevelReader};
 use crate::temperature::biome_info_noise;
 
@@ -20,119 +20,101 @@ pub type HasFeature<'f> = dyn Fn(Biome, PlacedId) -> bool + Sync + 'f;
 type Top<'c> = Option<(PlacedId, &'c HasFeature<'c>)>;
 
 pub fn place<L: FeatureLevel>(level: &mut L, random: &mut L::Random, placed: PlacedId, origin: [i32; 3], biome_check: Option<&HasFeature<'_>>) -> bool {
-    let def = crate::feature::defs::placed_def(placed);
-    if def.placement.is_empty() {
-        return level.place_feature(random, def.feature, origin);
-    }
+    let def = placed_def(placed);
     let top = biome_check.map(|has| (placed, has));
-    apply(level, random, placed, top, 0, origin)
+    apply(level, random, def, top, 0, origin)
+}
+
+enum Origins {
+    None,
+    One([i32; 3]),
+    Repeated(i32),
+    Many(Vec<[i32; 3]>),
+}
+
+impl Origins {
+    fn when(condition: bool, position: [i32; 3]) -> Origins {
+        if condition { Origins::One(position) } else { Origins::None }
+    }
 }
 
 fn apply<L: FeatureLevel>(
     level: &mut L,
     random: &mut L::Random,
-    placed: PlacedId,
+    def: &'static PlacedDef,
     top: Top,
-    index: usize,
-    position: [i32; 3],
+    mut index: usize,
+    mut position: [i32; 3],
 ) -> bool {
-    let def = crate::feature::defs::placed_def(placed);
-    let mut outputs = Vec::new();
-    modify(&def.placement[index], level, random, top, position, &mut outputs);
-    let mut placed_any = false;
-    for output in outputs {
-        placed_any |= if index + 1 < def.placement.len() {
-            apply(level, random, placed, top, index + 1, output)
-        } else {
-            level.place_feature(random, def.feature, output)
-        };
+    while let Some(modifier) = def.placement.get(index) {
+        index += 1;
+        match modify(modifier, level, random, top, position) {
+            Origins::None => return false,
+            Origins::One(moved) => position = moved,
+            Origins::Repeated(count) => return (0..count).fold(false, |placed, _| placed | apply(level, random, def, top, index, position)),
+            Origins::Many(origins) => {
+                return origins.into_iter().fold(false, |placed, origin| placed | apply(level, random, def, top, index, origin));
+            }
+        }
     }
-    placed_any
+    level.place_feature(random, def.feature, position)
 }
 
 /// Whether a lone modifier lets a position through, outside any placed feature.
 pub(super) fn passes<L: FeatureLevel>(modifier: &ModifierDef, level: &L, random: &mut L::Random, position: [i32; 3]) -> bool {
-    let mut outputs = Vec::new();
-    modify(modifier, level, random, None, position, &mut outputs);
-    !outputs.is_empty()
+    match modify(modifier, level, random, None, position) {
+        Origins::None => false,
+        Origins::One(_) => true,
+        Origins::Repeated(count) => count > 0,
+        Origins::Many(origins) => !origins.is_empty(),
+    }
 }
 
-fn modify<L: LevelReader + ?Sized>(
-    modifier: &ModifierDef,
-    region: &L,
-    random: &mut impl RandomSource,
-    top: Top,
-    [x, y, z]: [i32; 3],
-    out: &mut Vec<[i32; 3]>,
-) {
-    let repeat = |count: i32, out: &mut Vec<[i32; 3]>| {
-        for _ in 0..count {
-            out.push([x, y, z]);
-        }
-    };
+fn modify<L: LevelReader + ?Sized>(modifier: &ModifierDef, region: &L, random: &mut impl RandomSource, top: Top, [x, y, z]: [i32; 3]) -> Origins {
     match modifier {
         ModifierDef::Biome => {
             let Some((feature, has)) = top else {
                 JavaException::throw(ILLEGAL_STATE, UNREGISTERED_BIOME_CHECK);
             };
-            if has(region.biome([x, y, z]), feature) {
-                out.push([x, y, z]);
-            }
+            Origins::when(has(region.biome([x, y, z]), feature), [x, y, z])
         }
         ModifierDef::InSquare => {
             let x = random.next_int_bounded(16) + x;
             let z = random.next_int_bounded(16) + z;
-            out.push([x, y, z]);
+            Origins::One([x, y, z])
         }
-        ModifierDef::Count(count) => repeat(count.sample(random), out),
-        ModifierDef::CountOnEveryLayer(count) => count_on_every_layer(count, region, random, [x, y, z], out),
-        ModifierDef::Rarity(chance) => {
-            if random.next_float() < 1.0 / *chance as f32 {
-                out.push([x, y, z]);
-            }
-        }
-        ModifierDef::RandomChance(chance) => {
-            if random.next_float() < *chance {
-                out.push([x, y, z]);
-            }
-        }
-        ModifierDef::HeightRange(height) => out.push([x, height.sample(random, &region.generation()), z]),
+        ModifierDef::Count(count) => Origins::Repeated(count.sample(random)),
+        ModifierDef::CountOnEveryLayer(count) => Origins::Many(count_on_every_layer(count, region, random, [x, y, z])),
+        ModifierDef::Rarity(chance) => Origins::when(random.next_float() < 1.0 / *chance as f32, [x, y, z]),
+        ModifierDef::RandomChance(chance) => Origins::when(random.next_float() < *chance, [x, y, z]),
+        ModifierDef::HeightRange(height) => Origins::One([x, height.sample(random, &region.generation()), z]),
         ModifierDef::Heightmap(kind) => {
             let height = region.height(*kind, x, z);
-            if height > region.min_y() {
-                out.push([x, height, z]);
-            }
+            Origins::when(height > region.min_y(), [x, height, z])
         }
-        ModifierDef::Filter(predicate) => {
-            if predicate.test(region, [x, y, z]) {
-                out.push([x, y, z]);
-            }
-        }
+        ModifierDef::Filter(predicate) => Origins::when(predicate.test(region, [x, y, z]), [x, y, z]),
         ModifierDef::SurfaceWaterDepth(max) => {
             let floor = region.height(HeightmapKind::OceanFloor, x, z);
             let surface = region.height(HeightmapKind::WorldSurface, x, z);
-            if surface - floor <= *max {
-                out.push([x, y, z]);
-            }
+            Origins::when(surface - floor <= *max, [x, y, z])
         }
         ModifierDef::SurfaceRelative { heightmap, min, max } => {
             let surface = i64::from(region.height(*heightmap, x, z));
-            if surface + i64::from(*min) <= i64::from(y) && i64::from(y) <= surface + i64::from(*max) {
-                out.push([x, y, z]);
-            }
+            Origins::when(surface + i64::from(*min) <= i64::from(y) && i64::from(y) <= surface + i64::from(*max), [x, y, z])
         }
         ModifierDef::NoiseBasedCount { ratio, factor, offset } => {
             let noise = f64::from(biome_info_noise(f64::from(x) / factor, f64::from(z) / factor));
-            repeat(((noise + offset) * f64::from(*ratio)).ceil() as i32, out);
+            Origins::Repeated(((noise + offset) * f64::from(*ratio)).ceil() as i32)
         }
         ModifierDef::NoiseThresholdCount { level, below, above } => {
             let noise = f64::from(biome_info_noise(f64::from(x) / 200.0, f64::from(z) / 200.0));
-            repeat(if noise < *level { *below } else { *above }, out);
+            Origins::Repeated(if noise < *level { *below } else { *above })
         }
         ModifierDef::Cuboid { xz_size, y_size, edges, interior } => {
             let height = y_size.sample(random);
             let width = xz_size.sample(random);
             let length = xz_size.sample(random);
+            let mut out = Vec::new();
             for dx in 0..width {
                 for dy in 0..height {
                     for dz in 0..length {
@@ -147,76 +129,68 @@ fn modify<L: LevelReader + ?Sized>(
                     }
                 }
             }
+            Origins::Many(out)
         }
         ModifierDef::EnvironmentScan { up, target, allowed, max_steps } => {
             let step = if *up { 1 } else { -1 };
             let mut position = [x, y, z];
             if !allowed.test(region, position) {
-                return;
+                return Origins::None;
             }
             for _ in 0..*max_steps {
                 if target.test(region, position) {
-                    out.push(position);
-                    return;
+                    return Origins::One(position);
                 }
                 position[1] += step;
                 if region.is_outside_build_height(position[1]) {
-                    return;
+                    return Origins::None;
                 }
                 if !allowed.test(region, position) {
                     break;
                 }
             }
-            if target.test(region, position) {
-                out.push(position);
-            }
+            Origins::when(target.test(region, position), position)
         }
         ModifierDef::Offset([dx, dy, dz]) => {
             let dx = dx.sample(random);
             let dy = dy.sample(random);
             let dz = dz.sample(random);
-            out.push([x + dx, y + dy, z + dz]);
+            Origins::One([x + dx, y + dy, z + dz])
         }
         ModifierDef::RandomlySelected(list) => {
             let chosen = &list[random.next_int_bounded(list.len() as i32) as usize];
-            modify(chosen, region, random, top, [x, y, z], out);
+            modify(chosen, region, random, top, [x, y, z])
         }
         ModifierDef::AetherConfig(entry) => {
-            if aether::placement::config_enabled(entry) {
-                out.push([x, y, z]);
-            }
+            Origins::when(aether::placement::config_enabled(entry), [x, y, z])
         }
         ModifierDef::AetherDungeonBlacklist => {
-            if region.in_blacklisted_structure([x, y, z]) == Some(false) {
-                out.push([x, y, z]);
-            }
+            Origins::when(region.in_blacklisted_structure([x, y, z]) == Some(false), [x, y, z])
         }
-        ModifierDef::AetherHoliday => {
-            if aether::placement::is_holiday() {
-                out.push([x, y, z]);
-            }
-        }
+        ModifierDef::AetherHoliday => Origins::when(aether::placement::is_holiday(), [x, y, z]),
         ModifierDef::AetherImprovedLayer { heightmap, count, vertical_bounds } => {
-            aether::placement::improved_layers((*heightmap, count, *vertical_bounds), region, random, [x, y, z], out);
+            let mut out = Vec::new();
+            aether::placement::improved_layers((*heightmap, count, *vertical_bounds), region, random, [x, y, z], &mut out);
+            Origins::Many(out)
         }
-        ModifierDef::WoverEveryLayer(def) => betterend::every_layer(def, region, [x, y, z], out),
+        ModifierDef::WoverEveryLayer(def) => {
+            let mut out = Vec::new();
+            betterend::every_layer(def, region, [x, y, z], &mut out);
+            Origins::Many(out)
+        }
         ModifierDef::WoverIs { predicate, offset } => {
-            if predicate.test(region, [x + offset[0], y + offset[1], z + offset[2]]) {
-                out.push([x, y, z]);
-            }
+            Origins::when(predicate.test(region, [x + offset[0], y + offset[1], z + offset[2]]), [x, y, z])
         }
-        ModifierDef::WoverFindInDirection(def) => betterend::find_in_direction(def, region, random, [x, y, z], out),
+        ModifierDef::WoverFindInDirection(def) => {
+            let mut out = Vec::new();
+            betterend::find_in_direction(def, region, random, [x, y, z], &mut out);
+            Origins::Many(out)
+        }
         ModifierDef::WoverInBiome { biomes, negate } => {
-            if betterend::in_biome(biomes, *negate, region, [x, y, z]) {
-                out.push([x, y, z]);
-            }
+            Origins::when(betterend::in_biome(biomes, *negate, region, [x, y, z]), [x, y, z])
         }
         ModifierDef::Fixed(positions) => {
-            for &position in positions.iter() {
-                if position[0] >> 4 == x >> 4 && position[2] >> 4 == z >> 4 {
-                    out.push(position);
-                }
-            }
+            Origins::Many(positions.iter().copied().filter(|position| position[0] >> 4 == x >> 4 && position[2] >> 4 == z >> 4).collect())
         }
     }
 }
@@ -226,8 +200,8 @@ fn count_on_every_layer<L: LevelReader + ?Sized>(
     region: &L,
     random: &mut impl RandomSource,
     [x, _, z]: [i32; 3],
-    out: &mut Vec<[i32; 3]>,
-) {
+) -> Vec<[i32; 3]> {
+    let mut out = Vec::new();
     let mut layer = 0;
     loop {
         let mut found = false;
@@ -244,7 +218,7 @@ fn count_on_every_layer<L: LevelReader + ?Sized>(
         }
         layer += 1;
         if !found {
-            break;
+            return out;
         }
     }
 }

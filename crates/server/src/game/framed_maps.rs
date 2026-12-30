@@ -21,6 +21,10 @@ impl Game {
         map_id(stack).and_then(|id| maps.get(id)).is_some_and(|map| map.is_tracked_count_over_limit(TRACKED_LIMIT))
     }
 
+    pub(in crate::game) fn shows_map_now(&self, level: usize, entity: i32, tick_count: i32) -> bool {
+        tick_count % FRAME_MAP_INTERVAL == 0 && self.entities[level].get(entity).and_then(frame::framed_map).is_some()
+    }
+
     pub(in crate::game) fn tick_framed_map(&mut self, level: usize, entity: i32, tick_count: i32) {
         if tick_count % FRAME_MAP_INTERVAL != 0 {
             return;

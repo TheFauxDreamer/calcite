@@ -49,8 +49,7 @@ impl Targeting {
             return true;
         }
         let modifier = if self.test_invisible { visibility } else { 1.0 };
-        let distance = (self.range * modifier).max(MIN_VISIBILITY_DISTANCE);
-        mob.distance_to_sqr(target.position) <= distance * distance
+        within(self.range * modifier, mob.distance_to_sqr(target.position))
     }
 
     pub fn nearest_player<C: MobView>(
@@ -76,6 +75,11 @@ impl Targeting {
         }
         best.map(|(_, player)| player)
     }
+}
+
+pub(crate) fn within(range: f64, distance_sqr: f64) -> bool {
+    let reach = range.max(MIN_VISIBILITY_DISTANCE);
+    distance_sqr <= reach * reach
 }
 
 pub fn origin<C: MobView>(mob: &C) -> [f64; 3] {

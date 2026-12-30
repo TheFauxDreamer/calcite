@@ -1,7 +1,9 @@
-use std::cmp::min;
-use std::collections::hash_map::Entry;
-
 use super::ChunkPos;
+use super::grid::Grid;
+use super::touches::Touches;
+use crate::world::pos_hash::PosMap;
+
+const UNCHANGED: u8 = u8::MAX;
 
 pub struct LevelChange {
     pub pos: ChunkPos,
@@ -11,167 +13,229 @@ pub struct LevelChange {
 
 pub struct LevelGraph {
     absent: u8,
-    sources: crate::world::pos_hash::PosMap<ChunkPos, u8>,
-    levels: crate::world::pos_hash::PosMap<ChunkPos, u8>,
-    changed: crate::world::pos_hash::PosMap<ChunkPos, u8>,
-    raising: bool,
+    touch_level: u8,
+    touches: Touches,
+    sources: PosMap<ChunkPos, u8>,
+    levels: Grid,
+    before: Grid,
+    moved: Vec<ChunkPos>,
+    changed: PosMap<ChunkPos, u8>,
 }
 
+type Buckets = Vec<Vec<ChunkPos>>;
+
 impl LevelGraph {
-    pub fn new(absent: u8) -> LevelGraph {
+    pub fn new(absent: u8, touch_level: u8, touch_timeout: i64) -> LevelGraph {
         LevelGraph {
             absent,
+            touch_level,
+            touches: Touches::new(touch_timeout),
             sources: Default::default(),
-            levels: Default::default(),
+            levels: Grid::new(absent),
+            before: Grid::new(UNCHANGED),
+            moved: Vec::new(),
             changed: Default::default(),
-            raising: false,
         }
     }
 
     pub fn level(&self, pos: ChunkPos) -> u8 {
-        self.levels.get(&pos).copied().unwrap_or(self.absent)
+        self.levels.get(pos)
+    }
+
+    fn own_source(&self, pos: ChunkPos) -> u8 {
+        self.sources.get(&pos).copied().unwrap_or(self.absent)
+    }
+
+    fn source(&self, pos: ChunkPos) -> u8 {
+        let own = self.own_source(pos);
+        if own > self.touch_level && self.touches.holds(pos) { self.touch_level } else { own }
     }
 
     pub fn set_source(&mut self, pos: ChunkPos, level: u8) {
-        let level = min(level, self.absent);
-        let old = self.sources.get(&pos).copied().unwrap_or(self.absent);
-        if old == level {
+        let level = level.min(self.absent);
+        if self.own_source(pos) == level {
             return;
         }
+        let old = self.source(pos);
         if level < self.absent {
             self.sources.insert(pos, level);
         } else {
             self.sources.remove(&pos);
         }
-        let raises = level > old;
-        let held = self.level(pos);
-        if !self.raising && if raises { held < old } else { held <= level } {
-            return;
+        self.source_changed(pos, old);
+    }
+
+    pub fn touch(&mut self, pos: ChunkPos) {
+        if self.touches.touch(pos) && self.own_source(pos) > self.touch_level {
+            self.source_changed(pos, self.own_source(pos));
         }
-        self.raising |= raises;
-        let lowest = self.changed.entry(pos).or_insert(self.absent);
-        *lowest = min(*lowest, min(old, level));
+    }
+
+    pub fn purge_touches(&mut self) {
+        for pos in self.touches.purge() {
+            if self.own_source(pos) > self.touch_level {
+                self.source_changed(pos, self.touch_level);
+            }
+        }
+    }
+
+    fn source_changed(&mut self, pos: ChunkPos, old: u8) {
+        let (new, held) = (self.source(pos), self.level(pos));
+        let moot = if new > old { held < old } else { held <= new };
+        if !moot {
+            self.changed.entry(pos).or_insert(old);
+        }
     }
 
     pub fn update(&mut self, out: &mut Vec<LevelChange>) {
         if self.changed.is_empty() {
             return;
         }
-        if !self.raising {
-            let mut buckets: Vec<Vec<ChunkPos>> = vec![Vec::new(); usize::from(self.absent)];
-            let mut old_levels: crate::world::pos_hash::PosMap<ChunkPos, u8> = Default::default();
-            for (&pos, _) in &self.changed {
-                let seed = self.sources.get(&pos).copied().unwrap_or(self.absent);
-                let current = self.level(pos);
-                if seed < current {
-                    old_levels.entry(pos).or_insert(current);
-                    self.levels.insert(pos, seed);
-                    buckets[usize::from(seed)].push(pos);
-                }
-            }
-            self.changed.clear();
-            for level in 0..self.absent {
-                let next = level + 1;
-                if next >= self.absent {
-                    break;
-                }
-                let bucket = std::mem::take(&mut buckets[usize::from(level)]);
-                for pos in bucket {
-                    if self.level(pos) != level {
-                        continue;
-                    }
-                    for neighbour in neighbours(pos) {
-                        let current = self.level(neighbour);
-                        if next < current {
-                            old_levels.entry(neighbour).or_insert(current);
-                            self.levels.insert(neighbour, next);
-                            buckets[usize::from(next)].push(neighbour);
-                        }
-                    }
-                }
-            }
-            let mut changed: Vec<(ChunkPos, u8)> = old_levels.into_iter().collect();
-            changed.sort_unstable_by_key(|&(pos, _)| pos);
-            for (pos, old) in changed {
-                let new = self.level(pos);
-                if new != old {
-                    out.push(LevelChange { pos, old, new });
-                }
-            }
-            return;
-        }
-        let mut region: crate::world::pos_hash::PosMap<ChunkPos, u8> = Default::default();
-        for (&(x, z), &lowest) in &self.changed {
-            let reach = i32::from(self.absent) - 1 - i32::from(lowest);
-            for dx in -reach..=reach {
-                for dz in -reach..=reach {
-                    region.insert((x + dx, z + dz), self.absent);
-                }
+        let changed = std::mem::take(&mut self.changed);
+        let mut lowered = self.buckets();
+        self.raise(&changed, &mut lowered);
+        for &pos in changed.keys() {
+            let (source, held) = (self.source(pos), self.level(pos));
+            if source < held {
+                self.lower(pos, source, &mut lowered);
             }
         }
-        self.changed.clear();
-        self.raising = false;
-        let mut buckets: Vec<Vec<ChunkPos>> = vec![Vec::new(); usize::from(self.absent)];
-        let positions: Vec<ChunkPos> = region.keys().copied().collect();
-        for &pos in &positions {
-            let mut seed = self.sources.get(&pos).copied().unwrap_or(self.absent);
-            for neighbour in neighbours(pos) {
-                if !region.contains_key(&neighbour) {
-                    seed = min(seed, self.level(neighbour).saturating_add(1));
-                }
-            }
-            if seed < self.absent {
-                region.insert(pos, seed);
-                buckets[usize::from(seed)].push(pos);
-            }
-        }
-        for level in 0..self.absent {
-            let next = level + 1;
-            let bucket = std::mem::take(&mut buckets[usize::from(level)]);
-            for pos in bucket {
-                if region.get(&pos) != Some(&level) {
+        for level in 0..self.absent - 1 {
+            for pos in std::mem::take(&mut lowered[usize::from(level)]) {
+                if self.level(pos) != level {
                     continue;
                 }
                 for neighbour in neighbours(pos) {
-                    if let Some(found) = region.get_mut(&neighbour)
-                        && next < *found
-                    {
-                        *found = next;
-                        if next < self.absent {
-                            buckets[usize::from(next)].push(neighbour);
-                        }
+                    if level + 1 < self.level(neighbour) {
+                        self.lower(neighbour, level + 1, &mut lowered);
                     }
                 }
             }
         }
-        let mut positions = positions;
-        positions.sort_unstable();
-        for pos in positions {
-            let new = region[&pos];
-            let entry = self.levels.entry(pos);
-            let old = match &entry {
-                Entry::Occupied(occupied) => *occupied.get(),
-                Entry::Vacant(_) => self.absent,
-            };
-            if new == old {
-                continue;
+        let mut moved = std::mem::take(&mut self.moved);
+        moved.sort_unstable();
+        out.extend(moved.into_iter().map(|pos| LevelChange { pos, old: self.before.put(pos, UNCHANGED), new: self.level(pos) }).filter(|change| change.old != change.new));
+    }
+
+    fn set_level(&mut self, pos: ChunkPos, level: u8) {
+        let old = self.levels.put(pos, level);
+        if self.before.get(pos) == UNCHANGED {
+            self.before.put(pos, old);
+            self.moved.push(pos);
+        }
+    }
+
+    fn buckets(&self) -> Buckets {
+        vec![Vec::new(); usize::from(self.absent)]
+    }
+
+    fn lower(&mut self, pos: ChunkPos, level: u8, lowered: &mut Buckets) {
+        self.set_level(pos, level);
+        lowered[usize::from(level)].push(pos);
+    }
+
+    fn raise(&mut self, changed: &PosMap<ChunkPos, u8>, lowered: &mut Buckets) {
+        let mut cleared = self.buckets();
+        for (&pos, &old) in changed {
+            if old < self.absent && self.level(pos) == old && self.source(pos) > old {
+                self.set_level(pos, self.absent);
+                cleared[usize::from(old)].push(pos);
             }
-            match entry {
-                Entry::Occupied(mut occupied) if new < self.absent => {
-                    occupied.insert(new);
-                }
-                Entry::Occupied(occupied) => {
-                    occupied.remove();
-                }
-                Entry::Vacant(vacant) => {
-                    vacant.insert(new);
+        }
+        for level in 0..self.absent - 1 {
+            let next = usize::from(level) + 1;
+            let (done, rest) = cleared.split_at_mut(next);
+            for &pos in &done[usize::from(level)] {
+                for neighbour in neighbours(pos) {
+                    if self.level(neighbour) == level + 1 {
+                        self.set_level(neighbour, self.absent);
+                        rest[0].push(neighbour);
+                    }
                 }
             }
-            out.push(LevelChange { pos, old, new });
+        }
+        for pos in cleared.into_iter().flatten() {
+            let around = neighbours(pos).map(|neighbour| self.level(neighbour).saturating_add(1)).min().unwrap_or(self.absent);
+            let level = around.min(self.source(pos));
+            if level < self.level(pos) {
+                self.lower(pos, level, lowered);
+            }
         }
     }
 }
 
 fn neighbours((x, z): ChunkPos) -> impl Iterator<Item = ChunkPos> {
     (-1..=1).flat_map(move |dx| (-1..=1).map(move |dz| (x + dx, z + dz))).filter(move |&pos| pos != (x, z))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use calcite_random::{LegacyRandom, RandomSource};
+
+    use super::{ChunkPos, LevelGraph};
+
+    const ABSENT: u8 = 9;
+    const TOUCH: u8 = 6;
+    const SPREAD: i32 = 12;
+
+    fn expected(sources: &BTreeMap<ChunkPos, u8>, (x, z): ChunkPos) -> u8 {
+        sources.iter().map(|(&(sx, sz), &level)| i32::from(level) + (sx - x).abs().max((sz - z).abs())).min().map_or(ABSENT, |level| level.min(i32::from(ABSENT)) as u8)
+    }
+
+    #[test]
+    fn levels_are_the_nearest_sources() {
+        let mut random = LegacyRandom::new(3);
+        let mut graph = LevelGraph::new(ABSENT, TOUCH, 1);
+        let mut own: BTreeMap<ChunkPos, u8> = BTreeMap::new();
+        let mut touched: BTreeMap<ChunkPos, i64> = BTreeMap::new();
+        let mut held: BTreeMap<ChunkPos, u8> = BTreeMap::new();
+        for _ in 0..3000 {
+            for _ in 0..random.next_int_bounded(8) {
+                let pos = (random.next_int_bounded(SPREAD), random.next_int_bounded(SPREAD));
+                match random.next_int_bounded(5) {
+                    0 | 1 => {
+                        let level = random.next_int_bounded(i32::from(ABSENT)) as u8;
+                        own.insert(pos, level);
+                        graph.set_source(pos, level);
+                    }
+                    2 | 3 => {
+                        let pos = own.keys().next().copied().unwrap_or(pos);
+                        own.remove(&pos);
+                        graph.set_source(pos, ABSENT);
+                    }
+                    _ => {
+                        touched.insert(pos, 1);
+                        graph.touch(pos);
+                    }
+                }
+            }
+            if random.next_int_bounded(3) == 0 {
+                graph.purge_touches();
+                touched.values_mut().for_each(|left| *left -= 1);
+                touched.retain(|_, left| *left >= 0);
+            }
+            let mut changes = Vec::new();
+            graph.update(&mut changes);
+            assert!(changes.windows(2).all(|pair| pair[0].pos < pair[1].pos));
+            let mut sources = own.clone();
+            touched.keys().for_each(|&pos| {
+                let source = sources.entry(pos).or_insert(TOUCH);
+                *source = (*source).min(TOUCH);
+            });
+            for change in &changes {
+                assert_eq!(held.get(&change.pos).copied().unwrap_or(ABSENT), change.old);
+                assert_ne!(change.old, change.new);
+                held.insert(change.pos, change.new);
+            }
+            for x in -10..SPREAD + 10 {
+                for z in -10..SPREAD + 10 {
+                    let level = expected(&sources, (x, z));
+                    assert_eq!(graph.level((x, z)), level);
+                    assert_eq!(held.get(&(x, z)).copied().unwrap_or(ABSENT), level);
+                }
+            }
+        }
+    }
 }

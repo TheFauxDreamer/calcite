@@ -3,6 +3,7 @@ mod climbing;
 mod collider;
 mod fluid_travel;
 mod gliding;
+mod memos;
 mod moving;
 mod passage;
 mod physique;
@@ -28,6 +29,7 @@ use crate::world::World;
 pub use moving::view_vector;
 pub(in crate::game) use moving::input_vector;
 pub use collider::Collider;
+pub(in crate::game) use resting::Stance;
 pub use physique::{Afflicted, Bearing, Climbing, Grip, Immersion, Physique, StepSound};
 pub use bouncing::bounce_sound;
 pub use steps::{Footstep, WingBeat};
@@ -92,6 +94,7 @@ pub struct Body {
     vertical_collision: bool,
     no_gravity: bool,
     on_ground_no_blocks: bool,
+    pub(in crate::game) lively: bool,
     pub fall_distance: f64,
     pub colliders: Vec<Aabb>,
     support: Option<[i32; 3]>,
@@ -159,6 +162,7 @@ impl Body {
             fluid_memo: None,
             inside_memo: None,
             rest_memo: None,
+            lively: false,
             fall_rule: FallRule::Landing,
             remote: false,
         }
@@ -197,6 +201,7 @@ impl Body {
             fluid_memo: None,
             inside_memo: None,
             rest_memo: None,
+            lively: false,
             fall_rule: FallRule::Landing,
             remote: false,
         }
@@ -361,7 +366,11 @@ impl Body {
             [area.min[X], area.min[Y] - SUPPORT_PROBE, area.min[Z]],
             [area.max[X], area.min[Y], area.max[Z]],
         );
-        let mut support = remembered_supporting_block(place.world, place.level, context, probe, self.position, &mut self.support_memo);
+        let mut support = if self.lively {
+            find_supporting_block(place.world, place.level, context, probe, self.position)
+        } else {
+            remembered_supporting_block(place.world, place.level, context, probe, self.position, &mut self.support_memo)
+        };
         if support.is_some() || self.on_ground_no_blocks {
             self.support = support;
         } else if let Some(movement) = movement {

@@ -35,11 +35,12 @@ pub struct Collector {
     after: [Vec<Deferred>; KINDS],
     finals: Vec<Action>,
     last_step: i32,
+    pending: bool,
 }
 
 impl Default for Collector {
     fn default() -> Collector {
-        Collector { in_step: [false; KINDS], before: Default::default(), after: Default::default(), finals: Vec::new(), last_step: NO_STEP }
+        Collector { in_step: [false; KINDS], before: Default::default(), after: Default::default(), finals: Vec::new(), last_step: NO_STEP, pending: false }
     }
 }
 
@@ -52,14 +53,17 @@ impl Collector {
     }
 
     pub fn apply(&mut self, effect: InsideEffect) {
+        self.pending = true;
         self.in_step[effect as usize] = true;
     }
 
     pub fn run_before(&mut self, effect: InsideEffect, deferred: Deferred) {
+        self.pending = true;
         self.before[effect as usize].push(deferred);
     }
 
     pub fn run_after(&mut self, effect: InsideEffect, deferred: Deferred) {
+        self.pending = true;
         self.after[effect as usize].push(deferred);
     }
 
@@ -69,6 +73,9 @@ impl Collector {
     }
 
     fn flush_step(&mut self) {
+        if !std::mem::take(&mut self.pending) {
+            return;
+        }
         for effect in APPLY_ORDER {
             let index = effect as usize;
             self.finals.extend(self.before[index].drain(..).map(Action::Deferred));

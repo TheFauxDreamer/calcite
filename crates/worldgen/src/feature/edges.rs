@@ -59,7 +59,8 @@ impl VoxelShape {
     }
 }
 
-type Map = fn(i32, i32, i32) -> [i32; 3];
+const PASSES: [(Direction, Direction, [usize; 3]); 3] =
+    [(Direction::North, Direction::South, [0, 1, 2]), (Direction::Down, Direction::Up, [2, 0, 1]), (Direction::West, Direction::East, [1, 2, 0])];
 
 pub fn update_shape_at_edge<L: FeatureLevel>(
     level: &mut L,
@@ -68,23 +69,22 @@ pub fn update_shape_at_edge<L: FeatureLevel>(
     shape: &VoxelShape,
     start: [i32; 3],
 ) {
-    let [x_size, y_size, z_size] = shape.size;
-    let passes: [(Direction, Direction, [i32; 3], Map); 3] = [
-        (Direction::North, Direction::South, [x_size, y_size, z_size], |a, b, c| [a, b, c]),
-        (Direction::Down, Direction::Up, [z_size, x_size, y_size], |a, b, c| [b, c, a]),
-        (Direction::West, Direction::East, [y_size, z_size, x_size], |a, b, c| [c, a, b]),
-    ];
-    for (negative, positive, [a_size, b_size, c_size], map) in passes {
-        for a in 0..a_size {
-            for b in 0..b_size {
+    let size = shape.size.map(|length| length as usize);
+    let strides = [size[1] * size[2], size[2], 1];
+    for (negative, positive, [a_axis, b_axis, c_axis]) in PASSES {
+        for a in 0..size[a_axis] {
+            for b in 0..size[b_axis] {
+                let line = a * strides[a_axis] + b * strides[b_axis];
                 let mut last_full = false;
-                for c in 0..=c_size {
-                    let full = c != c_size && shape.is_full(map(a, b, c));
-                    if !last_full && full {
-                        update_face(level, random, flags, start, map(a, b, c), negative);
-                    }
-                    if last_full && !full {
-                        update_face(level, random, flags, start, map(a, b, c - 1), positive);
+                for c in 0..=size[c_axis] {
+                    let full = c != size[c_axis] && shape.bits[line + c * strides[c_axis]];
+                    if full != last_full {
+                        let (inside, direction) = if full { (c, negative) } else { (c - 1, positive) };
+                        let mut local = [0; 3];
+                        local[a_axis] = a as i32;
+                        local[b_axis] = b as i32;
+                        local[c_axis] = inside as i32;
+                        update_face(level, random, flags, start, local, direction);
                     }
                     last_full = full;
                 }

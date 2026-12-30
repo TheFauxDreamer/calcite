@@ -16,6 +16,7 @@ use crate::game::entities::leash::Leash;
 use crate::game::entities::wetness::Wetness;
 use crate::game::play::body::Body;
 use crate::physics::Dimensions;
+use crate::world::block_reader::BlockReader;
 use crate::world::{ChunkState, World};
 
 pub const IDLE_FALL_DISTANCE: i32 = 3;
@@ -188,6 +189,7 @@ impl PathWorld for LevelView<'_> {
 
 pub struct Region<'a> {
     view: LevelView<'a>,
+    blocks: BlockReader<'a>,
     min_chunk: [i32; 2],
     max_chunk: [i32; 2],
 }
@@ -197,11 +199,13 @@ impl PathWorld for Region<'_> {
         let (chunk_x, chunk_z) = (x >> 4, z >> 4);
         let inside = (self.min_chunk[0]..=self.max_chunk[0]).contains(&chunk_x)
             && (self.min_chunk[1]..=self.max_chunk[1]).contains(&chunk_z);
-        if inside && self.view.loaded(chunk_x, chunk_z) {
-            PathWorld::block_state(&self.view, x, y, z)
-        } else {
-            BlockState::AIR
+        if !inside {
+            return BlockState::AIR;
         }
+        if self.view.world.levels[self.view.level].rewound.is_none() {
+            return self.blocks.loaded_block([x, y, z]).unwrap_or(BlockState::AIR);
+        }
+        if self.view.loaded(chunk_x, chunk_z) { PathWorld::block_state(&self.view, x, y, z) } else { BlockState::AIR }
     }
 
     fn min_y(&self) -> i32 {
@@ -232,6 +236,7 @@ impl NavigationLevel for LevelView<'_> {
     fn region(&self, from: [i32; 3], to: [i32; 3]) -> Region<'_> {
         Region {
             view: *self,
+            blocks: BlockReader::new(&self.world.levels[self.level]),
             min_chunk: [from[0] >> 4, from[2] >> 4],
             max_chunk: [to[0] >> 4, to[2] >> 4],
         }

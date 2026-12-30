@@ -1,121 +1,51 @@
 use std::sync::Arc;
 
+use calcite_rows::{locate, pack_bytes};
+
 use crate::biome::Biome;
 use crate::chunk::{SECTION_BLOCKS, block_index};
 
-const NIBBLE_BITS: u8 = 4;
-
 #[derive(Clone)]
 pub struct BlockBiomes {
-    palette: Vec<Biome>,
+    palette: Arc<[Biome]>,
     bits: u8,
-    ids: Option<Arc<[u8]>>,
+    words: Option<Arc<[u64]>>,
 }
 
 impl BlockBiomes {
     pub fn uniform(biome: Biome) -> BlockBiomes {
-        BlockBiomes { palette: vec![biome], bits: 0, ids: None }
+        BlockBiomes { palette: Arc::from([biome]), bits: 0, words: None }
     }
 
     pub fn sized(initial: Biome, bits: u8) -> BlockBiomes {
-        BlockBiomes { palette: vec![initial], bits, ids: (bits > 0).then(|| zeroed(bits)) }
+        BlockBiomes { palette: Arc::from([initial]), bits, words: (bits > 0).then(|| std::iter::repeat_n(0, long_count(bits)).collect()) }
     }
 
     pub fn from_packed(palette: Vec<Biome>, bits: u8, data: &[u64]) -> BlockBiomes {
-        let capacity = if bits <= NIBBLE_BITS { 1 << NIBBLE_BITS } else { usize::from(u8::MAX) + 1 };
-        assert!(palette.len() <= capacity, "a section's biome palette fits its ids");
-        if bits == 0 {
-            return BlockBiomes { palette, bits, ids: None };
-        }
-        let width = usize::from(bits);
-        let mask = (1u64 << width) - 1;
-        let per_long = 64 / width;
-        let max_id = (palette.len().saturating_sub(1)) as u8;
-        if bits == NIBBLE_BITS {
-            let mut bytes = Vec::with_capacity(SECTION_BLOCKS / 2);
-            for &long in data.iter().take(SECTION_BLOCKS / 16) {
-                bytes.extend_from_slice(&long.to_le_bytes());
-            }
-            bytes.resize(SECTION_BLOCKS / 2, 0);
-            return BlockBiomes { palette, bits, ids: Some(Arc::from(bytes)) };
-        }
-        if bits == 1 {
-            let mut bytes = vec![0u8; SECTION_BLOCKS / 2];
-            let mut out = 0;
-            for &long in data.iter().take(SECTION_BLOCKS / 64) {
-                let mut word = long;
-                for _ in 0..32 {
-                    let lo = (word & 1) as u8;
-                    let hi = ((word >> 1) & 1) as u8;
-                    bytes[out] = lo.min(max_id) | (hi.min(max_id) << 4);
-                    word >>= 2;
-                    out += 1;
-                }
-            }
-            return BlockBiomes { palette, bits, ids: Some(Arc::from(bytes)) };
-        }
-        if bits == 2 {
-            let mut bytes = vec![0u8; SECTION_BLOCKS / 2];
-            let mut out = 0;
-            for &long in data.iter().take(SECTION_BLOCKS / 32) {
-                let mut word = long;
-                for _ in 0..16 {
-                    let lo = (word & 3) as u8;
-                    let hi = ((word >> 2) & 3) as u8;
-                    bytes[out] = lo.min(max_id) | (hi.min(max_id) << 4);
-                    word >>= 4;
-                    out += 1;
-                }
-            }
-            return BlockBiomes { palette, bits, ids: Some(Arc::from(bytes)) };
-        }
-        if bits <= NIBBLE_BITS {
-            let mut bytes = vec![0u8; SECTION_BLOCKS / 2];
-            let mut index = 0;
-            for &long in data {
-                let count = per_long.min(SECTION_BLOCKS - index);
-                let mut word = long;
-                for _ in 0..count {
-                    let id = ((word & mask) as u8).min(max_id);
-                    word >>= width;
-                    let shift = 4 * (index & 1);
-                    bytes[index >> 1] |= id << shift;
-                    index += 1;
-                }
-            }
-            return BlockBiomes { palette, bits, ids: Some(Arc::from(bytes)) };
-        }
-        let mut bytes = vec![0u8; SECTION_BLOCKS];
-        let mut index = 0;
-        for &long in data {
-            let count = per_long.min(SECTION_BLOCKS - index);
-            let mut word = long;
-            for _ in 0..count {
-                bytes[index] = ((word & mask) as u8).min(max_id);
-                word >>= width;
-                index += 1;
-            }
-        }
-        BlockBiomes { palette, bits, ids: Some(Arc::from(bytes)) }
+        let words = (bits > 0).then(|| {
+            assert!(data.len() >= long_count(bits), "a section's biomes have a word for every block");
+            Arc::from(&data[..long_count(bits)])
+        });
+        BlockBiomes { palette: palette.into(), bits, words }
     }
 
     pub fn loaded(palette: Vec<Biome>, bits: u8, biome: impl Fn(usize) -> Biome) -> BlockBiomes {
-        let capacity = if bits <= NIBBLE_BITS { 1 << NIBBLE_BITS } else { usize::from(u8::MAX) + 1 };
-        assert!(palette.len() <= capacity, "a section's biome palette fits its ids");
-        let mut loaded = BlockBiomes { palette, bits, ids: (bits > 0).then(|| zeroed(bits)) };
-        if let Some(ids) = &mut loaded.ids {
-            let ids = Arc::get_mut(ids).expect("new ids are not shared");
-            let mut last = (loaded.palette[0], 0);
-            for index in 0..SECTION_BLOCKS {
-                let wanted = biome(index);
-                if wanted != last.0 {
-                    let id = loaded.palette.iter().position(|&known| known == wanted).expect("a loaded section's palette holds its biomes");
-                    last = (wanted, id as u8);
-                }
-                write_id(ids, index, last.1);
-            }
+        assert!(palette.len() <= 1 << bits, "a section's biome palette fits its ids");
+        if bits == 0 {
+            return BlockBiomes { palette: palette.into(), bits, words: None };
         }
-        loaded
+        let mut words = vec![0; long_count(bits)];
+        let mut last = (palette[0], 0);
+        for index in 0..SECTION_BLOCKS {
+            let wanted = biome(index);
+            if wanted != last.0 {
+                let id = palette.iter().position(|&known| known == wanted).expect("a loaded section's palette holds its biomes");
+                last = (wanted, id as u64);
+            }
+            let (long, shift) = locate(bits, index);
+            words[long] |= last.1 << shift;
+        }
+        BlockBiomes { palette: palette.into(), bits, words: Some(words.into()) }
     }
 
     pub fn palette(&self) -> &[Biome] {
@@ -126,12 +56,17 @@ impl BlockBiomes {
         self.bits
     }
 
-    pub fn id(&self, index: usize) -> usize {
-        self.ids.as_ref().map_or(0, |ids| usize::from(read_id(ids, index)))
+    pub fn words(&self) -> &[u64] {
+        self.words.as_deref().unwrap_or(&[])
     }
 
     pub fn at(&self, index: usize) -> Biome {
-        self.palette[self.id(index)]
+        let Some(words) = &self.words else {
+            return self.palette[0];
+        };
+        let (long, shift) = locate(self.bits, index);
+        let id = (words[long] >> shift & ((1 << self.bits) - 1)) as usize;
+        self.palette[id.min(self.palette.len() - 1)]
     }
 
     pub fn get(&self, x: i32, y: i32, z: i32) -> Biome {
@@ -139,30 +74,28 @@ impl BlockBiomes {
     }
 
     pub(crate) fn builder(initial: Biome, bits: u8) -> BlockBiomesBuilder {
-        let len = if bits == 0 {
-            0
-        } else if bits <= NIBBLE_BITS {
-            SECTION_BLOCKS / 2
-        } else {
-            SECTION_BLOCKS
-        };
         let mut palette = Vec::with_capacity(1 << bits.min(6));
         palette.push(initial);
-        BlockBiomesBuilder { palette, bits, ids: vec![0u8; len] }
+        BlockBiomesBuilder { palette, bits, ids: [0; SECTION_BLOCKS] }
     }
 }
 
 pub(crate) struct BlockBiomesBuilder {
     palette: Vec<Biome>,
     bits: u8,
-    ids: Vec<u8>,
+    ids: [u8; SECTION_BLOCKS],
 }
 
 impl BlockBiomesBuilder {
     #[inline]
+    pub(crate) fn registered(&self, biome: Biome) -> Option<u8> {
+        self.palette.iter().position(|&known| known == biome).map(|id| id as u8)
+    }
+
+    #[inline]
     pub(crate) fn register(&mut self, biome: Biome) -> u8 {
-        if let Some(id) = self.palette.iter().position(|&known| known == biome) {
-            return id as u8;
+        if let Some(id) = self.registered(biome) {
+            return id;
         }
         assert!(self.palette.len() < 1 << self.bits, "a sized biome section holds every biome it is given");
         self.palette.push(biome);
@@ -170,71 +103,31 @@ impl BlockBiomesBuilder {
     }
 
     #[inline(always)]
-    pub(crate) fn set_id(&mut self, x: i32, y: i32, z: i32, id: u8) {
-        if !self.ids.is_empty() {
-            write_id(&mut self.ids, block_index(x, y, z), id);
-        }
+    pub(crate) fn row(&mut self, [from, to]: [i32; 2], y: i32, z: i32) -> &mut [u8] {
+        &mut self.ids[block_index(from, y, z)..=block_index(to, y, z)]
     }
 
-    pub(crate) fn fill_id(&mut self, from: [i32; 3], to: [i32; 3], id: u8) {
-        if self.ids.is_empty() {
+    pub(crate) fn fill_untouched(&mut self, from: [i32; 3], to: [i32; 3], id: u8) {
+        if id == 0 {
             return;
         }
-        let wide = self.ids.len() == SECTION_BLOCKS;
-        let x0 = from[0];
-        let x1 = to[0];
-        if wide {
-            for y in from[1]..=to[1] {
-                let y_base = ((y & 15) << 8) as usize;
-                for z in from[2]..=to[2] {
-                    let row = y_base | (((z & 15) << 4) as usize);
-                    self.ids[row + x0 as usize..=row + x1 as usize].fill(id);
-                }
-            }
-            return;
-        }
-        let pair = id | (id << 4);
-        let aligned = (x0 & 1) == 0 && (x1 & 1) == 1;
         for y in from[1]..=to[1] {
-            let y_base = ((y & 15) << 7) as usize;
             for z in from[2]..=to[2] {
-                let row = y_base | (((z & 15) << 3) as usize);
-                if aligned {
-                    self.ids[row + (x0 as usize >> 1)..=row + (x1 as usize >> 1)].fill(pair);
-                } else {
-                    for x in x0..=x1 {
-                        write_id(&mut self.ids, block_index(x, y, z), id);
-                    }
-                }
+                self.row([from[0], to[0]], y, z).fill(id);
             }
         }
     }
 
     pub(crate) fn finish(self) -> BlockBiomes {
-        let ids = (!self.ids.is_empty()).then(|| Arc::from(self.ids));
-        BlockBiomes { palette: self.palette, bits: self.bits, ids }
+        let words = (self.bits > 0).then(|| {
+            let mut words: Arc<[u64]> = std::iter::repeat_n(0, long_count(self.bits)).collect();
+            pack_bytes(&self.ids, self.bits, Arc::get_mut(&mut words).expect("new words are not shared"));
+            words
+        });
+        BlockBiomes { palette: self.palette.into(), bits: self.bits, words }
     }
 }
 
-fn zeroed(bits: u8) -> Arc<[u8]> {
-    let len = if bits <= NIBBLE_BITS { SECTION_BLOCKS / 2 } else { SECTION_BLOCKS };
-    std::iter::repeat_n(0, len).collect()
-}
-
-fn read_id(ids: &[u8], index: usize) -> u8 {
-    if ids.len() == SECTION_BLOCKS {
-        ids[index]
-    } else {
-        ids[index >> 1] >> (4 * (index & 1)) & 15
-    }
-}
-
-fn write_id(ids: &mut [u8], index: usize, id: u8) {
-    if ids.len() == SECTION_BLOCKS {
-        ids[index] = id;
-    } else {
-        let shift = 4 * (index & 1);
-        let byte = &mut ids[index >> 1];
-        *byte = *byte & !(15 << shift) | id << shift;
-    }
+fn long_count(bits: u8) -> usize {
+    SECTION_BLOCKS.div_ceil(64 / usize::from(bits))
 }

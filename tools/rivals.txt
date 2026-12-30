@@ -77,4 +77,4 @@ fabric-all mods/ScalableLux-fabric-mc26.4-0.3.0-alpha.0.10-all.jar sha512:7fab90
 fabric-all mods/krypton-0.3.3.jar sha512:bc716c934419c7aef55d5d421332cfa7714f371d56ccbf99924f7448e2c2948d43c959e2eb4fb76d4f1adea3e6838e46090f2ef0d5e32af7fddce16b8359c45f https://cdn.modrinth.com/data/fQEb0iXm/versions/2nI9XGAq/krypton-0.3.3.jar
 fabric-all mods/vmp-fabric-mc26.4-0.2.0+beta.7.239-all.jar sha512:5f1dfe6f267c464cb57ad67f204bf5ac789ea2534a98f485caae718e6a114900027c604b332ce245aa07d415bb70b2e1ec2370a391571a50f29731d5c0041633 https://cdn.modrinth.com/data/wnEe9KBa/versions/8RM4yyme/vmp-fabric-mc26.4-0.2.0%2Bbeta.7.239-all.jar
   
-calcitemc calcite-linux-x64.tar.gz sha256:351e99792fd8b96059f93ad4adb831ba5716179121dd6e4fc838c0718981e543 https://github.com/ellipog/calcite/releases/download/nightly-2026-12-13/calcite-linux-x64.tar.gz
+calcitemc calcite-linux-x64.tar.gz sha256:c3348541d80a47bec38993f1919efb04288adb5565da07bf27ea0a6ae7c9a664 https://github.com/ellipog/calcite/releases/download/nightly-2026-12-23/calcite-linux-x64.tar.gz

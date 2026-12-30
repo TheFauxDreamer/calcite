@@ -7,7 +7,11 @@
 # compiler-builtins' fma, picked after checking for FMA
 ^compiler_builtins::math::libm_math::arch::x86::fma::
 # Rust crates' SIMD paths, picked after is_x86_feature_detected or cpufeatures
-^<?fearless_simd::generated::avx2::
+^<?fearless_simd::generated::avx(2|512)::
+# our own kernels, called only with the AVX2 token fearless_simd hands out after checking
+^calcite_worldgen::noise::(doubles|lanes|planes|points)::
+^calcite_worldgen::biome_upscale::closest_by_row
+^calcite_worldgen::aquifer::noise_based::nearest::nearest_wide
 ^<?aho_corasick::packed::teddy::
 ^<?memchr::arch::x86_64::
 ^<?aes::(ni|autodetect)::
@@ -22,6 +26,7 @@
 ^_aesni_
 ^__ecp_nistz256_
 ^__bn_postx4x_internal
+^__bn_sqrx8x_
 ^mulx4x_internal
 ^L\$
 # libdeflate's C, picked by its own CPU check

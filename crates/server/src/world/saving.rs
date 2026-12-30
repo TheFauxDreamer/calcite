@@ -84,6 +84,7 @@ impl Level {
         if !self.is_unsaved(chunk) || matches!(self.chunks.get(&chunk), Some(Slot { imposter: true, .. })) {
             return None;
         }
+        self.settle_inhabited(chunk);
         self.sync_column_light(chunk);
         let ticks = self.packed_ticks(chunk);
         let structures = self.structures.save(chunk);

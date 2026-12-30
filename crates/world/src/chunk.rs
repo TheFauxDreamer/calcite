@@ -2,7 +2,7 @@ use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 
 use calcite_data::{Block, BlockState, DimensionType, InsideRule};
 use calcite_nbt::{Compound, Tag};
-use calcite_rows::{NIBBLE_BYTES, Nibbles};
+use calcite_rows::{NIBBLE_BYTES, Nibbles, occurrences};
 
 use crate::container::{Container, Kind, ceil_log2, palette_entries};
 use crate::height_packing::HeightPacking;
@@ -45,13 +45,8 @@ impl Section {
     }
 
     pub fn replace_blocks_narrow(&mut self, palette: &[BlockState], ids: &[u8; 4096], bits: u8) {
-        let mut hist = [0u16; 256];
-        for &id in ids {
-            hist[usize::from(id)] += 1;
-        }
         let mut totals = [0u16; 7];
-        for (index, &block) in palette.iter().enumerate() {
-            let count = hist[index];
+        for (&block, count) in palette.iter().zip(occurrences(ids, palette.len())) {
             if count != 0 {
                 let w = weights(block);
                 for slot in 0..7 {
@@ -75,6 +70,10 @@ impl Section {
 
     pub fn ticking_cells(&self) -> u64 {
         self.ticking_ids.cells
+    }
+
+    pub fn ticking_layers(&self) -> u16 {
+        self.ticking_ids.layers
     }
 
     #[inline]

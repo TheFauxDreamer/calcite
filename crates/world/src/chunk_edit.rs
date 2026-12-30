@@ -56,7 +56,7 @@ impl Section {
 
     fn forget_ticking_cells(&mut self) {
         if self.ticking_blocks == 0 {
-            self.ticking_ids.cells = 0;
+            self.ticking_ids.forget_spots();
         }
     }
 }

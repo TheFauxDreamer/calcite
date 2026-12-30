@@ -1,5 +1,5 @@
 use calcite_math::JavaFloat;
-use calcite_data::{BlockState, Direction};
+use calcite_data::{BlockState, Direction, Property};
 
 use calcite_random::RandomSource;
 
@@ -99,19 +99,22 @@ fn randomized<L: LevelReader + ?Sized>(region: &mut L, state: BlockState, (name,
     if !property.values().iter().all(|value| value.parse::<i32>().is_ok()) {
         return state;
     }
-    let supported = |value: i32| property.values().iter().any(|known| *known == value.to_string());
-    if let Some(unsupported) = (values.min_inclusive()..=values.max_inclusive()).find(|&value| !supported(value)) {
+    if let Some(unsupported) = (values.min_inclusive()..=values.max_inclusive()).find(|&value| int_index(property, value).is_none()) {
         let range = values.java_text();
         region.log_error(format!("Tried to randomize int for property {name} that does not support value {unsupported} in randomized range {range}"));
         return state;
     }
-    let value = values.sample(random).to_string();
-    let index = property
-        .values()
-        .iter()
-        .position(|known| *known == value)
-        .unwrap_or_else(|| panic!("{} can't set {name} to {value}", state.block().name()));
+    let value = values.sample(random);
+    let index = int_index(property, value).unwrap_or_else(|| panic!("{} can't set {name} to {value}", state.block().name()));
     state.with(property, index).expect("the block has the property")
+}
+
+fn int_index(property: Property, value: i32) -> Option<usize> {
+    let is_value = |known: &&'static str| known.parse() == Ok(value);
+    let values = property.values();
+    let first: i32 = values.first()?.parse().ok()?;
+    let expected = value.wrapping_sub(first) as usize;
+    if values.get(expected).is_some_and(is_value) { Some(expected) } else { values.iter().position(is_value) }
 }
 
 fn rotated(state: BlockState, direction: Direction) -> BlockState {

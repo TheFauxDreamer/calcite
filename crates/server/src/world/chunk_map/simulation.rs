@@ -3,9 +3,10 @@ use std::collections::VecDeque;
 use calcite_java::{LongKey, OpenHashMap};
 
 use super::ChunkPos;
+use super::grid::Grid;
 use crate::world::pos_hash::PosMap;
 
-const NO_COMPUTED_LEVEL: i32 = 255;
+const NO_COMPUTED_LEVEL: u8 = u8::MAX;
 const NO_NODE: i64 = pack((1_875_066, 1_875_066));
 
 const fn pack((x, z): ChunkPos) -> i64 {
@@ -64,7 +65,8 @@ pub struct SimulationTracker {
     level_count: i32,
     queues: Vec<Queue>,
     first_queued: usize,
-    computed: PosMap<i64, u8>,
+    computed: Grid,
+    levels: Grid,
     chunks: OpenHashMap<LongKey, u8>,
     changes: u64,
 }
@@ -78,7 +80,8 @@ impl SimulationTracker {
             level_count: level_count as i32,
             queues: (0..level_count).map(|_| Queue::default()).collect(),
             first_queued: level_count,
-            computed: PosMap::default(),
+            computed: Grid::new(NO_COMPUTED_LEVEL),
+            levels: Grid::new(absent),
             chunks: OpenHashMap::default(),
             changes: 0,
         }
@@ -89,7 +92,11 @@ impl SimulationTracker {
     }
 
     pub fn level(&self, pos: ChunkPos) -> u8 {
-        self.stored(pack(pos)) as u8
+        self.levels.get(pos)
+    }
+
+    pub fn len(&self) -> usize {
+        self.chunks.len()
     }
 
     pub fn chunks(&self) -> impl Iterator<Item = (ChunkPos, u8)> + '_ {
@@ -106,7 +113,7 @@ impl SimulationTracker {
         while self.first_queued < self.queues.len() {
             let node = self.remove_first();
             let level = self.stored(node).clamp(0, top);
-            let computed = self.computed.remove(&node).map_or(NO_COMPUTED_LEVEL, i32::from);
+            let computed = i32::from(self.computed.put(unpack(node), NO_COMPUTED_LEVEL));
             if computed < level {
                 self.set_level(node, computed);
                 self.check_neighbors(node, computed, true, source);
@@ -114,7 +121,7 @@ impl SimulationTracker {
                 self.set_level(node, top);
                 if computed != top {
                     self.enqueue(node, self.priority(top, computed));
-                    self.computed.insert(node, computed as u8);
+                    self.computed.put(unpack(node), computed as u8);
                 }
                 self.check_neighbors(node, level, false, source);
             }
@@ -126,15 +133,16 @@ impl SimulationTracker {
     }
 
     fn stored(&self, node: i64) -> i32 {
-        self.chunks.get(&LongKey(node)).map_or(self.top(), |&level| i32::from(level))
+        i32::from(self.levels.get(unpack(node)))
     }
 
     fn computed_of(&self, node: i64) -> i32 {
-        self.computed.get(&node).map_or(NO_COMPUTED_LEVEL, |&level| i32::from(level))
+        i32::from(self.computed.get(unpack(node)))
     }
 
     fn set_level(&mut self, node: i64, level: i32) {
         self.changes += 1;
+        self.levels.put(unpack(node), level.min(self.top()) as u8);
         if level >= self.top() {
             self.chunks.remove(&LongKey(node));
         } else {
@@ -146,10 +154,6 @@ impl SimulationTracker {
         level.min(computed).min(self.top()) as usize
     }
 
-    fn from_neighbor(&self, from: i64, to: i64, from_level: i32, source: Source) -> i32 {
-        if from == NO_NODE { source(unpack(to)) } else { from_level + 1 }
-    }
-
     fn computed_level(&self, node: i64, known_parent: i64, known_level: i32, source: Source) -> i32 {
         let mut computed = known_level;
         for neighbor in around(node) {
@@ -157,7 +161,7 @@ impl SimulationTracker {
             if neighbor == known_parent {
                 continue;
             }
-            computed = computed.min(self.from_neighbor(neighbor, node, self.stored(neighbor), source));
+            computed = computed.min(if neighbor == NO_NODE { source(unpack(node)) } else { self.stored(neighbor) + 1 });
             if computed == 0 {
                 return computed;
             }
@@ -172,7 +176,7 @@ impl SimulationTracker {
         let top = self.top();
         let level_from = level_from.clamp(0, top);
         let level_to = level_to.clamp(0, top);
-        let was_consistent = stored_computed == NO_COMPUTED_LEVEL;
+        let was_consistent = stored_computed == i32::from(NO_COMPUTED_LEVEL);
         let old_computed = if was_consistent { level_to } else { stored_computed };
         let new_computed = if only_decreased { old_computed.min(level_from) } else { self.computed_level(to, from, level_from, source).clamp(0, top) };
         let old_priority = self.priority(level_to, old_computed);
@@ -182,22 +186,22 @@ impl SimulationTracker {
                 self.dequeue(to, old_priority, new_priority);
             }
             self.enqueue(to, new_priority);
-            self.computed.insert(to, new_computed as u8);
+            self.computed.put(unpack(to), new_computed as u8);
         } else if !was_consistent {
             self.dequeue(to, old_priority, self.queues.len());
-            self.computed.remove(&to);
+            self.computed.put(unpack(to), NO_COMPUTED_LEVEL);
         }
     }
 
     fn check_neighbor(&mut self, from: i64, to: i64, level: i32, only_decreased: bool, source: Source) {
         let top = self.top();
         let stored_computed = self.computed_of(to);
-        let level_from = self.from_neighbor(from, to, level, source).clamp(0, top);
+        let level_from = (level + 1).clamp(0, top);
         if only_decreased {
             self.check_edge((from, to), level_from, (self.stored(to), stored_computed), true, source);
             return;
         }
-        let was_consistent = stored_computed == NO_COMPUTED_LEVEL;
+        let was_consistent = stored_computed == i32::from(NO_COMPUTED_LEVEL);
         let old_computed = if was_consistent { self.stored(to).clamp(0, top) } else { stored_computed };
         if level_from == old_computed {
             let level_to = if was_consistent { old_computed } else { self.stored(to) };

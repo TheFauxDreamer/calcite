@@ -8,6 +8,7 @@ use crate::controls::{Controlled, RIGHT_ANGLE};
 use crate::flags::{Flag, Flags};
 use crate::hands::{Hand, ItemHands};
 use crate::mob::Glimpse;
+use crate::opening::{Fact, Opening};
 use crate::selector::Goal;
 
 const SEE_TIME_TO_STOP: i32 = 20;
@@ -148,6 +149,10 @@ impl<C: ArcherView> Goal<C> for RangedBowAttackGoal {
 
     fn can_use(&mut self, mob: &mut C) -> bool {
         mob.target().is_some() && mob.holding_bow()
+    }
+
+    fn opening(&self) -> Opening {
+        Opening::When(Fact::Target)
     }
 
     fn can_continue_to_use(&mut self, mob: &mut C) -> bool {

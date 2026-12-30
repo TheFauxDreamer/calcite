@@ -1,21 +1,11 @@
-use calcite_data::game_rule_ids::LOCATOR_BAR;
-
-use super::waypoints::{Lookout, Transmitter, Waypoints};
-use super::mob_waypoints::{entity_emblem, entity_source, transmitter_level};
-use super::{player_of, send_shared};
-use crate::game::play::{Emblem, Leaver, PARTICLE_RANGE, PlayListener, Signal, WaypointReceiver, WaypointSource};
+use super::lookout::Lens;
+use super::send_shared;
+use super::waypoints::Transmitter;
+use crate::game::play::{PARTICLE_RANGE, PlayListener, Signal};
 use crate::game::entities::{Dropped, Member};
 use crate::game::sounds::{BLOCKS, PLAYERS};
 use crate::game::{Game, send};
-use crate::messages::{Command, ConnectionId};
-
-const LONGEST_SHARED_FLUSH: u64 = 50_000_000;
-
-pub(super) enum Lens {
-    Current,
-    Moved(ConnectionId, [f64; 3]),
-    Leaving(Transmitter, Leaver),
-}
+use crate::messages::ConnectionId;
 
 impl Game {
     pub(in crate::game) fn flush_all_signals(&mut self) {
@@ -88,14 +78,15 @@ impl Game {
             return None;
         }
         self.grant_pending_rewards(id);
+        let spare = std::mem::take(&mut self.spare_signals);
         let Some(player) = self.player_mut(id) else {
             return None;
         };
-        let signals = player.take_signals();
+        let mut signals = player.swap_signals(spare);
         let level = player.level_index();
         let mut unspawned_bees = 0;
         let mut updated_waypoint_at = None;
-        for signal in signals {
+        for signal in signals.drain(..) {
             match signal {
                 Signal::Moved(position) => {
                     if self.waypoint_moved(level, id, position) {
@@ -267,6 +258,7 @@ impl Game {
                 Signal::RaidOmen { origin, amplifier, packets } => self.create_or_extend_raid(id, (origin, amplifier), packets),
             }
         }
+        self.spare_signals = signals;
         self.spawn_block_drops(level);
         updated_waypoint_at
     }
@@ -296,7 +288,7 @@ impl Game {
     }
 
     pub(in crate::game) fn flush_leaver_moves(&mut self, id: ConnectionId, player: &mut PlayListener) {
-        let moved = player.take_signals().into_iter().any(|signal| matches!(signal, Signal::Moved(_)));
+        let moved = player.swap_signals(Vec::new()).into_iter().any(|signal| matches!(signal, Signal::Moved(_)));
         let leaver = player.leaver(&self.scoreboard, &self.shared.settings.tracking.waypoint_style);
         if moved && leaver.source.transmit_range > 0.0 {
             self.with_waypoints(player.level_index(), Lens::Leaving(Transmitter::Player(id), leaver), |waypoints, lookout| {
@@ -349,86 +341,12 @@ impl Game {
         let Some(player) = self.player(id) else {
             return;
         };
-        let Some(tracked) = self.sights[level].entities.get(&player.entity_id()) else {
+        let Some(tracked) = self.sights[level].roster.get(player.entity_id()) else {
             return;
         };
         let packet = crate::messages::SharedPacket::new(packet);
         for viewer in &tracked.seen_by {
             send_shared(&self.peers, *viewer, &packet);
         }
-    }
-
-    pub(super) fn with_waypoints(&mut self, level: usize, lens: Lens, act: impl FnOnce(&mut Waypoints, &Lookout)) {
-        let Game {
-            sights,
-            peers,
-            scoreboard,
-            shared,
-            entities,
-            ..
-        } = self;
-        let style = &shared.settings.tracking.waypoint_style;
-        let source = |waypoint: Transmitter| -> Option<WaypointSource> {
-            if let Lens::Leaving(leaving, leaver) = &lens
-                && *leaving == waypoint
-            {
-                return Some(leaver.source.clone());
-            }
-            let id = match waypoint {
-                Transmitter::Player(id) => id,
-                Transmitter::Entity(id) => return entity_source(&entities[transmitter_level(entities, level, id)], id, peers),
-            };
-            let mut source = player_of(peers, id)?.waypoint_source();
-            if let Lens::Moved(mover, position) = &lens
-                && *mover == id
-            {
-                source.position = *position;
-            }
-            Some(source)
-        };
-        let receiver = |id: ConnectionId| -> Option<WaypointReceiver> {
-            if let Lens::Leaving(Transmitter::Player(leaving), leaver) = &lens
-                && *leaving == id
-            {
-                return leaver.receiver;
-            }
-            let mut receiver = player_of(peers, id)?.waypoint_receiver();
-            if let Lens::Moved(mover, position) = &lens
-                && *mover == id
-            {
-                receiver.position = *position;
-            }
-            Some(receiver)
-        };
-        let emblem = |waypoint: Transmitter| -> Option<Emblem> {
-            if let Lens::Leaving(leaving, leaver) = &lens
-                && *leaving == waypoint
-            {
-                return Some(leaver.emblem.clone());
-            }
-            match waypoint {
-                Transmitter::Player(id) => Some(player_of(peers, id)?.emblem(scoreboard, style)),
-                Transmitter::Entity(id) => entity_emblem(&entities[transmitter_level(entities, level, id)], id, (scoreboard, &shared.world.loot.scores), style),
-            }
-        };
-        let with_tick = shared.host.is_none() && shared.tick_rate.nanos_per_tick() <= LONGEST_SHARED_FLUSH;
-        let deliver = |id: ConnectionId, packet: Vec<u8>| {
-            if let Some(peer) = peers.get(&id) {
-                if with_tick {
-                    peer.commands.send_with_tick(Command::Send(packet));
-                } else {
-                    send(&peer.commands, packet);
-                }
-            }
-        };
-        let lookout = Lookout {
-            source: &source,
-            receiver: &receiver,
-            emblem: &emblem,
-            send: &deliver,
-            tuning: &shared.settings.tracking,
-            locator_bar: shared.world.rules.boolean(LOCATOR_BAR),
-        };
-        act(&mut sights[level].waypoints, &lookout);
     }
 }

@@ -1,5 +1,7 @@
 use crate::mth::{floor, lerp3, smoothstep};
 use crate::noise::gradient::{GradientNoise, wrap};
+#[cfg(target_arch = "x86_64")]
+use crate::noise::lanes::Lanes;
 use crate::noise::perlin::fudge_y;
 use crate::volume::Volume;
 
@@ -22,6 +24,8 @@ pub struct NoiseScratch {
     gradients: Vec<f32>,
     runs: Vec<Run>,
     xy_perms: Vec<[i32; 4]>,
+    #[cfg(target_arch = "x86_64")]
+    pub(super) lanes: Lanes,
 }
 
 #[derive(Clone, Copy, Default)]

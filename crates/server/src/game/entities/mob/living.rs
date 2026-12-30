@@ -41,13 +41,13 @@ pub struct Living {
     pub transmit_changed: bool,
     pub experience_consumed: bool,
     pub look_overridden: bool,
+    pub old_position: [f64; 3],
+    pub swinging: Swinging,
     pub attributes: Attributes,
     pub effects: Effects,
-    pub swinging: Swinging,
+    pub using: Option<super::using::ItemUse>,
     pub impulse_impact: Option<[f64; 3]>,
     pub kept: Compound,
-    pub using: Option<super::using::ItemUse>,
-    pub old_position: [f64; 3],
     /// Whether an aerbunny puffed itself up for a hop in the air.
     pub puffed: bool,
 }

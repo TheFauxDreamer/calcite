@@ -60,13 +60,14 @@ impl Entity {
         self.apply_block_effects_among(world, level, None, old_position, effects);
     }
 
-    pub fn apply_block_effects_among(&mut self, world: &World, level: usize, store: Option<&Entities>, old_position: [f64; 3], effects: &mut Vec<Effect>) {
+    pub fn apply_block_effects_among(&mut self, world: &World, level: usize, store: Option<&Entities>, old_position: [f64; 3], effects: &mut Vec<Effect>) -> bool {
         if !self.affected_by_blocks() {
-            return;
+            return false;
         }
         let movements = self.body.take_final_movements(old_position);
-        self.apply_block_effects_for((world, level, store), old_position, (&movements, true), effects);
+        let harmless = self.apply_block_effects_for((world, level, store), old_position, (&movements, true), effects);
         self.body.keep_final_movements(movements);
+        harmless
     }
 
     pub fn apply_block_effects_for_last_movements(&mut self, world: &World, level: usize, old_position: [f64; 3], effects: &mut Vec<Effect>) {
@@ -138,7 +139,7 @@ impl Entity {
         old_position: [f64; 3],
         (movements, accumulate): (&[Movement], bool),
         effects: &mut Vec<Effect>,
-    ) {
+    ) -> bool {
         let size = self.size();
         let context = self.collision_context();
         let around = Surroundings {
@@ -152,8 +153,10 @@ impl Entity {
         let mut memo = self.body.inside_memo.take();
         let survey = survey(&self.body, &around, movements, Some(&mut memo), accumulate);
         self.body.inside_memo = memo;
+        let harmless = survey.is_harmless();
         let mut insider = EntityInsider { entity: self, old_position, place: mob::Place { world, level, store }, effects };
         apply_block_effects(&mut insider, &around, survey);
+        harmless
     }
 
     pub fn collision_context(&self) -> CollisionContext {
@@ -165,12 +168,19 @@ impl Entity {
         if let Behavior::Mob(mob) = &self.behavior {
             collider.living = true;
             collider.gliding = mob::fall_flying(self);
-            let boots = mob.equipment.get(EquipmentSlot::Feet).is_some_and(|stack| Some(stack.item) == calcite_data::entry_id(ITEM_REGISTRY, LEATHER_BOOTS));
-            collider.walks_on_powder_snow = boots || calcite_data::walks_on_powder_snow(self.kind) || mob::aether::worn::walks_on_powder_snow(mob);
+            collider.walks_on_powder_snow = self.walks_on_powder_snow();
             collider.held_item = mob.equipment.get(EquipmentSlot::MainHand).map(|stack| stack.item);
             collider.stands_on_lava = matches!(&mob.kind, mob::MobKind::Nether(nether) if nether.stands_on_lava());
         }
         collider
+    }
+
+    pub fn walks_on_powder_snow(&self) -> bool {
+        let Behavior::Mob(mob) = &self.behavior else {
+            return false;
+        };
+        let boots = mob.equipment.get(EquipmentSlot::Feet).is_some_and(|stack| Some(stack.item) == calcite_data::entry_id(ITEM_REGISTRY, LEATHER_BOOTS));
+        boots || calcite_data::walks_on_powder_snow(self.kind) || mob::aether::worn::walks_on_powder_snow(mob)
     }
 
     pub fn climbs_out_of_powder_snow(&self, level: &Level) -> bool {

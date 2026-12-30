@@ -20,13 +20,14 @@ pub const GRADIENT: [[f32; 3]; 16] = [
     [-1.0, 1.0, 0.0],
     [0.0, -1.0, -1.0],
 ];
-const ROUND_OFF: f64 = 33_554_432.0;
-const HALF_ROUND_OFF: f64 = f64::from_bits(0x416F_FFFF_FFFF_FFFF);
+pub(super) const ROUND_OFF: f64 = 33_554_432.0;
+pub(super) const HALF_ROUND_OFF: f64 = f64::from_bits(0x416F_FFFF_FFFF_FFFF);
 
 #[derive(Clone, Debug)]
 pub struct GradientNoise {
     perms: [u8; 256],
     perms16: [u8; 512],
+    pub(super) gradient_codes: [u8; 128],
     pub offset_x: f64,
     pub offset_y: f64,
     pub offset_z: f64,
@@ -34,6 +35,8 @@ pub struct GradientNoise {
     pub(super) relative_y0: f32,
     pub(super) alpha_y0: f32,
 }
+
+const GRADIENT_CODES: [u8; 16] = [0, 1, 8, 9, 4, 5, 6, 7, 2, 10, 3, 11, 0, 10, 1, 11];
 
 #[repr(C, align(64))]
 struct AlignedGradients([[f32; 4]; 16]);
@@ -80,12 +83,18 @@ impl GradientNoise {
             perms16[i] = h;
             perms16[i + 256] = h;
         }
+        let mut gradient_codes = [0u8; 128];
+        for (index, codes) in gradient_codes.iter_mut().enumerate() {
+            let code = |perm: u8| GRADIENT_CODES[usize::from(perm & 15)];
+            *codes = code(perms[index]) | code(perms[index + 128]) << 4;
+        }
         let floor_y0 = floor(offset_y);
         let relative_y0 = (offset_y - f64::from(floor_y0)) as f32;
         let alpha_y0 = smoothstep(relative_y0);
         GradientNoise {
             perms,
             perms16,
+            gradient_codes,
             offset_x,
             offset_y,
             offset_z,
@@ -98,6 +107,11 @@ impl GradientNoise {
     #[inline(always)]
     pub fn permute(&self, x: i32) -> i32 {
         i32::from(self.perms[(x & 0xFF) as usize])
+    }
+
+    #[inline(always)]
+    pub(super) fn permute_byte(&self, x: u8) -> u8 {
+        self.perms[usize::from(x)]
     }
 
     #[inline(always)]

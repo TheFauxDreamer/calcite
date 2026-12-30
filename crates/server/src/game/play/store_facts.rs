@@ -1,7 +1,4 @@
-use calcite_items::{ConsumeEffect, EquipmentSlot};
 use calcite_loot::{EntityFacts, EntityParams, ResolvedText};
-
-const HANDS: [EquipmentSlot; 2] = [EquipmentSlot::MainHand, EquipmentSlot::OffHand];
 
 use super::PlayListener;
 use super::pose::Pose;
@@ -48,27 +45,6 @@ impl PlayListener {
         let leaving = std::mem::replace(&mut self.store_facts.leaving, facts.leaving);
         let fnf_pursuers = std::mem::replace(&mut self.store_facts.fnf_pursuers, facts.fnf_pursuers);
         TeleportFacts { hard_colliders, leaving, fnf_pursuers }
-    }
-
-    pub fn random_teleport_reach(&self) -> Option<f32> {
-        let mut reach: Option<f32> = None;
-        for slot in HANDS {
-            let Some(stack) = self.inventory.item_by_slot(slot) else {
-                continue;
-            };
-            let consumable = stack.consumable();
-            let eaten = consumable.iter().flat_map(|consumable| consumable.consume_effects());
-            for effect in stack.death_effects().into_iter().flatten().chain(eaten) {
-                if let ConsumeEffect::TeleportRandomly { diameter, .. } = effect {
-                    reach = Some(reach.map_or(diameter, |most| most.max(diameter)));
-                }
-            }
-        }
-        if self.holds_fnf_illusion_totem() {
-            let diameter = super::fnf_player::ILLUSION_TELEPORT_DIAMETER;
-            reach = Some(reach.map_or(diameter, |most| most.max(diameter)));
-        }
-        reach
     }
 
     pub(super) fn loot_user(&self, shared: &Shared) -> EntityParams {

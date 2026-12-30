@@ -1,6 +1,7 @@
 use std::cmp::Ordering;
 
 use crate::biome::{Biome, biome};
+use crate::climate_columns::DepthGroups;
 use crate::definition::{CLIMATE_BIOMES, CLIMATE_PRESETS};
 
 const QUANTIZATION_FACTOR: f32 = 10000.0;
@@ -22,6 +23,16 @@ pub fn target(values: [f32; 6]) -> Target {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct LastResult(Option<u32>);
 
+impl LastResult {
+    pub(crate) fn is(&self, leaf: u32) -> bool {
+        self.0 == Some(leaf)
+    }
+
+    pub(crate) fn set(&mut self, leaf: u32) {
+        self.0 = Some(leaf);
+    }
+}
+
 enum Kind {
     Leaf(Biome),
     SubTree { start: u32, len: u32 },
@@ -32,7 +43,7 @@ struct Node {
     kind: Kind,
 }
 
-const COMPACT_BOUND: i64 = 100_000;
+pub(crate) const COMPACT_BOUND: i64 = 100_000;
 const LEAF_FLAG: u32 = 1 << 31;
 
 #[derive(Clone, Copy)]
@@ -72,6 +83,7 @@ pub struct ParameterList {
     compact_spaces: Option<Vec<CompactSpace>>,
     root: u32,
     possible: Vec<Biome>,
+    depth_groups: Option<DepthGroups>,
 }
 
 impl ParameterList {
@@ -92,6 +104,7 @@ impl ParameterList {
             compact_spaces: None,
             root: 0,
             possible: Vec::new(),
+            depth_groups: None,
         };
         let leaves = entries.iter().map(|&(space, biome)| list.push(Node { space, kind: Kind::Leaf(biome) })).collect();
         list.root = list.build(leaves);
@@ -109,7 +122,31 @@ impl ParameterList {
             .zip(&list.children)
             .map(|(space, &child)| CompactSpace::try_from(space, child, matches!(list.nodes[child as usize].kind, Kind::Leaf(_))))
             .collect();
+        let mut leaves = Vec::with_capacity(entries.len());
+        list.collect_leaves(list.root, &mut leaves);
+        list.depth_groups = DepthGroups::new(&leaves);
         list
+    }
+
+    fn collect_leaves(&self, node: u32, leaves: &mut Vec<(u32, Space, Biome)>) {
+        match self.nodes[node as usize].kind {
+            Kind::Leaf(biome) => leaves.push((node, *self.space(node), biome)),
+            Kind::SubTree { start, len } => {
+                for &child in &self.children[start as usize..(start + len) as usize] {
+                    self.collect_leaves(child, leaves);
+                }
+            }
+        }
+    }
+
+    pub(crate) fn depth_groups(&self) -> Option<&DepthGroups> {
+        self.depth_groups.as_ref()
+    }
+
+    pub(crate) fn keep_last_if_as_near(&self, target: &Target, nearest: i64, last: &LastResult) -> Option<Biome> {
+        let node = &self.nodes[last.0? as usize];
+        let Kind::Leaf(biome) = node.kind else { unreachable!("searches end on leaves") };
+        (distance(&node.space, target) <= nearest).then_some(biome)
     }
 
     pub fn possible_biomes(&self) -> &[Biome] {

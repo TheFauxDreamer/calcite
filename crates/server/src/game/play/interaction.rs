@@ -323,7 +323,7 @@ impl PlayListener {
         target.distance_to_sqr(eye) < reach * reach
     }
 
-    pub(super) fn main_hand(&self) -> Option<&ItemStack> {
+    pub fn main_hand(&self) -> Option<&ItemStack> {
         self.inventory
             .item_by_slot(EquipmentSlot::MainHand)
             .filter(|stack| !stack.is_empty())

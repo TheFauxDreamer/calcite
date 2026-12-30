@@ -58,7 +58,7 @@ fn stance<'a>(entity: &Entity, below: &'a dyn Fn() -> Option<calcite_data::Block
 
 #[inline]
 pub fn tick_enchantments(entity: &mut Entity, (world, level): (&World, usize), random: &mut LegacyRandom, effects: &mut Vec<Effect>) {
-    if mob_mut(&mut entity.behavior).equipment.is_bare() {
+    if mob_mut(&mut entity.behavior).equipment.is_idle() {
         return;
     }
     for (slot, stack) in equipped(mob_mut(&mut entity.behavior)) {
@@ -73,7 +73,7 @@ pub fn tick_enchantments(entity: &mut Entity, (world, level): (&World, usize), r
 }
 
 pub fn changed_block(entity: &mut Entity, around: (&World, usize), random: &mut LegacyRandom, effects: &mut Vec<Effect>) {
-    if !mob_mut(&mut entity.behavior).equipment.is_bare() {
+    if !mob_mut(&mut entity.behavior).equipment.is_idle() {
         for (slot, stack) in equipped(mob_mut(&mut entity.behavior)) {
             run_in(entity, (slot, &stack), around, random, effects);
         }

@@ -185,23 +185,20 @@ impl PlayListener {
     }
 
     pub fn wears_disk(&self) -> bool {
-        self.equipped_stacks().iter().any(|(slot, stack)| {
-            stack.enchantments_in(*slot).into_iter().any(|(enchantment, _)| {
+        self.inventory.enchanted_equipment().any(|(slot, stack)| {
+            stack.enchantments_in(slot).into_iter().any(|(enchantment, _)| {
                 let effects = enchantment_attributes(enchantment).location_changed;
                 effects.iter().flat_map(|effect| effect.parts).any(|part| matches!(part, LocationPart::Entity(EntityEffect::Disk(_))))
             })
         })
     }
 
-    fn equipped_stacks(&self) -> Vec<(EquipmentSlot, ItemStack)> {
-        EquipmentSlot::VALUES
-            .into_iter()
-            .filter_map(|slot| self.inventory.item_by_slot(slot).filter(|stack| !stack.is_empty()).map(|stack| (slot, stack.clone())))
-            .collect()
+    fn enchanted_stacks(&self) -> Vec<(EquipmentSlot, ItemStack)> {
+        self.inventory.enchanted_equipment().map(|(slot, stack)| (slot, stack.clone())).collect()
     }
 
     pub(super) fn tick_enchantments(&mut self, grounds: &mut Grounds) {
-        for (slot, stack) in self.equipped_stacks() {
+        for (slot, stack) in self.enchanted_stacks() {
             for (enchantment, enchantment_level) in stack.enchantments_in(slot) {
                 for effect in enchantment_attributes(enchantment).tick {
                     if self.holds(&effect.requirement, (enchantment_level, false), grounds.shared) {
@@ -221,7 +218,7 @@ impl PlayListener {
     }
 
     pub(in crate::game) fn run_location_changed(&mut self, grounds: &mut Grounds) {
-        for (slot, stack) in self.equipped_stacks() {
+        for (slot, stack) in self.enchanted_stacks() {
             self.run_location_changed_in(slot, &stack, grounds);
         }
     }
@@ -265,7 +262,7 @@ impl PlayListener {
     }
 
     pub(in crate::game) fn stop_location_effects(&mut self) {
-        for (slot, stack) in self.equipped_stacks() {
+        for (slot, stack) in self.enchanted_stacks() {
             self.stop_location_effects_of(slot, &stack);
         }
     }

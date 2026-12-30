@@ -174,7 +174,9 @@ impl Game {
         let world_level = &mut self.shared.world.levels[level];
         for x in forced.min[0] >> 4..=forced.max[0] >> 4 {
             for z in forced.min[2] >> 4..=forced.max[2] >> 4 {
-                world_level.chunk_map.set_forced((x, z), true);
+                if world_level.chunk_map.set_forced((x, z), true) {
+                    world_level.chunk_map.run_simulation();
+                }
             }
         }
         for x in reached.min[0] >> 4..=reached.max[0] >> 4 {

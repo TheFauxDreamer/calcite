@@ -59,6 +59,20 @@ impl Outbox {
         Ok(())
     }
 
+    pub fn send_all(&self, commands: &mut Vec<Command>) {
+        let mut queue = self.queue();
+        if queue.closed {
+            commands.clear();
+            return;
+        }
+        queue.commands.append(commands);
+        if !queue.woken && !(queue.held && on_game_thread()) {
+            queue.woken = true;
+            drop(queue);
+            self.0.ready.notify_one();
+        }
+    }
+
     pub fn send_with_tick(&self, command: Command) {
         let mut queue = self.queue();
         if !queue.closed {

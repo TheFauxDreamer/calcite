@@ -191,7 +191,7 @@ fn biome_container(biomes: &BlockBiomes) -> Container {
     if biomes.bits() == 0 {
         return Container::single(u32::from(palette[0]));
     }
-    Container::indirect(ContainerKind::Biomes, palette, biomes.bits(), |slot| biomes.id(slot) as u32)
+    Container::packed(palette, biomes.bits(), biomes.words())
 }
 
 fn noise_containers(grid: &ChunkBiomes) -> Vec<Container> {

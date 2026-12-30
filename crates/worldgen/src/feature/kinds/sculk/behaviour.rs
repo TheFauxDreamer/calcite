@@ -3,9 +3,10 @@ use calcite_random::RandomSource;
 
 use super::cursor::Cursor;
 use super::{Behaviour, SculkConfig, SculkLevel, known, vein_spreader};
-use crate::feature::blocks::{block, flag, offset, shuffle, with_flag};
+use crate::feature::blocks::{block, offset, shuffle, with_flag};
+use crate::feature::faces::{faces, has_face};
 use crate::feature::level::{FeatureLevel, LevelReader, PosKind};
-use crate::feature::survive::{can_attach_to, has_any_face};
+use crate::feature::survive::can_attach_to;
 use crate::feature::traits::{FluidKind, fluid};
 
 const UPDATE_ALL: u32 = 3;
@@ -163,7 +164,7 @@ fn place_sculk<L: SculkLevel>(level: &mut L, random: &mut L::Random, position: [
     let mut supports = Direction::ALL;
     shuffle(&mut supports, random);
     for support in supports {
-        if !flag(state, support.name()) {
+        if !has_face(state, support) {
             continue;
         }
         let support_position = support.relative(position);
@@ -197,11 +198,11 @@ pub(super) fn discharge<L: FeatureLevel>(level: &mut L, random: &mut L::Random, 
         return;
     }
     for direction in Direction::ALL {
-        if flag(state, direction.name()) && LevelReader::block(level, direction.relative(position)).block() == known().sculk {
+        if has_face(state, direction) && LevelReader::block(level, direction.relative(position)).block() == known().sculk {
             state = with_flag(state, direction.name(), false);
         }
     }
-    if !has_any_face(state) {
+    if faces(state) == 0 {
         state = if level.fluid(position).is_empty() { BlockState::AIR } else { known().water.default_state() };
     }
     level.set_block(random, position, state, UPDATE_ALL);

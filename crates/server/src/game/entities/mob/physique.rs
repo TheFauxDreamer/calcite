@@ -1,11 +1,12 @@
-use super::{MobKind, mob_mut};
+use super::{MobKind, MobState, mob_mut};
 use crate::game::entities::data::SILENT;
 use crate::game::entities::entity::Entity;
 use crate::game::entities::tick::Effect;
 use crate::game::entities::vibration_source;
 use crate::game::entities::wetness::motion_volume;
-use crate::game::play::body::{Afflicted, Climbing, Footstep, Grip, Motion, Physique, StepSound, WingBeat, bounce_sound};
+use crate::game::play::body::{Afflicted, Climbing, Footstep, Grip, Immersion, Motion, Physique, StepSound, WingBeat, bounce_sound};
 use crate::game::sounds::BLOCKS;
+use crate::physics::Dimensions;
 use calcite_random::RandomSource;
 
 const SWIM_PITCH_SPREAD: f32 = 0.4;
@@ -79,6 +80,29 @@ pub fn physique(entity: &Entity) -> Physique {
     if entity.vehicle.is_some() { physique.emitting_nothing() } else { physique }
 }
 
+fn walking(entity: &Entity, mob: &MobState, (gravity, step, immersion): (f64, StepSound, Immersion)) -> Physique {
+    Physique::living(&mob.living.attributes, gravity, step)
+        .immersed(immersion, Afflicted::of(&mob.living.effects))
+        .colliding(entity.collider())
+        .after_powder_snow(entity.was_in_powder_snow)
+        .jumping_by_flag(mob.living.jumping)
+        .sprinting_by_flag(entity.data.sprinting())
+        .swimming_by_flag(entity.data.swimming())
+        .discarding_friction(mob.living.discard_friction)
+        .passing_through(entity.no_physics)
+}
+
+pub fn plain_physique(entity: &Entity, mob: &MobState, size: Dimensions) -> Physique {
+    let gravity = entity.gravity(mob.living.attributes.gait().gravity);
+    let immersion = entity.wetness.immersion(super::fluid_jump_threshold(entity.kind, size));
+    let physique = walking(entity, mob, (gravity, mob.step_sound(&entity.data), immersion)).crouched(entity.data.crouching());
+    match &mob.kind {
+        MobKind::Chicken(chicken) => physique.beating(WingBeat { speed: chicken.flap_speed, sound: None }),
+        MobKind::Hostile(hostile) if hostile.climbs() => physique.climbing_by_rule(Climbing::Always(super::hostile::climbing(&entity.data))),
+        _ => physique,
+    }
+}
+
 fn own_physique(entity: &Entity) -> Physique {
     let gravity = gravity(entity);
     let mob = super::state(entity).expect("only mobs have a mob physique");
@@ -88,17 +112,9 @@ fn own_physique(entity: &Entity) -> Physique {
         _ => mob.step_sound(&entity.data),
     };
     let immersion = if super::aether::unaffected_by_fluids(entity) { Default::default() } else { entity.wetness.immersion(entity.fluid_jump_threshold()) };
-    let physique = Physique::living(&mob.living.attributes, gravity, step)
-        .immersed(immersion, Afflicted::of(&mob.living.effects))
-        .colliding(entity.collider())
-        .after_powder_snow(entity.was_in_powder_snow)
-        .jumping_by_flag(mob.living.jumping)
+    let physique = walking(entity, mob, (gravity, step, immersion))
         .striding(super::fauna::stride(&mob.kind).or_else(|| super::nether::stride(&mob.kind)).or_else(|| super::hostile::stride(&mob.kind)).or_else(|| match &mob.kind { MobKind::Fnf(fnf) => fnf.stride(), _ => None }))
         .crouched(is_crouching(entity))
-        .sprinting_by_flag(entity.data.sprinting())
-        .swimming_by_flag(entity.data.swimming())
-        .discarding_friction(mob.living.discard_friction)
-        .passing_through(entity.no_physics)
         .climbing_by_rule(climbing(entity, &mob.kind))
         .flying_at(super::aether::air_speed(entity));
     let physique = match &mob.kind {

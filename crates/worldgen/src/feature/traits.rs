@@ -111,6 +111,10 @@ pub fn collision_face_full(state: BlockState, direction: Direction) -> bool {
     traits(state) & COLLISION_FULL << direction as u32 != 0
 }
 
+pub fn collision_faces(state: BlockState) -> u8 {
+    ((traits(state) / COLLISION_FULL) & 63) as u8
+}
+
 pub fn is_flammable(state: BlockState) -> bool {
     traits(state) & FLAMMABLE != 0
 }

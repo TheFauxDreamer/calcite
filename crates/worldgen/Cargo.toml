@@ -19,8 +19,10 @@ calcite-brigadier.workspace = true
 calcite-physics.workspace = true
 calcite-random.workspace = true
 calcite-registries.workspace = true
+calcite-rows.workspace = true
 sha2.workspace = true
 flate2.workspace = true
+fearless_simd.workspace = true
 serde.workspace = true
 toml.workspace = true
 

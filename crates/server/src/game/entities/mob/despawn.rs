@@ -56,26 +56,36 @@ pub fn check_despawn(entity: &mut Entity, witnesses: &[[f64; 3]], peaceful: bool
         return false;
     }
     let (despawn, keep) = (definition.despawn_distance, definition.no_despawn_distance);
-    let custom_persistence = requires_custom_persistence(entity);
+    if witnesses.is_empty() {
+        return false;
+    }
     let position = entity.body.position;
+    let keep_sqr = f64::from(keep * keep);
+    let mut distance = f64::INFINITY;
+    for witness in witnesses {
+        let [dx, dy, dz] = [0, 1, 2].map(|axis| witness[axis] - position[axis]);
+        distance = distance.min(dx * dx + dy * dy + dz * dz);
+        if distance < keep_sqr {
+            break;
+        }
+    }
+    let Behavior::Mob(mob) = &mut entity.behavior else {
+        return false;
+    };
+    if distance < keep_sqr && mob.living.no_action_time <= IDLE_BEFORE_DESPAWN {
+        mob.living.no_action_time = 0;
+        return false;
+    }
+    let asked_to_stay = mob.persistence_required;
+    let persistent = asked_to_stay || requires_custom_persistence(entity);
     let Behavior::Mob(mob) = &mut entity.behavior else {
         return false;
     };
     let fish = matches!(mob.kind, MobKind::Aquatic(super::aquatic::Aquatic::Fish(_)) | MobKind::Axolotl(_));
-    let persistent = mob.persistence_required || custom_persistence;
-    if witnesses.is_empty() {
-        return false;
-    }
-    let distance = witnesses.iter().fold(f64::INFINITY, |best, witness| {
-        let [dx, dy, dz] = [0, 1, 2].map(|axis| witness[axis] - position[axis]);
-        let distance = dx * dx + dy * dy + dz * dz;
-        if distance < best { distance } else { best }
-    });
     let far = remove_when_far_away(&mob.kind, (&entity.data, entity.tick_count), distance) && !(fish && entity.custom_name.is_some());
     if !persistent && distance > f64::from(despawn * despawn) && far {
         return true;
     }
-    let keep_sqr = f64::from(keep * keep);
     if !persistent
         && mob.living.no_action_time > IDLE_BEFORE_DESPAWN
         && entity.random.next_int_bounded(IDLE_DESPAWN_CHANCE) == 0

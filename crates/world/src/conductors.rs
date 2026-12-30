@@ -47,6 +47,10 @@ impl Conductors {
 }
 
 impl Section {
+    pub fn conducts_everywhere(&self) -> bool {
+        self.ticking_ids.conductors.fill(&self.blocks)
+    }
+
     pub fn conducts_redstone(&self, index: usize) -> Option<bool> {
         let conductors = self.ticking_ids.conductors;
         if matches!(self.blocks.palette(), Palette::Global) {

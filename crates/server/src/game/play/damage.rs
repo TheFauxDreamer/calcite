@@ -349,14 +349,7 @@ impl PlayListener {
     }
 
     pub(super) fn recheck_combat(&mut self, arena: &Arena) {
-        let name = self.display_name(arena.scores.board);
-        let victim = Victim {
-            name: &name,
-            alive: self.alive(),
-            age: self.timers.age,
-            kill_credit: None,
-        };
-        let changes = self.combat.tracker.recheck_status(&victim);
+        let changes = self.combat.tracker.recheck_status(self.alive(), self.timers.age);
         self.apply_combat_changes(changes, arena);
     }
 

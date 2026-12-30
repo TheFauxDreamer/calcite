@@ -4,6 +4,7 @@ use calcite_math::java_clamp;
 use crate::noise::VolumePoints;
 use crate::sampler::islands::island_density;
 use crate::sampler::point::{leaky_relu, squeeze};
+use crate::sampler::shifted::fill_shifted;
 use crate::sampler::{Node, NodeId, Program};
 use crate::volume::Volume;
 
@@ -48,31 +49,10 @@ impl Program {
                 let mut shift_z_values = ctx.take(volume.len());
                 self.sample_volume(ctx, *shift_z, &mut shift_z_values, volume);
                 let noise = &self.noises[*noise as usize];
-                let mut index = 0;
                 if *y_scale == 0.0 {
-                    for x in 0..volume.size_x {
-                        let base_x = f64::from(volume.block_x(x)) * xz_scale;
-                        for z in 0..volume.size_z {
-                            let base_z = f64::from(volume.block_z(z)) * xz_scale;
-                            let mut prev_x = u64::MAX;
-                            let mut prev_z = u64::MAX;
-                            let mut prev_val = 0.0f32;
-                            for _ in 0..volume.size_y {
-                                let noise_x = base_x + f64::from(out[index]);
-                                let noise_z = base_z + f64::from(shift_z_values[index]);
-                                let bx = noise_x.to_bits();
-                                let bz = noise_z.to_bits();
-                                if bx != prev_x || bz != prev_z {
-                                    prev_val = noise.get_2d(noise_x, noise_z);
-                                    prev_x = bx;
-                                    prev_z = bz;
-                                }
-                                out[index] = prev_val;
-                                index += 1;
-                            }
-                        }
-                    }
+                    fill_shifted(noise, out, &shift_z_values, volume, *xz_scale);
                 } else {
+                    let mut index = 0;
                     for x in 0..volume.size_x {
                         let base_x = f64::from(volume.block_x(x)) * xz_scale;
                         for z in 0..volume.size_z {
@@ -215,7 +195,7 @@ impl Program {
                 }
             }),
             Node::Cache { id, input } => {
-                if !ctx.caches_enabled() {
+                if !ctx.caches_enabled() || self.has_tile(ctx, *input, volume) {
                     return self.sample_volume(ctx, *input, out, volume);
                 }
                 if !ctx.holds_volume(*id, volume) {
@@ -248,7 +228,11 @@ impl Program {
             Node::WarpXz { input, offset_x, offset_z } => self.warped_xz_volume(ctx, [*input, *offset_x, *offset_z], out, volume),
             Node::Warp { input, offsets } => self.warped_volume(ctx, *input, *offsets, out, volume),
             Node::SliceX(input, slice) => self.slice_x(ctx, *input, *slice, out, volume),
-            Node::SliceY(input, slice) => self.slice_y(ctx, *input, *slice, out, volume),
+            Node::SliceY(input, slice) => {
+                if !self.sample_tiles(ctx, id, out, volume) {
+                    self.slice_y(ctx, *input, *slice, out, volume);
+                }
+            }
             Node::SliceZ(input, slice) => self.slice_z(ctx, *input, *slice, out, volume),
             Node::SliceXz(input, slice_x, slice_z) => {
                 self.slice_xz(ctx, *input, [*slice_x, *slice_z], out, volume)

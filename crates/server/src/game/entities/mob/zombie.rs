@@ -170,7 +170,11 @@ impl Zombie {
     }
 
     pub fn voice(&self, voice: Voice, in_water: bool) -> Option<u32> {
-        let name = match (self.breed, voice) {
+        self.voice_name(voice, in_water).map(sound_id)
+    }
+
+    fn voice_name(&self, voice: Voice, in_water: bool) -> Option<&'static str> {
+        Some(match (self.breed, voice) {
             (Breed::Zombie, Voice::Ambient) => "minecraft:entity.zombie.ambient",
             (Breed::Zombie, Voice::Hurt) => "minecraft:entity.zombie.hurt",
             (Breed::Zombie, Voice::Death) => "minecraft:entity.zombie.death",
@@ -199,13 +203,12 @@ impl Zombie {
             (Breed::Frostbite, Voice::Death) => "minecraft:entity.frostbite.death",
             (Breed::Frostbite, Voice::Step) => "minecraft:entity.frostbite.step",
             (_, Voice::Eat) => return None,
-        };
-        Some(sound_id(name))
+        })
     }
 
     pub fn step_sound(&self) -> StepSound {
-        StepSound::Fixed {
-            sound: self.voice(Voice::Step, false).expect("zombies have a step sound").into(),
+        StepSound::Named {
+            name: self.voice_name(Voice::Step, false).expect("zombies have a step sound"),
             volume: STEP_VOLUME,
             pitch: STEP_PITCH,
         }

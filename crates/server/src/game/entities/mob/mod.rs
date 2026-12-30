@@ -106,6 +106,7 @@ mod spawn_obstruction;
 mod spear;
 mod provided;
 mod spawn_gear;
+mod plain;
 mod thinking;
 mod targeting;
 mod tick;
@@ -193,6 +194,7 @@ pub use friendsandfoes::kept_out_of_raids as fnf_kept_out_of_raids;
 pub fn reseed_mod_randoms() {
     friendsandfoes::random::reseed();
 }
+pub(in crate::game) use plain::{Scene, may_stand_still, stand_still, stays_calm};
 pub use interact::{EggBaby, EggOffspring, Held, egg_wasted, Interacted, Interactor, Swing, egg_offspring, held_is, interact, interactive, name_tag, sheared_by_dispenser, stack_of};
 pub use gear_shearing::shear_equipment;
 pub use wear::{equipment_broken, hurt_and_break};
@@ -313,6 +315,7 @@ pub struct MobState {
     pub thinker: Option<Box<thinker::Thinker>>,
     pub reins: Option<Box<reins::Reins>>,
     pub located: Located,
+    habits: plain::Habits,
     pub home: Option<Home>,
     pub kind: MobKind,
     pub living: Living,

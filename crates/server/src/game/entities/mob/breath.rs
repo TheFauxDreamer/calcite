@@ -14,7 +14,7 @@ use super::mob_mut;
 use crate::game::entities::entity::Entity;
 use crate::game::entities::tick::Effect;
 use crate::game::play::DamageSource;
-use crate::physics::remembered_in_wall;
+use crate::physics::{in_wall, remembered_in_wall};
 
 const CAN_BREATHE_UNDER_WATER: &str = "minecraft:can_breathe_under_water";
 const BUBBLE_COLUMN: &str = "minecraft:bubble_column";
@@ -100,15 +100,22 @@ pub fn stuck_in_wall(entity: &Entity, world: &crate::world::World, level: usize)
     !entity.no_physics && remembered_in_wall(world, level, [x, y + f64::from(size.eye_height), z], size.width, &mut entity.body.wall_memo.clone())
 }
 
-pub fn suffocate(entity: &mut Entity, place: &Place, effects: &mut Vec<Effect>) {
+pub fn suffocate(entity: &mut Entity, place: &Place, effects: &mut Vec<Effect>) -> bool {
     let alive = !entity.removed && health(&entity.data) > 0.0;
     if !alive || entity.no_physics || super::aether::never_in_wall(entity) {
-        return;
+        return false;
     }
     let size = entity.size();
     let [x, y, z] = entity.body.position;
     let sleeping = crate::game::entities::mob_sleep::is_sleeping(entity);
-    if !sleeping && remembered_in_wall(place.world, place.level, [x, y + f64::from(size.eye_height), z], size.width, &mut entity.body.wall_memo) {
+    if sleeping {
+        return false;
+    }
+    let eye = [x, y + f64::from(size.eye_height), z];
+    let body = &mut entity.body;
+    let stuck = if body.lively { in_wall(place.world, place.level, eye, size.width) } else { remembered_in_wall(place.world, place.level, eye, size.width, &mut body.wall_memo) };
+    if stuck {
         hurt(entity, &DamageSource::of(IN_WALL.get()), IN_WALL_DAMAGE, place, effects);
     }
+    stuck
 }

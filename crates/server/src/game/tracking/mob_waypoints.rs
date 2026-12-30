@@ -3,7 +3,7 @@ use calcite_world::pos_hash::PosMap;
 use calcite_data::attribute_ids::WAYPOINT_TRANSMIT_RANGE;
 
 use super::player_of;
-use super::signals::Lens;
+use super::lookout::Lens;
 use super::waypoints::Transmitter;
 use crate::game::entities::{Behavior, Entities, mirrored_team};
 use crate::game::play::{Emblem, Leaver, LocatorIcon, WaypointSource, read_locator_icon, write_locator_icon};

@@ -3,8 +3,10 @@ use calcite_data::BlockState;
 use crate::affected::edge_mask;
 use crate::chunk::{ChunkBlocks, ChunkCache, LightChunkGetter};
 use crate::data_layer::DataLayer;
+use crate::flood::Flood;
 use crate::node_set::NodeSet;
 use crate::occlusion::{opacity, shape_occludes};
+use crate::passage::KnownPassages;
 use crate::pos::{Direction, Node, block_node, column_node, index_neighbor, section_node, section_x, section_y, section_z};
 use crate::queue::{
     Queue, from_level, increase_skip_one_direction, is_from_empty_shape, is_increase_from_emission, propagates,
@@ -54,6 +56,7 @@ pub(crate) struct LightEngine<K> {
     checking: Vec<i64>,
     pub(crate) decreases: Queue,
     pub(crate) increases: Queue,
+    pub(crate) flood: Flood,
 }
 
 impl<K: LayerKind> LightEngine<K> {
@@ -64,6 +67,7 @@ impl<K: LayerKind> LightEngine<K> {
             checking: Vec::new(),
             decreases: Queue::default(),
             increases: Queue::default(),
+            flood: Flood::default(),
         }
     }
 
@@ -229,11 +233,28 @@ impl<K: LayerKind> LightEngine<K> {
 
     pub(crate) fn run_light_updates<G: LightChunkGetter>(&mut self, getter: &G) -> usize {
         let mut chunks = ChunkCache::new(getter);
+        let count = self.run_decreases(&mut chunks) + self.run_increases(&mut chunks);
+        self.finish_updates();
+        count
+    }
+
+    pub(crate) fn settle_light<G: LightChunkGetter>(&mut self, getter: &G, known: &mut KnownPassages) {
+        let mut chunks = ChunkCache::new(getter);
+        self.run_decreases(&mut chunks);
+        if self.storage.kind.has_gaps() {
+            self.run_increases(&mut chunks);
+        } else {
+            self.flood_increases(&mut chunks, known);
+        }
+        self.finish_updates();
+    }
+
+    fn run_decreases<G: LightChunkGetter>(&mut self, chunks: &mut ChunkCache<G>) -> usize {
         let mut checking = std::mem::take(&mut self.checking);
         checking.clear();
         checking.extend(self.to_check.iter());
         for &node in &checking {
-            K::check_node(self, &mut chunks, node);
+            K::check_node(self, chunks, node);
         }
         self.checking = checking;
         self.to_check.clear();
@@ -242,8 +263,13 @@ impl<K: LayerKind> LightEngine<K> {
         while let Some((node, entry)) = self.decreases.pop() {
             count += 1;
             let from = self.source(node);
-            K::propagate_decrease(self, &mut chunks, &from, entry);
+            K::propagate_decrease(self, chunks, &from, entry);
         }
+        count
+    }
+
+    fn run_increases<G: LightChunkGetter>(&mut self, chunks: &mut ChunkCache<G>) -> usize {
+        let mut count = 0;
         while let Some((node, entry)) = self.increases.pop() {
             count += 1;
             let from = self.source(node);
@@ -255,12 +281,15 @@ impl<K: LayerKind> LightEngine<K> {
                 level = target;
             }
             if level == target {
-                K::propagate_increase(self, &mut chunks, &from, entry, level);
+                K::propagate_increase(self, chunks, &from, entry, level);
             }
         }
+        count
+    }
+
+    fn finish_updates(&mut self) {
         self.storage.mark_new_inconsistencies();
         self.storage.collect_affected();
-        count
     }
 
     pub(crate) fn update_section_status(&mut self, x: i32, y: i32, z: i32, empty: bool) {

@@ -9,6 +9,7 @@ mod spread;
 use std::sync::LazyLock;
 
 pub use cracking::is_frosted_ice;
+pub(super) use spread::{can_carry, stays_alive};
 
 use calcite_data::Block;
 

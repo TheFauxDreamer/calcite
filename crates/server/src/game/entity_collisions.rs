@@ -43,6 +43,9 @@ impl Game {
         };
         let level = player.level_index();
         let store = &self.entities[level];
+        if !store.collidables() {
+            return Vec::new();
+        }
         let id = player.entity_id();
         let source = Collider { id, root: player.vehicle().map_or(id, |vehicle| store.root_vehicle(vehicle)), vehicle: false };
         let area = player.bounding_box(&self.shared);

@@ -1,3 +1,6 @@
+use std::cell::RefCell;
+use std::sync::Arc;
+
 use calcite_data::data_serializers;
 use calcite_data::data_serializers::{BLOCK_STATE, OPTIONAL_COMPONENT};
 use calcite_data::{DataDefault, entity_data_layout, registry};
@@ -32,15 +35,29 @@ pub const STANDING: i32 = 0;
 pub const CROUCHING: i32 = 5;
 const DYING: i32 = 7;
 
-#[derive(Clone, Copy, Default)]
-struct Mark {
-    replaced: bool,
-    dirty: bool,
+thread_local! {
+    static DEFAULTS: RefCell<Vec<Option<Arc<Vec<EntityValue>>>>> = const { RefCell::new(Vec::new()) };
 }
 
-fn is_default(value: &EntityValue, initial: &EntityValue, mark: Mark) -> bool {
+fn shared_defaults(kind: usize, values: &[EntityValue]) -> Arc<Vec<EntityValue>> {
+    DEFAULTS.with_borrow_mut(|known| {
+        if known.len() <= kind {
+            known.resize(kind + 1, None);
+        }
+        match &known[kind] {
+            Some(defaults) if defaults.len() == values.len() && defaults.iter().zip(values).all(|(first, second)| same(first, second)) => Arc::clone(defaults),
+            _ => {
+                let defaults = Arc::new(values.to_vec());
+                known[kind] = Some(Arc::clone(&defaults));
+                defaults
+            }
+        }
+    })
+}
+
+fn is_default(value: &EntityValue, initial: &EntityValue, replaced: bool) -> bool {
     match value {
-        EntityValue::Item(_) => !mark.replaced,
+        EntityValue::Item(_) => !replaced,
         _ => same(value, initial),
     }
 }
@@ -57,53 +74,68 @@ fn same(first: &EntityValue, second: &EntityValue) -> bool {
 
 pub struct SynchedData {
     values: Vec<EntityValue>,
-    initial: Vec<EntityValue>,
-    marks: Vec<Mark>,
-    dirty: bool,
+    initial: Arc<Vec<EntityValue>>,
+    replaced: u64,
+    dirty: u64,
+    version: u32,
+    pose: i32,
+    flags: u8,
 }
 
 impl SynchedData {
-    pub fn base() -> SynchedData {
-        let mut data = SynchedData {
-            values: Vec::new(),
-            initial: Vec::new(),
-            marks: Vec::new(),
-            dirty: false,
-        };
-        data.define(EntityValue::Byte(0));
-        data.define(EntityValue::Int(MAX_AIR));
-        data.define(EntityValue::Name(None));
-        data.define(EntityValue::Bool(false));
-        data.define(EntityValue::Bool(false));
-        data.define(EntityValue::Bool(false));
-        data.define(EntityValue::Pose(STANDING));
-        data.define(EntityValue::Int(0));
+    fn starting_at(values: Vec<EntityValue>, initial: Arc<Vec<EntityValue>>) -> SynchedData {
+        let mut data = SynchedData { values, initial, replaced: 0, dirty: 0, version: 0, pose: STANDING, flags: 0 };
+        data.mirror(usize::from(FLAGS));
+        data.mirror(usize::from(POSE));
         data
     }
 
+    pub fn base() -> SynchedData {
+        let values = vec![
+            EntityValue::Byte(0),
+            EntityValue::Int(MAX_AIR),
+            EntityValue::Name(None),
+            EntityValue::Bool(false),
+            EntityValue::Bool(false),
+            EntityValue::Bool(false),
+            EntityValue::Pose(STANDING),
+            EntityValue::Int(0),
+        ];
+        let initial = Arc::new(values.clone());
+        SynchedData::starting_at(values, initial)
+    }
+
     pub fn of_type(kind: usize) -> Option<SynchedData> {
-        let mut data = SynchedData {
-            values: Vec::new(),
-            initial: Vec::new(),
-            marks: Vec::new(),
-            dirty: false,
-        };
-        for slot in entity_data_layout(kind) {
-            data.define(default_value(slot.serializer, slot.default)?);
+        let values: Vec<EntityValue> = entity_data_layout(kind).iter().map(|slot| default_value(slot.serializer, slot.default)).collect::<Option<_>>()?;
+        assert!(values.len() <= u64::BITS as usize, "an entity's changed values fit in a u64");
+        let initial = shared_defaults(kind, &values);
+        Some(SynchedData::starting_at(values, initial))
+    }
+
+    fn mirror(&mut self, index: usize) {
+        match self.values.get(index) {
+            Some(EntityValue::Byte(flags)) if index == usize::from(FLAGS) => self.flags = *flags,
+            Some(EntityValue::Pose(pose)) if index == usize::from(POSE) => self.pose = *pose,
+            _ => {}
         }
-        Some(data)
+    }
+
+    fn store(&mut self, index: usize, value: EntityValue) {
+        self.values[index] = value;
+        self.mirror(index);
+        self.version = self.version.wrapping_add(1);
     }
 
     pub fn define(&mut self, value: EntityValue) {
-        self.initial.push(value.clone());
+        Arc::make_mut(&mut self.initial).push(value.clone());
         self.values.push(value);
-        self.marks.push(Mark::default());
+        self.version = self.version.wrapping_add(1);
     }
 
     pub fn redefine(&mut self, index: u8, value: EntityValue) {
         let index = usize::from(index);
-        self.initial[index] = value.clone();
-        self.values[index] = value;
+        Arc::make_mut(&mut self.initial)[index] = value.clone();
+        self.store(index, value);
     }
 
     pub fn initial(&self, index: u8) -> &EntityValue {
@@ -118,50 +150,55 @@ impl SynchedData {
         let index = usize::from(index);
         let colored = matches!(&value, EntityValue::Particles(particles) if particles.iter().any(|particle| particle.color.is_some()));
         if matches!(value, EntityValue::Item(_) | EntityValue::Particle(_)) || colored || !same(&self.values[index], &value) {
-            self.values[index] = value;
-            self.marks[index] = Mark { replaced: true, dirty: true };
-            self.dirty = true;
+            self.mark_changed(index);
+            self.store(index, value);
         }
     }
 
     /// The slots set and not yet sent.
     pub fn unsent_slots(&self) -> Vec<u8> {
-        self.marks.iter().enumerate().filter(|(_, mark)| mark.dirty).map(|(index, _)| index as u8).collect()
+        (0..self.values.len() as u8).filter(|index| self.dirty >> index & 1 != 0).collect()
     }
 
     /// Marks these slots as set and not yet sent, keeping their values: what a copy of an entity owes the trackers.
     pub fn mark_unsent(&mut self, slots: &[u8]) {
         for &slot in slots {
-            if let Some(mark) = self.marks.get_mut(usize::from(slot)) {
-                mark.dirty = true;
-                self.dirty = true;
+            if usize::from(slot) < self.values.len() {
+                self.dirty |= 1 << slot;
             }
         }
     }
 
     pub fn set_unsent(&mut self, index: u8, value: EntityValue) {
         let index = usize::from(index);
-        self.values[index] = value;
-        self.marks[index].replaced = true;
+        self.replaced |= 1 << index;
+        self.store(index, value);
+    }
+
+    fn mark_changed(&mut self, index: usize) {
+        self.replaced |= 1 << index;
+        self.dirty |= 1 << index;
     }
 
     pub fn replace(&mut self, index: u8, value: EntityValue) {
         let index = usize::from(index);
-        self.values[index] = value;
-        self.marks[index] = Mark { replaced: true, dirty: true };
-        self.dirty = true;
+        self.mark_changed(index);
+        self.store(index, value);
+    }
+
+    pub fn version(&self) -> u32 {
+        self.version
     }
 
     pub fn flag(&self, flag: u8) -> bool {
-        matches!(self.get(FLAGS), EntityValue::Byte(flags) if flags & 1 << flag != 0)
+        self.flags & 1 << flag != 0
     }
 
     pub fn set_flag(&mut self, flag: u8, on: bool) {
-        let EntityValue::Byte(flags) = *self.get(FLAGS) else {
-            unreachable!("the shared flags are a byte");
-        };
-        let flags = if on { flags | 1 << flag } else { flags & !(1 << flag) };
-        self.set(FLAGS, EntityValue::Byte(flags));
+        let flags = if on { self.flags | 1 << flag } else { self.flags & !(1 << flag) };
+        if flags != self.flags {
+            self.set(FLAGS, EntityValue::Byte(flags));
+        }
     }
 
     pub fn float(&self, id: u8) -> f32 {
@@ -198,10 +235,7 @@ impl SynchedData {
     }
 
     pub fn pose(&self) -> i32 {
-        match self.get(POSE) {
-            EntityValue::Pose(pose) => *pose,
-            _ => STANDING,
-        }
+        self.pose
     }
 
     pub fn crouching(&self) -> bool {
@@ -217,7 +251,9 @@ impl SynchedData {
     }
 
     pub fn set_pose(&mut self, pose: i32) {
-        self.set(POSE, EntityValue::Pose(pose));
+        if pose != self.pose {
+            self.set(POSE, EntityValue::Pose(pose));
+        }
     }
 
     pub fn air(&self) -> i32 {
@@ -229,20 +265,19 @@ impl SynchedData {
     }
 
     pub fn is_dirty(&self) -> bool {
-        self.dirty
+        self.dirty != 0
     }
 
     pub fn pack_dirty(&mut self, entity_id: i32) -> Option<Vec<u8>> {
-        if !self.dirty {
+        let mut dirty = std::mem::take(&mut self.dirty);
+        if dirty == 0 {
             return None;
         }
-        self.dirty = false;
-        let mut values = Vec::new();
-        for (index, (mark, value)) in self.marks.iter_mut().zip(&self.values).enumerate() {
-            if mark.dirty {
-                mark.dirty = false;
-                values.push((index as u8, value));
-            }
+        let mut values = Vec::with_capacity(dirty.count_ones() as usize);
+        while dirty != 0 {
+            let index = dirty.trailing_zeros() as usize;
+            dirty &= dirty - 1;
+            values.push((index as u8, &self.values[index]));
         }
         Some(play::set_entity_values(entity_id, &values))
     }
@@ -251,11 +286,10 @@ impl SynchedData {
         let values: Vec<(u8, &EntityValue)> = self
             .values
             .iter()
-            .zip(&self.initial)
-            .zip(&self.marks)
+            .zip(&*self.initial)
             .enumerate()
-            .filter(|(_, ((value, initial), mark))| !is_default(value, initial, **mark))
-            .map(|(index, ((value, _), _))| (index as u8, value))
+            .filter(|&(index, (value, initial))| !is_default(value, initial, self.replaced >> index & 1 != 0))
+            .map(|(index, (value, _))| (index as u8, value))
             .collect();
         (!values.is_empty()).then(|| play::set_entity_values(entity_id, &values))
     }

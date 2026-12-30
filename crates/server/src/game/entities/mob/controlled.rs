@@ -1,9 +1,10 @@
 use calcite_math::JavaFloat;
 use calcite_ai::Controlled;
-use calcite_data::attribute_ids::{FLYING_SPEED, STEP_HEIGHT};
-use calcite_data::BlockState;
+use calcite_data::attribute_ids::FLYING_SPEED;
+use calcite_data::{BlockState, FluidType};
 
 use super::living::Living;
+use crate::game::entities::wetness::Wetness;
 use crate::game::play::body::Body;
 use crate::physics::Dimensions;
 use crate::world::World;
@@ -32,7 +33,27 @@ pub struct MobBody<'a> {
     pub keeps_x_rot: bool,
 }
 
-impl MobBody<'_> {
+impl<'a> MobBody<'a> {
+    pub(super) fn unridden((body, living): (&'a mut Body, &'a mut Living), (world, level): (&'a World, usize), (size, wetness): (Dimensions, &Wetness), walks_on_powder_snow: bool, (max_head_y_rot, head_rot_speed): (i32, i32)) -> MobBody<'a> {
+        MobBody {
+            body,
+            living,
+            world,
+            level,
+            size,
+            carries_mob: false,
+            in_liquid: wetness.in_water() || wetness.in_lava(),
+            walks_on_powder_snow,
+            max_head_y_rot,
+            in_water: wetness.in_water(),
+            eye_in_water: wetness.contact.eyes_in(FluidType::is_water),
+            no_gravity: None,
+            head_x_limit: None,
+            head_rot_speed,
+            keeps_x_rot: false,
+        }
+    }
+
     pub(in crate::game) fn block(&self, position: [i32; 3]) -> BlockState {
         self.world.block_state(self.level, position)
     }
@@ -174,7 +195,7 @@ impl Controlled for MobBody<'_> {
     }
 
     fn max_up_step(&self) -> f32 {
-        self.living.attributes.value(STEP_HEIGHT) as f32
+        self.living.attributes.gait().step_height
     }
 
     fn max_head_x_rot(&self) -> i32 {

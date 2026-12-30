@@ -6,6 +6,7 @@ use crate::controls::Controlled;
 use crate::flags::{Flag, Flags};
 use crate::mob::{Glimpse, Threats};
 use crate::goals::tamable::TamableView;
+use crate::opening::Opening;
 use crate::selector::Goal;
 
 const HORIZONTAL: i32 = 16;
@@ -70,6 +71,10 @@ impl<C: AvoiderView> Goal<C> for AvoidEntityGoal {
 
     fn can_continue_to_use(&mut self, mob: &mut C) -> bool {
         !mob.navigation_done()
+    }
+
+    fn opening(&self) -> Opening {
+        Opening::Shun { threats: self.threats, reach: [self.max_dist, SEARCH_HEIGHT as f32] }
     }
 
     fn start(&mut self, mob: &mut C) {

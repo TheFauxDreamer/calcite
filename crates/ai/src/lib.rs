@@ -7,6 +7,7 @@ mod flags;
 mod goals;
 pub mod hopping;
 mod mob;
+mod opening;
 mod rotation;
 mod selector;
 mod sensing;
@@ -24,7 +25,7 @@ pub use goals::{
     TemptGoal, default_random_pos, land_random_pos, notify_hurt, pos_away, pos_towards, within_home,
 };
 pub use blaze::BlazeHover;
-pub use goals::{CubeAttackGoal, CubeFloatGoal, CubeKeepOnJumpingGoal, CubeRandomDirectionGoal, CubeSearchForItemsGoal, CubeView, constructed_steering, cube_steer, look_at_target, square_look};
+pub use goals::{CubeAttackGoal, CubeFloatGoal, CubeKeepOnJumpingGoal, CubeRandomDirectionGoal, CubeSearchForItemsGoal, CubeView, constructed_steering, cube_steer, gaze_at, hold_cube, look_at_target, square_look};
 pub use goals::{ShulkerAttackGoal, ShulkerDefenseAttackGoal, ShulkerNearestAttackGoal, ShulkerPeekGoal, ShulkerView};
 pub use goals::{AirView, DragonflyWanderGoal, EndFlierView, ReturnToHiveGoal, SilkHome, SilkMothView, SilkMothWanderGoal};
 pub use goals::{EndSlimeFaceTowardTargetGoal, EndSlimeMoveGoal, EndSlimeRandomLookGoal, EndSlimeSwimmingGoal};
@@ -80,8 +81,9 @@ pub use goals::{
 };
 pub use hopping::{HopperAvoidGoal, HopperPanicGoal, HopperView, Hops, RaidGardenGoal};
 pub use mob::{
-    AnimalGlimpse, AnimalView, Fluid, Glimpse, Home, MobView, MobWatcherView, SeenMob, MotionView, body_box, boxes_intersect, PlayerGlimpse, Selectors, Threats, resume_server_ai_step, server_ai_step, tick_controls,
+    AnimalGlimpse, AnimalView, Fluid, Glimpse, Home, MobView, MobWatcherView, SeenMob, MotionView, body_box, boxes_intersect, PlayerGlimpse, Selectors, Threats, checks_goals, resume_server_ai_step, server_ai_step, tick_controls,
 };
+pub use opening::{Bystander, Fact, Opening};
 pub use rotation::{degrees_difference, rotate_if_necessary, rotate_towards, rotlerp, tick_start_view_vector, view_vector};
 pub use selector::{Goal, GoalSelector, adjusted_tick_delay, reduced_tick_delay, tracing};
 pub use sensing::Sensing;

@@ -4,6 +4,7 @@ use crate::controls::Controlled;
 use crate::flags::{Flag, Flags};
 use crate::goals::door::{DoorInteract, DoorView};
 use crate::goals::raid::RaiderView;
+use crate::opening::{Fact, Opening};
 use crate::selector::{Goal, reduced_tick_delay};
 
 const BREAK_REACH: f64 = 2.0;
@@ -74,6 +75,10 @@ impl<C: DoorBreakerView> Goal<C> for BreakDoorGoal {
 
     fn can_use(&mut self, mob: &mut C) -> bool {
         self.door.find(mob) && mob.griefing() && self.valid_difficulty(mob) && !self.door.is_open(mob)
+    }
+
+    fn opening(&self) -> Opening {
+        Opening::When(Fact::Walled)
     }
 
     fn can_continue_to_use(&mut self, mob: &mut C) -> bool {

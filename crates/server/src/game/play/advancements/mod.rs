@@ -6,6 +6,7 @@ mod kills;
 mod listener_maps;
 mod listeners;
 mod pending;
+mod places;
 mod player_condition;
 mod progress;
 mod triggers;
@@ -35,6 +36,7 @@ use crate::game::sounds::{LEVEL_UP, LEVEL_UP_PITCH, PlacedSound, sound_packet};
 use crate::log;
 use crate::world::Level;
 use listener_maps::TriggerKind;
+use places::Places;
 use progress::Progress;
 
 pub use announcement::{Announcer, Broadcast, advancement_name};
@@ -90,6 +92,7 @@ impl Rewards<'_> {
 struct Registered {
     inventory: Vec<Key>,
     location: Vec<Key>,
+    places: Places,
     consume: Vec<Key>,
     fishing: Vec<Key>,
     crossbow: Vec<Key>,
@@ -171,9 +174,11 @@ impl PlayerAdvancements {
 
     fn register_listeners(&mut self) {
         let all = &self.set.listeners;
+        let location = self.registered(&all.location);
         self.registered = Registered {
             inventory: self.registered(&all.inventory_changed),
-            location: self.registered(&all.location),
+            places: Places::sort(&self.set, &location),
+            location,
             consume: self.registered(&all.consume_item),
             fishing: self.registered(&all.fishing_rod_hooked),
             crossbow: self.registered(&all.shot_crossbow),

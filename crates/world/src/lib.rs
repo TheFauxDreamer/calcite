@@ -1,6 +1,7 @@
 mod advancement_file;
 mod attribute_tracks;
 mod attribute_values;
+mod block_row;
 mod chunk;
 mod chunk_edit;
 mod chunk_save;
@@ -24,6 +25,7 @@ mod saved_maps;
 mod stats_file;
 mod stopwatches;
 mod storage;
+mod layers;
 mod ticking_ids;
 mod conductors;
 mod timeline;
@@ -39,6 +41,7 @@ pub use advancement_file::{
     AdvancementFile, AdvancementFileError, ProgressSnapshot, SavedProgress, advancements_path,
     load_advancements, save_advancements,
 };
+pub use block_row::BlockRow;
 pub use chunk::{Chunk, HeightmapKind, Kept, Loaded, PlannedTick, PlannedTicks, Recoverable, STATUS, Section, biome_registry, parse, parse_partial};
 pub use chunk_edit::SetBlock;
 pub use height_packing::HeightPacking;

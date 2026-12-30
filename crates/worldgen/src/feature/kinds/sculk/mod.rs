@@ -6,8 +6,9 @@ use std::sync::OnceLock;
 
 use calcite_data::{Block, BlockState, Direction, registry};
 
-use crate::feature::blocks::{block, flag, tag};
+use crate::feature::blocks::{block, tag};
 use crate::feature::defs::SculkPatchDef;
+use crate::feature::faces::faces;
 use crate::feature::kinds::multiface::Spreader;
 use crate::feature::level::{FeatureLevel, LevelReader};
 use crate::feature::region::Region;
@@ -25,6 +26,10 @@ pub trait SculkLevel: FeatureLevel {
 
     fn level_event(&mut self, event: i32, position: [i32; 3], data: i32);
 
+    fn shows_events(&self) -> bool {
+        true
+    }
+
     fn push_entities_up(&mut self, old: BlockState, new: BlockState, position: [i32; 3]);
 
     fn should_tick_blocks_at(&self, position: [i32; 3]) -> bool;
@@ -34,6 +39,10 @@ impl SculkLevel for Region<'_> {
     fn play_sound(&mut self, _position: [i32; 3], _event: calcite_data::SoundEvent) {}
 
     fn level_event(&mut self, _event: i32, _position: [i32; 3], _data: i32) {}
+
+    fn shows_events(&self) -> bool {
+        false
+    }
 
     fn push_entities_up(&mut self, _old: BlockState, _new: BlockState, _position: [i32; 3]) {}
 
@@ -144,14 +153,7 @@ impl Behaviour {
 }
 
 fn available_faces(state: BlockState) -> u8 {
-    if state.block() != known().vein {
-        return 0;
-    }
-    Direction::ALL
-        .iter()
-        .enumerate()
-        .filter(|(_, direction)| flag(state, direction.name()))
-        .fold(0, |faces, (index, _)| faces | 1 << index)
+    if state.block() == known().vein { faces(state) } else { 0 }
 }
 
 pub fn place<L: SculkLevel>(def: &SculkPatchDef, region: &mut L, random: &mut L::Random, origin: [i32; 3]) -> bool {

@@ -1,14 +1,14 @@
-use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use crate::column_levels::ColumnLevels;
 use crate::compile::{Compiler, DEFAULT_ISLAND_CELL, Function};
 use crate::context::{BufferPool, SamplerContext};
 use crate::definition::SettingsDef;
 use crate::material::MaterialSystem;
 use crate::mth::{chunk_key, floor_f32};
 use crate::providers::Generation;
-use crate::sampler::{CornerColumns, NodeId, Program, SharedCorners};
+use crate::sampler::{CellPlan, CellSampler, ColumnTiles, CornerColumns, Program, SharedCorners, SharedTiles};
 use crate::seeding::{Positional, Seeding};
 use crate::sampler::YGate;
 use crate::volume::Volume;
@@ -27,11 +27,14 @@ pub struct RandomState {
     aquifers: Option<[Function; 6]>,
     aquifer_random: Positional,
     materials: MaterialSystem,
+    density_plan: Option<CellPlan>,
+    vein_plans: Vec<Option<CellPlan>>,
     spawn_target: Vec<Vec<SpawnBound>>,
     anchors: Generation,
     buffer_pools: Mutex<Vec<BufferPool>>,
     corners: SharedCorners,
-    column_levels: Mutex<HashMap<(NodeId, i64), i32>>,
+    tiles: SharedTiles,
+    column_levels: Mutex<ColumnLevels>,
     usage: Mutex<Usage>,
     islands: Option<(Arc<WoverEnd>, IslandShape)>,
 }
@@ -47,7 +50,6 @@ const EROSION: usize = 3;
 const CHUNK_SURFACE_LEVEL: usize = 6;
 const FINAL_DENSITY: usize = 7;
 const MAX_BUFFER_POOLS: usize = 16;
-const KEPT_COLUMN_LEVELS: usize = 1 << 16;
 const IDLE_TRIM: Duration = Duration::from_secs(30);
 
 impl RandomState {
@@ -75,9 +77,12 @@ impl RandomState {
             .iter()
             .map(|point| point.iter().map(|bound| SpawnBound { function: compiler.compile(bound.function), min: bound.min, max: bound.max }).collect())
             .collect();
+        let program = compiler.finish();
         RandomState {
             seed,
-            program: compiler.finish(),
+            density_plan: program.cell_plan(router[FINAL_DENSITY].node),
+            vein_plans: materials.vein_densities().map(|density| program.cell_plan(density.node)).collect(),
+            program,
             router,
             aquifers,
             aquifer_random: seeding.random_factory(AQUIFER_RANDOM),
@@ -86,7 +91,8 @@ impl RandomState {
             anchors,
             buffer_pools: Mutex::new(Vec::new()),
             corners: SharedCorners::default(),
-            column_levels: Mutex::new(HashMap::new()),
+            tiles: SharedTiles::default(),
+            column_levels: Mutex::new(ColumnLevels::default()),
             usage: Mutex::new(Usage::default()),
             islands,
         }
@@ -100,6 +106,7 @@ impl RandomState {
         let pool = self.buffer_pools.lock().expect("no thread panics holding the pools").pop();
         let mut ctx = SamplerContext::cached_in(pool.unwrap_or_default());
         ctx.share_corners(SharedCorners::clone(&self.corners));
+        ctx.share_tiles(SharedTiles::clone(&self.tiles), self.program.tile_slot_count);
         ctx
     }
 
@@ -125,7 +132,8 @@ impl RandomState {
         usage.idle_since = None;
         *self.buffer_pools.lock().expect("no thread panics holding the pools") = Vec::new();
         *self.corners.lock().expect("no thread panics holding the corners") = CornerColumns::default();
-        *self.kept_levels() = HashMap::new();
+        *self.tiles.lock().expect("no thread panics holding the column tiles") = ColumnTiles::default();
+        *self.kept_levels() = ColumnLevels::default();
         true
     }
 
@@ -186,27 +194,42 @@ impl RandomState {
     pub(crate) fn column_level(&self, ctx: &mut SamplerContext, function: Function, [x, z]: [i32; 2]) -> i32 {
         let point = Volume::blocks([1, 1, 1], [x, 0, z]);
         let shared = !self.program.reads_context(ctx, function.node, &point) && !ctx.volumes_cover(x, z);
-        let key = (function.node, chunk_key(x, z));
-        if shared && let Some(&level) = self.kept_levels().get(&key) {
+        let column = chunk_key(x, z);
+        if shared && let Some(level) = self.kept_levels().get(function.node, column) {
             return level;
         }
         let level = floor_f32(self.sample(ctx, function, x, 0, z));
         if shared {
-            let mut levels = self.kept_levels();
-            if levels.len() >= KEPT_COLUMN_LEVELS {
-                levels.clear();
-            }
-            levels.insert(key, level);
+            self.kept_levels().keep(function.node, column, level);
         }
         level
     }
 
-    fn kept_levels(&self) -> std::sync::MutexGuard<'_, HashMap<(NodeId, i64), i32>> {
+    fn kept_levels(&self) -> std::sync::MutexGuard<'_, ColumnLevels> {
         self.column_levels.lock().expect("no thread panics holding the column levels")
+    }
+
+    pub(crate) fn is_flat(&self, function: Function) -> bool {
+        self.program.is_flat(function.node)
     }
 
     pub(crate) fn y_gate(&self, function: Function, heights: [i32; 2]) -> Option<YGate> {
         self.program.y_gate(function.node, heights)
+    }
+
+    pub(crate) fn density_cells(&self, volume: &Volume) -> Option<CellSampler<'_>> {
+        let plan = self.density_plan.as_ref()?;
+        CellSampler::fits(volume).then(|| CellSampler::new(&self.program, plan))
+    }
+
+    pub(crate) fn sample_vein(&self, ctx: &mut SamplerContext, (vein, density): (usize, Function), out: &mut [f32], volume: &Volume) -> bool {
+        match &self.vein_plans[vein] {
+            Some(plan) if CellSampler::fits(volume) => CellSampler::new(&self.program, plan).sample_positive(ctx, out, volume),
+            _ => {
+                self.sample_volume(ctx, density, out, volume);
+                out.iter().any(|&value| value > 0.0)
+            }
+        }
     }
 
     pub fn sample_volume(&self, ctx: &mut SamplerContext, function: Function, out: &mut [f32], volume: &Volume) {

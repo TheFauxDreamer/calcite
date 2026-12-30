@@ -128,6 +128,10 @@ impl Entity {
         Title { name: self.name(), kind: self.definition().name, uuid: self.uuid }
     }
 
+    pub fn is_named_after_its_type(&self) -> bool {
+        self.custom_name.is_none() && matches!(&self.behavior, Behavior::Mob(mob) if mob.type_name(&self.data).is_none())
+    }
+
     pub fn name(&self) -> Component {
         match (&self.behavior, &self.custom_name) {
             (Behavior::Item(item), None) => item.name(),

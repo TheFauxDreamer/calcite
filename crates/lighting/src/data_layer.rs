@@ -92,6 +92,20 @@ impl DataLayer {
         write_nibble(self.data_mut(), index, value);
     }
 
+    #[inline(always)]
+    pub(crate) fn row(&self, row: usize) -> u64 {
+        match &self.backing {
+            Backing::Uniform(default) => u64::from(*default) * (u64::MAX / 15),
+            Backing::Owned(data) => u64::from_le_bytes(data.as_chunks().0[row]),
+            Backing::Shared(data) => data.row(row),
+        }
+    }
+
+    #[inline(always)]
+    pub(crate) fn set_row(&mut self, row: usize, nibbles: u64) {
+        self.data_mut().as_chunks_mut().0[row] = nibbles.to_le_bytes();
+    }
+
     pub fn fill(&mut self, value: u8) {
         self.backing = Backing::Uniform(value);
     }
@@ -141,6 +155,13 @@ impl DataLayer {
             Backing::Uniform(_) => None,
             Backing::Owned(data) => Some(**data),
             Backing::Shared(data) => Some(data.to_bytes()),
+        }
+    }
+
+    pub(crate) fn filled_value(&self) -> Option<u8> {
+        match self.backing {
+            Backing::Uniform(value) => Some(value),
+            Backing::Owned(_) | Backing::Shared(_) => None,
         }
     }
 

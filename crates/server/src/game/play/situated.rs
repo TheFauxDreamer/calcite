@@ -93,15 +93,20 @@ impl PlayListener {
         act: impl Fn(&mut Movement, &Situation) -> R,
     ) -> R {
         let conditions = self.conditions(shared);
-        let (name, current) = (&self.profile.name, &self.movement);
-        let (movement, result, journal, outbox) = shared.world.reading_loaded(conditions.level, |world| {
-            let mut movement = current.clone();
+        let memos = self.movement.body.lend_memos();
+        let before = self.movement.clone();
+        self.movement.body.return_memos(memos);
+        let (name, movement) = (&self.profile.name, &mut self.movement);
+        let mut retries = false;
+        let (result, journal, outbox) = shared.world.reading_loaded(conditions.level, |world| {
+            if std::mem::replace(&mut retries, true) {
+                movement.clone_from(&before);
+            }
             let journal = Journal::default();
             let sender = Outbox::new();
-            let result = act(&mut movement, &conditions.situation(world, name, &sender, &journal));
-            (movement, result, journal, sender)
+            let result = act(movement, &conditions.situation(world, name, &sender, &journal));
+            (result, journal, sender)
         });
-        self.movement = movement;
         journal.flush();
         for command in outbox.take() {
             let _ = commands.send(command);

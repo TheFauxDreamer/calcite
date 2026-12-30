@@ -7,6 +7,7 @@ use calcite_protocol::play::EntityValue;
 
 use super::super::{MobState, mob_mut};
 use super::super::ageable::{Animal, in_item_tag};
+use super::super::view::MobCtx;
 use super::super::voice::{Voice, sound_id};
 use super::feline::Feline;
 use crate::game::entities::data::SynchedData;
@@ -71,7 +72,7 @@ pub fn register_goals(mob: &mut MobState) {
 
 pub fn reassess_trusting_goals(mob: &mut MobState, trusting: bool) {
     let goals = &mut mob.selectors.goals;
-    let avoid = goals.take_where(|goal| goal.shy()).unwrap_or_else(|| Box::new(ShyAvoidGoal::ocelot(AVOID_DISTANCE, WALK_SPEED, SPRINT_SPEED)));
+    let avoid = goals.take_where::<MobCtx>(|goal| goal.shy()).unwrap_or_else(|| Box::new(ShyAvoidGoal::ocelot(AVOID_DISTANCE, WALK_SPEED, SPRINT_SPEED)));
     if !trusting {
         goals.add_goal(AVOID_PRIORITY, avoid);
     }

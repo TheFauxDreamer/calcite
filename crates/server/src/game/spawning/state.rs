@@ -20,6 +20,7 @@ pub struct SpawnPlayer {
 }
 
 const ZONE_SHIFT: i32 = 3;
+const LANES: usize = 4;
 
 struct Near {
     x: f64,
@@ -27,23 +28,56 @@ struct Near {
     player: usize,
 }
 
+#[derive(Default)]
+struct Positions {
+    lanes: Vec<[[f64; LANES]; 3]>,
+}
+
+impl Positions {
+    fn of(players: &[SpawnPlayer]) -> Positions {
+        let mut lanes: Vec<[[f64; LANES]; 3]> = Vec::with_capacity(players.len().div_ceil(LANES));
+        for (at, player) in players.iter().filter(|player| !player.spectator).enumerate() {
+            if at % LANES == 0 {
+                lanes.push([[f64::INFINITY; LANES]; 3]);
+            }
+            for (axis, position) in lanes[at / LANES].iter_mut().zip(player.position) {
+                axis[at % LANES] = position;
+            }
+        }
+        Positions { lanes }
+    }
+
+    fn nearest_sqr(&self, [x, y, z]: [f64; 3]) -> f64 {
+        let mut nearest = [f64::INFINITY; LANES];
+        for [xs, ys, zs] in &self.lanes {
+            for lane in 0..LANES {
+                let [dx, dy, dz] = [xs[lane] - x, ys[lane] - y, zs[lane] - z];
+                let distance = dx * dx + dy * dy + dz * dz;
+                nearest[lane] = if distance < nearest[lane] { distance } else { nearest[lane] };
+            }
+        }
+        nearest.into_iter().fold(f64::INFINITY, |least, each| if each < least { each } else { least })
+    }
+}
+
 pub struct NearPlayers {
-    order: Vec<ChunkPos>,
+    chunk_count: i32,
     players: Vec<SpawnPlayer>,
+    positions: Positions,
     zones: PosMap<ChunkPos, Vec<Near>>,
 }
 
 impl NearPlayers {
     pub fn new(level: &Level, players: &[SpawnPlayer]) -> NearPlayers {
-        NearPlayers::with(level.chunk_map.spawn_candidates(), players.to_vec())
+        NearPlayers::with(level.chunk_map.spawn_candidate_count() as i32, players.to_vec())
     }
 
     #[cfg(test)]
     pub fn only(players: Vec<SpawnPlayer>) -> NearPlayers {
-        NearPlayers::with(Vec::new(), players)
+        NearPlayers::with(0, players)
     }
 
-    fn with(order: Vec<ChunkPos>, players: Vec<SpawnPlayer>) -> NearPlayers {
+    fn with(chunk_count: i32, players: Vec<SpawnPlayer>) -> NearPlayers {
         let reach_chunks = (tuning().natural.spawn_block_distance_sqr.sqrt() / 16.0).ceil() as i32;
         let span = (reach_chunks + (1 << ZONE_SHIFT) - 1) >> ZONE_SHIFT;
         let mut zones: PosMap<ChunkPos, Vec<Near>> = PosMap::default();
@@ -56,7 +90,8 @@ impl NearPlayers {
                 }
             }
         }
-        NearPlayers { order, players, zones }
+        let positions = Positions::of(&players);
+        NearPlayers { chunk_count, players, positions, zones }
     }
 
     fn close(&self, (x, z): ChunkPos) -> impl Iterator<Item = usize> + '_ {
@@ -73,11 +108,11 @@ impl NearPlayers {
     }
 
     pub fn chunk_count(&self) -> i32 {
-        self.order.len() as i32
+        self.chunk_count
     }
 
-    pub fn candidates(&self) -> impl Iterator<Item = ChunkPos> + '_ {
-        self.order.iter().copied()
+    pub fn nearest_sqr(&self, position: [f64; 3]) -> Option<f64> {
+        (!self.positions.lanes.is_empty()).then(|| self.positions.nearest_sqr(position))
     }
 
     pub fn close_for_spawning(&self, players_nearby: Option<bool>, chunk: ChunkPos) -> bool {
@@ -92,24 +127,39 @@ impl NearPlayers {
 struct LocalCaps {
     categories: usize,
     counts: Vec<i32>,
+    any_full: Vec<bool>,
+    full: Vec<usize>,
+    watching: usize,
 }
 
 impl LocalCaps {
     fn new(players: &NearPlayers) -> LocalCaps {
         let categories = mob_categories().len();
-        LocalCaps { categories, counts: vec![0; players.all().len() * categories] }
+        let any_full = mob_categories().iter().map(|category| category.max <= 0).collect();
+        let watching = players.all().iter().filter(|player| !player.spectator).count();
+        LocalCaps { categories, counts: vec![0; players.all().len() * categories], any_full, full: vec![0; categories], watching }
     }
 
     fn add(&mut self, level: &Level, players: &NearPlayers, chunk: ChunkPos, category: usize) {
         if !level.chunk_map.is_spawn_candidate(chunk) {
             return;
         }
+        let max = mob_categories()[category].max;
         for player in players.close(chunk) {
-            self.counts[player * self.categories + category] += 1;
+            let count = &mut self.counts[player * self.categories + category];
+            *count += 1;
+            self.any_full[category] |= *count >= max;
+            self.full[category] += usize::from(*count == max);
         }
     }
 
     fn can_spawn(&self, players: &NearPlayers, candidate: ChunkPos, category: usize) -> bool {
+        if !self.any_full[category] {
+            return true;
+        }
+        if self.full[category] == self.watching {
+            return false;
+        }
         let max = mob_categories()[category].max;
         players.close(candidate).any(|player| self.counts[player * self.categories + category] < max)
     }

@@ -141,7 +141,14 @@ impl Skeleton {
     }
 
     pub fn step_sound(&self) -> StepSound {
-        StepSound::Fixed { sound: self.voice(Voice::Step).expect("skeletons have a step sound").into(), volume: STEP_VOLUME, pitch: STEP_PITCH }
+        let name = match self.breed {
+            Breed::Skeleton => "minecraft:entity.skeleton.step",
+            Breed::Stray => "minecraft:entity.stray.step",
+            Breed::Bogged => "minecraft:entity.bogged.step",
+            Breed::Parched => "minecraft:entity.parched.step",
+            Breed::Wither => "minecraft:entity.wither_skeleton.step",
+        };
+        StepSound::Named { name, volume: STEP_VOLUME, pitch: STEP_PITCH }
     }
 
     pub fn bow_interval(&self, difficulty: u8) -> i32 {
@@ -262,7 +269,7 @@ pub fn reassess_weapon_goal(mob: &mut MobState) {
         skeleton.reassess_due = true;
         return;
     }
-    let Some(current) = selectors.goals.take_where(|goal| goal.weapon_goal()) else {
+    let Some(current) = selectors.goals.take_where::<MobCtx>(|goal| goal.weapon_goal()) else {
         return;
     };
     selectors.goals.add_goal(WEAPON_PRIORITY, skeleton.choose_weapon(current, bow));

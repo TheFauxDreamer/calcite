@@ -109,6 +109,10 @@ impl StructureStore {
         self.references.get(&pos)
     }
 
+    pub fn lacks_references(&self, pos: ChunkPos) -> bool {
+        self.references.get(&pos).is_none_or(|references| references.structures().next().is_none())
+    }
+
     pub fn create_references(&self, (x, z): ChunkPos) -> References {
         let mut references = self.references.get(&(x, z)).cloned().unwrap_or_default();
         add_references(&mut references, [x, z], |[source_x, source_z]| {

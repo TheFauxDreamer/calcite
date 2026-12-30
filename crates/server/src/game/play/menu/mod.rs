@@ -74,6 +74,7 @@ pub struct Menu {
     state_id: i32,
     quick_craft: QuickCraft,
     suppressed: bool,
+    settled: Option<u32>,
     owners: Vec<(Pos, u64)>,
 }
 
@@ -241,6 +242,7 @@ impl Menu {
             state_id: 0,
             quick_craft: QuickCraft::default(),
             suppressed: false,
+            settled: None,
             owners: Vec::new(),
         }
     }
@@ -259,6 +261,7 @@ impl Menu {
     }
 
     fn transfer_state(&mut self, other: &Menu) {
+        self.settled = None;
         for index in 0..self.slot_count() {
             let Place::Inventory(slot) = self.kind.slot(index).0 else {
                 continue;

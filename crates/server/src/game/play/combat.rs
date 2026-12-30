@@ -12,6 +12,7 @@ use calcite_world::SavedPlayer;
 
 
 use super::advancements::{KillingBlow, Hurt};
+use super::attackers::{Attacker, Attackers};
 use super::combat_tracker::CombatTracker;
 use super::PlayListener;
 use super::scores::Scores;
@@ -281,13 +282,6 @@ pub struct DeathPlace {
     pub position: [i32; 3],
 }
 
-#[derive(Clone, Default)]
-pub struct Attackers {
-    pub mob: Option<(Culprit, bool)>,
-    pub player: Option<Culprit>,
-    pub tracked: Vec<Culprit>,
-}
-
 pub struct Combat {
     pub damage_cooldown: i32,
     pub last_hurt: f32,
@@ -400,15 +394,15 @@ impl Combat {
         if anger && culprit.living() {
             self.last_hurt_by_mob = Some((culprit.uuid, age));
             self.last_hurt_by_mob_stamp = age;
-            self.attackers.mob = Some((culprit.clone(), true));
+            self.attackers.mob = Some((Attacker::from(culprit), true));
         }
         if let Some((blamed, credit)) = culprit.blamed_player() {
             self.last_hurt_by_player = blamed.map(|uuid| (uuid, memory));
-            self.attackers.player = credit.cloned();
+            self.attackers.player = credit.map(Attacker::from);
         }
     }
 
-    pub fn kill_credit(&self) -> Option<&Culprit> {
+    pub fn kill_credit(&self) -> Option<&Attacker> {
         if let Some((uuid, _)) = self.last_hurt_by_player {
             return self.attackers.player.as_ref().filter(|credit| credit.uuid == uuid);
         }

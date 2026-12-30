@@ -1,5 +1,6 @@
 use crate::combat::CombatView;
 use crate::flags::{Flag, Flags};
+use crate::opening::{Fact, Opening};
 use crate::selector::Goal;
 
 const START_DISTANCE_SQUARED: f64 = 9.0;
@@ -33,6 +34,10 @@ impl<C: SwellerView> Goal<C> for SwellGoal {
             return false;
         };
         !mob.dead_or_dying(target.id) && mob.distance_to_sqr(target.position) < START_DISTANCE_SQUARED
+    }
+
+    fn opening(&self) -> Opening {
+        Opening::When(Fact::Swelling)
     }
 
     fn start(&mut self, mob: &mut C) {

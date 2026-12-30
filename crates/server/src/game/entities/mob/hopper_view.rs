@@ -146,7 +146,7 @@ impl HopperView for MobCtx<'_> {
     }
 }
 
-fn threat_class(threats: Threats) -> Option<&'static str> {
+pub(super) fn threat_class(threats: Threats) -> Option<&'static str> {
     match threats {
         Threats::Players => None,
         Threats::Wolves => Some(WOLF),

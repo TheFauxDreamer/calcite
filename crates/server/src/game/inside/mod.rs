@@ -4,7 +4,7 @@ mod collector;
 mod outcomes;
 
 pub use blocks::living_cracks_brittle_ice;
-use calcite_data::{BlockState, FluidType};
+use calcite_data::{BlockState, FluidType, StepRule};
 use calcite_data::damage_type_ids::{IN_FIRE, LAVA};
 use calcite_data::game_rule_ids::PLAYERS_NETHER_PORTAL_DEFAULT_DELAY;
 use calcite_physics::CollisionContext;
@@ -211,11 +211,18 @@ pub struct Survey {
     fall: Option<f64>,
 }
 
+impl Survey {
+    pub fn is_harmless(&self) -> bool {
+        self.footing.state.block().step_rule() == StepRule::None && self.footing.intersections.iter().all(Intersection::inert)
+    }
+}
+
 pub fn survey(body: &Body, around: &Surroundings, movements: &[Movement], memo: Option<&mut InsideMemo>, accumulate: bool) -> Survey {
     let fall = accumulate.then(|| movements.iter().fold(0.0, |y, movement| y + (movement.to[1] - movement.from[1])));
     let walker = Walker { world: around.world, level: around.level, size: around.place.size, context: around.context };
     let standing = (body.position, body.support());
     let footing = match memo {
+        Some(_) if body.lively => walker.fresh_footing(standing, movements),
         Some(memo) => walker.remembered_footing(standing, movements, memo),
         None => walker.footing(standing, movements),
     };
@@ -229,8 +236,28 @@ pub fn apply_block_effects(insider: &mut impl Insider, around: &Surroundings, su
     let was_on_fire = insider.on_fire();
     let was_freezing = insider.ticks_frozen() > 0;
     let previous_fire = insider.fire_ticks();
+    if !survey.footing.intersections.is_empty() {
+        walk_through(insider, around, survey.footing.intersections);
+    }
+    if let Some(movement_y) = survey.fall {
+        insider.accumulate_fall(movement_y, survey.footing.pos);
+    }
+    if insider.fire_ticks() > 0 && in_rain(insider.body(), around) {
+        clear_fire(insider);
+    }
+    if was_on_fire && !insider.on_fire() || was_freezing && insider.ticks_frozen() <= 0 {
+        extinguish_sound(insider);
+    }
+    let ignited = insider.fire_ticks() > previous_fire;
+    if !insider.on_fire() && !ignited {
+        let ticks = -insider.fire_immune_ticks();
+        insider.set_fire_ticks(ticks);
+    }
+}
+
+fn walk_through(insider: &mut impl Insider, around: &Surroundings, intersections: impl IntoIterator<Item = Intersection>) {
     let mut collector = Collector::default();
-    for intersection in survey.footing.intersections {
+    for intersection in intersections {
         if !insider.alive() {
             break;
         }
@@ -241,20 +268,6 @@ pub fn apply_block_effects(insider: &mut impl Insider, around: &Surroundings, su
             break;
         }
         apply(insider, around, action);
-    }
-    if let Some(movement_y) = survey.fall {
-        insider.accumulate_fall(movement_y, survey.footing.pos);
-    }
-    if in_rain(insider.body(), around) {
-        clear_fire(insider);
-    }
-    if was_on_fire && !insider.on_fire() || was_freezing && insider.ticks_frozen() <= 0 {
-        extinguish_sound(insider);
-    }
-    let ignited = insider.fire_ticks() > previous_fire;
-    if !insider.on_fire() && !ignited {
-        let ticks = -insider.fire_immune_ticks();
-        insider.set_fire_ticks(ticks);
     }
 }
 

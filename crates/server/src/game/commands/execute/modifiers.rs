@@ -98,10 +98,11 @@ fn positioned_over(game: &mut Game, context: &Ctx) -> Result<Sources, CommandErr
     let source = &context.source;
     let [x, _, z] = source.position;
     let [block_x, block_z] = [floor(x), floor(z)];
+    let (chunk_x, chunk_z) = (block_x >> 4, block_z >> 4);
+    let expected = game.shared.world.levels[source.level].bring_in((chunk_x, chunk_z));
     let world = &game.shared.world;
     let level = &world.levels[source.level];
-    let (chunk_x, chunk_z) = (block_x >> 4, block_z >> 4);
-    let (true, ChunkState::Loaded(chunk)) = (level.has_chunk(chunk_x, chunk_z), world.chunk(source.level, chunk_x, chunk_z)) else {
+    let (true, ChunkState::Loaded(chunk)) = (expected, world.chunk(source.level, chunk_x, chunk_z)) else {
         return Err(failure(NOT_LOADED, Vec::new()));
     };
     let kind = heightmap(context, HEIGHTMAP);

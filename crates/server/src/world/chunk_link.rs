@@ -74,7 +74,7 @@ impl Level {
         };
         let mut progressed = false;
         for pos in self.chunk_reads.take_touched() {
-            self.chunk_map.add_ticket(pos, KINDS.unknown, RULES.levels.full);
+            self.chunk_map.touch(pos);
         }
         loop {
             if self.chunk_map.update() {
@@ -88,6 +88,7 @@ impl Level {
             if steps.is_empty() {
                 break;
             }
+            let mut lit = Vec::new();
             for step in steps {
                 match self.run_step(link.level, step, link.mobs) {
                     Ran::Done => {
@@ -95,7 +96,12 @@ impl Level {
                         progressed = true;
                     }
                     Ran::Job(job) => link.submit(step.status, job),
+                    Ran::Light => lit.push(step),
                 }
+            }
+            if !lit.is_empty() {
+                let (work, level) = (link.work.clone(), link.level);
+                self.start_light_steps(lit, Box::new(move || work.announce_light(level)));
             }
         }
         self.link = Some(link);
@@ -121,6 +127,23 @@ impl Level {
         if self.is_inside_build_height(y) {
             self.load_chunk((x >> 4, z >> 4));
         }
+    }
+
+    pub fn bring_in(&mut self, chunk: ChunkPos) -> bool {
+        let expected = self.chunk_map.has_chunk(chunk);
+        if expected {
+            self.load_chunk(chunk);
+        }
+        expected
+    }
+
+    pub fn bring_in_area(&mut self, [x0, y0, z0]: [i32; 3], [x1, y1, z1]: [i32; 3]) -> bool {
+        let chunks = || (x0 >> 4..=x1 >> 4).flat_map(move |x| (z0 >> 4..=z1 >> 4).map(move |z| (x, z)));
+        let expected = y1 >= self.min_y() && y0 <= self.max_y() && chunks().all(|chunk| self.chunk_map.has_chunk(chunk));
+        if expected {
+            chunks().for_each(|chunk| self.load_chunk(chunk));
+        }
+        expected
     }
 
     pub fn load_chunk(&mut self, chunk: ChunkPos) {
@@ -154,6 +177,7 @@ impl Level {
     pub(super) fn apply_background(&mut self, result: Background) {
         match result {
             Background::Loaded(finished) => self.apply_loaded(finished),
+            Background::Lit(_) => self.light_announced(),
             Background::Generated(generated) => {
                 let step = generated.step;
                 if self.finish_generated(generated) {
@@ -180,6 +204,7 @@ impl Level {
         if !matches!(finished.outcome, Outcome::Absent) {
             let (starts, references) = finished.structures;
             self.structures.insert(position, starts, references);
+            self.chunks.note_rewrite(position);
         }
         if let Stored::Saved(status) = stored
             && status >= ChunkStatus::StructureStarts

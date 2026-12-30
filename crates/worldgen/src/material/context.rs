@@ -1,15 +1,18 @@
-use std::sync::{Arc, OnceLock, RwLock};
+use std::sync::OnceLock;
 
-use calcite_data::BlockState;
+use calcite_random::{PositionalRandomFactory, RandomSource};
 
 use crate::biome::{Biome, biome};
+use crate::biome_columns::BiomeColumns;
 use crate::biome_manager::BiomeMask;
 use crate::chunk::ChunkBiomeView;
 use crate::compile::Function;
 use crate::context::{Buffer, SamplerContext};
-use crate::definition::{Anchor, ConditionDef, ConditionId, RuleDef, RuleId, material_conditions, material_rules};
+use crate::definition::{Anchor, ConditionDef, ConditionId, material_conditions};
 use crate::material::MaterialSystem;
-use crate::mth::floor_f32;
+use crate::material::column_memo::{GradientRun, Plane};
+use crate::material::program::Program;
+use crate::mth::{floor_f32, map_f64};
 use crate::random_state::RandomState;
 use crate::sampler::YGate;
 use crate::seeding::AnyRandom;
@@ -17,32 +20,11 @@ use crate::volume::Volume;
 
 const BELOW_PRELIMINARY_SURFACE: i32 = 8;
 
-#[derive(Clone, Copy)]
-pub(super) enum CompiledRule {
-    Block(BlockState),
-    Bandlands,
-    Sequence { start: u32, len: u32 },
-    Condition { if_true: ConditionId, then_run: u32 },
-    OreVein(u16),
-    /// The rule it comes from, and where the children start that take its rules' places.
-    Switch { rule: RuleId, start: u32, len: u32 },
-}
-
-/// The place of a switch's rule that never gives a block here.
-pub(super) const NO_RULE: u32 = u32::MAX;
-
 struct OreSlab {
     volume: Option<Volume>,
     gate: Option<YGate>,
     density: Option<Buffer>,
     richness: Option<Buffer>,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum BiomeAnswer {
-    Never,
-    Always,
-    Lookup,
 }
 
 #[derive(Clone, Copy)]
@@ -55,16 +37,13 @@ pub(crate) struct Context<'r, 'c> {
     pub(crate) system: &'r MaterialSystem,
     state: &'r RandomState,
     samplers: &'r mut SamplerContext<'c>,
-    biomes: ChunkBiomeView,
+    biomes: BiomeColumns,
     expected: Volume,
     expected_2d: Volume,
     preliminary: Option<Buffer>,
-    pub(super) biome_answers: Vec<BiomeAnswer>,
-    pub(super) biome_masks: Arc<[crate::biome_manager::BiomeMask]>,
     pub(super) conditions: &'static [ConditionDef],
-    pub(super) compiled_rules: Vec<CompiledRule>,
-    pub(super) compiled_children: Vec<u32>,
-    pub(super) compiled_root: Option<u32>,
+    pub(super) programs: Vec<(Biome, Program)>,
+    empty_veins: Vec<bool>,
     ore_slabs: Vec<OreSlab>,
     xz_stamp: u64,
     y_stamp: u64,
@@ -73,7 +52,8 @@ pub(crate) struct Context<'r, 'c> {
     pub(super) gradient_x: i32,
     pub(super) gradient_z: i32,
     pub(super) surface_depth: i32,
-    surface_secondary: Memo,
+    surface: Plane,
+    surface_secondary: Plane,
     min_surface_level: (u64, i32),
     pub(super) block_y: i32,
     pub(super) water_height: i32,
@@ -81,32 +61,20 @@ pub(crate) struct Context<'r, 'c> {
     pub(super) stone_above: i32,
     pub(super) bottom_y: i32,
     pub(super) pending_ores: Vec<usize>,
-    biome: Option<Biome>,
-    pub(super) column_biomes: Vec<(Biome, i32)>,
-    column_biomes_stamp: u64,
-    noises_2d: Vec<Memo>,
+    biome_run: BiomeRun,
+    noises_2d: Vec<Plane>,
     noises_3d: Vec<Memo>,
     /// The random behind each rough noise met in this chunk.
     pub(super) roughness: Vec<(ConditionId, AnyRandom)>,
+    gradient_runs: Vec<GradientRun>,
 }
 
-fn biome_masks() -> Arc<[BiomeMask]> {
-    static MASKS: RwLock<Option<(u64, Arc<[BiomeMask]>)>> = RwLock::new(None);
-    let generation = calcite_data::tag_generation();
-    if let Some((built, masks)) = &*MASKS.read().expect("the biome mask lock is never poisoned")
-        && *built == generation
-    {
-        return Arc::clone(masks);
-    }
-    let masks: Arc<[BiomeMask]> = material_conditions()
-        .iter()
-        .map(|condition| match condition {
-            ConditionDef::Biome(biomes) => BiomeMask::of(biomes.members().iter().copied()),
-            _ => BiomeMask::empty(),
-        })
-        .collect();
-    *MASKS.write().expect("the biome mask lock is never poisoned") = Some((generation, Arc::clone(&masks)));
-    masks
+#[derive(Clone, Copy)]
+struct BiomeRun {
+    stamp: u64,
+    top: i32,
+    bottom: i32,
+    program: usize,
 }
 
 impl Drop for Context<'_, '_> {
@@ -134,33 +102,19 @@ impl<'r, 'c> Context<'r, 'c> {
         expected: Volume,
         possible: Option<&BiomeMask>,
     ) -> Context<'r, 'c> {
-        let biome_masks = biome_masks();
-        let conditions = material_conditions();
-        let biome_answers: Vec<BiomeAnswer> = conditions
-            .iter()
-            .zip(biome_masks.iter())
-            .map(|(condition, mask)| match (condition, possible) {
-                (ConditionDef::Biome(_), Some(possible)) if !possible.intersects(mask) => BiomeAnswer::Never,
-                (ConditionDef::Biome(_), Some(possible)) if possible.is_within(mask) => BiomeAnswer::Always,
-                _ => BiomeAnswer::Lookup,
-            })
-            .collect();
         let unset = Memo { stamp: 0, value: 0.0 };
         let noise_count = system.condition_noises.len();
         let mut context = Context {
             system,
             state,
             samplers,
-            biomes,
+            biomes: BiomeColumns::new(biomes),
             expected,
             expected_2d: Volume::stepped([expected.size_x, 1, expected.size_z], [expected.min_x, 0, expected.min_z], [expected.step_x, 1, expected.step_z]),
             preliminary: None,
-            biome_answers,
-            biome_masks,
-            conditions,
-            compiled_rules: Vec::with_capacity(32),
-            compiled_children: Vec::with_capacity(32),
-            compiled_root: None,
+            conditions: material_conditions(),
+            programs: Vec::new(),
+            empty_veins: Vec::new(),
             ore_slabs: Vec::with_capacity(system.ore_veins.len()),
             xz_stamp: 0,
             y_stamp: 0,
@@ -169,7 +123,8 @@ impl<'r, 'c> Context<'r, 'c> {
             gradient_x: 0,
             gradient_z: 0,
             surface_depth: 0,
-            surface_secondary: unset,
+            surface: Plane::default(),
+            surface_secondary: Plane::default(),
             min_surface_level: (0, 0),
             block_y: 0,
             water_height: 0,
@@ -177,15 +132,14 @@ impl<'r, 'c> Context<'r, 'c> {
             stone_above: 0,
             bottom_y: 0,
             pending_ores: Vec::new(),
-            biome: None,
-            column_biomes: Vec::with_capacity(8),
-            column_biomes_stamp: 0,
-            noises_2d: vec![unset; noise_count],
+            biome_run: BiomeRun { stamp: 0, top: 0, bottom: 0, program: 0 },
+            noises_2d: vec![Plane::default(); noise_count],
             noises_3d: vec![unset; noise_count],
             roughness: Vec::new(),
+            gradient_runs: vec![GradientRun::default(); system.gradient_randoms.len()],
         };
-        for vein in &system.ore_veins {
-            let slab = context.ore_slab(vein.density);
+        for vein in system.vein_densities().enumerate() {
+            let slab = context.ore_slab(vein);
             context.ore_slabs.push(slab);
         }
         static ERODED_BADLANDS: OnceLock<Biome> = OnceLock::new();
@@ -203,21 +157,11 @@ impl<'r, 'c> Context<'r, 'c> {
                         }))
             })
             .collect();
-        let compiled_root = compile_rule(
-            system.root,
-            material_rules(),
-            conditions,
-            &context.biome_answers,
-            system,
-            &ore_empty,
-            &mut context.compiled_rules,
-            &mut context.compiled_children,
-        );
-        context.compiled_root = compiled_root;
+        context.empty_veins = ore_empty;
         context
     }
 
-    fn ore_slab(&mut self, density: Function) -> OreSlab {
+    fn ore_slab(&mut self, (vein, density): (usize, Function)) -> OreSlab {
         let expected = self.expected;
         let gate = self.state.y_gate(density, [expected.min_y, expected.max_y()]);
         let volume = match gate {
@@ -231,8 +175,7 @@ impl<'r, 'c> Context<'r, 'c> {
         let density_buf = match volume {
             Some(volume) => {
                 let mut buffer = self.samplers.take(volume.len());
-                self.state.sample_volume(self.samplers, density, &mut buffer, &volume);
-                if buffer.iter().any(|&v| v > 0.0) {
+                if self.state.sample_vein(self.samplers, (vein, density), &mut buffer, &volume) {
                     Some(buffer)
                 } else {
                     self.samplers.give(buffer);
@@ -255,13 +198,14 @@ impl<'r, 'c> Context<'r, 'c> {
         self.block_z = block_z;
         self.gradient_x = gradient_x;
         self.gradient_z = gradient_z;
-        self.surface_depth = self.system.surface_depth(block_x, block_z);
+        let at = [block_x, block_z];
+        let surface = self.surface.at(&self.system.surface, &self.expected_2d, at);
+        self.surface_depth = self.system.surface_depth(at, surface);
     }
 
     pub(crate) fn update_y(&mut self, (stone_above, stone_below): (i32, i32), water_height: i32, [block_y, bottom_y]: [i32; 2]) {
         self.y_stamp += 1;
         self.bottom_y = bottom_y;
-        self.biome = None;
         self.block_y = block_y;
         self.water_height = water_height;
         self.stone_below = stone_below;
@@ -269,33 +213,20 @@ impl<'r, 'c> Context<'r, 'c> {
     }
 
     pub(super) fn surface_secondary(&mut self) -> f64 {
-        if self.surface_secondary.stamp != self.xz_stamp {
-            self.surface_secondary = Memo {
-                stamp: self.xz_stamp,
-                value: self.system.surface_secondary(self.block_x, self.block_z),
-            };
-        }
-        self.surface_secondary.value
+        f64::from(self.surface_secondary.at(&self.system.surface_secondary, &self.expected_2d, [self.block_x, self.block_z]))
     }
 
-    pub(super) fn biome(&mut self) -> Biome {
-        if let Some(biome) = self.biome {
-            return biome;
+    pub(super) fn biome_run(&mut self) -> (usize, i32) {
+        let y = self.block_y;
+        if self.biome_run.stamp != self.xz_stamp || y > self.biome_run.top || y < self.biome_run.bottom {
+            let (biome, bottom) = self.biomes.run_below([self.block_x, y, self.block_z], self.bottom_y);
+            let program = self.programs.iter().position(|(known, _)| *known == biome).unwrap_or_else(|| {
+                self.programs.push((biome, self.system.programs.of(self.system, biome, &self.empty_veins)));
+                self.programs.len() - 1
+            });
+            self.biome_run = BiomeRun { stamp: self.xz_stamp, top: y, bottom, program };
         }
-        let biome = if self.column_biomes_stamp == self.xz_stamp {
-            biome_from_runs(&self.column_biomes, self.block_y)
-        } else {
-            self.biomes.biome(self.block_x, self.block_y, self.block_z)
-        };
-        self.biome = Some(biome);
-        biome
-    }
-
-    pub(super) fn ensure_column_biomes(&mut self) {
-        if self.column_biomes_stamp != self.xz_stamp {
-            self.biomes.fill_column_runs(self.block_x, self.block_z, &mut self.column_biomes);
-            self.column_biomes_stamp = self.xz_stamp;
-        }
+        (self.biome_run.program, self.biome_run.bottom)
     }
 
     pub(crate) fn min_surface_level(&mut self) -> i32 {
@@ -320,20 +251,33 @@ impl<'r, 'c> Context<'r, 'c> {
 
     pub(super) fn noise(&mut self, noise: u16, is_3d: bool) -> f64 {
         let index = usize::from(noise);
-        let stamp = if is_3d { self.y_stamp } else { self.xz_stamp };
-        let memos = if is_3d { &self.noises_3d } else { &self.noises_2d };
-        if memos[index].stamp == stamp {
-            return memos[index].value;
-        }
         let sampler = self.system.condition_noise(noise);
-        let value = if is_3d {
-            f64::from(sampler.get(f64::from(self.block_x), f64::from(self.block_y), f64::from(self.block_z)))
-        } else {
-            f64::from(sampler.get_2d(f64::from(self.block_x), f64::from(self.block_z)))
+        if !is_3d {
+            return f64::from(self.noises_2d[index].at(sampler, &self.expected_2d, [self.block_x, self.block_z]));
+        }
+        let memo = &mut self.noises_3d[index];
+        if memo.stamp != self.y_stamp {
+            let value = f64::from(sampler.get(f64::from(self.block_x), f64::from(self.block_y), f64::from(self.block_z)));
+            *memo = Memo { stamp: self.y_stamp, value };
+        }
+        memo.value
+    }
+
+    pub(super) fn gradient(&mut self, condition: ConditionId, [true_at, false_at]: [i32; 2]) -> (bool, i32) {
+        let index = usize::from(condition);
+        let factory = self.system.gradient_randoms[index]
+            .as_ref()
+            .expect("every reachable gradient is prepared");
+        let (x, y, z) = (self.block_x, self.block_y, self.block_z);
+        let holds = |y: i32| {
+            let probability = map_f64(f64::from(y), f64::from(true_at), f64::from(false_at), 1.0, 0.0);
+            f64::from(factory.at(x, y, z).next_float()) < probability
         };
-        let memos = if is_3d { &mut self.noises_3d } else { &mut self.noises_2d };
-        memos[index] = Memo { stamp, value };
-        value
+        if GradientRun::fits(true_at, false_at) {
+            self.gradient_runs[index].at(self.xz_stamp, y, [true_at, false_at], holds)
+        } else {
+            (holds(y), y)
+        }
     }
 
     pub(super) fn highest_ore_in(&mut self, vein: usize, [low, high]: [i32; 2]) -> Option<i32> {
@@ -399,106 +343,5 @@ impl<'r, 'c> Context<'r, 'c> {
 
     pub(super) fn resolve(&self, anchor: Anchor) -> i32 {
         self.state.anchors().resolve(anchor)
-    }
-}
-
-fn static_condition(condition: ConditionId, conditions: &[ConditionDef], biome_answers: &[BiomeAnswer]) -> Option<bool> {
-    match &conditions[usize::from(condition)] {
-        ConditionDef::Biome(_) => match biome_answers[usize::from(condition)] {
-            BiomeAnswer::Never => Some(false),
-            BiomeAnswer::Always => Some(true),
-            BiomeAnswer::Lookup => None,
-        },
-        ConditionDef::Not(inner) => static_condition(*inner, conditions, biome_answers).map(|value| !value),
-        _ => None,
-    }
-}
-
-#[inline]
-fn biome_from_runs(runs: &[(Biome, i32)], y: i32) -> Biome {
-    let mut idx = runs.len() - 1;
-    while idx > 0 && runs[idx].1 > y {
-        idx -= 1;
-    }
-    runs[idx].0
-}
-
-fn compile_rule(
-    rule: RuleId,
-    rules: &[RuleDef],
-    conditions: &[ConditionDef],
-    biome_answers: &[BiomeAnswer],
-    system: &MaterialSystem,
-    ore_empty: &[bool],
-    out_rules: &mut Vec<CompiledRule>,
-    out_children: &mut Vec<u32>,
-) -> Option<u32> {
-    match &rules[usize::from(rule)] {
-        RuleDef::Block(state) => {
-            let id = out_rules.len() as u32;
-            out_rules.push(CompiledRule::Block(*state));
-            Some(id)
-        }
-        RuleDef::Bandlands => {
-            let id = out_rules.len() as u32;
-            out_rules.push(CompiledRule::Bandlands);
-            Some(id)
-        }
-        RuleDef::OreVein(def) => {
-            if ore_empty[system.ore_vein(*def)] {
-                return None;
-            }
-            let id = out_rules.len() as u32;
-            out_rules.push(CompiledRule::OreVein(*def));
-            Some(id)
-        }
-        RuleDef::Condition { if_true, then_run } => match static_condition(*if_true, conditions, biome_answers) {
-            Some(false) => None,
-            Some(true) => compile_rule(*then_run, rules, conditions, biome_answers, system, ore_empty, out_rules, out_children),
-            None => {
-                let child = compile_rule(*then_run, rules, conditions, biome_answers, system, ore_empty, out_rules, out_children)?;
-                let id = out_rules.len() as u32;
-                out_rules.push(CompiledRule::Condition { if_true: *if_true, then_run: child });
-                Some(id)
-            }
-        },
-        RuleDef::Switch { rules: children, .. } => {
-            let compiled: Vec<u32> = children
-                .iter()
-                .map(|&child| compile_rule(child, rules, conditions, biome_answers, system, ore_empty, out_rules, out_children).unwrap_or(NO_RULE))
-                .collect();
-            if compiled.iter().all(|&child| child == NO_RULE) {
-                return None;
-            }
-            let start = out_children.len() as u32;
-            out_children.extend_from_slice(&compiled);
-            let id = out_rules.len() as u32;
-            out_rules.push(CompiledRule::Switch { rule, start, len: compiled.len() as u32 });
-            Some(id)
-        }
-        RuleDef::Sequence(children) => {
-            let mut active = Vec::with_capacity(children.len());
-            for &child in *children {
-                if let Some(compiled) = compile_rule(child, rules, conditions, biome_answers, system, ore_empty, out_rules, out_children) {
-                    let is_terminal = matches!(out_rules[compiled as usize], CompiledRule::Block(_) | CompiledRule::Bandlands);
-                    active.push(compiled);
-                    if is_terminal {
-                        break;
-                    }
-                }
-            }
-            match active.len() {
-                0 => None,
-                1 => Some(active[0]),
-                _ => {
-                    let start = out_children.len() as u32;
-                    let len = active.len() as u32;
-                    out_children.extend_from_slice(&active);
-                    let id = out_rules.len() as u32;
-                    out_rules.push(CompiledRule::Sequence { start, len });
-                    Some(id)
-                }
-            }
-        }
     }
 }

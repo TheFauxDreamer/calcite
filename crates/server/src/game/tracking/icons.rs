@@ -1,4 +1,4 @@
-use super::signals::Lens;
+use super::lookout::Lens;
 use super::waypoints::Transmitter;
 use crate::game::Game;
 use crate::game::play::LocatorIcon;

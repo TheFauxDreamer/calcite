@@ -104,6 +104,19 @@ impl PacketWriter {
         self
     }
 
+    pub fn longs(&mut self, values: &[u64]) -> &mut PacketWriter {
+        let start = self.0.len();
+        self.0.resize(start + values.len() * size_of::<u64>(), 0);
+        for (out, value) in self.0[start..].as_chunks_mut::<8>().0.iter_mut().zip(values) {
+            *out = value.to_be_bytes();
+        }
+        self
+    }
+
+    pub fn buffer(&mut self) -> &mut Vec<u8> {
+        &mut self.0
+    }
+
     pub fn nbt(&mut self, tag: &calcite_nbt::Tag) -> &mut PacketWriter {
         calcite_nbt::write_any(Some(tag), &mut self.0);
         self

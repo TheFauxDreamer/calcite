@@ -13,7 +13,7 @@ fn enters(trigger: &Trigger, state: calcite_data::BlockState) -> bool {
 
 impl PlayerAdvancements {
     pub fn awaits_tick(&self) -> bool {
-        !self.registered(&self.set.listeners.tick).is_empty()
+        self.set.listeners.tick.iter().any(|&key| self.listening(key))
     }
 
     pub fn tick(&mut self, rewards: &mut Rewards) {

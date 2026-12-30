@@ -20,6 +20,10 @@ pub(crate) trait LayerStorage: Sized {
     fn on_node_added(_storage: &mut SectionStorage<Self>, _section: i64) {}
 
     fn on_node_removed(_storage: &mut SectionStorage<Self>, _section: i64) {}
+
+    fn has_gaps(&self) -> bool {
+        false
+    }
 }
 
 struct Slot {
@@ -93,6 +97,16 @@ impl<K> SectionStorage<K> {
     pub(crate) fn layer_mut(&mut self, section: i64) -> Option<&mut DataLayer> {
         let slot = self.slot(section)?;
         Some(&mut self.slots[slot as usize].layer)
+    }
+
+    #[inline(always)]
+    pub(crate) fn layer_at(&self, slot: u32) -> &DataLayer {
+        &self.slots[slot as usize].layer
+    }
+
+    #[inline(always)]
+    pub(crate) fn layer_at_mut(&mut self, slot: u32) -> &mut DataLayer {
+        &mut self.slots[slot as usize].layer
     }
 
     #[inline(always)]

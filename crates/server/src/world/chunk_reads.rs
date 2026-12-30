@@ -30,6 +30,7 @@ pub enum Read {
 #[derive(Clone, Copy)]
 pub struct Trace {
     reads: [Option<Read>; TRACED],
+    used: u8,
     exact: bool,
 }
 
@@ -58,17 +59,20 @@ impl Default for Trace {
 
 impl Trace {
     fn new() -> Trace {
-        Trace { reads: [None; TRACED], exact: true }
+        Trace { reads: [None; TRACED], used: 0, exact: true }
     }
 
     fn note(&mut self, read: Read, steady: bool) {
         self.exact &= steady;
-        let used = self.reads.iter().take_while(|slot| slot.is_some()).count();
+        let used = usize::from(self.used);
         if repeats(&self.reads[..used], read) {
             return;
         }
         match self.reads.get_mut(used) {
-            Some(slot) => *slot = Some(read),
+            Some(slot) => {
+                *slot = Some(read);
+                self.used += 1;
+            }
             None => self.exact = false,
         }
     }
@@ -83,9 +87,17 @@ impl Trace {
 }
 
 impl ChunkReads {
+    #[inline]
     pub fn touch(&self, pos: ChunkPos, below_full: impl FnOnce() -> bool) {
+        let newest = self.newest.get() == Some(pos);
+        if !newest || self.tracing.get() {
+            self.touch_slowly(pos, newest, below_full);
+        }
+    }
+
+    fn touch_slowly(&self, pos: ChunkPos, newest: bool, below_full: impl FnOnce() -> bool) {
         self.note(Read::Touch(pos));
-        if self.newest.get() == Some(pos) {
+        if newest {
             return;
         }
         if self.cached(|entry| entry == (pos, true)) {
@@ -100,6 +112,14 @@ impl ChunkReads {
 
     pub fn knows(&self, pos: ChunkPos) -> bool {
         self.newest.get() == Some(pos) || self.cached(|entry| entry == (pos, true))
+    }
+
+    pub fn latest_is(&self, pos: ChunkPos) -> bool {
+        self.newest.get() == Some(pos)
+    }
+
+    pub fn is_tracing(&self) -> bool {
+        self.tracing.get()
     }
 
     pub fn take_stale(&self) -> bool {

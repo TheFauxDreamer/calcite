@@ -61,6 +61,7 @@ pub struct Region<'a> {
     blacklisted: Vec<[[i32; 3]; 2]>,
     has_structures: [bool; 9],
     aether_terrain: bool,
+    highest_floors: [i32; 9],
     gen_depth: i32,
     errors: Vec<String>,
     warnings: Vec<String>,
@@ -77,6 +78,7 @@ impl<'a> Region<'a> {
             chunk.add_possible_biomes(&mut possible_biomes);
         }
         let (min_y, height) = (chunks[4].min_y(), chunks[4].height());
+        let highest_floors = std::array::from_fn(|index| chunks[index].highest_settled_floor());
         Region {
             chunks,
             light: None,
@@ -93,6 +95,7 @@ impl<'a> Region<'a> {
             blacklisted: Vec::new(),
             has_structures: [false; 9],
             aether_terrain: false,
+            highest_floors,
             gen_depth: shape.height,
             errors: Vec::new(),
             warnings: Vec::new(),
@@ -180,6 +183,21 @@ impl<'a> Region<'a> {
         }
     }
 
+    pub fn blocks_around(&self, center: [i32; 3]) -> [BlockState; 27] {
+        let [x, y, z] = center;
+        if [x, y, z].into_iter().all(|value| (1..15).contains(&(value & 15)))
+            && !self.is_outside_build_height(y)
+            && let Some(index) = self.index(center)
+        {
+            let chunk = &self.chunks[index];
+            return chunk.section(chunk.section_index(y)).blocks_around(x & 15, y & 15, z & 15);
+        }
+        std::array::from_fn(|cell| {
+            let cell = cell as i32;
+            self.block([x + cell % 3 - 1, y + cell / 3 % 3 - 1, z + cell / 9 - 1])
+        })
+    }
+
     pub fn fluid(&self, position: [i32; 3]) -> Fluid {
         fluid(self.block(position))
     }
@@ -258,7 +276,11 @@ impl<'a> Region<'a> {
                     }
                     continue;
                 }
-                let chunk = &self.chunks[(dz * 3 + dx) as usize];
+                let index = (dz * 3 + dx) as usize;
+                if kind == HeightmapKind::OceanFloorWg && self.highest_floors[index] < min_y {
+                    continue;
+                }
+                let chunk = &self.chunks[index];
                 let x_from = (min_x.max(chunk_x << 4)) & 15;
                 let x_to = (max_x.min((chunk_x << 4) + 15)) & 15;
                 for z in z_from..=z_to {

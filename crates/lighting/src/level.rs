@@ -3,6 +3,7 @@ use crate::chunk::LightChunkGetter;
 use crate::column::ColumnLight;
 use crate::data_layer::DataLayer;
 use crate::engine::LightEngine;
+use crate::passage::KnownPassages;
 use crate::pos::{block_node, column_node, section_node};
 use crate::sky_storage::SkyLayer;
 
@@ -21,6 +22,7 @@ pub struct LevelLightEngine {
     section_count: i32,
     block: LightEngine<BlockLayer>,
     sky: Option<LightEngine<SkyLayer>>,
+    passages: KnownPassages,
 }
 
 impl LevelLightEngine {
@@ -30,6 +32,7 @@ impl LevelLightEngine {
             section_count: height >> 4,
             block: LightEngine::new(BlockLayer),
             sky: has_sky_light.then(|| LightEngine::new(SkyLayer::new())),
+            passages: KnownPassages::new(),
         }
     }
 
@@ -68,6 +71,17 @@ impl LevelLightEngine {
         let block = self.block.run_light_updates(chunks);
         let sky = self.sky.as_mut().map_or(0, |sky| sky.run_light_updates(chunks));
         [block, sky]
+    }
+
+    pub fn settle_light<G: LightChunkGetter>(&mut self, chunks: &G) {
+        self.block.settle_light(chunks, &mut self.passages);
+        if let Some(sky) = &mut self.sky {
+            sky.settle_light(chunks, &mut self.passages);
+        }
+    }
+
+    pub fn forget_passages(&mut self) {
+        self.passages = KnownPassages::new();
     }
 
     pub fn update_section_status(&mut self, x: i32, y: i32, z: i32, empty: bool) {

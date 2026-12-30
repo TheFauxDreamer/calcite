@@ -2,7 +2,7 @@ use std::ops::{Deref, DerefMut};
 
 use crate::mth::block_key;
 use crate::noise::NoiseScratch;
-use crate::sampler::SharedCorners;
+use crate::sampler::{NearTiles, SharedCorners, SharedTiles};
 use crate::volume::Volume;
 
 const REUSE_FACTOR: usize = 2;
@@ -130,6 +130,7 @@ pub struct SamplerContext<'a> {
     beardifier: Option<&'a dyn ContextSampler>,
     blender: Option<&'a dyn DensityBlender>,
     corners: Option<SharedCorners>,
+    tiles: Option<NearTiles>,
     allow_skip_cache: bool,
 }
 
@@ -193,6 +194,18 @@ impl<'a> SamplerContext<'a> {
 
     pub(crate) fn shared_corners(&self) -> Option<SharedCorners> {
         self.corners.clone()
+    }
+
+    pub(crate) fn share_tiles(&mut self, tiles: SharedTiles, slots: usize) {
+        self.tiles = Some(NearTiles::new(tiles, slots));
+    }
+
+    pub(crate) fn has_tiles(&self) -> bool {
+        self.tiles.is_some()
+    }
+
+    pub(crate) fn near_tiles(&mut self) -> &mut NearTiles {
+        self.tiles.as_mut().expect("the context shares column tiles")
     }
 
     pub(crate) fn blender(&self) -> Option<&'a dyn DensityBlender> {

@@ -391,6 +391,10 @@ impl<'a> MobView for MobCtx<'a> {
         if self.fnf_navigation_rests() {
             return;
         }
+        if self.reins.is_none() && self.navigation.path.is_idle() {
+            self.navigation.path.tick_idle();
+            return;
+        }
         self.navigate_own(|path, view, cache, walker| path.tick(view, Some(cache), walker));
         // F&F's glare caches the very path its navigation follows, which goes on here before its brain looks again.
         if self.fnf.glare.is_some() {

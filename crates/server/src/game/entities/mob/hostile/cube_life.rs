@@ -147,6 +147,9 @@ pub fn land(entity: &mut Entity, effects: &mut Vec<Effect>) {
         return;
     }
     let on_ground = entity.body.on_ground;
+    if cube(entity).is_none_or(|cube| cube.was_on_ground == on_ground) {
+        return;
+    }
     let width = entity.size().width;
     let silent = entity.data.boolean(SILENT);
     let position = entity.body.position;

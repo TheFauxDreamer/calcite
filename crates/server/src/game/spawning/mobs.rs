@@ -1,9 +1,12 @@
+use std::cell::Cell;
 use std::sync::{Arc, LazyLock};
 
-use calcite_data::{SpawnSettings, Spawner, env_ids, fortress_enemies, mob_category, tags};
+use calcite_data::{Block, SpawnSettings, Spawner, env_ids, fortress_enemies, mob_category, tag_generation, tags};
 use calcite_random::RandomSource;
 use calcite_structures::definition::structures;
 
+use super::seen::Seen;
+use super::space::SpawnView;
 use super::tuning::tuning;
 use crate::world::{Inside, Level};
 
@@ -18,18 +21,24 @@ struct Categories {
     monster: usize,
     water_ambient: usize,
     fortress: Option<usize>,
+    nether_bricks: Block,
 }
 
 static CATEGORIES: LazyLock<Categories> = LazyLock::new(|| Categories {
     monster: mob_category(MONSTER).expect("vanilla has monsters"),
     water_ambient: mob_category(WATER_AMBIENT).expect("vanilla has water ambient mobs"),
     fortress: structures().iter().position(|structure| structure.name == FORTRESS),
+    nether_bricks: Block::from_name(NETHER_BRICKS).expect("vanilla has nether bricks"),
 });
 
-fn in_nether_fortress(level: &Level, category: usize, [x, y, z]: [i32; 3]) -> bool {
+thread_local! {
+    static LAST_REDUCED: Cell<(u64, u32, bool)> = const { Cell::new((0, u32::MAX, false)) };
+}
+
+fn in_nether_fortress(seen: &Seen, category: usize, [x, y, z]: [i32; 3]) -> bool {
     category == CATEGORIES.monster
-        && level.block([x, y - 1, z]).block().name() == NETHER_BRICKS
-        && CATEGORIES.fortress.is_some_and(|fortress| level.inside_structure([x, y, z], fortress, Inside::Start))
+        && seen.block([x, y - 1, z]).block() == CATEGORIES.nether_bricks
+        && CATEGORIES.fortress.is_some_and(|fortress| seen.level.inside_structure([x, y, z], fortress, Inside::Start))
 }
 
 fn structure_override(level: &Level, category: usize, pos: [i32; 3]) -> Option<&'static [Spawner]> {
@@ -40,28 +49,43 @@ fn structure_override(level: &Level, category: usize, pos: [i32; 3]) -> Option<&
     })
 }
 
-pub enum MobList {
+pub enum MobList<'a> {
     Fixed(&'static [Spawner]),
+    Biome(u32, &'a [Spawner]),
     Settings(Arc<SpawnSettings>, usize),
 }
 
-impl MobList {
+impl MobList<'_> {
     pub fn spawners(&self) -> &[Spawner] {
         match self {
-            MobList::Fixed(spawners) => spawners,
+            MobList::Fixed(spawners) | MobList::Biome(_, spawners) => spawners,
             MobList::Settings(settings, category) => settings.spawners(*category),
+        }
+    }
+
+    fn biome(&self) -> Option<u32> {
+        match self {
+            MobList::Biome(biome, _) => Some(*biome),
+            MobList::Fixed(_) | MobList::Settings(..) => None,
         }
     }
 }
 
-pub fn mobs_at(level: &Level, category: usize, pos: [i32; 3]) -> MobList {
-    if in_nether_fortress(level, category, pos) {
+pub fn mobs_at<'a>(seen: &'a Seen, category: usize, pos: [i32; 3]) -> MobList<'a> {
+    if in_nether_fortress(seen, category, pos) {
         return MobList::Fixed(fortress_enemies());
     }
-    if let Some(spawns) = structure_override(level, category, pos) {
+    if !seen.lacks_structures(pos)
+        && let Some(spawns) = structure_override(seen.level, category, pos)
+    {
         return MobList::Fixed(spawns);
     }
-    MobList::Settings(Arc::clone(level.block_attribute(env_ids::NATURAL_MOB_SPAWNS, pos).spawns()), category)
+    if let Some(biome) = seen.level_biome(pos)
+        && let Some(settings) = seen.level.environment.biome_spawns(biome)
+    {
+        return MobList::Biome(biome, settings.spawners(category));
+    }
+    MobList::Settings(Arc::clone(seen.level.block_attribute(env_ids::NATURAL_MOB_SPAWNS, pos).spawns()), category)
 }
 
 pub fn total_weight(spawners: &[Spawner]) -> i32 {
@@ -83,23 +107,47 @@ pub fn pick(spawners: &[Spawner], random: &mut impl RandomSource) -> Option<Spaw
     None
 }
 
-fn reduces_water_ambient(level: &Level, pos: [i32; 3]) -> bool {
-    level
-        .biome_id(pos)
-        .is_some_and(|biome| tags().get(BIOME_REGISTRY, REDUCED_WATER_AMBIENT).is_some_and(|biomes| biomes.contains(&biome)))
+fn reduces_water_ambient(biome: u32) -> bool {
+    LAST_REDUCED.with(|last| {
+        let generation = tag_generation();
+        let (known_generation, known, reduces) = last.get();
+        if (known_generation, known) == (generation, biome) {
+            return reduces;
+        }
+        let reduces = tags().get(BIOME_REGISTRY, REDUCED_WATER_AMBIENT).is_some_and(|biomes| biomes.contains(&biome));
+        last.set((generation, biome, reduces));
+        reduces
+    })
 }
 
-pub fn random_spawn_at(level: &mut Level, category: usize, pos: [i32; 3]) -> Option<Spawner> {
+#[derive(Clone, Copy)]
+pub struct Picked {
+    pub spawner: Spawner,
+    biome: Option<u32>,
+}
+
+pub fn random_spawn_at(seen: &mut Seen, category: usize, pos: [i32; 3]) -> Option<Picked> {
     if category == CATEGORIES.water_ambient
-        && reduces_water_ambient(level, pos)
-        && level.random.next_float() < tuning().natural.reduced_water_ambient_chance
+        && seen.biome_id(pos).is_some_and(reduces_water_ambient)
+        && seen.level.random.next_float() < tuning().natural.reduced_water_ambient_chance
     {
         return None;
     }
-    let mobs = mobs_at(level, category, pos);
-    pick(mobs.spawners(), &mut level.random)
+    let mut random = seen.level.random.current();
+    let mobs = mobs_at(seen, category, pos);
+    let picked = pick(mobs.spawners(), &mut random).map(|spawner| Picked { spawner, biome: mobs.biome() });
+    *seen.level.random = random;
+    picked
 }
 
-pub fn can_spawn_at(level: &Level, category: usize, spawner: &Spawner, pos: [i32; 3]) -> bool {
-    mobs_at(level, category, pos).spawners().iter().any(|each| each.same_data(spawner))
+fn in_biome_of(seen: &Seen, category: usize, picked: &Picked, pos: [i32; 3]) -> bool {
+    picked.biome.is_some() && !in_nether_fortress(seen, category, pos) && seen.lacks_structures(pos) && seen.level_biome(pos) == picked.biome
+}
+
+pub fn can_spawn_at(seen: &Seen, category: usize, picked: &Picked, pos: [i32; 3]) -> bool {
+    if in_biome_of(seen, category, picked, pos) {
+        return true;
+    }
+    let mobs = mobs_at(seen, category, pos);
+    mobs.biome().is_some_and(|biome| picked.biome == Some(biome)) || mobs.spawners().iter().any(|each| each.same_data(&picked.spawner))
 }

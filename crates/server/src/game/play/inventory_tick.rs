@@ -12,6 +12,13 @@ impl PlayListener {
         if self.is_removed() {
             return;
         }
+        if self.idle_items == self.inventory.changes() {
+            return;
+        }
+        if !self.inventory.holds(|stack| is_map(stack) || is_compass(stack)) {
+            self.idle_items = self.inventory.changes();
+            return;
+        }
         let selected = self.inventory.selected_slot() as usize;
         for slot in 0..MAIN_SLOTS {
             let Some(stack) = self.inventory.get(slot).filter(|stack| !stack.is_empty()).cloned() else {

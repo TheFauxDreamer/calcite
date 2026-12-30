@@ -2,6 +2,7 @@ use calcite_random::LegacyRandom;
 
 use crate::controls::{Controlled, Controls};
 use crate::flags::Flag;
+use crate::opening::Bystander;
 use crate::selector::{Goal, GoalSelector};
 use crate::sensing::Sensing;
 
@@ -324,12 +325,44 @@ impl<G: ?Sized> Selectors<G> {
         }
     }
 
+    pub fn rests_between_checks(&self) -> bool {
+        !self.halted && !crate::selector::tracing() && self.targets.rests_between_checks() && self.goals.rests_between_checks()
+    }
+
+    pub fn survey<C: ?Sized>(&mut self)
+    where
+        G: Goal<C>,
+    {
+        self.targets.survey::<C>();
+        self.goals.survey::<C>();
+    }
+
+    pub fn overlooks<C: ?Sized>(&self, around: &dyn Bystander, random: &mut LegacyRandom) -> Option<[u32; 2]>
+    where
+        G: Goal<C>,
+    {
+        if self.halted || crate::selector::tracing() {
+            return None;
+        }
+        let targets = self.targets.overlooks::<C>(around, random)?;
+        Some([targets, self.goals.overlooks::<C>(around, random)?])
+    }
+
+    pub fn wear(&mut self, [targets, goals]: [u32; 2], game_time: i64) {
+        self.targets.wear(targets, game_time);
+        self.goals.wear(goals, game_time);
+    }
+
     pub fn panicking<C: ?Sized>(&self) -> bool
     where
         G: Goal<C>,
     {
         self.goals.running().any(|goal| goal.panics())
     }
+}
+
+pub fn checks_goals(id: i32, tick_count: i32) -> bool {
+    tick_count.wrapping_add(id) % 2 == 0 || tick_count <= 1
 }
 
 pub fn server_ai_step<C: MobView, G: Goal<C> + ?Sized>(selectors: &mut Selectors<G>, mob: &mut C) {
@@ -342,7 +375,7 @@ pub fn server_ai_step<C: MobView, G: Goal<C> + ?Sized>(selectors: &mut Selectors
     mob.sensing().tick();
     let tick_count = mob.tick_count();
     crate::selector::trace_goals_of(Some((mob.id(), tick_count)));
-    if tick_count.wrapping_add(mob.id()) % 2 != 0 && tick_count > 1 {
+    if !checks_goals(mob.id(), tick_count) {
         selectors.targets.tick_running_goals(mob, false);
         selectors.goals.tick_running_goals(mob, false);
     } else {

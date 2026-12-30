@@ -12,10 +12,12 @@ mod obstruction;
 mod ominous_trials;
 #[cfg(test)]
 mod parity;
+mod packs;
 mod placement;
 mod portal;
 mod reinforcements;
 mod rules;
+mod seen;
 mod siege;
 mod equipment_tables;
 mod fnf_zombie_trap;

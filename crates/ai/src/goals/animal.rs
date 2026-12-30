@@ -1,6 +1,7 @@
 use crate::controls::Controlled;
 use crate::flags::{Flag, Flags};
 use crate::mob::AnimalView;
+use crate::opening::{Fact, Opening};
 use crate::selector::{Goal, adjusted_tick_delay};
 use crate::targeting::Targeting;
 
@@ -56,6 +57,10 @@ impl<C: AnimalView> Goal<C> for FollowParentGoal {
         }
         self.parent = closest;
         true
+    }
+
+    fn opening(&self) -> Opening {
+        Opening::When(Fact::Young)
     }
 
     fn can_continue_to_use(&mut self, mob: &mut C) -> bool {
@@ -140,6 +145,10 @@ impl<C: AnimalView> Goal<C> for BreedGoal {
         }
         self.partner = BreedGoal::free_partner(mob);
         self.partner.is_some()
+    }
+
+    fn opening(&self) -> Opening {
+        Opening::When(Fact::InLove)
     }
 
     fn can_continue_to_use(&mut self, mob: &mut C) -> bool {

@@ -1,3 +1,5 @@
+use std::cell::Cell;
+
 use calcite_items::{EquipmentSlot, ItemStack};
 use calcite_world::SavedPlayer;
 
@@ -21,6 +23,14 @@ pub struct Inventory {
     main: Vec<Option<ItemStack>>,
     equipment: Vec<Option<ItemStack>>,
     selected: usize,
+    changes: u32,
+    enchanted: Cell<Enchanted>,
+}
+
+#[derive(Clone, Copy, Default)]
+struct Enchanted {
+    seen_at: u32,
+    slots: u8,
 }
 
 impl Inventory {
@@ -33,6 +43,8 @@ impl Inventory {
                 .and_then(|slot| usize::try_from(slot).ok())
                 .filter(|slot| *slot < HOTBAR_SLOTS)
                 .unwrap_or(0),
+            changes: 1,
+            enchanted: Cell::default(),
         };
         if let Some(saved) = saved {
             for (slot, stack) in &saved.inventory {
@@ -47,6 +59,20 @@ impl Inventory {
         inventory
     }
 
+    pub fn changes(&self) -> u32 {
+        self.changes
+    }
+
+    fn note_change(&mut self) {
+        self.changes = self.changes.wrapping_add(1).max(1);
+    }
+
+    pub fn empty(&mut self) {
+        let changes = self.changes;
+        *self = Inventory { changes, ..Inventory::load(None) };
+        self.note_change();
+    }
+
     pub fn selected_slot(&self) -> i32 {
         self.selected as i32
     }
@@ -58,6 +84,7 @@ impl Inventory {
         {
             Some(slot) => {
                 self.selected = slot;
+                self.note_change();
                 true
             }
             None => false,
@@ -71,11 +98,26 @@ impl Inventory {
         }
     }
 
+    pub fn enchanted_equipment(&self) -> impl Iterator<Item = (EquipmentSlot, &ItemStack)> {
+        let mut enchanted = self.enchanted.get();
+        if enchanted.seen_at != self.changes {
+            let is_enchanted = |slot: EquipmentSlot| self.item_by_slot(slot).is_some_and(|stack| !stack.is_empty() && !stack.enchantments().is_empty());
+            let slots = EquipmentSlot::VALUES.into_iter().enumerate().fold(0, |slots, (at, slot)| slots | u8::from(is_enchanted(slot)) << at);
+            enchanted = Enchanted { seen_at: self.changes, slots };
+            self.enchanted.set(enchanted);
+        }
+        let held = move |at: usize| enchanted.slots >> at & 1 != 0;
+        let chosen = if enchanted.slots == 0 { &[] } else { EquipmentSlot::VALUES.as_slice() };
+        chosen.iter().enumerate().filter(move |(at, _)| held(*at)).filter_map(|(_, &slot)| Some((slot, self.item_by_slot(slot)?)))
+    }
+
     pub fn main_hand_mut(&mut self) -> Option<&mut ItemStack> {
+        self.note_change();
         self.main[self.selected].as_mut()
     }
 
     pub fn set_item_by_slot(&mut self, slot: EquipmentSlot, stack: Option<ItemStack>) -> Option<ItemStack> {
+        self.note_change();
         let stack = stack.filter(|stack| stack.count > 0);
         match slot {
             EquipmentSlot::MainHand => std::mem::replace(&mut self.main[self.selected], stack),
@@ -93,10 +135,12 @@ impl Inventory {
 
     /// The stacks of the 36 main slots, which drop first on death.
     pub fn take_main(&mut self) -> Vec<ItemStack> {
+        self.note_change();
         self.main.iter_mut().filter_map(Option::take).collect()
     }
 
     pub fn take_worn(&mut self) -> Vec<ItemStack> {
+        self.note_change();
         EquipmentSlot::VALUES.into_iter().filter_map(|slot| self.equipment[slot as usize].take()).collect()
     }
 
@@ -108,6 +152,7 @@ impl Inventory {
     }
 
     pub(super) fn get_mut(&mut self, slot: usize) -> Option<&mut ItemStack> {
+        self.note_change();
         match slot {
             0..MAIN_SLOTS => self.main[slot].as_mut(),
             _ => self.equipment[CONTAINER_EQUIPMENT[slot - MAIN_SLOTS] as usize].as_mut(),
@@ -115,6 +160,7 @@ impl Inventory {
     }
 
     pub fn set(&mut self, slot: usize, stack: Option<ItemStack>) {
+        self.note_change();
         let stack = stack.filter(|stack| stack.count > 0);
         match slot {
             0..MAIN_SLOTS => self.main[slot] = stack,
@@ -126,6 +172,10 @@ impl Inventory {
         MAIN_SLOTS + CONTAINER_EQUIPMENT.len()
     }
 
+    pub fn holds(&self, wanted: impl Fn(&ItemStack) -> bool) -> bool {
+        self.main.iter().chain(&self.equipment).flatten().any(|stack| !stack.is_empty() && wanted(stack))
+    }
+
     pub fn contains(&self, wanted: &ItemStack) -> bool {
         (0..MAIN_SLOTS + CONTAINER_EQUIPMENT.len())
             .filter_map(|slot| self.get(slot))
@@ -133,6 +183,7 @@ impl Inventory {
     }
 
     pub fn add(&mut self, stack: &mut ItemStack, infinite: bool) -> bool {
+        self.note_change();
         if stack.count <= 0 {
             return false;
         }
@@ -181,6 +232,7 @@ impl Inventory {
     }
 
     fn add_at(&mut self, slot: usize, stack: &mut ItemStack, infinite: bool) -> bool {
+        self.note_change();
         if stack.is_empty() {
             return false;
         }

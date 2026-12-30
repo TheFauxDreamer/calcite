@@ -1,4 +1,5 @@
 use calcite_data::BlockState;
+use calcite_rows::cells_with;
 
 use crate::chunk::state;
 use crate::conductors::Conductors;
@@ -9,6 +10,7 @@ const CELLS_PER_LAYER: u64 = 0xFFFF;
 #[derive(Clone, Copy, Default)]
 pub(crate) struct TickingIds {
     pub(crate) cells: u64,
+    pub(crate) layers: u16,
     ids: u16,
     pub(crate) conductors: Conductors,
 }
@@ -16,17 +18,21 @@ pub(crate) struct TickingIds {
 impl TickingIds {
     pub(crate) fn of(blocks: &Container, ticking: bool) -> TickingIds {
         let ids = ids_of(blocks);
-        TickingIds { ids, cells: if ticking { cells_of(blocks, ids) } else { 0 }, conductors: Conductors::of(blocks) }
+        let cells = if ticking { cells_of(blocks, ids) } else { 0 };
+        TickingIds { ids, cells, layers: layers_of(blocks, ids, cells), conductors: Conductors::of(blocks) }
     }
 
     pub(crate) fn of_bytes(blocks: &Container, palette: &[BlockState], ids: &[u8; 4096], ticking: bool) -> TickingIds {
-        TickingIds { cells: if ticking { cells_of_bytes(palette, ids) } else { 0 }, ..TickingIds::of(blocks, false) }
+        let cells = if ticking { cells_of_bytes(palette, ids) } else { 0 };
+        let found = TickingIds::of(blocks, false);
+        TickingIds { cells, layers: layers_of(blocks, found.ids, cells), ..found }
     }
 
     pub(crate) fn placed(&mut self, blocks: &Container, bits_before: u8, index: usize, placed: BlockState) {
         self.learn(blocks, bits_before, index, placed);
         if placed.is_randomly_ticking() {
             self.cells |= 1 << cell_of(index);
+            self.layers |= 1 << layer_of(index);
         }
     }
 
@@ -34,7 +40,13 @@ impl TickingIds {
         self.learn(blocks, bits_before, y << 8, placed);
         if placed.is_randomly_ticking() {
             self.cells |= CELLS_PER_LAYER << cell_of(y << 8);
+            self.layers |= 1 << y;
         }
+    }
+
+    pub(crate) fn forget_spots(&mut self) {
+        self.cells = 0;
+        self.layers = 0;
     }
 
     fn learn(&mut self, blocks: &Container, bits_before: u8, index: usize, placed: BlockState) {
@@ -63,9 +75,28 @@ pub fn cell_of(index: usize) -> usize {
     (index >> 10 & 3) << 4 | (index >> 6 & 3) << 2 | (index >> 2 & 3)
 }
 
+fn layer_of(index: usize) -> usize {
+    index >> 8 & 15
+}
+
 #[inline]
 fn may_tick(ids: u16, id: u32) -> bool {
     id >= u16::BITS || ids >> id & 1 != 0
+}
+
+fn ticks_at(blocks: &Container, ids: u16, index: usize) -> bool {
+    let id = blocks.id_at(index);
+    match blocks.palette() {
+        Palette::Indirect(entries) if id >= u16::BITS => entries.get(id as usize).is_some_and(|value| state(value).is_randomly_ticking()),
+        Palette::Indirect(_) | Palette::Single(_) => may_tick(ids, id),
+        Palette::Global => state(id).is_randomly_ticking(),
+    }
+}
+
+fn layers_of(blocks: &Container, ids: u16, cells: u64) -> u16 {
+    let ticks = |index: usize| cells >> cell_of(index) & 1 != 0 && ticks_at(blocks, ids, index);
+    let near = |layer: usize| cells >> cell_of(layer << 8) & CELLS_PER_LAYER != 0;
+    (0..16).filter(|&layer| near(layer) && (0..256).any(|at| ticks(layer << 8 | at))).fold(0, |layers, layer| layers | 1 << layer)
 }
 
 fn ids_of(blocks: &Container) -> u16 {
@@ -81,28 +112,15 @@ fn ids_of(blocks: &Container) -> u16 {
 }
 
 fn cells_of(blocks: &Container, ids: u16) -> u64 {
-    let entries = match blocks.palette() {
-        Palette::Single(_) => return u64::MAX,
-        Palette::Indirect(entries) => Some(entries),
-        Palette::Global => None,
-    };
-    let ticks = |id: u32| match entries {
-        Some(entries) if id >= u16::BITS => entries.get(id as usize).is_some_and(|value| state(value).is_randomly_ticking()),
-        Some(_) => may_tick(ids, id),
-        None => state(id).is_randomly_ticking(),
-    };
-    (0..64 * 64).filter(|&index| ticks(blocks.id_at(index))).fold(0, |cells, index| cells | 1 << cell_of(index))
+    if matches!(blocks.palette(), Palette::Single(_)) {
+        return u64::MAX;
+    }
+    (0..64 * 64).filter(|&index| ticks_at(blocks, ids, index)).fold(0, |cells, index| cells | 1 << cell_of(index))
 }
 
 fn cells_of_bytes(palette: &[BlockState], ids: &[u8; 4096]) -> u64 {
-    let mut ticks = [false; 256];
-    for (ticks, block) in ticks.iter_mut().zip(palette) {
-        *ticks = block.is_randomly_ticking();
-    }
-    ids.as_chunks::<4>().0.iter().enumerate().fold(0, |cells, (row, ids)| {
-        let any = ids.iter().fold(false, |any, &id| any | ticks[usize::from(id)]);
-        cells | u64::from(any) << cell_of(row << 2)
-    })
+    let ticking: Vec<u8> = palette.iter().enumerate().filter(|(_, block)| block.is_randomly_ticking()).map(|(id, _)| id as u8).collect();
+    cells_with(ids, &ticking)
 }
 
 #[cfg(test)]
@@ -115,6 +133,10 @@ mod tests {
 
     fn ticking_cells(section: &Section) -> u64 {
         (0..4096).filter(|&index| section.randomly_ticking_block(index).is_some()).fold(0, |cells, index| cells | 1 << cell_of(index))
+    }
+
+    fn ticking_layers(section: &Section) -> u16 {
+        (0..4096).filter(|&index| section.randomly_ticking_block(index).is_some()).fold(0, |layers, index| layers | 1 << (index >> 8))
     }
 
     fn named(name: &str) -> BlockState {
@@ -135,9 +157,12 @@ mod tests {
         section.fill_layer(12, grass);
         let live = ticking_cells(&section);
         assert_eq!(section.ticking_cells() & live, live);
+        let layers = ticking_layers(&section);
+        assert_eq!(section.ticking_layers() & layers, layers);
         let blocks = section.blocks.clone();
         section.replace_blocks(blocks);
         assert_eq!(section.ticking_cells(), live);
+        assert_eq!(section.ticking_layers(), layers);
     }
 
     #[test]
@@ -151,6 +176,7 @@ mod tests {
                 assert_eq!(packed.blocks.get(index), u32::from(palette[usize::from(id)].id()));
             }
             assert_eq!(packed.ticking_cells(), ticking_cells(&packed));
+            assert_eq!(packed.ticking_layers(), ticking_layers(&packed));
             let mut plain = packed.clone();
             plain.replace_blocks(packed.blocks.clone());
             assert_eq!((plain.ticking_blocks, plain.ticking_fluids, plain.non_air), (packed.ticking_blocks, packed.ticking_fluids, packed.non_air));
@@ -163,5 +189,6 @@ mod tests {
         section.set_block([1, 2, 3], named("minecraft:grass_block"));
         section.set_block([1, 2, 3], named("minecraft:dirt"));
         assert_eq!(section.ticking_cells(), 0);
+        assert_eq!(section.ticking_layers(), 0);
     }
 }

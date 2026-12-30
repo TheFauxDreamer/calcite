@@ -8,6 +8,7 @@ use calcite_protocol::play::EntityValue;
 use super::ageable::{Animal, in_item_tag};
 use super::interact::{Held, Interacted, Interactor, Swing, equip_on_target};
 use super::navigation::Navigation;
+use super::view::MobCtx;
 use super::voice::{Voice, sound_id};
 use super::{MobKind, MobState};
 use crate::game::entities::data::SynchedData;
@@ -90,7 +91,7 @@ fn register_goals(mob: &mut MobState) {
 fn adult_setup(mob: &mut MobState) {
     install_adult_controls(mob);
     mob.navigation.path = Navigation::ground(&mob.living).path;
-    mob.selectors.goals.remove_where(|_| true);
+    mob.selectors.goals.remove_where::<MobCtx>(|_| true);
     register_goals(mob);
     if let Some(thinker) = mob.thinker.as_deref_mut() {
         thinker.mind.memories.clear();
@@ -107,7 +108,7 @@ fn baby_setup(mob: &mut MobState, data: &mut SynchedData) {
     path.set_can_open_doors(false);
     path.set_can_float(true);
     path.set_required_path_length_for(BABY_REQUIRED_PATH_LENGTH, follow_range);
-    mob.selectors.goals.remove_where(|_| true);
+    mob.selectors.goals.remove_where::<MobCtx>(|_| true);
     if let MobKind::HappyGhast(ghast) = &mut mob.kind {
         ghast.still_timeout = 0;
     }

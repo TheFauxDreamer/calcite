@@ -30,6 +30,7 @@ pub type Job = Box<dyn FnOnce() -> Generated + Send>;
 
 pub enum Returned {
     Draft(Box<Draft>),
+    Rested(Box<Proto>),
     Settled(Box<Proto>, Option<LightChange>),
 }
 
@@ -145,6 +146,13 @@ impl Dispatch {
         }
     }
 
+    pub fn announce_light(&self, level: usize) {
+        let crew = &self.0.crew;
+        if crew.finished.send(Sent::Done(Background::Lit(level))).is_ok() {
+            crew.wake.wake();
+        }
+    }
+
     fn finished(&self, area: Area) {
         let dispatcher = &self.0;
         let mut queues = dispatcher.queues();
@@ -203,6 +211,7 @@ impl Dispatcher {
 pub enum Background {
     Loaded(Finished),
     Generated(Generated),
+    Lit(usize),
 }
 
 impl Background {
@@ -210,6 +219,7 @@ impl Background {
         match self {
             Background::Loaded(finished) => finished.level,
             Background::Generated(generated) => generated.level,
+            Background::Lit(level) => *level,
         }
     }
 }

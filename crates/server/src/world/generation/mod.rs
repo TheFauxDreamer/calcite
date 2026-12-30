@@ -3,6 +3,7 @@ mod flat;
 mod multi_noise;
 mod noise_source;
 mod run;
+mod source;
 mod spawn;
 mod worldgen;
 

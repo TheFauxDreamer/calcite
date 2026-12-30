@@ -5,7 +5,7 @@ use crate::physics::{Dimensions, Movement};
 use crate::world::recall::Recall;
 
 #[derive(Clone)]
-pub struct Stance {
+pub(in crate::game) struct Stance {
     position: [f64; 3],
     delta: [f64; 3],
     fall_distance: f64,
@@ -25,7 +25,7 @@ pub struct Stance {
 }
 
 #[derive(Clone)]
-pub struct RestKey {
+pub(super) struct RestKey {
     stance: Stance,
     physique: Physique,
     size: Dimensions,
@@ -33,15 +33,15 @@ pub struct RestKey {
 }
 
 #[derive(Clone)]
-pub struct Rested {
+pub(super) struct Rested {
     stance: Stance,
     movement: Option<Movement>,
 }
 
-pub type RestMemo = Option<Box<Recall<RestKey, Option<Rested>>>>;
+pub(super) type RestMemo = Option<Box<Recall<RestKey, Option<Rested>>>>;
 
 impl Stance {
-    fn of(body: &Body) -> Stance {
+    pub(in crate::game) fn of(body: &Body) -> Stance {
         Stance {
             position: body.position,
             delta: body.delta,
@@ -62,7 +62,7 @@ impl Stance {
         }
     }
 
-    fn holds(&self, body: &Body) -> bool {
+    pub(in crate::game) fn holds(&self, body: &Body) -> bool {
         same(self.position, body.position)
             && same(self.delta, body.delta)
             && self.fall_distance.to_bits() == body.fall_distance.to_bits()
@@ -108,6 +108,28 @@ fn same_edges(first: ([f64; 2], [f64; 2]), second: ([f64; 2], [f64; 2])) -> bool
 }
 
 impl Body {
+    pub(in crate::game) fn is_undisturbed(&self) -> bool {
+        self.stuck == [0.0; 3]
+            && self.colliders.is_empty()
+            && self.motions.is_empty()
+            && self.movements.is_empty()
+            && self.last_climbable().is_none()
+            && self.wall_impact.is_none()
+    }
+
+    pub(in crate::game) fn stands_settled(&self) -> bool {
+        self.on_ground && self.delta[X] == 0.0 && self.delta[Z] == 0.0 && self.is_undisturbed()
+    }
+
+    pub(in crate::game) fn forget_memos(&mut self) {
+        self.support_memo = None;
+        self.collide_memo = None;
+        self.wall_memo = None;
+        self.fluid_memo = None;
+        self.inside_memo = None;
+        self.rest_memo = None;
+    }
+
     fn may_rest(&self, physique: &Physique, input: [f32; 3]) -> bool {
         self.on_ground
             && input == [0.0; 3]
@@ -123,7 +145,7 @@ impl Body {
     }
 
     pub fn travel_with_input(&mut self, place: &Place, physique: &Physique, input: [f32; 3], speed: f32) {
-        if !self.may_rest(physique, input) {
+        if self.lively || !self.may_rest(physique, input) {
             return self.travel_through(place, physique, input, speed);
         }
         let level = &place.world.levels[place.level];

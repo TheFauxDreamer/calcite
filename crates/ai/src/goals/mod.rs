@@ -85,7 +85,7 @@ pub use bee::{
     BeeWanderGoal, Hive, PathGlance, ValidateFlowerGoal, ValidateHiveGoal,
 };
 pub use blaze::{BlazeAttackGoal, BlazeView};
-pub use cube::{CubeAttackGoal, CubeFloatGoal, CubeKeepOnJumpingGoal, CubeRandomDirectionGoal, CubeSearchForItemsGoal, CubeView, constructed_steering, cube_steer, look_at_target, square_look};
+pub use cube::{CubeAttackGoal, CubeFloatGoal, CubeKeepOnJumpingGoal, CubeRandomDirectionGoal, CubeSearchForItemsGoal, CubeView, constructed_steering, cube_steer, hold_cube, look_at_target, square_look};
 pub use ghast::{GhastLookGoal, GhastShootFireballGoal, GhastView, RandomFloatAroundGoal, ghast_flight};
 pub use dolphin::{BreathAirGoal, DolphinJumpGoal, DolphinSwimWithPlayerGoal, DolphinView, TryFindLiquidGoal, motion_step};
 pub use dolphin_play::{DolphinMoveToItemGoal, DolphinPlayView, DolphinPlayWithItemsGoal, DolphinSwimToTreasureGoal};
@@ -121,7 +121,7 @@ pub use follow_mob::{FollowMobGoal, Followee, FollowerView};
 pub use shoulder::{LandOnOwnersShoulderGoal, Seat, ShoulderRiderView};
 pub use inert::InertGoal;
 pub use llama::{LlamaHurtByTargetGoal, SpitterView, TraderGuardView, TraderLlamaDefendWanderingTraderGoal};
-pub use look::{LookAtKinGoal, LookAtMobGoal, LookAtPlayerGoal, LookAtTradingPlayerGoal, RandomLookAroundGoal};
+pub use look::{LookAtKinGoal, LookAtMobGoal, LookAtPlayerGoal, LookAtTradingPlayerGoal, RandomLookAroundGoal, gaze_at};
 pub use trader::{TradeWithPlayerGoal, TraderView, WanderToPositionGoal, WandererView};
 pub use melee::MeleeAttackGoal;
 pub use move_to_block::{LavaSeekerView, MoveToBlock, StriderGoToLavaGoal};

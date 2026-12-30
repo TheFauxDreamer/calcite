@@ -7,11 +7,11 @@ use super::custom::{CustomRules, CustomWorld, Watcher};
 use super::natural::Spawning;
 use super::rules::is_thundering;
 use super::thunder::ThunderRules;
-use super::state::{ChunkPos, Counted, NearPlayers, SpawnPlayer, SpawnState};
+use super::state::{Counted, NearPlayers, SpawnPlayer, SpawnState};
 use super::tuning::tuning;
 use crate::game::Game;
 use crate::game::entities::Entities;
-use crate::world::{Level, World};
+use crate::world::World;
 
 const MISC: &str = "misc";
 
@@ -60,13 +60,6 @@ pub fn counted(entities: &Entities) -> Vec<Counted> {
             block: member.position.map(|value| value.floor() as i32),
             mob: member.mob,
         })
-        .collect()
-}
-
-pub fn spawning_chunks(level: &Level, players: &NearPlayers) -> Vec<ChunkPos> {
-    players
-        .candidates()
-        .filter(|&chunk| players.any_close(chunk) && level.chunk_map.is_ticking(chunk))
         .collect()
 }
 
@@ -143,8 +136,10 @@ impl Game {
         let persistent = self.shared.world.data.game_time % tuning().natural.persistent_period == 0;
         let categories =
             if spawn_mobs { spawning_categories(&state, self.shared.world.levels[level].spawn_enemies, persistent) } else { Vec::new() };
-        let mut chunks = spawning_chunks(&self.shared.world.levels[level], &players);
-        shuffle(&mut chunks, &mut self.shared.world.levels[level].random);
+        let here = &mut self.shared.world.levels[level];
+        here.follow_spawn_chunks();
+        let mut chunks = here.spawn_chunks(|chunk| players.any_close(chunk));
+        shuffle(&mut chunks, &mut *here.random);
         let difficulty = self.shared.difficulty();
         let (world, ids) = self.shared.world_and_ids();
         let thunder = ThunderRules { difficulty, spawn_mobs, clocks: &world.clocks };
@@ -161,13 +156,12 @@ impl Game {
         };
         let storm = spawning.level.weather.is_raining() && is_thundering(spawning.level);
         for chunk in chunks {
-            let here = &mut *spawning.level;
-            here.increment_inhabited_time(chunk);
-            if storm && here.chunk_map.in_entity_ticking_range(chunk) {
-                spawning.tick_thunder(chunk, &thunder);
+            let ground = spawning.level.enter_spawn_chunk(chunk, !categories.is_empty());
+            if storm && spawning.level.chunk_map.in_entity_ticking_range(ground.pos) {
+                spawning.tick_thunder(ground.pos, &thunder);
             }
-            if !categories.is_empty() && spawning.can_spawn_entities_in(chunk) {
-                spawning.spawn_for_chunk(&mut state, chunk, &categories);
+            if !categories.is_empty() && ground.can_spawn_entities() {
+                spawning.spawn_for_chunk(&mut state, &ground, &categories);
             }
         }
         let spawned = spawning.spawned;

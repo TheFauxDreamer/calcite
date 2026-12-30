@@ -2,6 +2,7 @@ use calcite_data::damage_tags::{ALWAYS_MOST_SIGNIFICANT_FALL, IS_FALL};
 use calcite_data::{BlockState, DeathMessageType, FellFromRule};
 use calcite_nbt::Tag;
 
+use super::attackers::Attacker;
 use super::combat::{Culprit, DamageSource};
 use crate::game::text::Text;
 
@@ -80,24 +81,26 @@ pub struct CombatTracker {
     combat_end_time: u32,
     in_combat: bool,
     taking_damage: bool,
+    new_attackers: bool,
 }
 
 pub struct Victim<'a> {
     pub name: &'a Tag,
     pub alive: bool,
     pub age: u32,
-    pub kill_credit: Option<&'a Culprit>,
+    pub kill_credit: Option<&'a Tag>,
 }
 
 impl CombatTracker {
     pub fn record_damage(&mut self, source: &DamageSource, damage: f32, fall: Fall, victim: &Victim) -> Vec<CombatChange> {
-        let mut changes = self.recheck_status(victim);
+        let mut changes = self.recheck_status(victim.alive, victim.age);
         self.entries.push(CombatEntry {
             source: source.clone(),
             damage,
             fall_location: fall.location,
             fall_distance: fall.distance,
         });
+        self.new_attackers = true;
         self.last_damage_time = victim.age;
         self.taking_damage = true;
         if !self.in_combat && victim.alive && source.causing.as_ref().is_some_and(Culprit::living) {
@@ -109,19 +112,19 @@ impl CombatTracker {
         changes
     }
 
-    pub fn recheck_status(&mut self, victim: &Victim) -> Vec<CombatChange> {
+    pub fn recheck_status(&mut self, alive: bool, age: u32) -> Vec<CombatChange> {
         let reset = if self.in_combat { COMBAT_RESET_TICKS } else { DAMAGE_RESET_TICKS };
-        let expired = victim.age.wrapping_sub(self.last_damage_time) as i32 > reset as i32;
-        if !self.taking_damage || victim.alive && !expired {
+        let expired = age.wrapping_sub(self.last_damage_time) as i32 > reset as i32;
+        if !self.taking_damage || alive && !expired {
             return Vec::new();
         }
         let was_in_combat = self.in_combat;
         self.taking_damage = false;
         self.in_combat = false;
-        self.combat_end_time = victim.age;
+        self.combat_end_time = age;
         self.entries.clear();
         if was_in_combat {
-            vec![CombatChange::Left(self.combat_duration(victim.age))]
+            vec![CombatChange::Left(self.combat_duration(age))]
         } else {
             Vec::new()
         }
@@ -166,11 +169,16 @@ impl CombatTracker {
         uuids
     }
 
-    pub fn refresh_attackers(&mut self, current: &[Culprit]) {
+    pub fn has_new_attackers(&self) -> bool {
+        self.new_attackers
+    }
+
+    pub fn refresh_attackers(&mut self, current: &[Attacker]) {
+        self.new_attackers = false;
         for causing in self.entries.iter_mut().filter_map(|entry| entry.source.causing.as_mut()) {
             if let Some(found) = current.iter().find(|found| found.uuid == causing.uuid) {
-                causing.name = found.name.clone();
-                causing.held_name = found.held_name.clone();
+                causing.name = Tag::clone(&found.name);
+                causing.held_name = found.held_name.as_deref().cloned();
             }
         }
     }
@@ -225,7 +233,7 @@ pub fn localized_death_message(source: &DamageSource, victim: &Victim) -> Tag {
     let key = format!("death.attack.{}", source.data().message_id);
     match source.causing.as_ref().or(source.direct.as_ref()) {
         None => match victim.kill_credit {
-            Some(credit) => Text::translatable(&format!("{key}.player"), vec![victim.name.clone(), credit.name.clone()]).into_tag(),
+            Some(credit) => Text::translatable(&format!("{key}.player"), vec![victim.name.clone(), credit.clone()]).into_tag(),
             None => Text::translatable(&key, vec![victim.name.clone()]).into_tag(),
         },
         Some(named) => {

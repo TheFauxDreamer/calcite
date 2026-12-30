@@ -2,10 +2,11 @@ use std::f64::consts::TAU;
 
 use calcite_random::RandomSource;
 
-use crate::controls::Controlled;
+use crate::controls::{Controlled, Controls};
 use crate::flags::{Flag, Flags};
 use crate::mob::{AnimalView, MobView, MobWatcherView};
 use super::trader::TraderView;
+use crate::opening::{Bystander, Opening};
 use crate::selector::{Goal, adjusted_tick_delay};
 use crate::targeting::{Targeting, eye_origin};
 
@@ -22,6 +23,13 @@ pub struct RandomLookAroundGoal {
     look_time: i32,
 }
 
+impl RandomLookAroundGoal {
+    fn look_on(&mut self) -> [f64; 2] {
+        self.look_time -= 1;
+        self.relative
+    }
+}
+
 impl<C: MobView> Goal<C> for RandomLookAroundGoal {
     fn flags(&self) -> Flags {
         Flags::of(&[Flag::Move, Flag::Look])
@@ -29,6 +37,14 @@ impl<C: MobView> Goal<C> for RandomLookAroundGoal {
 
     fn can_use(&mut self, mob: &mut C) -> bool {
         mob.random().next_float() < LOOK_AROUND_CHANCE
+    }
+
+    fn opening(&self) -> Opening {
+        Opening::Chance(LOOK_AROUND_CHANCE)
+    }
+
+    fn persists(&self, _around: &dyn Bystander) -> bool {
+        self.look_time >= 0
     }
 
     fn can_continue_to_use(&mut self, _mob: &mut C) -> bool {
@@ -46,12 +62,23 @@ impl<C: MobView> Goal<C> for RandomLookAroundGoal {
     }
 
     fn tick(&mut self, mob: &mut C) {
-        self.look_time -= 1;
+        let relative = self.look_on();
         let (body, controls) = mob.parts();
-        let [x, _, z] = body.position();
-        let wanted = [x + self.relative[0], body.eye_y(), z + self.relative[1]];
-        controls.look.set_look_at(body, wanted);
+        gaze_at(body, controls, relative);
     }
+
+    fn only_gazes(&self) -> bool {
+        true
+    }
+
+    fn gaze(&mut self) -> Option<[f64; 2]> {
+        Some(self.look_on())
+    }
+}
+
+pub fn gaze_at(body: &(impl Controlled + ?Sized), controls: &mut Controls, [east, south]: [f64; 2]) {
+    let [x, _, z] = body.position();
+    controls.look.set_look_at(body, [x + east, body.eye_y(), z + south]);
 }
 
 pub(crate) struct Gaze {
@@ -159,6 +186,14 @@ impl<C: MobView> Goal<C> for LookAtPlayerGoal {
             .nearest_player(mob, origin, |player| !riders.contains(&player.glimpse.id))
             .map(|player| player.glimpse.id);
         self.gaze.look_at.is_some()
+    }
+
+    fn opening(&self) -> Opening {
+        Opening::Chance(self.gaze.probability)
+    }
+
+    fn misses(&self, around: &dyn Bystander) -> bool {
+        !around.player_within(f64::from(self.gaze.look_distance))
     }
 
     fn can_continue_to_use(&mut self, mob: &mut C) -> bool {

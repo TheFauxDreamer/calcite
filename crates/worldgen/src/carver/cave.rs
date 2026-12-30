@@ -1,7 +1,9 @@
 use calcite_java::mth::{cos, sin};
 use calcite_random::{LegacyRandom, RandomSource};
 
-use crate::carver::mask::{CarvingMask, can_reach, carve_ellipsoid};
+use crate::carver::area::Area;
+use crate::carver::mask::{CarvingMask, can_reach, carve_cave};
+use crate::carver::starts::CarverStart;
 use crate::definition::CaveDef;
 use crate::providers::Generation;
 
@@ -9,14 +11,49 @@ const RANGE: i32 = 4;
 const TAU: f32 = std::f64::consts::TAU as f32;
 const HALF_PI: f32 = std::f64::consts::FRAC_PI_2 as f32;
 const PI: f32 = std::f64::consts::PI as f32;
+const AREAS: usize = 6;
 
-struct Tunnel {
+#[derive(Clone, Copy)]
+struct Shape {
     horizontal_multiplier: f64,
     vertical_multiplier: f64,
     floor_level: f64,
 }
 
-pub fn carve(def: &CaveDef, generation: &Generation, random: &mut LegacyRandom, chunk: [i32; 2], source: [i32; 2], mask: &mut CarvingMask) {
+#[derive(Clone, Copy)]
+struct Path {
+    seed: i64,
+    start: [f64; 3],
+    thickness: f32,
+    rotation: [f32; 2],
+    y_scale: f64,
+}
+
+pub struct Tunnel {
+    shape: Shape,
+    path: Path,
+    distance: i32,
+    areas: [Area; AREAS],
+}
+
+pub struct Room {
+    center: [f64; 3],
+    horizontal_radius: f64,
+    vertical_radius: f64,
+    floor_level: f64,
+    area: Area,
+}
+
+struct Step {
+    branch: usize,
+    current: i32,
+    center: [f64; 3],
+    horizontal_radius: f64,
+    vertical_radius: f64,
+    thickness: f32,
+}
+
+pub fn starts(def: &CaveDef, generation: &Generation, random: &mut LegacyRandom, source: [i32; 2], out: &mut Vec<CarverStart>) {
     let max_distance = (RANGE * 2 - 1) << 4;
     let caves = def.count.sample(random);
     for _ in 0..caves {
@@ -27,18 +64,13 @@ pub fn carve(def: &CaveDef, generation: &Generation, random: &mut LegacyRandom, 
         let vertical_multiplier = f64::from(def.vertical_radius_multiplier.sample(random));
         let start_vertical = f64::from(def.start_vertical_radius_multiplier.sample(random));
         let floor_level = f64::from(def.floor_level.sample(random));
-        let tunnel = Tunnel {
-            horizontal_multiplier,
-            vertical_multiplier,
-            floor_level,
-        };
+        let shape = Shape { horizontal_multiplier, vertical_multiplier, floor_level };
         let mut tunnels = 1;
         if random.next_int_bounded(4) == 0 {
             let y_scale = f64::from(def.room_vertical_radius_multiplier.sample(random));
             let thickness = 1.0 + random.next_float() * 6.0;
             let horizontal_radius = 1.5 + f64::from(sin(f64::from(HALF_PI)) * thickness);
-            let skip = |xd, yd, zd, _| skips(xd, yd, zd, tunnel.floor_level);
-            carve_ellipsoid(chunk, [x + 1.0, y, z], horizontal_radius, horizontal_radius * y_scale, mask, skip);
+            out.push(CarverStart::Room(Room::new(source, [x + 1.0, y, z], [horizontal_radius, horizontal_radius * y_scale], floor_level)));
             tunnels += random.next_int_bounded(4);
         }
         for _ in 0..tunnels {
@@ -47,8 +79,8 @@ pub fn carve(def: &CaveDef, generation: &Generation, random: &mut LegacyRandom, 
             let thickness = thickness(def, random);
             let distance = max_distance - random.next_int_bounded(max_distance / 4);
             let seed = random.next_long();
-            let rotation = [horizontal_rotation, vertical_rotation];
-            create_tunnel(&tunnel, chunk, seed, [x, y, z], thickness, rotation, [0, distance], start_vertical, mask);
+            let path = Path { seed, start: [x, y, z], thickness, rotation: [horizontal_rotation, vertical_rotation], y_scale: start_vertical };
+            out.push(CarverStart::Tunnel(Tunnel::new(source, shape, path, distance)));
         }
     }
 }
@@ -61,22 +93,49 @@ fn thickness(def: &CaveDef, random: &mut LegacyRandom) -> f32 {
     thickness
 }
 
-fn skips(xd: f64, yd: f64, zd: f64, floor_level: f64) -> bool {
-    yd <= floor_level || xd * xd + yd * yd + zd * zd >= 1.0
+impl Room {
+    fn new(source: [i32; 2], center: [f64; 3], [horizontal_radius, vertical_radius]: [f64; 2], floor_level: f64) -> Room {
+        let mut area = Area::default();
+        area.cover(source, [center[0], center[2]], horizontal_radius);
+        Room { center, horizontal_radius, vertical_radius, floor_level, area }
+    }
+
+    pub fn carve(&self, chunk: [i32; 2], offset: [i32; 2], mask: &mut CarvingMask) {
+        if self.area.holds(offset) {
+            carve_cave(chunk, self.center, [self.horizontal_radius, self.vertical_radius], self.floor_level, mask);
+        }
+    }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn create_tunnel(
-    tunnel: &Tunnel,
-    chunk: [i32; 2],
-    seed: i64,
-    [mut x, mut y, mut z]: [f64; 3],
-    thickness: f32,
-    [mut horizontal_rotation, mut vertical_rotation]: [f32; 2],
-    [step, distance]: [i32; 2],
-    y_scale: f64,
-    mask: &mut CarvingMask,
-) {
+impl Tunnel {
+    fn new(source: [i32; 2], shape: Shape, path: Path, distance: i32) -> Tunnel {
+        let mut areas = [Area::default(); AREAS];
+        walk(&shape, &path, 0, [0, distance], &mut |step| {
+            let [x, _, z] = step.center;
+            let half = usize::from(step.current * 2 >= distance);
+            areas[step.branch * 2 + half].cover(source, [x, z], step.horizontal_radius);
+            true
+        });
+        Tunnel { shape, path, distance, areas }
+    }
+
+    pub fn carve(&self, chunk: [i32; 2], offset: [i32; 2], mask: &mut CarvingMask) {
+        if !self.areas.iter().any(|area| area.holds(offset)) {
+            return;
+        }
+        walk(&self.shape, &self.path, 0, [0, self.distance], &mut |step| {
+            let [x, _, z] = step.center;
+            if !can_reach(chunk, x, z, step.current, self.distance, step.thickness) {
+                return false;
+            }
+            carve_cave(chunk, step.center, [step.horizontal_radius, step.vertical_radius], self.shape.floor_level, mask);
+            true
+        });
+    }
+}
+
+fn walk(shape: &Shape, path: &Path, branch: usize, [step, distance]: [i32; 2], visit: &mut impl FnMut(Step) -> bool) {
+    let Path { seed, start: [mut x, mut y, mut z], thickness, rotation: [mut horizontal_rotation, mut vertical_rotation], y_scale } = *path;
     let mut random = LegacyRandom::new(seed);
     let split = random.next_int_bounded(distance / 2) + distance / 4;
     let steep = random.next_int_bounded(6) == 0;
@@ -97,27 +156,20 @@ fn create_tunnel(
         x_rotation_speed += (random.next_float() - random.next_float()) * random.next_float() * 2.0;
         y_rotation_speed += (random.next_float() - random.next_float()) * random.next_float() * 4.0;
         if current == split && thickness > 1.0 {
-            for side in [-HALF_PI, HALF_PI] {
+            for (branch, side) in [(1, -HALF_PI), (2, HALF_PI)] {
                 let seed = random.next_long();
-                let branch_thickness = random.next_float() * 0.5 + 0.5;
+                let thickness = random.next_float() * 0.5 + 0.5;
                 let rotation = [horizontal_rotation + side, vertical_rotation / 3.0];
-                create_tunnel(tunnel, chunk, seed, [x, y, z], branch_thickness, rotation, [current, distance], 1.0, mask);
+                walk(shape, &Path { seed, start: [x, y, z], thickness, rotation, y_scale: 1.0 }, branch, [current, distance], visit);
             }
             return;
         }
         if random.next_int_bounded(4) != 0 {
-            if !can_reach(chunk, x, z, current, distance, thickness) {
+            let horizontal_radius = horizontal_radius * shape.horizontal_multiplier;
+            let vertical_radius = vertical_radius * shape.vertical_multiplier;
+            if !visit(Step { branch, current, center: [x, y, z], horizontal_radius, vertical_radius, thickness }) {
                 return;
             }
-            let skip = |xd, yd, zd, _| skips(xd, yd, zd, tunnel.floor_level);
-            carve_ellipsoid(
-                chunk,
-                [x, y, z],
-                horizontal_radius * tunnel.horizontal_multiplier,
-                vertical_radius * tunnel.vertical_multiplier,
-                mask,
-                skip,
-            );
         }
     }
 }

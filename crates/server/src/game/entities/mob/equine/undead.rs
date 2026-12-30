@@ -71,14 +71,14 @@ pub fn set_trap(mob: &mut MobState, armed: bool) {
     if armed {
         mob.selectors.goals.add_goal(TRAP_PRIORITY, Box::new(SkeletonTrapGoal));
     } else {
-        mob.selectors.goals.take_where(|goal| goal.springs_trap());
+        mob.selectors.goals.take_where::<MobCtx>(|goal| goal.springs_trap());
     }
 }
 
 pub fn disarm(entity: &mut Entity) {
     let Entity { data, behavior, .. } = entity;
     let mob = mob_mut(behavior);
-    mob.selectors.goals.take_where(|goal| goal.springs_trap());
+    mob.selectors.goals.take_where::<MobCtx>(|goal| goal.springs_trap());
     if let Some(ageable) = mob.kind.ageable_mut() {
         ageable.set_age(data, 0);
     }

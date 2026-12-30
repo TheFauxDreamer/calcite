@@ -88,6 +88,10 @@ impl Creeper {
         Swelled { primed, explosion: Some(self.explosion_radius as f32 * multiplier) }
     }
 
+    pub fn is_calm(&self, data: &SynchedData) -> bool {
+        self.swell == 0 && swell_dir(data) <= 0 && !data.boolean(CREEPER_DATA_IS_IGNITED)
+    }
+
     pub fn drops_skulls(&self, data: &SynchedData) -> bool {
         data.boolean(CREEPER_DATA_IS_POWERED) && !self.dropped_skulls
     }

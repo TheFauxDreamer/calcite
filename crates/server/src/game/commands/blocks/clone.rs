@@ -97,7 +97,8 @@ fn clone<const SOURCE: bool, const TARGET: bool, const STRICT: bool, const FILTE
     };
     let from_level = source_level(game)?;
     let begin = loaded_block_pos(game, context, from_level, BEGIN)?;
-    let end = loaded_block_pos(game, context, source_level(game)?, END)?;
+    let end_level = source_level(game)?;
+    let end = loaded_block_pos(game, context, end_level, END)?;
     let to_level = match TARGET {
         true => dimension(&game.shared.world, context, TARGET_DIMENSION)?,
         false => context.source.level,
@@ -139,8 +140,8 @@ fn clone_blocks(game: &mut Game, request: &Request) -> Result<i32, CommandError>
         return Err(region_too_large(TOO_BIG, limit, area));
     }
     let levels = &mut game.shared.world.levels;
-    if !levels[request.from_level].has_chunks_at(request.begin, request.end)
-        || !levels[request.to_level].has_chunks_at(request.destination, destination_end)
+    if !levels[request.from_level].bring_in_area(request.begin, request.end)
+        || !levels[request.to_level].bring_in_area(request.destination, destination_end)
     {
         return Err(unloaded());
     }

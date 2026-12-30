@@ -4,7 +4,7 @@ use crate::context::SamplerContext;
 use crate::sampler::{NodeId, Program};
 use crate::volume::Volume;
 
-const KEPT_COLUMNS: usize = 1 << 16;
+const KEPT_COLUMNS: usize = 1 << 14;
 const END: u32 = u32::MAX;
 const MULTIPLIER: u64 = 0x9E37_79B9_7F4A_7C15;
 
@@ -128,7 +128,7 @@ impl Columns<'_> {
 
 impl Program {
     pub(crate) fn sample_corners(&self, ctx: &mut SamplerContext, input: NodeId, out: &mut [f32], volume: &Volume) {
-        let shared = ctx.shared_corners().filter(|_| volume.size_x > 1 && volume.size_z > 1 && !self.reads_context(ctx, input, volume));
+        let shared = ctx.shared_corners().filter(|_| volume.size_x > 1 && volume.size_z > 1 && !self.has_tile(ctx, input, volume) && !self.reads_context(ctx, input, volume));
         let Some(shared) = shared else {
             return self.sample_volume(ctx, input, out, volume);
         };

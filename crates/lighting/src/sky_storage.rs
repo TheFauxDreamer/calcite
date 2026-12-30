@@ -5,18 +5,49 @@ use crate::storage::{LayerStorage, NewLayer, SectionStorage};
 
 const FULL: u8 = 15;
 
+#[derive(Clone, Copy, Default)]
+struct Column {
+    top: i32,
+    stored: i32,
+}
+
 pub(crate) struct SkyLayer {
-    top_sections: NodeMap<i32>,
+    columns: NodeMap<Column>,
     lowest_y: i32,
+    gaps: usize,
 }
 
 impl SkyLayer {
     pub(crate) fn new() -> SkyLayer {
-        SkyLayer { top_sections: NodeMap::default(), lowest_y: i32::MAX }
+        SkyLayer { columns: NodeMap::default(), lowest_y: i32::MAX, gaps: 0 }
     }
 
     fn top(&self, column: i64) -> i32 {
-        self.top_sections.get(&column).copied().unwrap_or(self.lowest_y)
+        self.columns.get(&column).map_or(self.lowest_y, |column| column.top)
+    }
+
+    fn change_column(&mut self, column: i64, change: impl FnOnce(&mut Column)) {
+        let lowest_y = self.lowest_y;
+        let known = self.columns.entry(column).or_insert(Column { top: lowest_y, stored: 0 });
+        let had_gap = known.has_gap(lowest_y);
+        change(known);
+        let has_gap = known.has_gap(lowest_y);
+        self.gaps = self.gaps - usize::from(had_gap) + usize::from(has_gap);
+        if known.stored == 0 {
+            self.columns.remove(&column);
+            self.gaps -= usize::from(has_gap);
+        }
+    }
+
+    fn lower_bottom(&mut self, y: i32) {
+        self.lowest_y = y;
+        self.gaps = self.columns.values().filter(|column| column.has_gap(y)).count();
+    }
+}
+
+impl Column {
+    fn has_gap(self, lowest_y: i32) -> bool {
+        self.stored != self.top - lowest_y
     }
 }
 
@@ -44,18 +75,19 @@ impl LayerStorage for SkyLayer {
         let y = section_y(section);
         let sky = &mut storage.kind;
         if sky.lowest_y > y {
-            sky.lowest_y = y;
+            sky.lower_bottom(y);
         }
-        let column = zero_node(section);
-        if sky.top(column) < y + 1 {
-            sky.top_sections.insert(column, y + 1);
-        }
+        sky.change_column(zero_node(section), |column| {
+            column.top = column.top.max(y + 1);
+            column.stored += 1;
+        });
     }
 
     fn on_node_removed(storage: &mut SectionStorage<Self>, section: i64) {
         let column = zero_node(section);
         let mut y = section_y(section);
         if storage.kind.top(column) != y + 1 {
+            storage.kind.change_column(column, |column| column.stored -= 1);
             return;
         }
         let mut top = section;
@@ -63,11 +95,15 @@ impl LayerStorage for SkyLayer {
             y -= 1;
             top = section_offset(top, 0, -1, 0);
         }
-        if storage.storing(top) {
-            storage.kind.top_sections.insert(column, y + 1);
-        } else {
-            storage.kind.top_sections.remove(&column);
-        }
+        let top = if storage.storing(top) { y + 1 } else { storage.kind.lowest_y };
+        storage.kind.change_column(column, |column| {
+            column.top = top;
+            column.stored -= 1;
+        });
+    }
+
+    fn has_gaps(&self) -> bool {
+        self.gaps > 0
     }
 }
 

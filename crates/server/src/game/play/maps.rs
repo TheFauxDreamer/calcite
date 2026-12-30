@@ -82,11 +82,13 @@ impl PlayListener {
     }
 
     pub fn map_carrier(&self) -> MapCarrier {
-        let maps = (0..self.inventory.size())
+        let belongings = self.sorted_belongings();
+        let slots = if belongings.maps { self.inventory.size() } else { 0 };
+        let maps = (0..slots)
             .filter_map(|slot| self.inventory.get(slot))
             .filter_map(|stack| map_id(stack).map(|id| (stack.item, id)))
             .collect();
-        let hidden = EquipmentSlot::VALUES
+        let hidden = belongings.covered && EquipmentSlot::VALUES
             .into_iter()
             .filter(|slot| !matches!(slot, EquipmentSlot::MainHand | EquipmentSlot::OffHand))
             .filter_map(|slot| self.inventory.item_by_slot(slot))

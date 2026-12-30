@@ -21,6 +21,7 @@ pub const CAVE_SPIDER: &str = "minecraft:cave_spider";
 const NARROW_VEHICLE_LIFT: f64 = 0.3125;
 const CAVE_NARROW_VEHICLE_LIFT: f64 = 0.21875;
 const CLIMBING: u8 = 1;
+const STEP_SOUND: &str = "minecraft:entity.spider.step";
 const STEP_VOLUME: f32 = 0.15;
 const STEP_PITCH: f32 = 1.0;
 const LEAP_HEIGHT: f32 = 0.4;
@@ -52,18 +53,14 @@ impl Spider {
             Voice::Ambient => "minecraft:entity.spider.ambient",
             Voice::Hurt => "minecraft:entity.spider.hurt",
             Voice::Death => "minecraft:entity.spider.death",
-            Voice::Step => "minecraft:entity.spider.step",
+            Voice::Step => STEP_SOUND,
             Voice::Eat => return None,
         };
         Some(sound_id(name))
     }
 
     pub fn step_sound(&self) -> StepSound {
-        StepSound::Fixed {
-            sound: self.voice(Voice::Step).expect("spiders have a step sound").into(),
-            volume: STEP_VOLUME,
-            pitch: STEP_PITCH,
-        }
+        StepSound::Named { name: STEP_SOUND, volume: STEP_VOLUME, pitch: STEP_PITCH }
     }
 
     pub fn poison_ticks(&self, difficulty: u8) -> Option<i32> {

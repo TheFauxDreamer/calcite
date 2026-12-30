@@ -1,6 +1,7 @@
 use super::random_pos::default_random_pos;
 use crate::flags::{Flag, Flags};
 use crate::mob::MobView;
+use crate::opening::{Bystander, Fact, Opening};
 use crate::selector::Goal;
 
 const WATER_SEARCH: i32 = 5;
@@ -49,6 +50,14 @@ impl<C: MobView> Goal<C> for PanicGoal {
             }
             None => false,
         }
+    }
+
+    fn opening(&self) -> Opening {
+        Opening::When(Fact::Panicked)
+    }
+
+    fn persists(&self, around: &dyn Bystander) -> bool {
+        around.holds(Fact::Walking)
     }
 
     fn can_continue_to_use(&mut self, mob: &mut C) -> bool {

@@ -1,11 +1,14 @@
+mod cells;
 mod combine;
 mod corners;
 mod islands;
 mod nonpositive;
 mod ops;
 mod point;
+mod shifted;
 mod slice;
 mod spline;
+mod tiles;
 mod upscale;
 mod volume;
 mod warp;
@@ -15,7 +18,9 @@ pub(crate) use spline::MAX_COORDINATES;
 pub(crate) use point::{leaky_relu, squeeze};
 pub(crate) use ops::{GradientNode, MapOp, ZipOp, round};
 pub(crate) use upscale::{Upscaler, modify_range};
+pub(crate) use cells::{BAND_BLOCKS, BandAt, CellPlan, CellSampler, POSITIVE_NOWHERE, Wish};
 pub(crate) use corners::{CornerColumns, SharedCorners};
+pub(crate) use tiles::{ColumnTiles, NearTiles, SharedTiles};
 
 use std::sync::Arc;
 
@@ -182,6 +187,11 @@ pub struct Program {
     has_cache: Vec<bool>,
     maskable: Vec<bool>,
     context: Vec<u8>,
+    flat: Vec<bool>,
+    alike: Vec<bool>,
+    costly: Vec<bool>,
+    tile_slots: Vec<Option<usize>>,
+    pub(crate) tile_slot_count: usize,
     pub(crate) noises: Vec<NoiseStack>,
     pub(crate) splines: Vec<SplineProgram>,
     pub(crate) islands: Option<SimplexNoise>,
@@ -194,7 +204,15 @@ impl Program {
         let has_cache = self.node_has_cache(&node);
         let maskable = self.is_maskable(&node);
         let context = self.context_of(&node);
+        let flat = self.node_is_flat(&node);
+        let alike = self.reads_columns_alike(&node);
+        let costly = self.is_costly(&node);
+        let slot = self.slot_for(&node);
         self.nodes.push(node);
+        self.flat.push(flat);
+        self.alike.push(alike);
+        self.costly.push(costly);
+        self.tile_slots.push(slot);
         self.has_cache.push(has_cache);
         self.maskable.push(maskable);
         self.context.push(context);

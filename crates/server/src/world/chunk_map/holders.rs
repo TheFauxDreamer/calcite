@@ -111,9 +111,7 @@ impl ChunkMap {
                 reach.extend(around(pos, 2));
             }
         }
-        for &pos in &dirty {
-            reach.extend(around(pos, 2));
-        }
+        reach.extend(dirty);
         let mut ticking: Vec<ChunkPos> = reach.into_iter().collect();
         ticking.sort_unstable();
         for pos in ticking {
@@ -132,10 +130,11 @@ impl ChunkMap {
             return false;
         }
         let holder = self.holders.get_mut(&pos).expect("checked above");
-        if holder.promoted >= FullStatus::BlockTicking {
-            self.ticking_changes += 1;
-        }
+        let ticked = holder.promoted >= FullStatus::BlockTicking;
         holder.promoted = if ready { FullStatus::Full } else { FullStatus::Inaccessible };
+        if ticked {
+            self.ticking_changed(pos);
+        }
         self.forget_recent(pos);
         if ready {
             self.levelled.push(pos);
@@ -187,7 +186,7 @@ impl ChunkMap {
         }
         self.holders.get_mut(&pos).expect("checked above").promoted = now;
         if (now >= FullStatus::BlockTicking) != (was >= FullStatus::BlockTicking) {
-            self.ticking_changes += 1;
+            self.ticking_changed(pos);
         }
         self.forget_recent(pos);
         if now >= FullStatus::BlockTicking && was < FullStatus::BlockTicking {

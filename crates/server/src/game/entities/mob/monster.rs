@@ -14,8 +14,8 @@ use calcite_lighting::LightLayer;
 
 pub const EXPERIENCE: i32 = 5;
 pub const HOSTILE: i32 = crate::game::sounds::HOSTILE;
-const BRIGHT: f32 = 0.5;
-const IDLE_IN_LIGHT: i32 = 2;
+pub(super) const BRIGHT: f32 = 0.5;
+pub(super) const IDLE_IN_LIGHT: i32 = 2;
 const BURN_ROLL: f32 = 30.0;
 const BURN_THRESHOLD: f32 = 0.4;
 const BURN_SCALE: f32 = 2.0;
@@ -45,6 +45,10 @@ pub fn entity_magic_value(entity: &Entity, world: &World, level: usize) -> f32 {
     magic_value_at(world, level, entity.body.position, entity.size().eye_height)
 }
 
+pub(super) fn is_lit(entity: &Entity, (world, level): (&World, usize), eye_height: f32) -> bool {
+    magic_value_at(world, level, entity.body.position, eye_height) > BRIGHT
+}
+
 fn always_bright(kind: &super::MobKind) -> bool {
     match kind {
         super::MobKind::Raider(_) => true,
@@ -54,13 +58,17 @@ fn always_bright(kind: &super::MobKind) -> bool {
     }
 }
 
-pub fn update_no_action_time(entity: &mut Entity, world: &World, level: usize) {
-    if always_bright(&mob_mut(&mut entity.behavior).kind) || entity_magic_value(entity, world, level) > BRIGHT {
+pub(super) fn idles_in_light(entity: &Entity, kind: &super::MobKind, place: (&World, usize), eye_height: f32) -> bool {
+    always_bright(kind) || is_lit(entity, place, eye_height)
+}
+
+pub(super) fn update_no_action_time(entity: &mut Entity, place: (&World, usize), eye_height: f32) {
+    if super::state(entity).is_some_and(|mob| idles_in_light(entity, &mob.kind, place, eye_height)) {
         mob_mut(&mut entity.behavior).living.no_action_time += IDLE_IN_LIGHT;
     }
 }
 
-fn sun_burn_tick(entity: &mut Entity, world: &World, level: usize) -> bool {
+pub(super) fn sun_burn_tick(entity: &mut Entity, world: &World, level: usize) -> bool {
     if !world.levels[level].attribute_flag(calcite_data::env_ids::MONSTERS_BURN, entity.body.position) {
         return false;
     }

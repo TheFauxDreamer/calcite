@@ -12,6 +12,20 @@ pub(crate) fn edge_mask(index: usize) -> u32 {
     EDGE_MASKS[edge_case(index) * 9 + edge_case(index >> 8) * 3 + edge_case(index >> 4)]
 }
 
+pub(crate) fn rows_mask(word: usize, cells: u64) -> u32 {
+    let mut mask = 0;
+    for row in 0..4 {
+        let cells = cells >> (16 * row) & 0xFFFF;
+        let case = edge_case(word >> 2) * 3 + edge_case((word & 3) << 2 | row);
+        for (x_case, columns) in [(0, 0x7FFE), (1, 1), (2, 0x8000)] {
+            if cells & columns != 0 {
+                mask |= EDGE_MASKS[x_case * 9 + case];
+            }
+        }
+    }
+    mask
+}
+
 #[derive(Default)]
 pub(crate) struct AffectedSections(NodeMap<u64>);
 

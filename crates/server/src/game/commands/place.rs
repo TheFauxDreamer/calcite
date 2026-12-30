@@ -63,11 +63,11 @@ impl Options {
     }
 }
 
-fn position(game: &Game, context: &Ctx, given: usize) -> Result<Pos, CommandError> {
+fn position(game: &mut Game, context: &Ctx, given: usize) -> Result<Pos, CommandError> {
     position_named(game, context, given, "pos")
 }
 
-fn position_named(game: &Game, context: &Ctx, given: usize, name: &str) -> Result<Pos, CommandError> {
+fn position_named(game: &mut Game, context: &Ctx, given: usize, name: &str) -> Result<Pos, CommandError> {
     if given >= 1 {
         return loaded_block_pos(game, context, context.source.level, name);
     }
@@ -78,7 +78,7 @@ fn check_loaded(game: &Game, level: usize, from: Pos, to: Pos) -> Result<(), Com
     let level = &game.shared.world.levels[level];
     for x in from[0] >> 4..=to[0] >> 4 {
         for z in from[2] >> 4..=to[2] >> 4 {
-            if !level.has_chunk_at([x << 4, 0, z << 4]) {
+            if !level.chunk_map.has_chunk((x, z)) {
                 return Err(unloaded());
             }
         }

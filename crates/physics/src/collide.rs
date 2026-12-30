@@ -1,6 +1,6 @@
 use crate::aabb::Aabb;
 use crate::blocks::collision_always_empty;
-use crate::collisions::BlockCollisions;
+use crate::collisions::visit_block_collisions;
 use crate::context::CollisionContext;
 use crate::getter::{BlockGetter, CollisionGetter};
 use crate::shape::{EPSILON, VoxelShape, collide_all};
@@ -77,7 +77,7 @@ fn colliders<G: CollisionGetter>(mover: &Mover<G>, area: &Aabb) -> Vec<VoxelShap
     if let Some(border) = mover.border.and_then(|border| border(area)) {
         colliders.push(border);
     }
-    colliders.extend(BlockCollisions::new(mover.getter, mover.context, *area).map(|(_, shape)| shape));
+    visit_block_collisions(mover.getter, mover.context, *area, |_, shape| colliders.push(shape));
     colliders
 }
 

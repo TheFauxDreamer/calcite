@@ -2,19 +2,23 @@ mod changes;
 mod generated;
 mod packet;
 mod region;
+mod runs;
 mod sync;
 mod tasks;
 mod view;
 mod worker;
 
 use std::cell::Cell;
+use std::collections::VecDeque;
 
 use calcite_data::{BlockState, DimensionType};
 use calcite_lighting::{ChunkSkyLightSources, ColumnLight, DataLayer, LightLayer, has_different_light_properties};
 
 use super::blocks::Pos;
-use super::chunk_map::ChunkMap;
+use super::chunk_map::{ChunkMap, Step};
+use super::chunk_stamps::ChunkStamps;
 use super::{Level, Slot, World};
+use crate::messages::SharedPacket;
 use crate::world::pos_hash::{PosMap, PosSet};
 use changes::LightChanges;
 use view::ChunkView;
@@ -24,7 +28,7 @@ use worker::{Event, LightCmd, LightDone, LightThread};
 #[cfg(test)]
 pub use generated::LightEdits;
 pub use generated::{LightChange, light_edits};
-pub use packet::write_light_data;
+pub use packet::LightData;
 pub use view::LightBlocks;
 
 const FULL_SKY: i32 = 15;
@@ -53,6 +57,7 @@ pub struct LevelLight {
     worker: Option<LightThread>,
     queued: usize,
     has_work: bool,
+    running: VecDeque<Vec<Step>>,
     edits: worker::BlockEdits,
     pub(super) columns: PosMap<(i32, i32), ColumnLight>,
     pub(super) precomputed: PosMap<(i32, i32), (ChunkSkyLightSources, LightBlocks)>,
@@ -60,6 +65,7 @@ pub struct LevelLight {
     pub(super) pending_sync: PosSet<(i32, i32)>,
     changes: LightChanges,
     version: u64,
+    stamps: ChunkStamps,
     last_brightness: Cell<(Pos, i32, u64, i32)>,
 }
 
@@ -80,6 +86,7 @@ impl LevelLight {
             worker: None,
             queued: 0,
             has_work: false,
+            running: VecDeque::new(),
             edits: Default::default(),
             columns: Default::default(),
             precomputed: Default::default(),
@@ -87,6 +94,7 @@ impl LevelLight {
             pending_sync: Default::default(),
             changes: LightChanges::default(),
             version: 1,
+            stamps: ChunkStamps::default(),
             last_brightness: Cell::new(([0; 3], 0, 0, 0)),
         }
     }
@@ -105,6 +113,14 @@ impl LevelLight {
 
     pub fn column(&self, pos: (i32, i32)) -> Option<&ColumnLight> {
         self.columns.get(&pos)
+    }
+
+    pub fn version(&self) -> u64 {
+        self.version
+    }
+
+    pub fn quiet_since(&self, pos: (i32, i32), version: u64) -> bool {
+        self.stamps.quiet_since(pos, version)
     }
 
     fn worker(&mut self) -> &LightThread {
@@ -237,7 +253,7 @@ impl Level {
     }
 
     fn report_light(&mut self) {
-        let done = self.light.worker().answer(LightCmd::Report);
+        let done = self.ask_light(LightCmd::Report);
         self.light.queued %= BATCH;
         self.apply_light_done(done);
     }
@@ -247,6 +263,7 @@ impl Level {
         self.light.has_work = done.has_work;
         for pos in done.forgotten {
             self.light.columns.remove(&pos);
+            self.light.stamps.mark(pos, self.light.version);
             self.light.pending_sync.remove(&pos);
         }
         for (pos, status) in done.statuses {
@@ -259,6 +276,7 @@ impl Level {
                 continue;
             }
             self.light.columns.insert(pos, column);
+            self.light.stamps.mark(pos, self.light.version);
             self.light.pending_sync.insert(pos);
         }
         self.retry_light_sync();
@@ -281,17 +299,17 @@ impl Level {
     }
 
     pub(super) fn retry_light_sync(&mut self) {
-        let pending: Vec<(i32, i32)> = self.light.pending_sync.iter().copied().collect();
-        for pos in pending {
-            let Some(column) = self.light.columns.get(&pos).cloned() else {
-                self.light.pending_sync.remove(&pos);
-                continue;
-            };
-            let correct = self.light.light_correct(pos);
-            if self.sync_column_from(pos, &column, correct) {
-                self.light.pending_sync.remove(&pos);
-            }
+        if self.light.pending_sync.is_empty() {
+            return;
         }
+        let columns = std::mem::take(&mut self.light.columns);
+        let mut pending = std::mem::take(&mut self.light.pending_sync);
+        pending.retain(|&pos| {
+            let correct = self.light.light_correct(pos);
+            columns.get(&pos).is_some_and(|column| !self.sync_column_from(pos, column, correct))
+        });
+        self.light.columns = columns;
+        self.light.pending_sync = pending;
     }
 
     pub fn update_light(&mut self) {
@@ -299,7 +317,7 @@ impl Level {
             return;
         }
         self.publish_light_edits();
-        let done = self.light.worker().answer(LightCmd::Flush);
+        let done = self.ask_light(LightCmd::Flush);
         self.light.queued = 0;
         self.apply_light_done(done);
     }
@@ -310,7 +328,7 @@ impl Level {
             self.retry_light_sync();
             return;
         }
-        let done = self.light.worker().answer(LightCmd::Column { pos });
+        let done = self.ask_light(LightCmd::Column { pos });
         self.apply_light_done(done);
     }
 
@@ -356,7 +374,7 @@ impl Level {
         self.light.changes.take_holders()
     }
 
-    pub fn take_light_update(&mut self, chunk: (i32, i32), wanted: bool) -> Option<Vec<u8>> {
+    pub fn take_light_update(&mut self, chunk: (i32, i32), wanted: bool) -> Option<std::sync::Arc<SharedPacket>> {
         let filters = self.light.changes.take_filters(chunk)?;
         wanted.then(|| {
             packet::light_update(

@@ -15,7 +15,7 @@ use crate::game::fall_rules::BIG_FALL_DAMAGE;
 use crate::game::play::body::Footstep;
 use crate::game::play::{DamageSource, can_glide_using};
 
-const FALL_FLYING_FLAG: u8 = 7;
+pub const FALL_FLYING_FLAG: u8 = 7;
 const WEAR_INTERVAL: i32 = 10;
 const WEAR_EVERY: i32 = 2;
 const ELYTRA_GLIDE: &str = "minecraft:elytra_glide";

@@ -99,7 +99,7 @@ fn empty() -> ItemStack {
     ItemStack::new(0, 0, Patch::default())
 }
 
-fn container_at(game: &Game, context: &Ctx) -> Result<(Pos, usize), CommandError> {
+fn container_at(game: &mut Game, context: &Ctx) -> Result<(Pos, usize), CommandError> {
     let level = context.source.level;
     let pos = loaded_block_pos(game, context, level, TARGET_POS)?;
     match game.shared.world.levels[level].command_container_items(pos) {

@@ -50,7 +50,7 @@ pub fn split(id: &str) -> (&str, &str) {
 }
 
 impl Game {
-    pub(in super::super) fn accessor(&self, context: &Ctx, name: &str) -> Result<Accessor, CommandError> {
+    pub(in super::super) fn accessor(&mut self, context: &Ctx, name: &str) -> Result<Accessor, CommandError> {
         match context.argument(name).map(|argument| &argument.value) {
             Some(Value::Entity(selector)) => Ok(Accessor::Entity(self.get_entity(selector, &context.source)?)),
             Some(Value::Identifier(id)) => Ok(Accessor::Storage(id.clone())),

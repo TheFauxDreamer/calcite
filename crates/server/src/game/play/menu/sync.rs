@@ -5,8 +5,8 @@ use calcite_protocol::play::{self, HashedItem};
 
 use super::super::PlayListener;
 use super::super::advancements::{Broadcast, InventoryContents};
-use super::layout::{Kind, Place};
-use super::{Acting, Holders, Menu, Remote, STATE_MASK, data, detached, encoded, gone, matches, shown};
+use super::layout::Place;
+use super::{Acting, Holders, Kind, Menu, Remote, STATE_MASK, data, detached, encoded, gone, matches, shown};
 use crate::game::scoreboard::Scoreboard;
 use crate::game::{Shared, send};
 
@@ -35,13 +35,34 @@ impl Menu {
         if matches(self.last[index].as_ref(), current) {
             return None;
         }
+        self.settled = None;
         self.last[index] = current.cloned();
         // The mod never adds the listener that tells advancements about the player's items.
         let listened = !matches!(self.kind, Kind::Aircraft { .. });
         (listened && matches!(self.kind.slot(index).0, Place::Inventory(_))).then(|| current.cloned().unwrap_or_else(ItemStack::empty))
     }
 
+    fn is_bare(&self) -> bool {
+        self.contents.carried.is_none() && self.contents.result.is_none() && self.contents.craft.iter().all(Option::is_none)
+    }
+
+    fn is_settled(&self, holders: &Holders) -> bool {
+        self.settled == Some(holders.inventory.changes()) && !self.suppressed && self.is_bare()
+    }
+
     fn changes(&mut self, holders: &Holders, changes: &mut Vec<SlotChange>) -> Result<(), String> {
+        if self.is_settled(holders) {
+            return Ok(());
+        }
+        self.settled = None;
+        self.slot_changes(holders, changes)?;
+        if matches!(self.kind, Kind::Inventory) && !self.suppressed && self.is_bare() {
+            self.settled = Some(holders.inventory.changes());
+        }
+        Ok(())
+    }
+
+    fn slot_changes(&mut self, holders: &Holders, changes: &mut Vec<SlotChange>) -> Result<(), String> {
         for index in 0..self.slot_count() {
             if gone(self.kind, &self.owners, holders, index) {
                 continue;
@@ -122,6 +143,7 @@ impl Menu {
     }
 
     fn content_packet(&mut self, holders: &Holders) -> Vec<u8> {
+        self.settled = None;
         let mut slots = Vec::new();
         for index in 0..self.slot_count() {
             let current = if gone(self.kind, &self.owners, holders, index) {
@@ -139,10 +161,12 @@ impl Menu {
     }
 
     pub(super) fn force_remote(&mut self, index: usize, stack: Option<&ItemStack>) {
+        self.settled = None;
         self.remote[index] = Remote::Stack(stack.cloned());
     }
 
     fn receive(&mut self, changed: &[(i16, Option<HashedItem>)], carried: &Option<HashedItem>) {
+        self.settled = None;
         for (slot, hashed) in changed {
             if let Some(remote) = usize::try_from(*slot).ok().and_then(|slot| self.remote.get_mut(slot)) {
                 *remote = Remote::Hashed(hashed.clone());

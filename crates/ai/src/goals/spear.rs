@@ -5,6 +5,7 @@ use crate::controls::Controlled;
 use crate::flags::{Flag, Flags};
 use crate::hands::{Hand, ItemHands};
 use crate::mob::Glimpse;
+use crate::opening::{Fact, Opening};
 use crate::selector::{Goal, reduced_tick_delay};
 
 const MIN_REPOSITION_DISTANCE: f64 = 6.0;
@@ -127,6 +128,10 @@ impl<C: SpearUserView> Goal<C> for SpearUseGoal {
 
     fn can_use(&mut self, mob: &mut C) -> bool {
         SpearUseGoal::able_to_attack(mob) && !mob.using_item()
+    }
+
+    fn opening(&self) -> Opening {
+        Opening::When(Fact::Target)
     }
 
     fn can_continue_to_use(&mut self, mob: &mut C) -> bool {

@@ -1,3 +1,4 @@
+mod around;
 pub mod bonus_chest;
 mod columns;
 mod coral;
@@ -19,6 +20,7 @@ pub(crate) mod multiface;
 mod mushroom;
 mod nether;
 mod ore;
+mod ore_blob;
 pub mod sculk;
 mod patch;
 mod piles;

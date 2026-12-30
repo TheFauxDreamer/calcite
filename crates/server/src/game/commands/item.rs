@@ -90,7 +90,7 @@ fn node_name(context: &Ctx, index: usize) -> &'static str {
     COMMANDS.tree.node(context.nodes[index].node).name()
 }
 
-pub(super) fn container_pos(game: &Game, context: &Ctx, name: &str, error: &'static str) -> Result<Pos, CommandError> {
+pub(super) fn container_pos(game: &mut Game, context: &Ctx, name: &str, error: &'static str) -> Result<Pos, CommandError> {
     let pos = loaded_block_pos(game, context, context.source.level, name)?;
     match game.shared.world.levels[context.source.level].command_container_items(pos) {
         Some(_) => Ok(pos),
@@ -103,7 +103,7 @@ enum Access {
     Entities(Vec<Writable>),
 }
 
-fn access_targets(game: &Game, context: &Ctx) -> Result<Access, CommandError> {
+fn access_targets(game: &mut Game, context: &Ctx) -> Result<Access, CommandError> {
     if node_name(context, KIND_NODE) == BLOCK {
         return Ok(Access::Block(loaded_block_pos(game, context, context.source.level, TARGET)?));
     }

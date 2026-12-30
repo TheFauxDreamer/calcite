@@ -97,6 +97,7 @@ impl ChunkMap {
             self.reports.shown.insert(pos, status);
         }
         self.reports.heard.push((pos, status));
+        self.news.note(pos);
     }
 
     pub fn take_shown(&mut self) -> Vec<(ChunkPos, FullStatus)> {

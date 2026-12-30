@@ -3,7 +3,8 @@ use calcite_physics::SupportType;
 
 use super::behaviour::{discharge, spread_vein, use_charge};
 use super::{Behaviour, SculkConfig, SculkLevel, available_faces, known};
-use crate::feature::blocks::{flag, offset, shuffle};
+use crate::feature::blocks::{offset, shuffle};
+use crate::feature::faces::has_face;
 use crate::feature::level::LevelReader;
 
 const MAX_WORLDGEN_SPREAD_SQUARED: i32 = 144;
@@ -151,5 +152,5 @@ fn substrate_access<L: LevelReader>(level: &L, state: BlockState, position: [i32
     state.block() == known().vein
         && Direction::ALL
             .iter()
-            .any(|direction| flag(state, direction.name()) && known().replaceable.contains(level.block(direction.relative(position)).block()))
+            .any(|&direction| has_face(state, direction) && known().replaceable.contains(level.block(direction.relative(position)).block()))
 }

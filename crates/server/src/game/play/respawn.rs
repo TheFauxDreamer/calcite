@@ -14,7 +14,6 @@ use super::effects::Effects;
 use super::entity_data::EntityData;
 use super::equipment::Equipment;
 use super::food::Food;
-use super::inventory::Inventory;
 use super::join::spawn_position;
 use super::level_info::{common_spawn_info, send_level_info, send_spawn_packet};
 use super::menu::Menus;
@@ -87,7 +86,7 @@ impl PlayListener {
             self.portaling = Default::default();
         }
         if !keep {
-            self.inventory = Inventory::load(None);
+            self.inventory.empty();
         }
         self.aether_respawned(!rebirth.keep_all);
         self.menus = Menus::new(&self.inventory, &shared.world.levels[rebirth.level]);

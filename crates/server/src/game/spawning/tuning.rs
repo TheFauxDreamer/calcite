@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer, de::Error};
 use calcite_data::{entity_type_id, entity_types, mob_category, spawn_type};
+use calcite_random::Bound;
 
 const BUILT_IN: &str = include_str!("../../../data/spawning.toml");
 
@@ -29,7 +30,8 @@ pub struct Natural {
     pub spawn_block_distance_sqr: f64,
     pub persistent_period: i64,
     pub packs: i32,
-    pub pack_spread: i32,
+    #[serde(deserialize_with = "bound")]
+    pub pack_spread: Bound,
     pub reduced_water_ambient_chance: f32,
     pub max_cluster_size: i32,
 }
@@ -219,6 +221,13 @@ pub struct Tuning {
 impl Tuning {
     pub fn rule(&self, entity_type: usize) -> Option<&Rule> {
         self.rules.get(entity_type).and_then(Option::as_ref)
+    }
+}
+
+fn bound<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Bound, D::Error> {
+    match i32::deserialize(deserializer)? {
+        bound if bound > 0 => Ok(Bound::new(bound)),
+        bound => Err(D::Error::custom(format!("{bound} is not a positive bound"))),
     }
 }
 

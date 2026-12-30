@@ -91,6 +91,9 @@ impl Level {
     }
 
     pub(in crate::world) fn can_pass_through_wall(&self, direction: Direction, pos: Pos, source: BlockState, target: BlockState) -> bool {
+        if target.has_cube_collision() || source.has_cube_collision() {
+            return false;
+        }
         let source_shape = calcite_physics::block_collision_shape(source, self, pos);
         let target_shape = calcite_physics::block_collision_shape(target, self, direction.relative(pos));
         self.fluids.occlusion.borrow_mut().can_pass_through_wall(direction, (source, source_shape), (target, target_shape))

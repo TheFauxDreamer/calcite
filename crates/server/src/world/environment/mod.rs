@@ -2,15 +2,18 @@ mod reading;
 mod weather;
 
 use std::cell::{OnceCell, RefCell};
+use std::sync::Arc;
 
 use calcite_data::{
-    AttributeEntry, AttributeTrack, DimensionType, EnvValue, TimelineData, attribute_default, attributes_provided_by_biomes, entity_types, every_biome_attribute,
+    AttributeEntry, AttributeTrack, DimensionType, EnvValue, SpawnSettings, TimelineData, attribute_default, attributes_provided_by_biomes, entity_types, every_biome_attribute,
     env_ids, environment_attributes, timelines,
 };
 use calcite_world::{Clocks, apply_modifier, sample_attribute_track, sanitize_attribute, state_change_lerp};
 
 pub use reading::{AttributeBiomes, block_center};
 use weather::WeatherEntries;
+
+const BIOMES: &str = "minecraft:worldgen/biome";
 
 enum Layer {
     Constant(&'static AttributeEntry),
@@ -41,6 +44,15 @@ pub struct Environment {
     timeline_ticks: RefCell<Vec<Option<i64>>>,
     cache: RefCell<Vec<Option<EnvValue>>>,
     spawn_costs: OnceCell<Vec<bool>>,
+    biome_spawns: OnceCell<Option<Vec<Arc<SpawnSettings>>>>,
+}
+
+struct OnlyBiome(u32);
+
+impl AttributeBiomes for OnlyBiome {
+    fn attribute_biome(&self, _: [i32; 3]) -> Option<u32> {
+        Some(self.0)
+    }
 }
 
 fn timeline(name: &str) -> Option<&'static TimelineData> {
@@ -141,6 +153,7 @@ impl Environment {
             timelines,
             cache: RefCell::new(vec![None; environment_attributes().len()]),
             spawn_costs: OnceCell::new(),
+            biome_spawns: OnceCell::new(),
         }
     }
 
@@ -151,6 +164,22 @@ impl Environment {
             costed
         });
         costs.get(kind).copied().unwrap_or(true)
+    }
+
+    pub fn biome_spawns(&self, biome: u32) -> Option<&Arc<SpawnSettings>> {
+        self.biome_spawns.get_or_init(|| self.every_biome_spawns()).as_ref()?.get(biome as usize)
+    }
+
+    fn every_biome_spawns(&self) -> Option<Vec<Arc<SpawnSettings>>> {
+        let biomes = 0..super::registry_entries(BIOMES)?.len() as u32;
+        let Some(sampler) = &self.samplers[env_ids::NATURAL_MOB_SPAWNS] else {
+            let everywhere = attribute_default(env_ids::NATURAL_MOB_SPAWNS).spawns();
+            return Some(biomes.map(|_| Arc::clone(everywhere)).collect());
+        };
+        if !sampler.layers.iter().all(|layer| matches!(layer, Layer::Constant(_) | Layer::Biome)) {
+            return None;
+        }
+        Some(biomes.map(|biome| Arc::clone(self.compute(sampler, &Weather::CLEAR, Some(([0.0; 3], &OnlyBiome(biome)))).spawns())).collect())
     }
 
     fn each_source(&self, attribute: usize, mut see: impl FnMut(&EnvValue)) {

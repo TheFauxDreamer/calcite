@@ -54,17 +54,44 @@ enum Reach {
 const NO_POSITION: u16 = u16::MAX;
 const FULL_REBUILD: u64 = u64::MAX;
 
+#[repr(align(64))]
+struct Row {
+    reach: Cell<Reach>,
+    spot: Cell<Option<(i32, Spot)>>,
+    facts: Cell<Option<(i32, Facts)>>,
+    group: Cell<u32>,
+    position: Cell<u16>,
+    footprint: Cell<Footprint>,
+    bulky: Cell<bool>,
+}
+
+impl Row {
+    fn empty() -> Row {
+        Row {
+            reach: Cell::new(Reach::Unknown),
+            spot: Cell::new(None),
+            facts: Cell::new(None),
+            group: Cell::new(NO_GROUP),
+            position: Cell::new(NO_POSITION),
+            footprint: Cell::new(Footprint::NONE),
+            bulky: Cell::new(false),
+        }
+    }
+
+    fn unlist(&self) {
+        self.reach.set(Reach::Unknown);
+        self.spot.set(None);
+        self.facts.set(None);
+        self.bulky.set(false);
+    }
+}
+
 #[derive(Default)]
 pub struct Reaches {
-    slots: Vec<Cell<Reach>>,
-    spots: Vec<Cell<Option<(i32, Spot)>>>,
-    stirs: Cell<u64>,
-    facts: Vec<Cell<Option<(i32, Facts)>>>,
+    rows: Vec<Row>,
     bulks: Vec<Cell<Option<(i32, Bulk)>>>,
-    groups: Vec<Cell<u32>>,
-    positions: Vec<Cell<u16>>,
+    stirs: Cell<u64>,
     bounds: Vec<Cell<Aabb>>,
-    footprints: Vec<Cell<Footprint>>,
     dirty: Vec<Cell<u64>>,
     free: Vec<u32>,
 }
@@ -74,26 +101,20 @@ impl Reaches {
         if let Some(slot) = self.free.pop() {
             return slot;
         }
-        self.slots.push(Cell::new(Reach::Unknown));
-        self.spots.push(Cell::new(None));
-        self.facts.push(Cell::new(None));
+        self.rows.push(Row::empty());
         self.bulks.push(Cell::new(None));
-        self.groups.push(Cell::new(NO_GROUP));
-        self.positions.push(Cell::new(NO_POSITION));
-        self.footprints.push(Cell::new(Footprint::NONE));
-        (self.slots.len() - 1) as u32
+        (self.rows.len() - 1) as u32
+    }
+
+    #[inline]
+    fn row(&self, slot: u32) -> Option<&Row> {
+        self.rows.get(slot as usize)
     }
 
     pub fn release(&mut self, slot: u32) {
-        if let Some(cell) = self.slots.get(slot as usize) {
-            cell.set(Reach::Unknown);
-            self.spots[slot as usize].set(None);
+        if let Some(row) = self.rows.get_mut(slot as usize) {
+            *row = Row::empty();
             self.stir();
-            self.facts[slot as usize].set(None);
-            self.bulks[slot as usize].set(None);
-            self.groups[slot as usize].set(NO_GROUP);
-            self.positions[slot as usize].set(NO_POSITION);
-            self.footprints[slot as usize].set(Footprint::NONE);
             self.free.push(slot);
         }
     }
@@ -108,68 +129,74 @@ impl Reaches {
     }
 
     pub fn settle(&self, entity: &Entity) {
-        self.unlist(entity.slot);
-        if let Some(cell) = self.slots.get(entity.slot as usize) {
-            let reach = if entity.removed { Reach::Gone } else { Reach::Area(entity.bounding_box()) };
-            cell.set(reach);
-            self.facts[entity.slot as usize].set(Some((entity.id, Facts::of(entity))));
-            if !entity.removed {
-                self.spots[entity.slot as usize].set(Some((entity.id, Spot::of(entity))));
-                self.stir();
-            }
-            self.widen(entity.slot, reach);
-            if let Reach::Area(area) = reach
-                && !self.footprint(entity.slot).holds(&Footprint::of(&area, entity.section))
-            {
-                self.mark_stale(entity.slot);
-            }
+        let Some(row) = self.row(entity.slot) else {
+            return;
+        };
+        let reach = if entity.removed { Reach::Gone } else { Reach::Area(entity.bounding_box()) };
+        row.reach.set(reach);
+        row.facts.set(Some((entity.id, Facts::of(entity))));
+        row.spot.set((!entity.removed).then(|| (entity.id, Spot::of(entity))));
+        row.bulky.set(false);
+        self.stir();
+        self.widen(row, reach);
+        if let Reach::Area(area) = reach
+            && !row.footprint.get().holds(&Footprint::of(&area, entity.section))
+        {
+            self.mark_stale(row);
         }
     }
 
     pub fn forget(&self, slot: u32) {
-        self.unlist(slot);
-        self.mark_stale(slot);
-        if let Some(bounds) = self.bounds_of(slot) {
+        let Some(row) = self.row(slot) else {
+            return;
+        };
+        row.unlist();
+        self.stir();
+        self.mark_stale(row);
+        if let Some(bounds) = self.bounds_of(row) {
             bounds.set(UNSURE);
         }
     }
 
     pub fn unlist(&self, slot: u32) {
-        if let Some(cell) = self.slots.get(slot as usize) {
-            cell.set(Reach::Unknown);
-            self.spots[slot as usize].set(None);
+        if let Some(row) = self.row(slot) {
+            row.unlist();
             self.stir();
-            self.bulks[slot as usize].set(None);
         }
-        self.forget_facts(slot);
+    }
+
+    pub fn renew_facts(&self, entity: &Entity) {
+        if let Some(row) = self.row(entity.slot) {
+            row.facts.set(Some((entity.id, Facts::of(entity))));
+        }
     }
 
     pub fn forget_facts(&self, slot: u32) {
-        if let Some(facts) = self.facts.get(slot as usize) {
-            facts.set(None);
+        if let Some(row) = self.row(slot) {
+            row.facts.set(None);
         }
     }
 
     pub fn join(&mut self, slot: u32, (group, fresh): (u32, bool)) {
-        let Some(cell) = self.groups.get(slot as usize) else {
+        let Some(row) = self.rows.get(slot as usize) else {
             return;
         };
-        cell.set(group);
-        self.positions[slot as usize].set(NO_POSITION);
+        row.group.set(group);
+        row.position.set(NO_POSITION);
         if self.bounds.len() <= group as usize {
             self.bounds.resize_with(group as usize + 1, || Cell::new(UNSURE));
         }
         if self.dirty.len() <= group as usize {
             self.dirty.resize_with(group as usize + 1, || Cell::new(FULL_REBUILD));
         }
-        match self.slots[slot as usize].get() {
-            reach @ (Reach::Area(_) | Reach::Gone) if !fresh => self.widen(slot, reach),
+        match row.reach.get() {
+            reach @ (Reach::Area(_) | Reach::Gone) if !fresh => self.widen(row, reach),
             _ => self.bounds[group as usize].set(UNSURE),
         }
     }
 
-    fn widen(&self, slot: u32, reach: Reach) {
-        let (Some(cell), Reach::Area(area)) = (self.bounds_of(slot), reach) else {
+    fn widen(&self, row: &Row, reach: Reach) {
+        let (Some(cell), Reach::Area(area)) = (self.bounds_of(row), reach) else {
             return;
         };
         let bounds = cell.get();
@@ -179,18 +206,18 @@ impl Reaches {
     }
 
     pub(super) fn footprint(&self, slot: u32) -> Footprint {
-        self.footprints.get(slot as usize).map_or(Footprint::NONE, Cell::get)
+        self.row(slot).map_or(Footprint::NONE, |row| row.footprint.get())
     }
 
     pub(super) fn set_footprint(&self, slot: u32, footprint: Footprint) {
-        if let Some(cell) = self.footprints.get(slot as usize) {
-            cell.set(footprint);
+        if let Some(row) = self.row(slot) {
+            row.footprint.set(footprint);
         }
     }
 
     pub(super) fn set_position(&self, slot: u32, position: usize) {
-        if let Some(cell) = self.positions.get(slot as usize) {
-            cell.set(if position < 64 { position as u16 } else { NO_POSITION });
+        if let Some(row) = self.row(slot) {
+            row.position.set(if position < 64 { position as u16 } else { NO_POSITION });
         }
     }
 
@@ -198,11 +225,9 @@ impl Reaches {
         self.dirty.get(group as usize).map_or(FULL_REBUILD, |flag| flag.replace(0))
     }
 
-    fn mark_stale(&self, slot: u32) {
-        if let Some(group) = self.groups.get(slot as usize).map(Cell::get)
-            && let Some(flag) = self.dirty.get(group as usize)
-        {
-            let pos = self.positions[slot as usize].get();
+    fn mark_stale(&self, row: &Row) {
+        if let Some(flag) = self.dirty.get(row.group.get() as usize) {
+            let pos = row.position.get();
             if pos < 64 {
                 flag.set(flag.get() | (1u64 << pos));
             } else {
@@ -211,8 +236,8 @@ impl Reaches {
         }
     }
 
-    fn bounds_of(&self, slot: u32) -> Option<&Cell<Aabb>> {
-        self.groups.get(slot as usize).and_then(|group| self.bounds.get(group.get() as usize))
+    fn bounds_of(&self, row: &Row) -> Option<&Cell<Aabb>> {
+        self.bounds.get(row.group.get() as usize)
     }
 }
 
@@ -230,21 +255,24 @@ impl Entities {
 
     pub(super) fn member_bulk(&self, id: i32) -> Option<(&Entity, Bulk)> {
         let entity = self.members.get(&id)?;
-        let Some(cell) = self.reaches.bulks.get(entity.slot as usize) else {
+        let Some(row) = self.reaches.row(entity.slot) else {
             return Some((entity, Bulk::of(entity)));
         };
-        if let Some((owner, bulk)) = cell.get()
+        let cell = &self.reaches.bulks[entity.slot as usize];
+        if row.bulky.get()
+            && let Some((owner, bulk)) = cell.get()
             && owner == id
         {
             return Some((entity, bulk));
         }
         let bulk = Bulk::of(entity);
         cell.set(Some((id, bulk)));
+        row.bulky.set(true);
         Some((entity, bulk))
     }
 
     pub(in crate::game) fn facts_in_slot(&self, id: i32, slot: u32) -> Option<Facts> {
-        let cell = self.reaches.facts.get(slot as usize);
+        let cell = self.reaches.row(slot).map(|row| &row.facts);
         if let Some((owner, facts)) = cell.and_then(Cell::get)
             && owner == id
         {
@@ -259,7 +287,7 @@ impl Entities {
     }
 
     pub(in crate::game) fn spot_in_slot(&self, id: i32, slot: u32) -> Option<Spot> {
-        let cell = self.reaches.spots.get(slot as usize);
+        let cell = self.reaches.row(slot).map(|row| &row.spot);
         if let Some((owner, spot)) = cell.and_then(Cell::get)
             && owner == id
         {
@@ -291,7 +319,7 @@ impl Entities {
     }
 
     pub(super) fn reach_of(&self, id: i32, slot: u32) -> Option<Aabb> {
-        let cell = self.reaches.slots.get(slot as usize)?;
+        let cell = &self.reaches.row(slot)?.reach;
         let reach = match cell.get() {
             Reach::Unknown => {
                 let entity = self.members.get(&id)?;
@@ -308,25 +336,7 @@ impl Entities {
     }
 
     pub(super) fn reaches(&self, id: i32, slot: u32, area: &Aabb) -> bool {
-        let Some(cell) = self.reaches.slots.get(slot as usize) else {
-            return false;
-        };
-        let reach = match cell.get() {
-            Reach::Unknown => {
-                let Some(entity) = self.members.get(&id) else {
-                    return false;
-                };
-                let reach = if entity.removed {
-                    Reach::Gone
-                } else {
-                    Reach::Area(entity.bounding_box())
-                };
-                cell.set(reach);
-                reach
-            }
-            known => known,
-        };
-        matches!(reach, Reach::Area(bounds) if bounds.intersects(area))
+        self.reach_of(id, slot).is_some_and(|bounds| bounds.intersects(area))
     }
 }
 

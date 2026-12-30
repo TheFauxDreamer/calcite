@@ -2,7 +2,8 @@ use calcite_math::JavaFloat;
 use crate::outbox::Outbox;
 use crate::clock::Moment;
 
-use calcite_loot::EntityParams;
+use calcite_items::ItemStack;
+use calcite_loot::{EntityParams, WornSlot};
 use calcite_data::game_rule_ids::{NATURAL_HEALTH_REGENERATION, SHOW_ADVANCEMENT_MESSAGES};
 use calcite_protocol::Component;
 use calcite_protocol::play;
@@ -14,7 +15,7 @@ use crate::game::entities::{Hearing, Reach};
 
 use super::advancements::{Announcer, Broadcast, PlayerAdvancements, Rewards};
 use super::chatting::Followup;
-use super::combat::Arena;
+use super::combat::{Arena, WORN_SLOTS};
 use super::enchanted_location::Grounds;
 use super::food::Regeneration;
 use super::item_use::UseContext;
@@ -259,7 +260,9 @@ impl PlayListener {
     fn tick_equipment(&mut self, commands: &Outbox, shared: &mut Shared, scores: &mut Scores, reach: &mut Reach) {
         self.timers.decay_arrows(&mut self.entity_data);
         self.timers.decay_stingers(&mut self.entity_data);
-        let detected = self.equipment.detect_changes(self.entity_id, &self.inventory, &mut self.attributes);
+        let Some(detected) = self.equipment.detect_worn(self.entity_id, &self.inventory, &mut self.attributes) else {
+            return;
+        };
         for packet in &detected.packets {
             reach.send_to_trackers(self.entity_id, packet);
         }
@@ -405,6 +408,17 @@ impl PlayListener {
         announcements: &'a mut Vec<Broadcast>,
     ) -> (&'a mut PlayerAdvancements, Rewards<'a>) {
         let player = self.advancements.has_player_conditions().then(|| EntityParams { this: self.loot_facts(shared), ..EntityParams::default() });
+        self.rewards_for(player, commands, shared, board, announcements)
+    }
+
+    fn rewards_for<'a>(
+        &'a mut self,
+        player: Option<EntityParams>,
+        commands: &'a Outbox,
+        shared: &'a Shared,
+        board: &'a Scoreboard,
+        announcements: &'a mut Vec<Broadcast>,
+    ) -> (&'a mut PlayerAdvancements, Rewards<'a>) {
         let rewards = Rewards {
             recipe_book: &mut self.recipe_book,
             vitals: &mut self.vitals,
@@ -438,9 +452,11 @@ impl PlayListener {
         if !self.advancements.listens_to_location() {
             return;
         }
-        let player = EntityParams { this: self.loot_facts(shared), ..EntityParams::default() };
-        let (advancements, mut rewards) = self.rewards(commands, shared, board, announcements);
-        advancements.location(&player, &mut rewards);
+        let bare = |slot: WornSlot| self.inventory.item_by_slot(WORN_SLOTS[slot as usize]).is_none_or(ItemStack::is_empty);
+        let player = self.advancements.location_reads_player(bare).then(|| EntityParams { this: self.loot_facts(shared), ..EntityParams::default() });
+        let position = self.movement.body.position;
+        let (advancements, mut rewards) = self.rewards_for(player, commands, shared, board, announcements);
+        advancements.location(position, &mut rewards);
     }
 
     fn award_tick_stats(&mut self, commands: &Outbox, scores: &mut Scores) {

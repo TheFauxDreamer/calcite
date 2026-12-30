@@ -14,6 +14,13 @@ pub struct Aabb {
 impl Aabb {
     #[inline]
     pub fn new(first: [f64; 3], second: [f64; 3]) -> Aabb {
+        if first[0] < second[0] && first[1] < second[1] && first[2] < second[2] {
+            return Aabb { min: first, max: second };
+        }
+        Aabb::sorted(first, second)
+    }
+
+    fn sorted(first: [f64; 3], second: [f64; 3]) -> Aabb {
         Aabb {
             min: each(|axis| java_min(first[axis], second[axis])),
             max: each(|axis| java_max(first[axis], second[axis])),

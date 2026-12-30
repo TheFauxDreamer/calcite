@@ -21,6 +21,11 @@ impl Nibbles {
     }
 
     #[inline(always)]
+    pub fn row(&self, row: usize) -> u64 {
+        self.word(row)
+    }
+
+    #[inline(always)]
     fn word(&self, at: usize) -> u64 {
         let stored = &self.0.slice;
         if stored.len() == WORDS { stored[at] } else { folded_word(stored, INDEX_WORDS, at) }

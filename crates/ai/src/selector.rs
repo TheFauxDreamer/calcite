@@ -1,4 +1,7 @@
+use calcite_random::LegacyRandom;
+
 use crate::flags::{Flag, Flags};
+use crate::opening::{Answer, Bystander, Opening};
 
 pub trait Goal<C: ?Sized> {
     fn flags(&self) -> Flags;
@@ -28,6 +31,28 @@ pub trait Goal<C: ?Sized> {
     }
 
     fn tick(&mut self, _mob: &mut C) {}
+
+    fn opening(&self) -> Opening {
+        Opening::Ask
+    }
+
+    fn reclaim(&mut self, _opening: Opening) {}
+
+    fn misses(&self, _around: &dyn Bystander) -> bool {
+        false
+    }
+
+    fn persists(&self, _around: &dyn Bystander) -> bool {
+        false
+    }
+
+    fn only_gazes(&self) -> bool {
+        false
+    }
+
+    fn gaze(&mut self) -> Option<[f64; 2]> {
+        None
+    }
 
     fn panics(&self) -> bool {
         false
@@ -76,83 +101,217 @@ pub fn adjusted_tick_delay(every_tick: bool, ticks: i32) -> i32 {
 }
 
 struct Wrapped<G: ?Sized> {
-    priority: i32,
-    running: bool,
+    opening: Opening,
     goal: Box<G>,
+    priority: i32,
+    flags: Flags,
+}
+
+const MOST_GOALS: usize = u32::BITS as usize;
+
+fn bits(mut mask: u32) -> impl Iterator<Item = usize> {
+    std::iter::from_fn(move || {
+        let index = (mask != 0).then(|| mask.trailing_zeros() as usize)?;
+        mask &= mask - 1;
+        Some(index)
+    })
+}
+
+fn without(mask: u32, index: usize) -> u32 {
+    let low = (1 << index) - 1;
+    (mask & low) | ((mask >> 1) & !low)
 }
 
 #[repr(C)]
 pub struct GoalSelector<G: ?Sized> {
     goals: Vec<Wrapped<G>>,
     retired: Vec<Box<G>>,
+    running: u32,
+    eager: u32,
+    gazing: u32,
+    worn: u32,
     disabled: Flags,
-    locked: [Option<usize>; 4],
+    learned: bool,
+    surveyed: bool,
+    locked: [Option<u8>; 4],
 }
 
 impl<G: ?Sized> Default for GoalSelector<G> {
     fn default() -> GoalSelector<G> {
         GoalSelector {
             goals: Vec::new(),
-            locked: [None; 4],
-            disabled: Flags::NONE,
             retired: Vec::new(),
+            running: 0,
+            eager: 0,
+            gazing: 0,
+            worn: 0,
+            disabled: Flags::NONE,
+            learned: false,
+            surveyed: false,
+            locked: [None; 4],
         }
     }
 }
 
 impl<G: ?Sized> GoalSelector<G> {
     pub fn add_goal(&mut self, priority: i32, goal: Box<G>) {
-        self.goals.push(Wrapped {
-            priority,
-            running: false,
-            goal,
-        });
+        assert!(self.goals.len() < MOST_GOALS, "a selector holds at most {MOST_GOALS} goals");
+        self.goals.push(Wrapped { opening: Opening::Ask, goal, priority, flags: Flags::NONE });
+        self.learned = false;
+        self.surveyed = false;
     }
 
-    pub fn remove_where(&mut self, matches: impl Fn(&G) -> bool) {
-        while let Some(taken) = self.take_wrapped(&matches) {
-            if taken.running {
-                self.retired.push(taken.goal);
+    fn learn<C: ?Sized>(&mut self)
+    where
+        G: Goal<C>,
+    {
+        if self.learned {
+            return;
+        }
+        (self.eager, self.gazing) = (0, 0);
+        for (index, wrapped) in self.goals.iter_mut().enumerate() {
+            wrapped.flags = wrapped.goal.flags();
+            self.eager |= u32::from(wrapped.goal.requires_update_every_tick()) << index;
+            self.gazing |= u32::from(wrapped.goal.only_gazes()) << index;
+        }
+        self.learned = true;
+    }
+
+    fn reclaim<C: ?Sized>(&mut self)
+    where
+        G: Goal<C>,
+    {
+        for index in bits(std::mem::take(&mut self.worn)) {
+            let wrapped = &mut self.goals[index];
+            wrapped.goal.reclaim(wrapped.opening);
+        }
+        self.surveyed = false;
+    }
+
+    pub fn survey<C: ?Sized>(&mut self)
+    where
+        G: Goal<C>,
+    {
+        if self.surveyed {
+            return;
+        }
+        self.reclaim::<C>();
+        self.learn::<C>();
+        for wrapped in &mut self.goals {
+            wrapped.opening = wrapped.goal.opening();
+        }
+        self.surveyed = true;
+    }
+
+    pub fn overlooks<C: ?Sized>(&self, around: &dyn Bystander, random: &mut LegacyRandom) -> Option<u32>
+    where
+        G: Goal<C>,
+    {
+        if !self.surveyed || !self.retired.is_empty() {
+            return None;
+        }
+        for index in bits(self.running) {
+            let wrapped = &self.goals[index];
+            if wrapped.flags.intersects(self.disabled) || !wrapped.goal.persists(around) {
+                return None;
             }
         }
+        let mut worn = 0;
+        for (index, wrapped) in self.goals.iter().enumerate() {
+            if self.is_running(index) || wrapped.flags.intersects(self.disabled) || !self.replaceable_for_all::<C>(index, |flag| self.holder(flag).filter(|&holder| self.is_running(holder))) {
+                continue;
+            }
+            match wrapped.opening.answer(around, random) {
+                Answer::Declined => {}
+                Answer::Worn => worn |= 1 << index,
+                Answer::Consult if wrapped.goal.misses(around) => {}
+                Answer::Consult | Answer::Opened => return None,
+            }
+        }
+        Some(worn)
+    }
+
+    pub fn wear(&mut self, worn: u32, game_time: i64) {
+        for index in bits(worn) {
+            let wrapped = &mut self.goals[index];
+            wrapped.opening = wrapped.opening.worn(game_time);
+        }
+        self.worn |= worn;
+    }
+
+    pub fn remove_where<C: ?Sized>(&mut self, matches: impl Fn(&G) -> bool)
+    where
+        G: Goal<C>,
+    {
+        while let Some((goal, running)) = self.take_wrapped::<C>(&matches) {
+            if running {
+                self.retired.push(goal);
+            }
+        }
+    }
+
+    pub fn rests_between_checks(&self) -> bool {
+        self.learned && self.retired.is_empty() && (self.running & self.eager & !self.gazing) == 0
+    }
+
+    pub fn gaze<C: ?Sized>(&mut self) -> Option<[f64; 2]>
+    where
+        G: Goal<C>,
+    {
+        bits(self.running & self.gazing).find_map(|index| self.goals[index].goal.gaze())
     }
 
     pub fn stop_retired<C: ?Sized>(&mut self, mob: &mut C)
     where
         G: Goal<C>,
     {
+        if self.retired.is_empty() {
+            return;
+        }
         for mut goal in std::mem::take(&mut self.retired) {
             goal.stop(mob);
         }
     }
 
     pub fn entries(&self) -> impl Iterator<Item = (i32, bool, &G)> {
-        self.goals.iter().map(|wrapped| (wrapped.priority, wrapped.running, &*wrapped.goal))
+        self.goals.iter().enumerate().map(move |(index, wrapped)| (wrapped.priority, self.is_running(index), &*wrapped.goal))
     }
 
     pub fn running_where(&self, matches: impl Fn(&G) -> bool) -> bool {
-        self.goals.iter().any(|wrapped| wrapped.running && matches(&wrapped.goal))
+        self.running().any(matches)
     }
 
-    pub fn take_where(&mut self, matches: impl Fn(&G) -> bool) -> Option<Box<G>> {
-        self.take_wrapped(matches).map(|taken| taken.goal)
+    pub fn take_where<C: ?Sized>(&mut self, matches: impl Fn(&G) -> bool) -> Option<Box<G>>
+    where
+        G: Goal<C>,
+    {
+        self.take_wrapped::<C>(matches).map(|(goal, _)| goal)
     }
 
-    fn take_wrapped(&mut self, matches: impl Fn(&G) -> bool) -> Option<Wrapped<G>> {
+    fn take_wrapped<C: ?Sized>(&mut self, matches: impl Fn(&G) -> bool) -> Option<(Box<G>, bool)>
+    where
+        G: Goal<C>,
+    {
         let index = self.goals.iter().position(|wrapped| matches(&wrapped.goal))?;
+        self.reclaim::<C>();
+        let running = self.is_running(index);
         let taken = self.goals.remove(index);
+        for mask in [&mut self.running, &mut self.eager, &mut self.gazing] {
+            *mask = without(*mask, index);
+        }
         for holder in &mut self.locked {
             *holder = match *holder {
-                Some(locked) if locked == index => None,
-                Some(locked) if locked > index => Some(locked - 1),
+                Some(locked) if usize::from(locked) == index => None,
+                Some(locked) if usize::from(locked) > index => Some(locked - 1),
                 other => other,
             };
         }
-        Some(taken)
+        Some((taken.goal, running))
     }
 
     pub fn clear(&mut self) {
         self.goals.clear();
+        (self.running, self.eager, self.gazing, self.worn) = (0, 0, 0, 0);
         self.locked = [None; 4];
     }
 
@@ -161,8 +320,9 @@ impl<G: ?Sized> GoalSelector<G> {
         G: Goal<C>,
     {
         let index = self.goals.iter().position(|wrapped| matches(&wrapped.goal))?;
+        self.reclaim::<C>();
         self.stop(index, mob);
-        self.take_where(matches)
+        self.take_where::<C>(matches)
     }
 
     pub fn set_control_flag(&mut self, flag: Flag, enabled: bool) {
@@ -178,15 +338,11 @@ impl<G: ?Sized> GoalSelector<G> {
     }
 
     pub fn is_running(&self, index: usize) -> bool {
-        self.goals[index].running
-    }
-
-    pub fn goal_mut(&mut self, index: usize) -> &mut G {
-        &mut self.goals[index].goal
+        self.running & (1 << index) != 0
     }
 
     pub fn running(&self) -> impl Iterator<Item = &G> {
-        self.goals.iter().filter(|wrapped| wrapped.running).map(|wrapped| &*wrapped.goal)
+        bits(self.running).map(move |index| &*self.goals[index].goal)
     }
 
     pub fn tick<C: ?Sized>(&mut self, mob: &mut C)
@@ -200,36 +356,38 @@ impl<G: ?Sized> GoalSelector<G> {
     where
         G: Goal<C>,
     {
-        for index in 0..self.goals.len() {
+        self.learn::<C>();
+        self.reclaim::<C>();
+        for index in bits(self.running) {
             let wrapped = &mut self.goals[index];
-            if wrapped.running && (wrapped.goal.flags().intersects(self.disabled) || !checked(wrapped.goal.as_mut(), (mob, state), "canContinueToUse", G::can_continue_to_use)) {
+            if wrapped.flags.intersects(self.disabled) || !checked(wrapped.goal.as_mut(), (mob, state), "canContinueToUse", G::can_continue_to_use) {
                 self.stop(index, mob);
             }
         }
         for flag in Flag::ALL {
-            if self.locked[flag as usize].is_some_and(|holder| !self.goals[holder].running) {
+            if self.holder(flag).is_some_and(|holder| !self.is_running(holder)) {
                 self.locked[flag as usize] = None;
             }
         }
         for index in 0..self.goals.len() {
-            let flags = self.goals[index].goal.flags();
-            if self.goals[index].running || flags.intersects(self.disabled) || !self.replaceable_for_all::<C>(index, flags) {
+            let flags = self.goals[index].flags;
+            if self.is_running(index) || flags.intersects(self.disabled) || !self.replaceable_for_all::<C>(index, |flag| self.holder(flag)) {
                 continue;
             }
             if !checked(self.goals[index].goal.as_mut(), (mob, state), "canUse", G::can_use) {
                 continue;
             }
             for flag in flags.iter() {
-                if let Some(holder) = self.locked[flag as usize] {
+                if let Some(holder) = self.holder(flag) {
                     self.stop(holder, mob);
                 }
-                self.locked[flag as usize] = Some(index);
+                self.locked[flag as usize] = Some(index as u8);
             }
-            let wrapped = &mut self.goals[index];
-            if !wrapped.running {
-                wrapped.running = true;
-                trace(wrapped.goal.trace_name(), "start");
-                wrapped.goal.start(mob);
+            if !self.is_running(index) {
+                self.running |= 1 << index;
+                let goal = &mut self.goals[index].goal;
+                trace(&**goal, "start");
+                goal.start(mob);
             }
         }
         self.tick_running_goals(mob, true);
@@ -239,21 +397,25 @@ impl<G: ?Sized> GoalSelector<G> {
     where
         G: Goal<C>,
     {
-        for wrapped in &mut self.goals {
-            if wrapped.running && (force || wrapped.goal.requires_update_every_tick()) {
-                wrapped.goal.tick(mob);
-            }
+        self.learn::<C>();
+        let due = if force { self.running } else { self.running & self.eager };
+        for index in bits(due) {
+            self.goals[index].goal.tick(mob);
         }
     }
 
-    fn replaceable_for_all<C: ?Sized>(&self, index: usize, flags: Flags) -> bool
+    fn holder(&self, flag: Flag) -> Option<usize> {
+        self.locked[flag as usize].map(usize::from)
+    }
+
+    fn replaceable_for_all<C: ?Sized>(&self, index: usize, holder: impl Fn(Flag) -> Option<usize>) -> bool
     where
         G: Goal<C>,
     {
-        let priority = self.goals[index].priority;
-        flags.iter().all(|flag| match self.locked[flag as usize] {
-            Some(holder) => self.goals[holder].goal.is_interruptable() && priority < self.goals[holder].priority,
-            None => priority < i32::MAX,
+        let Wrapped { priority, flags, .. } = &self.goals[index];
+        flags.iter().all(|flag| match holder(flag) {
+            Some(holder) => self.goals[holder].goal.is_interruptable() && *priority < self.goals[holder].priority,
+            None => *priority < i32::MAX,
         })
     }
 
@@ -261,11 +423,11 @@ impl<G: ?Sized> GoalSelector<G> {
     where
         G: Goal<C>,
     {
-        let wrapped = &mut self.goals[index];
-        if wrapped.running {
-            wrapped.running = false;
-            trace(wrapped.goal.trace_name(), "stop");
-            wrapped.goal.stop(mob);
+        if self.is_running(index) {
+            self.running &= !(1 << index);
+            let goal = &mut self.goals[index].goal;
+            trace(&**goal, "stop");
+            goal.stop(mob);
         }
     }
 }
@@ -319,8 +481,8 @@ fn checked<C: ?Sized, G: Goal<C> + ?Sized>(goal: &mut G, (mob, state): (&mut C, 
     check(goal, mob)
 }
 
-fn trace(name: &str, event: &str) {
+fn trace<C: ?Sized, G: Goal<C> + ?Sized>(goal: &G, event: &str) {
     if let Some((id, tick)) = TRACED_MOB.get() {
-        eprintln!("GOALTRACE {id} {tick} {event} {name}");
+        eprintln!("GOALTRACE {id} {tick} {event} {}", goal.trace_name());
     }
 }

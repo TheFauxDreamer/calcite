@@ -50,6 +50,7 @@ pub struct Player {
 impl Player {
     pub fn glimpse(&self) -> PlayerGlimpse {
         PlayerGlimpse {
+            veiled: false,
             glimpse: Glimpse {
                 id: self.id,
                 position: self.position,

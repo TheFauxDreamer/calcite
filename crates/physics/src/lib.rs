@@ -22,7 +22,7 @@ pub use blocks::{
 };
 pub use clip::{ClipBlock, ClipContext, ClipFluid, clip, clip_with_interaction_override, traverse_blocks};
 pub use collide::{BorderShape, Mover, collide, collide_with_shapes};
-pub use collisions::{BlockCollisions, find_supporting_block, no_block_collision};
+pub use collisions::{BlockCollisions, find_supporting_block, no_block_collision, visit_block_collisions};
 pub use context::{CollidingEntity, CollisionContext, EntityContext, strider_liquid_shape};
 pub use fluid::{FluidState, fluid_shape};
 pub use getter::{BlockEntityShape, BlockGetter, CollisionGetter, MovingPiston, SectionShapes};

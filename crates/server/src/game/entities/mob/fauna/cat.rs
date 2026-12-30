@@ -11,6 +11,7 @@ use calcite_random::RandomSource;
 use super::super::{MobState, mob_mut};
 use super::super::ageable::{Animal, in_item_tag};
 use super::super::variants::Variants;
+use super::super::view::MobCtx;
 use super::super::voice::Voice;
 use super::feline::Feline;
 use super::pet::{Pet, is_tame, set_tame_flag};
@@ -93,7 +94,7 @@ pub fn register_goals(mob: &mut MobState) {
 
 pub fn reassess_tame_goals(mob: &mut MobState, tame: bool) {
     let goals = &mut mob.selectors.goals;
-    let avoid = goals.take_where(|goal| goal.shy()).unwrap_or_else(|| Box::new(ShyAvoidGoal::cat(AVOID_DISTANCE, WALK_SPEED, SPRINT_SPEED)));
+    let avoid = goals.take_where::<MobCtx>(|goal| goal.shy()).unwrap_or_else(|| Box::new(ShyAvoidGoal::cat(AVOID_DISTANCE, WALK_SPEED, SPRINT_SPEED)));
     if !tame {
         goals.add_goal(AVOID_PRIORITY, avoid);
     }

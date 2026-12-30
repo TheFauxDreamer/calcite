@@ -105,13 +105,12 @@ impl Game {
     }
 
     pub(super) fn finish_cart_tick(&mut self, level: usize, id: i32) {
+        if !self.entities[level].get(id).is_some_and(|entity| minecart::state(entity).is_some() && !entity.removed) {
+            return;
+        }
         let Some(mut entity) = self.entities[level].take(id) else {
             return;
         };
-        if minecart::state(&entity).is_none() || entity.removed {
-            self.entities[level].restore(entity);
-            return;
-        }
         let mut effects = Vec::new();
         minecart::finish_tick(&mut entity, &self.shared.world, level, &mut effects);
         let (removed, position) = (entity.removed, entity.body.position);

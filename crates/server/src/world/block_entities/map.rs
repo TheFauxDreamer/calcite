@@ -101,10 +101,6 @@ impl BlockEntities {
         Some(removed)
     }
 
-    pub fn len(&self) -> usize {
-        self.entities.len()
-    }
-
     pub fn iter(&self) -> impl Iterator<Item = &BlockEntity> {
         self.index.values().map(|&at| &self.entities[at])
     }

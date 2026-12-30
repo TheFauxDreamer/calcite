@@ -100,7 +100,7 @@ impl Entities {
             .collect();
         if remembered.len() < wanted.len() {
             let mask = wanted.iter().fold(0u64, |mask, &id| mask | id_bit(id));
-            for (&holder, entity) in &self.members {
+            for (holder, entity) in self.members.iter() {
                 for id in entity.departed_in_mind().filter(|id| mask & id_bit(*id) != 0 && wanted.binary_search(id).is_ok()) {
                     remembered.insert(id, holder);
                 }

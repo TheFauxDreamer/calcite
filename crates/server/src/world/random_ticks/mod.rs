@@ -1,29 +1,36 @@
 #[cfg(test)]
 mod attribute_parity;
 mod climate;
+mod columns;
 #[cfg(test)]
 mod parity;
 mod plans;
 mod precipitation;
+#[cfg(test)]
+mod quiet_parity;
+mod surface;
 
 use std::sync::LazyLock;
 
 use calcite_data::game_rule_ids::{MAX_SNOW_ACCUMULATION_HEIGHT, RANDOM_TICK_SPEED, SPAWN_MOBS, SPAWN_MONSTERS, SPREAD_VINES};
 use calcite_data::{Block, BlockState, RandomTickRule};
 use calcite_random::RandomSource;
-use calcite_world::{GameRules, cell_of};
+use calcite_world::GameRules;
 
 use super::blocks::Pos;
+use super::chunk_map::ChunkPos;
 
 pub use climate::Precipitation;
 pub use plans::TickPlans;
-use plans::Plan;
+use plans::{Glance, Plan, Stop, index_of};
+use surface::Verdict;
 use super::{Level, Slot};
 
 const POSITION_MULTIPLIER: i32 = 3;
 const POSITION_INCREMENT: i32 = 1_013_904_223;
 const PRECIPITATION_CHANCE: i32 = 48;
 const SECTION_MASK: i32 = 15;
+const WORLD_BOUND: i32 = 30_000_000;
 
 struct Known {
     ice: BlockState,
@@ -45,6 +52,12 @@ fn known() -> &'static Known {
     &KNOWN
 }
 
+fn within_world((x, z): ChunkPos) -> bool {
+    let within = |axis: i32| (-WORLD_BOUND >> 4..WORLD_BOUND >> 4).contains(&axis);
+    within(x) && within(z)
+}
+
+#[inline(always)]
 fn advance(rand_value: &mut i32) -> [i32; 3] {
     *rand_value = rand_value.wrapping_mul(POSITION_MULTIPLIER).wrapping_add(POSITION_INCREMENT);
     let value = *rand_value >> 2;
@@ -81,7 +94,7 @@ impl SectionWalk {
             while *remaining > 0 {
                 *remaining -= 1;
                 let [dx, dy, dz] = advance(rand_value);
-                if let Some(state) = section.randomly_ticking_block(((dy as usize) << 8) | ((dz as usize) << 4) | (dx as usize)) {
+                if let Some(state) = section.randomly_ticking_block(index_of([dx, dy, dz])) {
                     return Some((state, [self.min_x + dx, y + dy, self.min_z + dz]));
                 }
             }
@@ -113,24 +126,37 @@ impl ChunkTickRules {
 impl Level {
     #[cfg(test)]
     pub fn tick_chunk(&mut self, chunk: (i32, i32), rules: &ChunkTickRules) {
-        self.tick_planned_chunk(&mut Plan::unread(chunk), rules);
+        let mut plans = TickPlans::default();
+        plans.add(chunk);
+        self.tick_planned_chunks(&mut plans, rules);
     }
 
-    fn tick_planned_chunk(&mut self, plan: &mut Plan, rules: &ChunkTickRules) {
+    fn tick_planned_chunk(&mut self, (plan, glance): (&mut Plan, &mut Glance), seen: u64, stop: Option<Stop>, rules: &ChunkTickRules) {
         let (chunk_x, chunk_z) = plan.pos;
         let (min_x, min_z) = (chunk_x << 4, chunk_z << 4);
-        for _ in 0..rules.speed {
+        if !self.plan_holds(plan, seen) {
+            plan.forget(glance);
+        }
+        let columns = if stop.is_some() { 0 } else { rules.speed };
+        for _ in 0..columns {
             if self.random.next_int_bounded(PRECIPITATION_CHANCE) == 0 {
                 let pos = self.block_random_pos([min_x, 0, min_z]);
-                self.tick_precipitation(pos, rules);
+                if !self.passes_still_column(plan) {
+                    self.tick_precipitation(pos, rules);
+                }
             }
         }
         if rules.speed <= 0 {
             return;
         }
         let mut walk = SectionWalk { index: 0, remaining: None, sections: self.dimension_type.section_count(), min_section: self.min_y() >> 4, min_x, min_z };
-        if self.refresh_plan(plan) {
-            let Some((index, remaining)) = self.follow_plan(plan, rules, walk.min_section) else {
+        let mut since = seen;
+        if !self.plan_holds(plan, seen) {
+            since = self.chunks.writes();
+            self.read_plan(plan, glance);
+        }
+        if plan.is_read() {
+            let Some((index, remaining)) = self.follow_plan((plan, glance), since, stop, rules) else {
                 return;
             };
             walk.index = index;
@@ -144,28 +170,59 @@ impl Level {
         }
     }
 
-    fn follow_plan(&mut self, plan: &Plan, rules: &ChunkTickRules, min_section: i32) -> Option<(usize, i32)> {
-        let (min_x, min_z) = (plan.pos.0 << 4, plan.pos.1 << 4);
-        for (index, cells) in plan.sections() {
-            let mut remaining = rules.speed;
-            while remaining > 0 {
-                remaining -= 1;
-                let [dx, dy, dz] = advance(&mut self.rand_value);
-                let at = ((dy as usize) << 8) | ((dz as usize) << 4) | (dx as usize);
-                if cells >> cell_of(at) & 1 == 0 {
+    fn follow_plan(&mut self, (plan, glance): (&mut Plan, &Glance), since: u64, stop: Option<Stop>, rules: &ChunkTickRules) -> Option<(usize, i32)> {
+        let first = stop.map_or(0, |stop| stop.section);
+        let mut remaining = stop.map_or(rules.speed, |stop| stop.remaining);
+        let mut stopped = stop.map(|stop| stop.within);
+        for at in first..plan.len() {
+            let layers = glance.layers(at);
+            loop {
+                let within = match stopped.take() {
+                    Some(within) => within,
+                    None if remaining > 0 => {
+                        remaining -= 1;
+                        advance(&mut self.rand_value)
+                    }
+                    None => break,
+                };
+                if layers >> within[1] & 1 == 0 {
                     continue;
                 }
-                let Slot { chunk, .. } = self.chunks.get(&plan.pos)?;
-                let Some(state) = chunk.sections.get(index).and_then(|section| section.randomly_ticking_block(at)) else {
-                    continue;
-                };
-                self.random_tick(state, [min_x + dx, ((min_section + index as i32) << 4) + dy, min_z + dz], rules);
-                if !self.plan_holds(plan) {
-                    return Some((index, remaining));
+                self.tick_planned_spot(plan, at, within, rules)?;
+                if !self.plan_holds(plan, since) {
+                    return Some((plan.section(at), remaining));
                 }
             }
+            remaining = rules.speed;
+        }
+        if plan.is_worn() {
+            plan.learn_surface(self.read_surface(plan));
         }
         None
+    }
+
+    fn tick_planned_spot(&mut self, plan: &mut Plan, at: usize, within: [i32; 3], rules: &ChunkTickRules) -> Option<()> {
+        let [x, y, z] = within;
+        let index = plan.section(at);
+        let pos = [(plan.pos.0 << 4) + x, self.section_floor(index) + y, (plan.pos.1 << 4) + z];
+        match plan.surface.verdict(pos) {
+            Verdict::Nothing => return Some(()),
+            Verdict::Quiet { open } => {
+                let open = open && self.light.quiet_since(plan.pos, plan.surface.lights());
+                self.quiet_turf_random_tick(pos, open);
+                return Some(());
+            }
+            Verdict::Unknown => {}
+        }
+        if !plan.may_tick(at, index_of(within)) {
+            return Some(());
+        }
+        plan.note_look();
+        let Slot { chunk, .. } = self.chunks.get(&plan.pos)?;
+        if let Some(state) = chunk.sections.get(index).and_then(|section| section.randomly_ticking_block(index_of(within))) {
+            self.random_tick(state, pos, rules);
+        }
+        Some(())
     }
 
     pub fn block_random_pos(&mut self, [x, y, z]: Pos) -> Pos {

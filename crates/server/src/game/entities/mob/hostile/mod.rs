@@ -71,7 +71,7 @@ pub use creaking_life::{
     tick_start as creaking_tick_start,
 };
 pub use creaking_view::after_brain as after_creaking_brain;
-pub use creeper::Creeper;
+pub use creeper::{Creeper, swell_dir as creeper_swell_dir};
 pub use bogged::mark_sheared;
 pub use creeper_life::{charge, dropped_skulls, drops_skulls, fell};
 pub use cube_life::{

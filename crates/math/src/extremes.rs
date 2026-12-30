@@ -10,6 +10,12 @@ macro_rules! java_float {
         impl JavaFloat for $float {
             #[inline]
             fn java_min(self, other: $float) -> $float {
+                if self < other {
+                    return self;
+                }
+                if other < self {
+                    return other;
+                }
                 if self.is_nan() {
                     return self;
                 }
@@ -21,6 +27,12 @@ macro_rules! java_float {
 
             #[inline]
             fn java_max(self, other: $float) -> $float {
+                if self > other {
+                    return self;
+                }
+                if other > self {
+                    return other;
+                }
                 if self.is_nan() {
                     return self;
                 }

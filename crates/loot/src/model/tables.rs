@@ -4,6 +4,8 @@ use std::sync::{Arc, Mutex, RwLock};
 
 use calcite_data::Snapshot;
 
+use super::known_reads;
+
 pub struct LootTable {
     pub name: Box<str>,
     pub params: Box<str>,
@@ -372,6 +374,8 @@ pub fn install_loot(mut data: LootData) {
     data.floats.sort_by(|left, right| left.0.cmp(&right.0));
     resolve_predicate_reads(&mut data);
     *CURRENT.write().expect("the loot data lock is never poisoned") = Some(Arc::new(data));
+    let inline = INLINE.write().expect("the inline reads lock is never poisoned");
+    known_reads::learn(all_reads(inline.0));
 }
 
 fn find<T>(entries: &[(Box<str>, T)], name: &str) -> Option<usize> {
@@ -413,8 +417,11 @@ pub fn loot_reads() -> LootReads {
     if let Some(narrowed) = NARROWED.with(Cell::get) {
         return narrowed;
     }
-    let reads = current().reads.with(INLINE.read().expect("the inline reads lock is never poisoned").0);
-    LootReads { components: true, score_name: true, vehicle: true, tags: true, ..reads }
+    known_reads::known().unwrap_or_else(|| all_reads(INLINE.read().expect("the inline reads lock is never poisoned").0))
+}
+
+fn all_reads(inline: LootReads) -> LootReads {
+    LootReads { components: true, score_name: true, vehicle: true, tags: true, ..current().reads.with(inline) }
 }
 
 pub fn looking_at_while_using() -> bool {
@@ -429,6 +436,7 @@ pub fn note_inline_reads(reads: LootReads, queries: &super::players::PlayerQueri
     let mut inline = INLINE.write().expect("the inline reads lock is never poisoned");
     inline.0 = inline.0.with(reads);
     inline.1.add(queries);
+    known_reads::learn(all_reads(inline.0));
 }
 
 pub fn block_loot_table(block: calcite_data::Block) -> Option<Loot<LootTable>> {

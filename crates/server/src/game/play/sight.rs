@@ -13,7 +13,7 @@ use calcite_random::RandomSource;
 use super::body::{Footstep, Motion, bounce_sound};
 use super::advancements::Broadcast;
 use super::breaking::BlockDrop;
-use super::chunks::{View, view_distance};
+use super::chunks::View;
 use super::death::Kill;
 use super::equipment::pairing_packet;
 use super::locator::LocatorIcon;
@@ -188,16 +188,7 @@ pub struct Live {
     pub on_ground: bool,
     pub needs_sync: bool,
     pub fall_flying: bool,
-    pub spectator: bool,
-    pub spectating: bool,
     pub power: Option<f64>,
-}
-
-pub struct Watcher {
-    pub position: [f64; 3],
-    pub spectator: bool,
-    pub view_distance: i32,
-    pub removed: bool,
 }
 
 #[derive(Clone)]
@@ -237,10 +228,6 @@ pub struct DirtyData {
 }
 
 impl Subject for PlayListener {
-    fn position(&self) -> [f64; 3] {
-        self.movement.body.position
-    }
-
     fn live(&self) -> Live {
         PlayListener::live(self)
     }
@@ -307,23 +294,12 @@ impl PlayListener {
             on_ground: body.on_ground,
             needs_sync: body.needs_sync,
             fall_flying: self.entity_data.fall_flying(),
-            spectator: self.game_mode == SPECTATOR,
-            spectating: self.camera.is_some(),
             power: None,
         }
     }
 
     pub fn placement(&self) -> ([f64; 3], bool) {
         (self.movement.body.position, self.movement.body.needs_sync)
-    }
-
-    pub fn watcher(&self, server_view_distance: i32) -> Watcher {
-        Watcher {
-            position: self.movement.body.position,
-            spectator: self.game_mode == SPECTATOR,
-            view_distance: view_distance(self.information.view_distance, server_view_distance),
-            removed: self.combat.removed,
-        }
     }
 
     pub fn time_since_rest(&self) -> i32 {
@@ -407,10 +383,10 @@ impl PlayListener {
         true
     }
 
-    pub fn take_signals(&mut self) -> Vec<Signal> {
+    pub fn swap_signals(&mut self, empty: Vec<Signal>) -> Vec<Signal> {
         self.collect_moves();
         self.sight.defers_own = false;
-        mem::take(&mut self.sight.signals)
+        mem::replace(&mut self.sight.signals, empty)
     }
 
     pub(super) fn send_in_order(&mut self, commands: &Outbox, packet: Vec<u8>) {

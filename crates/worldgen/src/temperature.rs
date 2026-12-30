@@ -13,6 +13,7 @@ const SNOW_LEVEL_ABOVE_SEA: i32 = 17;
 const ICEBERG_MELT_ABOVE: f32 = 0.1;
 const FROZEN_TEMPERATURE: f32 = 0.2;
 const RAIN_FROM: f32 = 0.15;
+const NOISE_REACH: f32 = 24.0;
 
 struct Noises {
     temperature: SimplexNoise,
@@ -39,8 +40,14 @@ pub fn melts_iceberg_slightly(biome: Biome, [x, y, z]: [i32; 3], sea_level: i32)
     temperature(biome, [x, y, z], sea_level) > ICEBERG_MELT_ABOVE
 }
 
-pub fn warm_enough_to_rain(biome: Biome, position: [i32; 3], sea_level: i32) -> bool {
-    temperature(biome, position, sea_level) >= RAIN_FROM
+pub fn warm_enough_to_rain(biome: Biome, [x, y, z]: [i32; 3], sea_level: i32) -> bool {
+    let ground = ground_temperature(biome, [x, z]);
+    let above = y - (sea_level + SNOW_LEVEL_ABOVE_SEA);
+    if above <= 0 {
+        return ground >= RAIN_FROM;
+    }
+    let is_warm = |noise: f32| cooled(ground, noise, y, sea_level) >= RAIN_FROM;
+    is_warm(NOISE_REACH) || is_warm(-NOISE_REACH) && is_warm(height_noise(x, z))
 }
 
 pub fn biome_info_noise(x: f64, z: f64) -> f32 {
@@ -48,18 +55,24 @@ pub fn biome_info_noise(x: f64, z: f64) -> f32 {
 }
 
 pub fn temperature(biome: Biome, [x, y, z]: [i32; 3], sea_level: i32) -> f32 {
-    let climate = biome_def(biome);
-    let adjusted = if climate.frozen {
-        frozen_temperature(x, z, climate.temperature)
-    } else {
-        climate.temperature
-    };
-    let snow_level = sea_level + SNOW_LEVEL_ABOVE_SEA;
-    if y <= snow_level {
-        return adjusted;
+    let ground = ground_temperature(biome, [x, z]);
+    if y <= sea_level + SNOW_LEVEL_ABOVE_SEA {
+        return ground;
     }
-    let noise = noises().temperature.get_2d(f64::from(x as f32 / 8.0), f64::from(z as f32 / 8.0)) * 8.0;
-    adjusted - (noise + y as f32 - snow_level as f32) * 0.05 / 40.0
+    cooled(ground, height_noise(x, z), y, sea_level)
+}
+
+fn ground_temperature(biome: Biome, [x, z]: [i32; 2]) -> f32 {
+    let climate = biome_def(biome);
+    if climate.frozen { frozen_temperature(x, z, climate.temperature) } else { climate.temperature }
+}
+
+fn height_noise(x: i32, z: i32) -> f32 {
+    noises().temperature.get_2d(f64::from(x as f32 / 8.0), f64::from(z as f32 / 8.0)) * 8.0
+}
+
+fn cooled(ground: f32, noise: f32, y: i32, sea_level: i32) -> f32 {
+    ground - (noise + y as f32 - (sea_level + SNOW_LEVEL_ABOVE_SEA) as f32) * 0.05 / 40.0
 }
 
 fn frozen_temperature(x: i32, z: i32, base: f32) -> f32 {

@@ -1,5 +1,6 @@
 use super::ranged::{RangedAttackGoal, RangedAttackMob};
 use crate::flags::Flags;
+use crate::opening::{Fact, Opening};
 use crate::selector::Goal;
 
 pub trait RangedZombieView: RangedAttackMob {
@@ -29,6 +30,10 @@ impl<C: RangedZombieView> Goal<C> for RangedZombieRangedAttackGoal {
 
     fn can_use(&mut self, mob: &mut C) -> bool {
         Goal::<C>::can_use(&mut self.ranged, mob) && mob.should_do_ranged_attack()
+    }
+
+    fn opening(&self) -> Opening {
+        Opening::When(Fact::Target)
     }
 
     fn can_continue_to_use(&mut self, mob: &mut C) -> bool {

@@ -1,6 +1,6 @@
 use calcite_data::BlockState;
 use calcite_physics::{Aabb, BlockCollisions, BlockEntityShape, BlockGetter, BoxShape, CollisionContext, CollisionGetter, SectionShapes, VoxelShape};
-use calcite_world::Chunk;
+use calcite_world::{Chunk, Section};
 
 use crate::world::interaction::{border_shape, close_to_border, hits_border};
 use crate::world::recall::Recall;
@@ -46,6 +46,14 @@ impl<'a> CollisionGetter for LevelView<'a> {
     fn chunk_for_collisions(&self, chunk_x: i32, chunk_z: i32) -> Option<ChunkView<'a>> {
         self.world.levels[self.level].chunk_without_loading(chunk_x, chunk_z).map(ChunkView)
     }
+
+    fn unnoted_chunk(&self, chunk_x: i32, chunk_z: i32) -> Option<Option<ChunkView<'a>>> {
+        Some(self.world.levels[self.level].loaded_chunk(chunk_x, chunk_z).map(ChunkView))
+    }
+
+    fn note_chunk(&self, chunk_x: i32, chunk_z: i32, present: bool) {
+        self.world.levels[self.level].chunk_reads.peek((chunk_x, chunk_z), present);
+    }
 }
 
 impl BlockGetter for Level {
@@ -77,19 +85,43 @@ impl<'a> CollisionGetter for LoadedLevel<'a> {
     fn chunk_for_collisions(&self, chunk_x: i32, chunk_z: i32) -> Option<ChunkView<'a>> {
         self.0.chunk_without_loading(chunk_x, chunk_z).map(ChunkView)
     }
+
+    fn unnoted_chunk(&self, chunk_x: i32, chunk_z: i32) -> Option<Option<ChunkView<'a>>> {
+        Some(self.0.loaded_chunk(chunk_x, chunk_z).map(ChunkView))
+    }
+
+    fn note_chunk(&self, chunk_x: i32, chunk_z: i32, present: bool) {
+        self.0.chunk_reads.peek((chunk_x, chunk_z), present);
+    }
 }
 
 #[derive(Clone, Copy)]
 pub struct ChunkView<'a>(&'a Chunk);
+
+impl ChunkView<'_> {
+    fn section(&self, y: i32) -> Option<&Section> {
+        usize::try_from((y - self.0.min_y) >> 4).ok().and_then(|index| self.0.sections.get(index))
+    }
+}
 
 impl BlockGetter for ChunkView<'_> {
     fn block_state(&self, [x, y, z]: [i32; 3]) -> BlockState {
         self.0.block((x & 15) as usize, y, (z & 15) as usize)
     }
 
+    fn read_row(&self, [x, y, z]: [i32; 3], out: &mut [BlockState]) {
+        let row = self.0.row(y, (z & 15) as usize);
+        for (at, state) in ((x & 15) as usize..).zip(out) {
+            *state = row.block(at);
+        }
+    }
+
+    fn section_has_fluids(&self, y: i32) -> bool {
+        self.section(y).is_some_and(|section| section.fluids > 0)
+    }
+
     fn section_shapes(&self, y: i32) -> SectionShapes {
-        let section = usize::try_from((y - self.0.min_y) >> 4).ok().and_then(|index| self.0.sections.get(index));
-        match section {
+        match self.section(y) {
             None => SectionShapes::Air,
             Some(section) if section.has_only_air() => SectionShapes::Air,
             Some(section) if !section.has_odd_shapes() => SectionShapes::Plain,
@@ -329,10 +361,9 @@ pub fn only_air(world: &World, level: usize, area: &Aabb) -> bool {
             let ((x0, x1), (z0, z1)) = (columns(chunk_x, 0), columns(chunk_z, 2));
             for y in bottom..=top {
                 for z in z0..=z1 {
-                    for x in x0..=x1 {
-                        if !chunk.block((x & 15) as usize, y, (z & 15) as usize).is_air() {
-                            return false;
-                        }
+                    let row = chunk.row(y, (z & 15) as usize);
+                    if (x0..=x1).any(|x| !row.block((x & 15) as usize).is_air()) {
+                        return false;
                     }
                 }
             }
@@ -346,11 +377,11 @@ pub fn contains_any_liquid(world: &World, level: usize, area: &Aabb) -> bool {
 }
 
 pub fn contains_any_liquid_in(level: &Level, area: &Aabb) -> bool {
-    !every_block(|x, z| level.loaded_chunk(x, z), area, |state| state.fluid_state().is_empty())
+    holds_fluid(|x, z| level.loaded_chunk(x, z), area)
 }
 
 pub fn contains_any_liquid_in_chunk(chunk: &Chunk, pos: (i32, i32), area: &Aabb) -> bool {
-    !every_block(|x, z| ((x, z) == pos).then_some(chunk), area, |state| state.fluid_state().is_empty())
+    holds_fluid(|x, z| ((x, z) == pos).then_some(chunk), area)
 }
 
 pub fn no_collision_in_chunk(chunk: &Chunk, pos: (i32, i32), area: Aabb) -> bool {
@@ -382,20 +413,22 @@ impl<'a> CollisionGetter for OneChunk<'a> {
     }
 }
 
-fn every_block<'c>(chunk_at: impl Fn(i32, i32) -> Option<&'c Chunk>, area: &Aabb, test: impl Fn(BlockState) -> bool) -> bool {
+fn holds_fluid<'c>(chunk_at: impl Fn(i32, i32) -> Option<&'c Chunk>, area: &Aabb) -> bool {
     let low = area.min.map(|value| value.floor() as i32);
     let high = area.max.map(|value| value.floor() as i32);
-    for x in low[0]..=high[0] {
-        for z in low[2]..=high[2] {
-            let Some(chunk) = chunk_at(x >> 4, z >> 4) else {
-                continue;
+    let within = |axis: usize, chunk: i32| low[axis].max(chunk << 4)..=high[axis].min((chunk << 4) + 15);
+    (low[0] >> 4..=high[0] >> 4).any(|chunk_x| {
+        (low[2] >> 4..=high[2] >> 4).any(|chunk_z| {
+            let Some(chunk) = chunk_at(chunk_x, chunk_z) else {
+                return false;
             };
-            for y in low[1]..=high[1] {
-                if !test(chunk.block((x & 15) as usize, y, (z & 15) as usize)) {
-                    return false;
-                }
-            }
-        }
-    }
-    true
+            let wet = |y: &i32| chunk.section_index(*y).is_some_and(|index| chunk.sections[index].fluids > 0);
+            (low[1]..=high[1]).filter(wet).any(|y| {
+                within(2, chunk_z).any(|z| {
+                    let row = chunk.row(y, (z & 15) as usize);
+                    within(0, chunk_x).any(|x| row.block((x & 15) as usize).has_fluid())
+                })
+            })
+        })
+    })
 }

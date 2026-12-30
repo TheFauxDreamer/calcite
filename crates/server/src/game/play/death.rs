@@ -43,12 +43,12 @@ impl PlayListener {
         let consumed = self.signal_death(source, arena);
         let name = self.display_name(arena.scores.board);
         if arena.shared.world.rules.boolean(SHOW_DEATH_MESSAGES) {
-            let credit = self.combat.kill_credit().cloned();
+            let credit = self.combat.kill_credit().map(|credit| credit.name.clone());
             let victim = Victim {
                 name: &name,
                 alive: self.alive(),
                 age: self.timers.age,
-                kill_credit: credit.as_ref(),
+                kill_credit: credit.as_deref(),
             };
             let message = self.combat.tracker.death_message(&victim);
             let _ = arena.commands.send(undelivered::combat_kill(self.entity_id, &message, name));

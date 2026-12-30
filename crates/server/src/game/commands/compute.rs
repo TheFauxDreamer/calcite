@@ -30,7 +30,7 @@ pub fn compute_paths() -> Vec<String> {
     SOURCES.iter().flat_map(|source| [format!("compute {source} float provider"), format!("compute {source} integer provider")]).collect()
 }
 
-pub fn site(game: &Game, context: &Ctx) -> Result<LootSite, CommandError> {
+pub fn site(game: &mut Game, context: &Ctx) -> Result<LootSite, CommandError> {
     let level = context.source.level;
     let this = context.source.entity.and_then(|target| game.loot_facts(target));
     let mut entity_params = EntityParams { this_absent: this.is_none(), this: this.unwrap_or_default(), ..EntityParams::default() };

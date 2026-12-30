@@ -3,6 +3,7 @@ use calcite_random::RandomSource;
 use crate::combat::CombatView;
 use crate::controls::Controlled;
 use crate::flags::{Flag, Flags};
+use crate::opening::{Bystander, Fact, Opening};
 use crate::selector::Goal;
 
 const HIDE_TRIES: i32 = 10;
@@ -27,6 +28,14 @@ impl<C: SunView> Goal<C> for RestrictSunGoal {
 
     fn can_use(&mut self, mob: &mut C) -> bool {
         mob.bright_outside() && mob.head_empty() && mob.ground_navigation()
+    }
+
+    fn opening(&self) -> Opening {
+        Opening::When(Fact::SunOnHead)
+    }
+
+    fn persists(&self, around: &dyn Bystander) -> bool {
+        around.holds(Fact::SunOnHead)
     }
 
     fn start(&mut self, mob: &mut C) {
@@ -81,6 +90,14 @@ impl<C: SunView> Goal<C> for FleeSunGoal {
         };
         self.wanted = wanted;
         true
+    }
+
+    fn opening(&self) -> Opening {
+        Opening::When(Fact::Burning)
+    }
+
+    fn persists(&self, around: &dyn Bystander) -> bool {
+        around.holds(Fact::Walking)
     }
 
     fn can_continue_to_use(&mut self, mob: &mut C) -> bool {

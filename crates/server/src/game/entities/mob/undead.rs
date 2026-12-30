@@ -129,7 +129,7 @@ pub fn set_can_break_doors(mob: &mut MobState, can_break_doors: bool) {
     if can_break_doors {
         goals.add_goal(BREAK_DOOR_PRIORITY, Box::new(BreakDoorGoal::new()));
     } else {
-        goals.remove_where(|goal| goal.breaks_doors());
+        goals.remove_where::<MobCtx>(|goal| goal.breaks_doors());
     }
 }
 

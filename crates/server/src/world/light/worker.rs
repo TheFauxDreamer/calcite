@@ -1,16 +1,20 @@
 use std::collections::VecDeque;
 use std::mem;
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread::{self, JoinHandle};
+use std::time::Duration;
 
 use calcite_lighting::{ChunkSkyLightSources, ColumnLight, DataLayer, LevelLightEngine, LightChunkGetter, LightLayer};
 use calcite_world::Container;
 
 use super::generated::{LightEdits, forget};
+use super::runs::Announce;
 use super::tasks::{BATCH, Task};
 use super::view::LightBlocks;
 use super::{Status, neighborhood};
 use crate::world::pos_hash::{PosMap, PosSet};
+
+const IDLE: Duration = Duration::from_secs(2);
 
 #[derive(Default)]
 pub(super) struct BlockEdits {
@@ -53,6 +57,7 @@ pub(super) enum LightCmd {
         pos: (i32, i32),
     },
     Flush,
+    Run(Announce),
     Shutdown,
 }
 
@@ -91,9 +96,12 @@ impl LightThread {
         self.tx.send(cmd).expect("the light thread stopped");
     }
 
-    pub(super) fn answer(&self, cmd: LightCmd) -> LightDone {
-        self.send(cmd);
+    pub(super) fn receive(&self) -> LightDone {
         self.rx.recv().expect("the light thread stopped")
+    }
+
+    pub(super) fn finished(&self) -> Option<LightDone> {
+        self.rx.try_recv().ok()
     }
 }
 
@@ -246,7 +254,7 @@ impl WorkerState {
                     self.push(Task::Forget(pos));
                 }
             }
-            LightCmd::Report | LightCmd::Column { .. } | LightCmd::Flush | LightCmd::Shutdown => {}
+            LightCmd::Report | LightCmd::Column { .. } | LightCmd::Flush | LightCmd::Run(_) | LightCmd::Shutdown => {}
         }
     }
 
@@ -288,7 +296,7 @@ impl WorkerState {
                 Task::FinishInitialize(..) | Task::FinishLightChunk(_) => post_updates.push(task),
             }
         }
-        self.engine.run_light_updates(&getter);
+        self.engine.settle_light(&getter);
         let mut touched = Vec::new();
         for layer in [LightLayer::Block, LightLayer::Sky] {
             for [x, y, z] in self.engine.take_light_updates(layer) {
@@ -384,7 +392,18 @@ impl WorkerState {
 
 fn run_worker(min_y: i32, height: i32, has_skylight: bool, rx: Receiver<LightCmd>, tx: Sender<LightDone>) {
     let mut worker = WorkerState::new(min_y, height, has_skylight);
-    while let Ok(cmd) = rx.recv() {
+    let mut idle = false;
+    loop {
+        let cmd = match rx.recv_timeout(if idle { Duration::MAX } else { IDLE }) {
+            Ok(cmd) => cmd,
+            Err(RecvTimeoutError::Timeout) => {
+                worker.engine.forget_passages();
+                idle = true;
+                continue;
+            }
+            Err(RecvTimeoutError::Disconnected) => break,
+        };
+        idle = false;
         match cmd {
             LightCmd::Shutdown => break,
             LightCmd::Report => {
@@ -403,6 +422,13 @@ fn run_worker(min_y: i32, height: i32, has_skylight: bool, rx: Receiver<LightCmd
                 if tx.send(worker.report()).is_err() {
                     break;
                 }
+            }
+            LightCmd::Run(announce) => {
+                worker.update_light();
+                if tx.send(worker.report()).is_err() {
+                    break;
+                }
+                announce();
             }
             cmd => worker.handle(cmd),
         }

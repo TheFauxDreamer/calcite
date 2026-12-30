@@ -73,12 +73,13 @@ fn change(game: &mut Game, context: &Ctx, area: bool, add: bool) -> Result<i32, 
             if world.levels[level].chunk_map.set_forced((x, z), add) {
                 changed.push((x, z));
                 if add {
-                    world.load_full_now(level, &[(x, z)]);
+                    world.levels[level].chunk_map.run_simulation();
                 }
             }
         }
     }
     if add && !changed.is_empty() {
+        world.load_in_order(level, &changed);
         game.add_worldgen_entities(level);
         game.run_chunk_reports();
     }

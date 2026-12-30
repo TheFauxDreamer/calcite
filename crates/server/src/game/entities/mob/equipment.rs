@@ -18,9 +18,17 @@ const ENCHANTMENTS: &str = "minecraft:enchantments";
 const EQUIPMENT_KEY: &str = "equipment";
 const DROP_CHANCES_KEY: &str = "drop_chances";
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Upkeep {
+    Unchecked,
+    Nothing,
+    EveryTick,
+}
+
 #[repr(C)]
 pub struct MobEquipment {
     filled: u8,
+    upkeep: Upkeep,
     sent: Equipment,
     drop_chances: [f32; SLOTS],
     items: [Option<ItemStack>; SLOTS],
@@ -51,10 +59,15 @@ fn enchantment_count(stack: &ItemStack) -> usize {
     }
 }
 
+fn needs_upkeep(stack: &ItemStack) -> bool {
+    is_compass(stack) || enchantment_count(stack) > 0
+}
+
 impl Default for MobEquipment {
     fn default() -> MobEquipment {
         MobEquipment {
             filled: 0,
+            upkeep: Upkeep::Unchecked,
             items: Default::default(),
             sent: Equipment::new(),
             drop_chances: [DEFAULT_DROP_CHANCE; SLOTS],
@@ -67,11 +80,24 @@ impl MobEquipment {
         self.filled == 0
     }
 
+    fn is_settled_bare(&self) -> bool {
+        self.is_bare() && self.sent.is_blank()
+    }
+
+    pub fn is_settled(&self) -> bool {
+        self.upkeep == Upkeep::Nothing || self.is_settled_bare()
+    }
+
+    pub fn is_idle(&self) -> bool {
+        self.upkeep == Upkeep::Nothing || self.is_bare()
+    }
+
     pub fn get(&self, slot: EquipmentSlot) -> Option<&ItemStack> {
         self.items[slot as usize].as_ref()
     }
 
     pub fn get_mut(&mut self, slot: EquipmentSlot) -> Option<&mut ItemStack> {
+        self.upkeep = Upkeep::Unchecked;
         self.items[slot as usize].as_mut()
     }
 
@@ -82,11 +108,15 @@ impl MobEquipment {
     }
 
     fn mark(&mut self, slot: EquipmentSlot, filled: bool) {
+        self.upkeep = Upkeep::Unchecked;
         let bit = 1 << slot as u8;
         self.filled = if filled { self.filled | bit } else { self.filled & !bit };
     }
 
     pub fn tick(&mut self, level: &Level) {
+        if self.is_idle() {
+            return;
+        }
         for slot in EquipmentSlot::VALUES {
             if let Some(ticked) = self.get(slot).filter(|stack| is_compass(stack)).and_then(|stack| lodestone_tick(stack, level)) {
                 self.items[slot as usize] = Some(ticked);
@@ -112,10 +142,16 @@ impl MobEquipment {
     }
 
     pub fn detect_changes(&mut self, entity_id: i32, attributes: &mut Attributes, has_changed: Option<HasChanged>) -> Detected {
-        if self.is_bare() && self.sent.is_blank() {
+        let compared = self.upkeep != Upkeep::Unchecked && has_changed.is_none();
+        if compared || self.is_settled_bare() {
             return Detected { packets: Vec::new(), changed: Vec::new() };
         }
-        let MobEquipment { items, sent, .. } = self;
+        let MobEquipment { items, sent, upkeep, .. } = self;
+        *upkeep = match has_changed {
+            Some(_) => Upkeep::Unchecked,
+            None if items.iter().flatten().any(needs_upkeep) => Upkeep::EveryTick,
+            None => Upkeep::Nothing,
+        };
         sent.detect_changes(entity_id, &Items(items, has_changed), attributes)
     }
 
@@ -146,6 +182,7 @@ impl MobEquipment {
     pub fn load(&mut self, tag: &Compound) {
         self.items = Default::default();
         self.filled = 0;
+        self.upkeep = Upkeep::Unchecked;
         for (slot, stack) in tag.get(EQUIPMENT_KEY).map(ItemStack::decode_equipment).unwrap_or_default() {
             self.set(slot, Some(stack));
         }

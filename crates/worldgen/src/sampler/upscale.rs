@@ -191,6 +191,10 @@ impl Upscaler {
         }
     }
 
+    pub(crate) fn axes(&self) -> &[UpscaleAxis; 3] {
+        &self.axes
+    }
+
     fn stride_x(&self) -> usize {
         self.counts[2] * self.counts[1]
     }

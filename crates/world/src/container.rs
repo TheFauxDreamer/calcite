@@ -1,5 +1,5 @@
 use calcite_nbt::{Compound, Tag};
-use calcite_rows::{Folding, MAX_WORDS, SoleArc, ThinArc, folded_word, index_words};
+use calcite_rows::{Folding, MAX_WORDS, SoleArc, ThinArc, folded_word, index_words, locate, pack_bytes};
 
 const IDS_PER_WORD: usize = 4;
 const ID_BITS: usize = 16;
@@ -135,6 +135,24 @@ enum Content {
 #[derive(Clone)]
 pub struct Container(Content);
 
+#[derive(Clone, Copy)]
+pub struct Row<'a> {
+    content: &'a Content,
+    word: u64,
+    start: usize,
+}
+
+impl Row<'_> {
+    #[inline(always)]
+    pub fn get(self, at: usize) -> u32 {
+        match self.content {
+            Content::Single(value) => *value,
+            Content::Stored(stored) if stored.head.bits == 4 => value_of(stored, (self.word >> (at << 2) & 15) as u32),
+            Content::Stored(stored) => value_of(stored, read(stored, self.start | at)),
+        }
+    }
+}
+
 #[inline(always)]
 fn word(stored: &Stored, at: usize) -> u64 {
     let head = &stored.head;
@@ -162,13 +180,6 @@ fn value_of(stored: &Stored, id: u32) -> u32 {
         return id;
     }
     if id < u32::from(head.palette_len) { entry(stored.slice(), id as usize) } else { 0 }
-}
-
-fn joined_nibbles(bytes: [u8; 8]) -> u64 {
-    let spread = u64::from_le_bytes(bytes);
-    let pairs = (spread | spread >> 4) & 0x00FF_00FF_00FF_00FF;
-    let quads = (pairs | pairs >> 8) & 0x0000_FFFF_0000_FFFF;
-    (quads | quads >> 16) & 0xFFFF_FFFF
 }
 
 fn assemble(bits: u8, palette: Option<&[u16]>, words: &[u64], fold: bool) -> Stored {
@@ -259,15 +270,14 @@ impl Container {
     }
 
     pub(crate) fn blocks_from_bytes(palette: &[u16], bits: u8, ids: &[u8; 4096]) -> Container {
-        if bits != 4 {
-            return Container::indirect(Kind::Blocks, palette, bits, |slot| u32::from(ids[slot]));
-        }
-        let mut words = [0u64; 4096 / 16];
-        for (word, ids) in words.iter_mut().zip(ids.as_chunks::<16>().0) {
-            let (halves, _) = ids.as_chunks::<8>();
-            *word = joined_nibbles(halves[0]) | joined_nibbles(halves[1]) << 32;
-        }
-        Container(Content::Stored(assemble(bits, Some(palette), &words, true)))
+        let mut words = [0u64; MOST_WORDS];
+        let longs = long_count(bits, ids.len());
+        pack_bytes(ids, bits, &mut words[..longs]);
+        Container::packed(palette, bits, &words[..longs])
+    }
+
+    pub fn packed(palette: &[u16], bits: u8, words: &[u64]) -> Container {
+        Container(Content::Stored(assemble(bits, Some(palette), words, true)))
     }
 
     pub fn global(kind: Kind, bits: u8, value: impl Fn(usize) -> u32) -> Container {
@@ -319,6 +329,28 @@ impl Container {
         }
     }
 
+    pub fn word_count(&self) -> usize {
+        match &self.0 {
+            Content::Single(_) => 0,
+            Content::Stored(stored) => match usize::from(stored.head.folded_words) {
+                0 => stored.slice().len() - usize::from(stored.head.palette_words),
+                words => words,
+            },
+        }
+    }
+
+    pub fn write_words(&self, out: &mut [u8]) {
+        let Content::Stored(stored) = &self.0 else {
+            return;
+        };
+        let words = &stored.slice()[usize::from(stored.head.palette_words)..];
+        let out = out.as_chunks_mut::<8>().0;
+        match usize::from(stored.head.folded_words) {
+            0 => out.iter_mut().zip(words).for_each(|(out, word)| *out = word.to_be_bytes()),
+            count => out.iter_mut().take(count).enumerate().for_each(|(at, out)| *out = folded_word(words, index_words(count), at).to_be_bytes()),
+        }
+    }
+
     pub fn shared_with(self, other: &Container) -> Container {
         match (&self.0, &other.0) {
             (Content::Stored(own), Content::Stored(others)) if own.head == others.head && own.slice() == others.slice() => other.clone(),
@@ -345,6 +377,31 @@ impl Container {
         match &self.0 {
             Content::Single(value) => *value,
             Content::Stored(stored) => value_of(stored, read(stored, index)),
+        }
+    }
+
+    #[inline]
+    pub fn row(&self, at: usize) -> Row<'_> {
+        let word = match &self.0 {
+            Content::Stored(stored) if stored.head.bits == 4 => word(stored, at),
+            _ => 0,
+        };
+        Row { content: &self.0, word, start: at << 4 }
+    }
+
+    pub fn read_layer(&self, y: usize, out: &mut [u32; 256]) {
+        match &self.0 {
+            Content::Single(value) => out.fill(*value),
+            Content::Stored(stored) if stored.head.bits == 4 => {
+                let values: [u32; 16] = std::array::from_fn(|id| value_of(stored, id as u32));
+                for (at, out) in out.as_chunks_mut::<16>().0.iter_mut().enumerate() {
+                    let ids = word(stored, y << 4 | at);
+                    for (slot, out) in out.iter_mut().enumerate() {
+                        *out = values[(ids >> (slot << 2) & 15) as usize];
+                    }
+                }
+            }
+            Content::Stored(_) => out.iter_mut().enumerate().for_each(|(at, out)| *out = self.get(y << 8 | at)),
         }
     }
 
@@ -431,6 +488,19 @@ impl Container {
             Content::Single(_) => 0,
             Content::Stored(stored) => read(stored, index),
         }
+    }
+
+    pub fn uniform_layer(&self, y: usize) -> bool {
+        let Content::Stored(stored) = &self.0 else {
+            return true;
+        };
+        let from = y << 8;
+        let id = read(stored, from);
+        if stored.head.bits == 4 {
+            let whole = u64::from(id) * 0x1111_1111_1111_1111;
+            return (from >> 4..(from >> 4) + 16).all(|at| word(stored, at) == whole);
+        }
+        (from + 1..from + 256).all(|at| read(stored, at) == id)
     }
 
     pub fn get_and_set(&mut self, kind: Kind, global_bits: u8, index: usize, value: u32) -> u32 {
@@ -642,37 +712,6 @@ impl Container {
         });
         totals
     }
-}
-
-const RECIPROCAL_SHIFT: u32 = 32;
-static RECIPROCALS: [u64; 65] = reciprocals();
-static PER_LONG: [usize; 65] = per_long();
-
-const fn per_long() -> [usize; 65] {
-    let mut table = [0; 65];
-    let mut bits = 1;
-    while bits <= 64 {
-        table[bits] = 64 / bits;
-        bits += 1;
-    }
-    table
-}
-
-const fn reciprocals() -> [u64; 65] {
-    let mut table = [0; 65];
-    let mut bits = 1;
-    while bits <= 64 {
-        table[bits] = (1u64 << RECIPROCAL_SHIFT).div_ceil(64 / bits as u64);
-        bits += 1;
-    }
-    table
-}
-
-#[inline(always)]
-fn locate(bits: u8, index: usize) -> (usize, usize) {
-    let width = usize::from(bits);
-    let long = ((index as u64 * RECIPROCALS[width]) >> RECIPROCAL_SHIFT) as usize;
-    (long, (index - long * PER_LONG[width]) * width)
 }
 
 fn pack_u16_to_i64(contents: &[u16], bits: u8) -> Vec<i64> {

@@ -1,6 +1,6 @@
 use crate::outbox::Outbox;
 use std::net::SocketAddr;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock, OnceLock};
 use std::sync::mpsc::Sender;
 use crate::clock::Moment;
 
@@ -75,27 +75,42 @@ pub enum Command {
     Reserved(oneshot::Receiver<Vec<Vec<u8>>>),
 }
 
+type Encoder = Box<dyn FnOnce() -> Box<[u8]> + Send>;
+
+enum Plain {
+    Ready(Box<[u8]>),
+    Deferred(LazyLock<Box<[u8]>, Encoder>),
+}
+
 pub struct SharedPacket {
-    bytes: Box<[u8]>,
-    encoded: std::sync::OnceLock<(usize, Box<[u8]>)>,
+    plain: Plain,
+    encoded: OnceLock<(usize, Box<[u8]>)>,
 }
 
 impl SharedPacket {
     pub fn new(bytes: impl Into<Box<[u8]>>) -> Arc<SharedPacket> {
-        Arc::new(SharedPacket { bytes: bytes.into(), encoded: std::sync::OnceLock::new() })
+        Arc::new(SharedPacket { plain: Plain::Ready(bytes.into()), encoded: OnceLock::new() })
+    }
+
+    pub fn deferred(encode: impl FnOnce() -> Vec<u8> + Send + 'static) -> Arc<SharedPacket> {
+        let encode: Encoder = Box::new(move || encode().into_boxed_slice());
+        Arc::new(SharedPacket { plain: Plain::Deferred(LazyLock::new(encode)), encoded: OnceLock::new() })
     }
 
     pub fn bytes(&self) -> &[u8] {
-        &self.bytes
+        match &self.plain {
+            Plain::Ready(bytes) => bytes,
+            Plain::Deferred(bytes) => bytes,
+        }
     }
 
     pub fn encoded(&self, threshold: usize, encode: impl FnOnce(&[u8]) -> Box<[u8]>) -> Option<&[u8]> {
-        let (cached_at, encoded) = self.encoded.get_or_init(|| (threshold, encode(&self.bytes)));
+        let (cached_at, encoded) = self.encoded.get_or_init(|| (threshold, encode(self.bytes())));
         (*cached_at == threshold).then_some(&**encoded)
     }
 
     pub fn body(&self) -> &[u8] {
-        self.encoded.get().map_or(&self.bytes, |(_, encoded)| encoded)
+        self.encoded.get().map_or_else(|| self.bytes(), |(_, encoded)| encoded)
     }
 }
 

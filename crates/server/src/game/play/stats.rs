@@ -153,8 +153,7 @@ impl Stats {
     }
 
     fn add(&mut self, key: StatKey, count: i32) {
-        let value = (i64::from(self.counter.get(key)) + i64::from(count)).min(i64::from(i32::MAX)) as i32;
-        self.counter.set(key, value);
+        self.counter.change(key, |value| (i64::from(value) + i64::from(count)).min(i64::from(i32::MAX)) as i32);
     }
 
     pub fn value(&self, key: StatKey) -> i32 {

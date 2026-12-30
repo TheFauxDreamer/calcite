@@ -7,7 +7,8 @@ use crate::feature::level::FeatureLevel;
 use crate::definition::{NoiseDef, Normalization};
 use crate::feature::defs::GeodeDef;
 use crate::feature::traits::fluid;
-use crate::noise::{NoiseStack, NormalNoise, parity_base_amplitude};
+use crate::noise::{NoiseScratch, NoiseStack, NormalNoise, VolumePoints, parity_base_amplitude};
+use crate::volume::Volume;
 
 const NOISE_OCTAVE: i32 = -4;
 
@@ -22,6 +23,14 @@ fn noise(seed: i64) -> NoiseStack {
         amplitudes: &[],
     });
     NormalNoise::new(def).create(&mut LegacyRandom::new(seed))
+}
+
+fn noise_around(seed: i64, origin: [i32; 3], [min, max]: [i32; 2]) -> (Volume, Vec<f32>) {
+    let side = (max - min + 1).max(1);
+    let volume = Volume::blocks([side; 3], origin.map(|at| at + min));
+    let mut values = vec![0.0; volume.len()];
+    noise(seed).add_to_volume(&mut values, &VolumePoints { volume: &volume, mask: None }, [1.0; 2], 1.0, &mut NoiseScratch::default());
+    (volume, values)
 }
 
 fn water() -> Block {
@@ -41,7 +50,6 @@ fn inv_sqrt(value: f64) -> f64 {
 pub fn place<L: FeatureLevel>(def: &GeodeDef, region: &mut L, random: &mut L::Random, origin: [i32; 3]) -> bool {
     let offset = |[dx, dy, dz]: [i32; 3]| [origin[0] + dx, origin[1] + dy, origin[2] + dz];
     let count = def.distribution_points.sample(random);
-    let noise = noise(region.seed());
     let adjustment = f64::from(count) / f64::from(def.outer_wall_distance.max_inclusive());
     let inner_air = inv_sqrt(def.layers[0]);
     let innermost = inv_sqrt(def.layers[1] + adjustment);
@@ -77,13 +85,13 @@ pub fn place<L: FeatureLevel>(def: &GeodeDef, region: &mut L, random: &mut L::Ra
         cracks = [7, 5, 1].map(|y| offset([cx, y, cz])).to_vec();
     }
     let can_replace = |state: BlockState| !def.cannot_replace.contains(state);
+    let (volume, noises) = noise_around(region.seed(), origin, [def.min_offset, def.max_offset]);
     let mut potential = Vec::new();
     for dz in def.min_offset..=def.max_offset {
         for dy in def.min_offset..=def.max_offset {
             for dx in def.min_offset..=def.max_offset {
                 let position = offset([dx, dy, dz]);
-                let noise_offset =
-                    f64::from(noise.get(f64::from(position[0]), f64::from(position[1]), f64::from(position[2]))) * def.noise_multiplier;
+                let noise_offset = f64::from(noises[volume.index(dx - def.min_offset, dy - def.min_offset, dz - def.min_offset)]) * def.noise_multiplier;
                 let mut shell = 0.0;
                 for &(point, point_offset) in &points {
                     shell += inv_sqrt(distance_squared(position, point) + f64::from(point_offset)) + noise_offset;

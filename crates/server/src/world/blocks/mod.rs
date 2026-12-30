@@ -203,13 +203,7 @@ impl Level {
             let section = chunk.sections.get(chunk.section_index(y)?)?;
             section.conducts_redstone(((y & 15) << 8 | (z & 15) << 4 | (x & 15)) as usize)
         });
-        match known {
-            Some(conducts) => {
-                self.touch_chunk((x >> 4, z >> 4));
-                conducts
-            }
-            None => self.redstone_conductor(self.block(pos), pos),
-        }
+        known.unwrap_or_else(|| self.chunk_reads.muted(|| self.redstone_conductor(self.block(pos), pos)))
     }
 
     pub(in crate::world) fn chunk_blocks(&self, key: (i32, i32)) -> Option<impl Fn(Pos) -> BlockState + '_> {
@@ -265,8 +259,14 @@ impl Level {
         self.chunk_map.recent_statuses(chunk).allowed >= FullStatus::BlockTicking
     }
 
+    #[inline]
     pub fn touch_chunk(&self, chunk: (i32, i32)) {
         self.chunk_reads.touch(chunk, || self.chunk_map.level(chunk) > RULES.levels.full);
+    }
+
+    #[inline]
+    pub fn touch_ticking_chunk(&self, chunk: (i32, i32)) {
+        self.chunk_reads.touch(chunk, || false);
     }
 
     pub fn set_block_limited(&mut self, pos: Pos, state: BlockState, flags: u32, limit: i32) -> bool {

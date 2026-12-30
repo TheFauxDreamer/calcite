@@ -4,7 +4,7 @@ use calcite_java::uuid::uuid_to_string;
 use calcite_loot::EntityFacts;
 use tokio::sync::oneshot;
 
-use super::play::{Arena, Culprit, Custom, Hearers, Kill, PlayListener, PlayerAdvancements, Scores, Victim, localized_death_message, team_color};
+use super::play::{Arena, Attacker, Custom, Hearers, Kill, PlayListener, PlayerAdvancements, Scores, Victim, localized_death_message, team_color};
 use super::entities::DeathNotice;
 use calcite_nbt::Tag;
 use calcite_protocol::plain_text;
@@ -30,7 +30,7 @@ impl Game {
 
     fn mob_death_message(&mut self, level: usize, id: i32, notice: &DeathNotice) -> Option<Tag> {
         let attackers = mob::state(self.entities[level].get(id)?)?.combat.tracker.attacker_uuids();
-        let found: Vec<Culprit> = attackers.into_iter().filter_map(|uuid| self.found_attacker(uuid)).map(|(culprit, _)| culprit).collect();
+        let found: Vec<Attacker> = attackers.into_iter().filter_map(|uuid| self.found_attacker(uuid)).collect();
         mob::state_mut(self.entities[level].get_mut(id)?)?.combat.tracker.refresh_attackers(&found);
         let entity = self.entities[level].get(id)?;
         let mob = mob::state(entity)?;
@@ -39,7 +39,7 @@ impl Game {
             name: &name,
             alive: mob::health(&entity.data) > 0.0,
             age: entity.tick_count as u32,
-            kill_credit: mob.combat.kill_credit(),
+            kill_credit: mob.combat.kill_credit().map(|credit| &credit.name),
         };
         Some(match notice {
             DeathNotice::Villager(_, source) => localized_death_message(source, &victim),

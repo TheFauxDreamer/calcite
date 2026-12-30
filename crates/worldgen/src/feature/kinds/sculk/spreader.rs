@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use calcite_java::{BlockPosKey, OpenHashMap};
 
 use super::cursor::Cursor;
@@ -36,10 +34,12 @@ impl SculkSpreader {
         if self.cursors.is_empty() {
             return;
         }
-        let mut processed: Vec<Cursor> = Vec::new();
-        let mut mergeable: HashMap<[i32; 3], usize> = HashMap::new();
+        let shows_events = level.shows_events();
         let mut charges: OpenHashMap<BlockPosKey, i32> = OpenHashMap::default();
-        for mut cursor in std::mem::take(&mut self.cursors) {
+        let mut mergeable = Mergeable::default();
+        let mut kept = 0;
+        for index in 0..self.cursors.len() {
+            let mut cursor = self.cursors[index];
             if cursor.is_unreasonable(origin) {
                 continue;
             }
@@ -48,27 +48,25 @@ impl SculkSpreader {
                 level.level_event(CHARGE_EVENT, cursor.position, 0);
                 continue;
             }
-            let position = cursor.position;
-            *charges.get_or_insert_with(BlockPosKey(position), || 0) += cursor.charge;
-            match mergeable.get(&position).copied() {
-                None => {
-                    mergeable.insert(position, processed.len());
-                    processed.push(cursor);
-                }
-                Some(existing) if !config.world_generation && cursor.charge + processed[existing].charge <= MAX_CHARGE => {
-                    processed[existing].merge_with(&mut cursor);
-                }
-                Some(existing) => {
-                    let smaller = cursor.charge < processed[existing].charge;
-                    processed.push(cursor);
-                    if smaller {
-                        mergeable.insert(position, processed.len() - 1);
+            if shows_events {
+                *charges.get_or_insert_with(BlockPosKey(cursor.position), || 0) += cursor.charge;
+            }
+            if shows_events || !config.world_generation {
+                match mergeable.find(cursor.position) {
+                    Some(existing) if !config.world_generation && cursor.charge + self.cursors[existing].charge <= MAX_CHARGE => {
+                        self.cursors[existing].merge_with(&mut cursor);
+                        continue;
                     }
+                    Some(existing) if cursor.charge >= self.cursors[existing].charge => {}
+                    _ => mergeable.set(cursor.position, kept),
                 }
             }
+            self.cursors[kept] = cursor;
+            kept += 1;
         }
+        self.cursors.truncate(kept);
         for (&BlockPosKey(position), &charge) in charges.iter() {
-            let faces = mergeable.get(&position).and_then(|&index| processed[index].facings);
+            let faces = mergeable.find(position).and_then(|index| self.cursors[index].facings);
             if let Some(faces) = faces
                 && charge > 0
             {
@@ -76,6 +74,21 @@ impl SculkSpreader {
                 level.level_event(CHARGE_EVENT, position, (particles << PARTICLE_SHIFT) + i32::from(faces));
             }
         }
-        self.cursors = processed;
+    }
+}
+
+#[derive(Default)]
+struct Mergeable(Vec<([i32; 3], usize)>);
+
+impl Mergeable {
+    fn find(&self, position: [i32; 3]) -> Option<usize> {
+        self.0.iter().find(|(known, _)| *known == position).map(|&(_, index)| index)
+    }
+
+    fn set(&mut self, position: [i32; 3], index: usize) {
+        match self.0.iter_mut().find(|(known, _)| *known == position) {
+            Some(known) => known.1 = index,
+            None => self.0.push((position, index)),
+        }
     }
 }

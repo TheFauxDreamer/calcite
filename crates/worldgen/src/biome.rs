@@ -3,6 +3,7 @@ use std::sync::OnceLock;
 use crate::blending::Blender;
 use crate::chunk::{ProtoChunk, SECTION_BIOMES, SECTION_QUARTS};
 use crate::climate::{LastResult, ParameterList, target};
+use crate::climate_columns::ColumnClimate;
 use crate::context::SamplerContext;
 use crate::definition::{BiomeDef, biome_defs};
 use crate::fabric_end::FabricEnd;
@@ -108,7 +109,7 @@ impl BiomeSource<'_> {
     }
 
     pub fn create_noise_biomes(&self, state: &RandomState, blender: Option<&Blender>, chunk: &mut ProtoChunk, last: &mut LastResult) {
-        let mut ctx = SamplerContext::cached();
+        let mut ctx = state.cached_context();
         let min_quart = [chunk.min_block_x() >> 2, chunk.min_y() >> 2, chunk.min_block_z() >> 2];
         match self {
             BiomeSource::MultiNoise(parameters) => {
@@ -117,6 +118,10 @@ impl BiomeSource<'_> {
                     min_quart.map(|quart| quart << 2),
                     [QUART_SIZE; 3],
                 );
+                if let Some(mut climate) = ColumnClimate::sample(parameters, state, &mut ctx, &volume) {
+                    fill(chunk, min_quart, blender, |[x, y, z]| climate.biome([x - min_quart[0], y - min_quart[1], z - min_quart[2]], last));
+                    return state.release_context(ctx);
+                }
                 let climate = state.climate().map(|function| {
                     let mut buffer = vec![0.0; volume.len()];
                     state.sample_volume(&mut ctx, function, &mut buffer, &volume);
@@ -138,21 +143,25 @@ impl BiomeSource<'_> {
             BiomeSource::WoverEnd(end) => fill(chunk, min_quart, blender, |quart| end.at(&mut |block| state.erosion(&mut ctx, block), quart)),
             BiomeSource::Checkerboard(checkerboard) => fill(chunk, min_quart, blender, |quart| checkerboard.at(quart)),
         }
+        state.release_context(ctx);
     }
 
-    pub fn noise_biome(&self, state: &RandomState, [x, y, z]: [i32; 3], last: &mut LastResult) -> Biome {
-        let mut ctx = SamplerContext::uncached();
+    pub fn noise_biome(&self, state: &RandomState, quart: [i32; 3], last: &mut LastResult) -> Biome {
+        self.noise_biome_in(state, &mut SamplerContext::uncached(), quart, last)
+    }
+
+    pub(crate) fn noise_biome_in(&self, state: &RandomState, ctx: &mut SamplerContext, [x, y, z]: [i32; 3], last: &mut LastResult) -> Biome {
         match self {
             BiomeSource::MultiNoise(parameters) => {
                 let climate = state
                     .climate()
-                    .map(|function| state.sample(&mut ctx, function, x << 2, y << 2, z << 2));
+                    .map(|function| state.sample(ctx, function, x << 2, y << 2, z << 2));
                 parameters.find(&target(climate), last)
             }
-            BiomeSource::TheEnd(biomes) => biomes.at(state, &mut ctx, [x, y, z]),
+            BiomeSource::TheEnd(biomes) => biomes.at(state, ctx, [x, y, z]),
             BiomeSource::Fixed(biome) => *biome,
-            BiomeSource::FabricEnd(biomes, fabric) => fabric.pick(biomes, biomes.at(state, &mut ctx, [x, y, z]), [x, z]),
-            BiomeSource::WoverEnd(end) => end.at(&mut |block| state.erosion(&mut ctx, block), [x, y, z]),
+            BiomeSource::FabricEnd(biomes, fabric) => fabric.pick(biomes, biomes.at(state, ctx, [x, y, z]), [x, z]),
+            BiomeSource::WoverEnd(end) => end.at(&mut |block| state.erosion(ctx, block), [x, y, z]),
             BiomeSource::Checkerboard(checkerboard) => checkerboard.at([x, y, z]),
         }
     }

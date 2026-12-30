@@ -99,6 +99,7 @@ impl<'r, 'c> TerrainBuilder<'r, 'c> {
                 }
             }
         }
+        chunk.settle_columns();
     }
 
     fn fill_column(&mut self, chunk: &mut ProtoChunk, column: &NoiseColumn, [block_x, block_z]: [i32; 2], carved: &Carved, terrain: &mut NoiseTerrain) {
@@ -115,13 +116,12 @@ impl<'r, 'c> TerrainBuilder<'r, 'c> {
         while index >= 0 {
             let block_y = column.min_y + index;
             let in_range = block_y >= min_y && block_y <= max_y;
-            let is_carved = carved.at(block_y);
-            match column.blocks[index as usize] {
+            match column.at(index as usize) {
                 Some(BlockState::AIR) => {
                     span = None;
                     solid_above = 0;
                     fluid_height = i32::MIN;
-                    carved_top &= is_carved;
+                    carved_top = carved_top && carved.at(block_y);
                 }
                 Some(fluid) => {
                     span = None;
@@ -138,11 +138,11 @@ impl<'r, 'c> TerrainBuilder<'r, 'c> {
                             flush_pending(chunk, block_x, block_z, &mut pending);
                             pending = Some((fluid, block_y, block_y));
                         }
-                        if column.fluid_updates[index as usize] {
+                        if column.is_flowing(index as usize) {
                             chunk.mark_for_post_processing(block_x, block_y, block_z);
                         }
                     }
-                    carved_top &= is_carved;
+                    carved_top = carved_top && carved.at(block_y);
                 }
                 None => {
                     if index <= next_ceiling {
@@ -153,6 +153,7 @@ impl<'r, 'c> TerrainBuilder<'r, 'c> {
                         index -= 1;
                         continue;
                     }
+                    let is_carved = carved.at(block_y);
                     let solid_below = index - next_ceiling + 1;
                     let bottom_y = column.min_y + next_ceiling.max(0);
                     let (mut block, span_low) = match span {
@@ -329,10 +330,6 @@ impl<'r, 'c> TerrainBuilder<'r, 'c> {
 #[inline(always)]
 fn flush_pending(chunk: &mut ProtoChunk, block_x: i32, block_z: i32, pending: &mut Option<(BlockState, i32, i32)>) {
     if let Some((state, y_low, y_high)) = pending.take() {
-        if y_low == y_high {
-            chunk.set_block_state(block_x, y_low, block_z, state);
-        } else {
-            chunk.set_column_run(block_x, block_z, y_low, y_high, state);
-        }
+        chunk.set_column_run(block_x, block_z, y_low, y_high, state);
     }
 }

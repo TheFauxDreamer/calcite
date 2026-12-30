@@ -10,6 +10,7 @@ pub(crate) mod aether_climb;
 mod aether_travel;
 mod better_end_events;
 pub(crate) mod better_end_gear;
+mod attackers;
 mod attacking;
 mod limbs;
 mod part_attacks;
@@ -208,7 +209,7 @@ use login::LoginListener;
 use play::PlayListener;
 use scoreboard::{Scoreboard, ScoreboardFile};
 use tick_times::TickTimes;
-use tracking::Sightlines;
+use tracking::{Parcels, Sightlines};
 use value_input::Input;
 
 pub use saving::Unstarted;
@@ -254,6 +255,7 @@ struct Peer {
     listener: Listener,
     closing: Option<Closing>,
     stamp: u64,
+    seating: peers::Seating,
 }
 
 enum Closing {
@@ -304,6 +306,8 @@ pub struct Game {
     scoreboard_file: ScoreboardFile,
     boss_bars: BossBars,
     sights: Vec<Sightlines>,
+    parcels: Parcels,
+    spare_signals: Vec<play::Signal>,
     sleep_status: Vec<sleepers::SleepStatus>,
     entities: Vec<entities::Entities>,
     packs: packs::Packs,
@@ -375,6 +379,8 @@ impl Game {
             scoreboard_file,
             boss_bars,
             sights,
+            parcels: Parcels::default(),
+            spare_signals: Vec::new(),
             sleep_status,
             entities,
             packs,

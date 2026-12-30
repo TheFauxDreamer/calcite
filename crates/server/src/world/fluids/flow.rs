@@ -3,12 +3,14 @@ use std::sync::LazyLock;
 use calcite_data::{Block, BlockState, Direction, FluidState, FluidType, LiquidContainer};
 use calcite_random::RandomSource;
 
-use crate::world::pos_hash::PosMap;
 use super::super::Level;
 use super::super::blocks::{Pos, UPDATE_ALL, UPDATE_LIMIT, named};
 use super::{HORIZONTAL, LAVA};
 
 const NO_SLOPE: i32 = 1000;
+const REACH: i32 = 5;
+const SIDE: i32 = 2 * REACH + 1;
+const SPOTS: usize = (SIDE * SIDE) as usize;
 const FULL_AMOUNT: u8 = 8;
 const FALLING_SPREAD: i32 = 7;
 const LAVA_SLOWDOWN: i32 = 4;
@@ -18,10 +20,31 @@ const SPREAD_ORDER: [Direction; 4] = [Direction::North, Direction::South, Direct
 
 static STONE: LazyLock<Block> = LazyLock::new(|| named("minecraft:stone"));
 
-#[derive(Default)]
 struct SpreadContext {
-    states: PosMap<Pos, BlockState>,
-    holes: PosMap<Pos, bool>,
+    corner: [i32; 2],
+    states: [BlockState; SPOTS],
+    read: u128,
+    checked: u128,
+    holes: u128,
+}
+
+impl SpreadContext {
+    fn around([x, _, z]: Pos) -> SpreadContext {
+        SpreadContext { corner: [x - REACH, z - REACH], states: [BlockState::AIR; SPOTS], read: 0, checked: 0, holes: 0 }
+    }
+
+    fn spot(&self, [x, _, z]: Pos) -> usize {
+        ((x - self.corner[0]) * SIDE + z - self.corner[1]) as usize
+    }
+
+    fn state(&mut self, level: &Level, pos: Pos) -> BlockState {
+        let spot = self.spot(pos);
+        if self.read >> spot & 1 == 0 {
+            self.read |= 1 << spot;
+            self.states[spot] = level.block(pos);
+        }
+        self.states[spot]
+    }
 }
 
 impl Level {
@@ -162,7 +185,7 @@ impl Level {
                 continue;
             }
             let test = direction.relative(pos);
-            let test_state = *context.states.entry(test).or_insert_with(|| self.block(test));
+            let test_state = context.state(self, test);
             if !self.can_pass_through(kind, pos, state, direction, test_state) {
                 continue;
             }
@@ -177,13 +200,13 @@ impl Level {
     }
 
     fn is_hole(&self, kind: FluidType, pos: Pos, context: &mut SpreadContext) -> bool {
-        if let Some(&hole) = context.holes.get(&pos) {
-            return hole;
+        let spot = context.spot(pos);
+        if context.checked >> spot & 1 == 0 {
+            let state = context.state(self, pos);
+            context.checked |= 1 << spot;
+            context.holes |= u128::from(self.is_water_hole(kind, pos, state, self.block(Direction::Down.relative(pos)))) << spot;
         }
-        let state = *context.states.entry(pos).or_insert_with(|| self.block(pos));
-        let hole = self.is_water_hole(kind, pos, state, self.block(Direction::Down.relative(pos)));
-        context.holes.insert(pos, hole);
-        hole
+        context.holes >> spot & 1 != 0
     }
 
     fn is_water_hole(&self, kind: FluidType, pos: Pos, top: BlockState, bottom: BlockState) -> bool {
@@ -224,7 +247,7 @@ impl Level {
             if !can_hold_specific_fluid(test_state, new) {
                 continue;
             }
-            let context = context.get_or_insert_with(SpreadContext::default);
+            let context = context.get_or_insert_with(|| SpreadContext::around(pos));
             let distance = if self.is_hole(kind, test, context) {
                 0
             } else {

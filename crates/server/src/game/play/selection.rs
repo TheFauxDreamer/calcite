@@ -2,7 +2,7 @@ use calcite_items::EquipmentSlot;
 use calcite_java::format_fixed;
 
 use super::PlayListener;
-use super::combat::Attackers;
+use super::attackers::Attackers;
 use super::attributes::Attributes;
 use crate::game::Shared;
 use crate::physics::{Aabb, Dimensions};
@@ -84,8 +84,14 @@ impl PlayListener {
         self.combat.tracker.attacker_uuids()
     }
 
+    pub fn attackers(&self) -> &Attackers {
+        &self.combat.attackers
+    }
+
     pub fn set_attackers(&mut self, attackers: Attackers) {
-        self.combat.tracker.refresh_attackers(&attackers.tracked);
+        if self.combat.tracker.has_new_attackers() || !attackers.tracks_same_names(&self.combat.attackers) {
+            self.combat.tracker.refresh_attackers(&attackers.tracked);
+        }
         self.combat.attackers = attackers;
     }
 

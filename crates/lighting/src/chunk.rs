@@ -1,5 +1,6 @@
 use calcite_data::{Block, BlockState};
 
+use crate::passage::{Passage, Passages, passage};
 use crate::pos::Node;
 use crate::sky_sources::ChunkSkyLightSources;
 
@@ -39,6 +40,16 @@ pub trait ChunkBlocks {
             out[index] = u32::from(self.block_state(x, base_y + y, z).id());
         }
         None
+    }
+
+    fn revision(&self) -> Option<u64> {
+        None
+    }
+
+    fn passages(&self, section: usize) -> Passages {
+        let mut passages = Passages::all(Passage::Closed);
+        self.for_each_in_section(section, |index, state| passages.set(index, passage(state)));
+        passages
     }
 }
 
@@ -91,6 +102,14 @@ impl<T: ChunkBlocks + ?Sized> ChunkBlocks for &T {
     #[inline(always)]
     fn section_blocks(&self, section: usize, out: &mut [u32; 4096]) -> Option<u32> {
         (**self).section_blocks(section, out)
+    }
+
+    fn revision(&self) -> Option<u64> {
+        (**self).revision()
+    }
+
+    fn passages(&self, section: usize) -> Passages {
+        (**self).passages(section)
     }
 }
 

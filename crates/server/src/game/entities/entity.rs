@@ -96,6 +96,7 @@ pub struct Entity {
     pub passengers: Vec<i32>,
     pub last_known_speed: [f64; 3],
     pub last_known_position: Option<[f64; 3]>,
+    pub random: LegacyRandom,
     pub leash: Option<super::leash::Leash>,
     pub behavior: Behavior,
     pub body: Body,
@@ -109,7 +110,6 @@ pub struct Entity {
     uuid_key: UuidKey,
     uuid_text: Box<str>,
     pub custom_name: Option<Component>,
-    pub random: LegacyRandom,
     pub old_position: Option<[f64; 3]>,
     pub(in crate::game) pending_team: Option<Box<str>>,
 }
@@ -208,6 +208,7 @@ impl Entity {
         let last = *self.last_known_position.get_or_insert(position);
         self.last_known_speed = [0, 1, 2].map(|axis| position[axis] - last[axis]);
         self.last_known_position = Some(position);
+        self.body.lively = self.last_known_speed != [0.0; 3];
     }
 
     pub fn silent(&self) -> bool {
@@ -284,8 +285,6 @@ impl Entity {
             on_ground: self.body.on_ground,
             needs_sync: self.body.needs_sync,
             fall_flying: super::mob::fall_flying(self),
-            spectator: false,
-            spectating: false,
             power: match &self.behavior {
                 Behavior::Projectile(projectile) if projectile.throwable.accelerates() => Some(projectile.acceleration),
                 _ => None,
@@ -350,12 +349,20 @@ impl Entity {
     }
 
     pub fn start_burning(&mut self, place: &Level, effects: &mut Vec<Effect>) -> Option<bool> {
+        self.start_base_tick();
+        self.touch_surroundings(place, effects)
+    }
+
+    pub(in crate::game) fn start_base_tick(&mut self) {
         self.compute_speed();
         if self.boarding_cooldown > 0 {
             self.boarding_cooldown -= 1;
         }
         self.extinguish_cooldown = self.extinguish_cooldown.wrapping_sub(1);
         self.was_in_powder_snow = std::mem::take(&mut self.in_powder_snow);
+    }
+
+    pub(in crate::game) fn touch_surroundings(&mut self, place: &Level, effects: &mut Vec<Effect>) -> Option<bool> {
         self.update_fluid_interaction(place, effects);
         if self.fire_ticks <= 0 {
             return None;

@@ -9,6 +9,7 @@ use crate::biome_manager::BiomeMask;
 use crate::block_biomes::BlockBiomes;
 use crate::block_entity::BlockEntity;
 use crate::blending::OldArea;
+use crate::column_blocks::ColumnBlocks;
 use crate::retrogen::Retrogen;
 use crate::stored_blocks::{StoredSections, UnpackedBlocks};
 use crate::tags::BlockTag;
@@ -104,6 +105,7 @@ enum Blocks {
     Stored(Arc<dyn StoredSections>, usize),
     Narrow { palette: Vec<BlockState>, ids: Box<[u8; SECTION_BLOCKS]>, last: u8, bits: u8 },
     Wide(Box<[BlockState; SECTION_BLOCKS]>),
+    Columns(ColumnBlocks),
 }
 
 pub enum SectionPalette<'a> {
@@ -121,6 +123,7 @@ impl Blocks {
             Blocks::Narrow { palette, ids, .. } => palette[usize::from(ids[index])],
             Blocks::Stored(stored, section) => stored.block_state(*section, index),
             Blocks::Wide(states) => states[index],
+            Blocks::Columns(columns) => columns.get(index),
         }
     }
 
@@ -163,6 +166,23 @@ impl Blocks {
                 self.unpack();
                 self.replace(index, state)
             }
+            Blocks::Columns(columns) => match columns.set(index, state) {
+                Some(previous) => previous,
+                None => {
+                    self.settle();
+                    self.replace(index, state)
+                }
+            },
+        }
+    }
+
+    fn settle(&mut self) {
+        match std::mem::replace(self, Blocks::Air) {
+            Blocks::Columns(columns) => {
+                let (palette, ids, last) = columns.into_rows();
+                *self = Blocks::Narrow { palette, ids, last, bits: LINEAR_BITS };
+            }
+            settled => *self = settled,
         }
     }
 
@@ -219,7 +239,7 @@ impl Blocks {
 #[derive(Clone)]
 pub struct ChunkBiomeView {
     min_y: i32,
-    sections: Vec<BlockBiomes>,
+    sections: Arc<[BlockBiomes]>,
 }
 
 impl ChunkBiomeView {
@@ -228,26 +248,12 @@ impl ChunkBiomeView {
         self.sections[((y - self.min_y) >> 4) as usize].get(x, y, z)
     }
 
-    pub(crate) fn fill_column_runs(&self, x: i32, z: i32, out: &mut Vec<(Biome, i32)>) {
-        out.clear();
-        for (section_idx, section) in self.sections.iter().enumerate() {
-            let sec_y = self.min_y + (section_idx as i32) * SECTION_SIZE;
-            if section.bits() == 0 {
-                let biome = section.palette()[0];
-                if out.last().is_none_or(|&(prev, _)| prev != biome) {
-                    let start = if out.is_empty() { i32::MIN } else { sec_y };
-                    out.push((biome, start));
-                }
-            } else {
-                for ly in 0..SECTION_SIZE {
-                    let biome = section.get(x, ly, z);
-                    if out.last().is_none_or(|&(prev, _)| prev != biome) {
-                        let start = if out.is_empty() { i32::MIN } else { sec_y + ly };
-                        out.push((biome, start));
-                    }
-                }
-            }
-        }
+    pub(crate) fn min_y(&self) -> i32 {
+        self.min_y
+    }
+
+    pub(crate) fn sections(&self) -> &[BlockBiomes] {
+        &self.sections
     }
 }
 
@@ -286,6 +292,16 @@ impl Section {
         self.blocks.get(block_index(x, y, z))
     }
 
+    pub(crate) fn blocks_around(&self, x: i32, y: i32, z: i32) -> [BlockState; 27] {
+        let corner = block_index(x - 1, y - 1, z - 1);
+        let at = |cell: usize| corner + cell % 3 + ((cell / 3 % 3) << 8) + ((cell / 9) << 4);
+        match &self.blocks {
+            _ if self.has_only_air() => [BlockState::AIR; 27],
+            Blocks::Narrow { palette, ids, .. } => std::array::from_fn(|cell| palette[usize::from(ids[at(cell)])]),
+            _ => std::array::from_fn(|cell| self.blocks.get(at(cell))),
+        }
+    }
+
     pub fn block_ids(&self, out: &mut [u32; SECTION_BLOCKS]) {
         match &self.blocks {
             Blocks::Air => out.fill(u32::from(BlockState::AIR.id())),
@@ -299,9 +315,9 @@ impl Section {
                     *value = u32::from(state.id());
                 }
             }
-            Blocks::Stored(stored, section) => {
+            Blocks::Stored(..) | Blocks::Columns(_) => {
                 for (index, value) in out.iter_mut().enumerate() {
-                    *value = u32::from(stored.block_state(*section, index).id());
+                    *value = u32::from(self.blocks.get(index).id());
                 }
             }
         }
@@ -313,6 +329,7 @@ impl Section {
             Blocks::Stored(..) => SectionPalette::Stored,
             Blocks::Narrow { palette, ids, bits, .. } => SectionPalette::Narrow { palette, ids, bits: *bits },
             Blocks::Wide(states) => SectionPalette::Wide(states),
+            Blocks::Columns(_) => unreachable!("terrain settles its columns"),
         }
     }
 
@@ -341,7 +358,7 @@ impl Section {
         let base_xz = (((lz & 15) << 4) | (lx & 15)) as usize;
         self.blocks.unpack();
         match &mut self.blocks {
-            Blocks::Stored(..) => 0,
+            Blocks::Stored(..) | Blocks::Columns(_) => 0,
             Blocks::Air => {
                 if skip_air {
                     return 0;
@@ -438,28 +455,21 @@ impl Section {
 
     fn set_column_run(&mut self, lx: i32, lz: i32, ly_low: i32, ly_high: i32, state: BlockState) {
         self.written = true;
+        if matches!(self.blocks, Blocks::Air) && state != BlockState::AIR {
+            self.blocks = Blocks::Columns(ColumnBlocks::new());
+        }
+        if let Blocks::Columns(columns) = &mut self.blocks {
+            if let Some(change) = columns.set_run((lx & 15) as usize, (lz & 15) as usize, [ly_low as usize, ly_high as usize], state) {
+                self.non_empty = (i32::from(self.non_empty) + change) as u16;
+                return;
+            }
+            self.blocks.settle();
+        }
         let state_non_air = !state.is_air();
-        let count = (ly_high - ly_low + 1) as u16;
         let base_xz = (((lz & 15) << 4) | (lx & 15)) as usize;
         self.blocks.unpack();
         match &mut self.blocks {
-            Blocks::Stored(..) => {}
-            Blocks::Air if state == BlockState::AIR => {}
-            Blocks::Air => {
-                let mut ids = Box::new([0u8; SECTION_BLOCKS]);
-                let mut idx = ((ly_low as usize) << 8) | base_xz;
-                for _ in ly_low..=ly_high {
-                    ids[idx] = 1;
-                    idx += 256;
-                }
-                let mut palette = Vec::with_capacity(1 << LINEAR_BITS);
-                palette.push(BlockState::AIR);
-                palette.push(state);
-                self.blocks = Blocks::Narrow { palette, ids, last: 1, bits: LINEAR_BITS };
-                if state_non_air {
-                    self.non_empty += count;
-                }
-            }
+            Blocks::Stored(..) | Blocks::Air | Blocks::Columns(_) => {}
             Blocks::Narrow { palette, ids, last, bits } => {
                 let id = if palette[usize::from(*last)] == state {
                     Some(*last)
@@ -592,8 +602,9 @@ pub struct ProtoChunk {
     poi_changes: Vec<PoiChange>,
     pub(crate) retrogen: Option<Retrogen>,
     pub(crate) old_area: Option<OldArea>,
-    noise_biomes: Option<ChunkBiomes>,
+    noise_biomes: Option<Arc<ChunkBiomes>>,
     biomes_filled: bool,
+    biome_view: OnceLock<ChunkBiomeView>,
 }
 
 pub type PoiChange = ([i32; 3], BlockState, BlockState);
@@ -653,6 +664,7 @@ impl ProtoChunk {
             old_area: None,
             noise_biomes: None,
             biomes_filled: false,
+            biome_view: OnceLock::new(),
         }
     }
 
@@ -819,6 +831,7 @@ impl ProtoChunk {
             non_empty: non_air,
             written: false,
         };
+        self.biome_view.take();
     }
 
     #[inline]
@@ -840,6 +853,12 @@ impl ProtoChunk {
             let ly_high = end_y & 15;
             self.sections[(sec_y - min_sec) as usize].set_column_run(lx, lz, ly_low, ly_high, state);
             y = end_y + 1;
+        }
+    }
+
+    pub(crate) fn settle_columns(&mut self) {
+        for section in &mut self.sections {
+            section.blocks.settle();
         }
     }
 
@@ -939,7 +958,8 @@ impl ProtoChunk {
     }
 
     pub fn biome_view(&self) -> ChunkBiomeView {
-        ChunkBiomeView { min_y: self.min_y, sections: self.sections.iter().map(|section| section.biomes().clone()).collect() }
+        let view = || ChunkBiomeView { min_y: self.min_y, sections: self.sections.iter().map(|section| section.biomes().clone()).collect() };
+        self.biome_view.get_or_init(view).clone()
     }
 
     pub fn add_possible_biomes(&self, mask: &mut BiomeMask) {
@@ -950,6 +970,7 @@ impl ProtoChunk {
 
     pub fn load_section_biomes(&mut self, section: usize, biomes: BlockBiomes) {
         self.sections[section].biomes = SectionBiomes::Own(biomes);
+        self.biome_view.take();
     }
 
     pub fn fill_biomes(&mut self, mut fill: impl FnMut([i32; 3], &BlockBiomes) -> BlockBiomes) {
@@ -958,6 +979,7 @@ impl ProtoChunk {
             self.sections[index].biomes = SectionBiomes::Own(fill(min, self.sections[index].biomes()));
         }
         self.biomes_filled = true;
+        self.biome_view.take();
     }
 
     pub fn biomes_filled(&self) -> bool {
@@ -965,20 +987,34 @@ impl ProtoChunk {
     }
 
     pub fn noise_biomes(&self) -> Option<&ChunkBiomes> {
-        self.noise_biomes.as_ref()
+        self.noise_biomes.as_deref()
+    }
+
+    pub fn shared_noise_biomes(&self) -> Option<Arc<ChunkBiomes>> {
+        self.noise_biomes.clone()
     }
 
     pub fn noise_biomes_mut(&mut self) -> &mut ChunkBiomes {
         let (x, z, min_y, height) = (self.x, self.z, self.min_y, self.height);
-        self.noise_biomes.get_or_insert_with(|| ChunkBiomes::new(x, z, min_y, height))
+        Arc::make_mut(self.noise_biomes.get_or_insert_with(|| Arc::new(ChunkBiomes::new(x, z, min_y, height))))
     }
 
     pub fn set_noise_biomes(&mut self, noise_biomes: Option<ChunkBiomes>) {
-        self.noise_biomes = noise_biomes;
+        self.noise_biomes = noise_biomes.map(Arc::new);
     }
 
     pub fn first_available(&self, kind: HeightmapKind, x: i32, z: i32) -> i32 {
         i32::from(self.heightmaps[kind as usize][column(x, z)]) + self.min_y
+    }
+
+    pub(crate) fn highest_settled_floor(&self) -> i32 {
+        match self.status {
+            ChunkStatus::Empty | ChunkStatus::Biomes => i32::MAX,
+            ChunkStatus::Terrain | ChunkStatus::Features => {
+                let heights = &self.heightmaps[HeightmapKind::OceanFloorWg as usize];
+                i32::from(heights.iter().copied().fold(0, u16::max)) + self.min_y
+            }
+        }
     }
 
     pub fn set_height(&mut self, kind: HeightmapKind, x: i32, z: i32, height: i32) {

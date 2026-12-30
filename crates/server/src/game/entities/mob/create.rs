@@ -79,6 +79,7 @@ pub fn create_mob(kind: usize, id: i32) -> Option<Entity> {
         equipment: MobEquipment::default(),
         kind: mob_kind,
         located: Located::default(),
+        habits: super::plain::Habits::default(),
         thinker: None,
         reins: None,
         worn: super::aether::worn::bare(kind),

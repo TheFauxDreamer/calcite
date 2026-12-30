@@ -8,7 +8,7 @@ use calcite_data::{attribute_supplier, attributes, entity_type_id};
 use calcite_protocol::play::{self, AttributeModifier, AttributeSnapshot};
 use calcite_world::{SavedAttribute, SavedModifier};
 
-use super::attribute_instance::{Instance, Instances, Modifier};
+use super::attribute_instance::{Instance, Instances, Modifier, set_bits};
 use crate::config::Play;
 
 const ADD_VALUE: u8 = 0;
@@ -58,6 +58,7 @@ pub struct Attributes {
     bases: &'static [Option<f64>],
     may_sync: u64,
     may_update: u64,
+    revision: u32,
 }
 
 impl Attributes {
@@ -69,10 +70,11 @@ impl Attributes {
     pub fn of_kind(kind: usize, saved: &[SavedAttribute]) -> Attributes {
         assert!(attributes().len() <= u64::BITS as usize, "an attribute's change bit fits in a u64");
         let mut loaded = Attributes {
-            instances: Instances::new(attributes().len()),
+            instances: Instances::default(),
             bases: attribute_supplier(kind),
             may_sync: 0,
             may_update: 0,
+            revision: 0,
             gait: Cell::new(None),
             signal_ranges: Cell::new(None),
         };
@@ -100,10 +102,11 @@ impl Attributes {
 
     pub fn respawned(&self, keep_permanent: bool) -> Attributes {
         let mut fresh = Attributes {
-            instances: Instances::new(attributes().len()),
+            instances: Instances::default(),
             bases: self.bases,
             may_sync: 0,
             may_update: 0,
+            revision: 0,
             gait: Cell::new(None),
             signal_ranges: Cell::new(None),
         };
@@ -112,7 +115,7 @@ impl Attributes {
         }
         if keep_permanent {
             for (id, old) in self.instances.present() {
-                let permanent = old.modifiers.iter().filter(|modifier| modifier.permanent);
+                let permanent = old.modifiers().iter().filter(|modifier| modifier.permanent);
                 for modifier in permanent {
                     fresh.add_permanent_modifier(id, &modifier.id, modifier.amount, modifier.operation);
                 }
@@ -139,10 +142,9 @@ impl Attributes {
 
     #[inline]
     pub fn value(&self, id: usize) -> f64 {
-        let definition = &attributes()[id];
         match self.instances.get(id) {
-            Some(instance) => instance.value(definition),
-            None => definition.sanitize(
+            Some(instance) => instance.value(id),
+            None => attributes()[id].sanitize(
                 self.supplied(id)
                     .expect("vanilla only reads attributes the entity has"),
             ),
@@ -200,7 +202,8 @@ impl Attributes {
     }
 
     pub fn ensure(&mut self, id: usize) -> bool {
-        self.instances.get(id).is_some_and(Instance::is_settled) || self.summoned(id).is_some()
+        let unwatched = (self.may_sync | self.may_update) >> id & 1 == 0;
+        self.instances.holds(id) && unwatched || self.instances.get(id).is_some_and(Instance::is_settled) || self.summoned(id).is_some()
     }
 
     pub fn base(&self, id: usize) -> f64 {
@@ -230,14 +233,14 @@ impl Attributes {
 
     pub fn modifier(&self, attribute: usize, id: &str) -> Option<f64> {
         let instance = self.instances.get(attribute)?;
-        instance.modifiers.iter().find(|modifier| modifier.id == id).map(|modifier| modifier.amount)
+        instance.modifiers().iter().find(|modifier| modifier.id == id).map(|modifier| modifier.amount)
     }
 
     pub fn modifier_ids(&self, attribute: usize) -> Vec<&str> {
         self.instances
             .get(attribute)
             .into_iter()
-            .flat_map(|instance| instance.modifiers.iter().map(|modifier| modifier.id.as_str()))
+            .flat_map(|instance| instance.modifiers().iter().map(|modifier| modifier.id.as_str()))
             .collect()
     }
 
@@ -261,7 +264,7 @@ impl Attributes {
                     attribute,
                     base: instance.base,
                     modifiers: instance
-                        .modifiers
+                        .modifiers()
                         .iter()
                         .filter(|modifier| modifier.permanent)
                         .map(|modifier| SavedModifier {
@@ -362,6 +365,15 @@ impl Attributes {
     fn watch(&mut self, id: usize) {
         self.may_sync |= 1 << id;
         self.may_update |= 1 << id;
+        self.revision = self.revision.wrapping_add(1);
+    }
+
+    pub fn revision(&self) -> u32 {
+        self.revision
+    }
+
+    pub fn has_updates(&self) -> bool {
+        self.may_update != 0
     }
 
     pub fn take_dirty(&mut self, entity_id: i32) -> Option<Vec<u8>> {
@@ -409,14 +421,6 @@ impl Attributes {
     }
 }
 
-fn set_bits(mut bits: u64) -> impl Iterator<Item = usize> {
-    std::iter::from_fn(move || {
-        let bit = (bits != 0).then(|| bits.trailing_zeros() as usize)?;
-        bits &= bits - 1;
-        Some(bit)
-    })
-}
-
 fn snapshot(entity_id: i32, changed: &[(usize, &Instance)]) -> Option<Vec<u8>> {
     if changed.is_empty() {
         return None;
@@ -425,7 +429,7 @@ fn snapshot(entity_id: i32, changed: &[(usize, &Instance)]) -> Option<Vec<u8>> {
         .iter()
         .map(|(_, instance)| {
             instance
-                .modifiers
+                .modifiers()
                 .iter()
                 .map(|modifier| AttributeModifier {
                     id: &modifier.id,

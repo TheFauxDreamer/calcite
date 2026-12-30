@@ -2,6 +2,7 @@
 use calcite_data::BlockState;
 use calcite_random::{PositionalRandomFactory, RandomSource};
 
+use crate::base_column::NoiseColumn;
 use crate::compile::Function;
 use crate::context::SamplerContext;
 use crate::key_hasher::FastMap;
@@ -11,8 +12,12 @@ use crate::seeding::Positional;
 use crate::volume::Volume;
 
 use super::{FluidPicker, FluidStatus, Samplers};
+use cells::{Cell, Cells};
+use nearest::{CANDIDATES, order_of};
 
 mod cell_fluid;
+mod cells;
+mod nearest;
 
 const X_RANGE: i32 = 10;
 const Y_RANGE: i32 = 9;
@@ -22,11 +27,8 @@ const SAMPLE_OFFSET_X: i32 = -5;
 const SAMPLE_OFFSET_Y: i32 = 1;
 const SAMPLE_OFFSET_Z: i32 = -5;
 const SURFACE_OFFSET: i32 = 8;
-const CANDIDATES: usize = 12;
-const ORDER_SPAN: i64 = 16;
 const FLOWING_UPDATE_DIFF: i32 = 44;
 const SIMILARITY_ZERO_DIFF: i32 = 25;
-const ORDER_TAG: [u32; CANDIDATES] = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4];
 const BARRIER: usize = 0;
 const FLOODEDNESS: usize = 1;
 const SPREAD: usize = 2;
@@ -34,91 +36,9 @@ const LAVA: usize = 3;
 const EXCLUSION: usize = 4;
 const SURFACE_LEVEL: usize = 5;
 
-const UNIFORM_PROBE_HITS: u32 = 8;
-
-struct CandidateCache {
-    anchor: [i32; 3],
-    x: i32,
-    z: i32,
-    y_min: i32,
-    y_max: i32,
-    max_y: i32,
-    anchor_hits: u32,
-    anchor_probed: bool,
-    uniform: Option<FluidStatus>,
-    index: [usize; CANDIDATES],
-    loc_x: [i32; CANDIDATES],
-    loc_z: [i32; CANDIDATES],
-    horiz: [i32; CANDIDATES],
-    y: [i32; CANDIDATES],
-}
-
-impl CandidateCache {
-    fn empty() -> Self {
-        Self {
-            anchor: [i32::MIN; 3],
-            x: 0,
-            z: 0,
-            y_min: 1,
-            y_max: 0,
-            max_y: i32::MIN,
-            anchor_hits: 0,
-            anchor_probed: false,
-            uniform: None,
-            index: [0; CANDIDATES],
-            loc_x: [0; CANDIDATES],
-            loc_z: [0; CANDIDATES],
-            horiz: [0; CANDIDATES],
-            y: [0; CANDIDATES],
-        }
-    }
-
-    #[inline(always)]
-    fn contains(&self, x: i32, y: i32, z: i32) -> bool {
-        x == self.x && z == self.z && y >= self.y_min && y <= self.y_max
-    }
-
-    #[inline(always)]
-    fn uniform_at(&self, x: i32, y: i32, z: i32) -> Option<FluidStatus> {
-        if self.contains(x, y, z) { self.uniform } else { None }
-    }
-
-    #[inline(always)]
-    fn order_of(key: u32) -> usize {
-        (ORDER_SPAN as u32 - 1 - (key & 15)) as usize
-    }
-
-    #[inline(always)]
-    fn index_of(&self, key: u32) -> usize {
-        self.index[Self::order_of(key)]
-    }
-
-    #[inline(always)]
-    fn rank_keys(&self, y: i32) -> ([u32; CANDIDATES], u32, u32) {
-        let mut keys = [0u32; CANDIDATES];
-        for i in 0..CANDIDATES {
-            let dy = self.y[i].wrapping_sub(y);
-            let distance = self.horiz[i].wrapping_add(dy.wrapping_mul(dy)) as u32;
-            keys[i] = (distance << 4) | ORDER_TAG[i];
-        }
-        let g0 = top2_4(keys[0], keys[1], keys[2], keys[3]);
-        let g1 = top2_4(keys[4], keys[5], keys[6], keys[7]);
-        let g2 = top2_4(keys[8], keys[9], keys[10], keys[11]);
-        let (k0, k1) = merge2(merge2(g0, g1), g2);
-        (keys, k0, k1)
-    }
-
-    #[inline(always)]
-    fn next_key(keys: &[u32; CANDIDATES], after: u32) -> u32 {
-        let mut best = u32::MAX;
-        for &key in keys {
-            if key > after {
-                best = best.min(key);
-            }
-        }
-        best
-    }
-}
+const VISITS_BEFORE_SETTLING: u32 = 12;
+const DRY_ABOVE_LEVEL: i32 = 5;
+const NOWHERE: FluidStatus = FluidStatus { level: i32::MIN, fluid: BlockState::AIR };
 
 pub struct NoiseBasedAquifer {
     functions: [Function; 6],
@@ -132,7 +52,7 @@ pub struct NoiseBasedAquifer {
     grid_size_x: i32,
     grid_size_z: i32,
     surface_levels: FastMap<i64, i32>,
-    candidates: CandidateCache,
+    cells: Cells,
 }
 
 impl NoiseBasedAquifer {
@@ -167,7 +87,7 @@ impl NoiseBasedAquifer {
             grid_size_x,
             grid_size_z,
             surface_levels: FastMap::default(),
-            candidates: CandidateCache::empty(),
+            cells: Cells::new(total),
         };
         let max_surface = aquifer.max_surface_level(
             state,
@@ -214,59 +134,41 @@ impl NoiseBasedAquifer {
         [x, min_y, z]: [i32; 3],
         step_y: i32,
         densities: &[f32],
-        blocks: &mut [Option<BlockState>],
-        fluid_updates: &mut [bool],
+        column: &mut NoiseColumn,
     ) {
         let skip_above = self.skip_sampling_above_y;
         let lava = self.picker.lava;
         let lava_state = self.picker.lava_state();
         let mut safe_until_y = i32::MIN;
-        let mut safe_status = FluidStatus { level: i32::MIN, fluid: BlockState::AIR };
-        let mut y = min_y;
-        for i in 0..densities.len() {
-            let d = densities[i];
-            if d > 0.0 {
-                blocks[i] = None;
-                fluid_updates[i] = false;
-                y = y.wrapping_add(step_y);
-                continue;
-            }
+        let mut safe_status = NOWHERE;
+        column.fill_open(|index| {
+            let y = min_y.wrapping_add((index as i32).wrapping_mul(step_y));
             let global = self.picker.compute_fluid(x, y, z);
             if y > skip_above {
-                blocks[i] = Some(global.at(y));
-                fluid_updates[i] = false;
-                y = y.wrapping_add(step_y);
-                continue;
+                return (Some(global.at(y)), false);
             }
             if global.at(y).block() == lava {
-                blocks[i] = Some(lava_state);
-                fluid_updates[i] = false;
-                y = y.wrapping_add(step_y);
-                continue;
+                return (Some(lava_state), false);
             }
             if step_y == 1 && y <= safe_until_y {
-                blocks[i] = Some(safe_status.at(y));
-                fluid_updates[i] = false;
-                y = y.wrapping_add(1);
-                continue;
+                return (Some(safe_status.at(y)), false);
             }
-            if let Some(status) = self.candidates.uniform_at(x, y, z)
-                && let Some(fluid_state) = self.uniform_block([x, y, z], status)
-            {
-                blocks[i] = Some(fluid_state);
-                fluid_updates[i] = false;
-                y = y.wrapping_add(step_y);
-                continue;
+            self.enter([x, y, z]);
+            if y >= self.cells.cell().air_from {
+                safe_until_y = self.cells.highest_y();
+                safe_status = NOWHERE;
+                return (Some(BlockState::AIR), false);
             }
-            let (block, run_end, run_status) = self.compute_near_aquifers_run(samplers, [x, y, z], f64::from(d));
-            blocks[i] = block;
-            fluid_updates[i] = block.is_some() && block != Some(BlockState::AIR) && self.should_schedule_fluid_update;
+            if let Some(fluid) = self.uniform_fluid([x, y, z]) {
+                return (Some(fluid), false);
+            }
+            let (block, run_end, run_status) = self.compute_near_aquifers_run(samplers, [x, y, z], f64::from(densities[index]));
             if step_y == 1 && run_end > y {
                 safe_until_y = run_end;
                 safe_status = run_status;
             }
-            y = y.wrapping_add(step_y);
-        }
+            (block, block.is_some_and(|block| block != BlockState::AIR) && self.should_schedule_fluid_update)
+        });
     }
 
     #[inline]
@@ -284,97 +186,58 @@ impl NoiseBasedAquifer {
             self.should_schedule_fluid_update = false;
             return Some(self.picker.lava_state());
         }
-        if let Some(status) = self.candidates.uniform_at(x, y, z)
-            && let Some(fluid_state) = self.uniform_block([x, y, z], status)
-        {
+        self.enter([x, y, z]);
+        if y >= self.cells.cell().air_from {
             self.should_schedule_fluid_update = false;
-            return Some(fluid_state);
+            return Some(BlockState::AIR);
+        }
+        if let Some(fluid) = self.uniform_fluid([x, y, z]) {
+            self.should_schedule_fluid_update = false;
+            return Some(fluid);
         }
         self.compute_near_aquifers_run(samplers, [x, y, z], density).0
     }
 
-    fn prepare_candidates(&mut self, x: i32, y: i32, z: i32) {
-        if self.candidates.contains(x, y, z) {
-            return;
+    pub(super) fn known_air_down_to(&self, [x, y, z]: [i32; 3]) -> i32 {
+        if !self.cells.is_in([x, y, z]) {
+            return y;
         }
-        let anchor = [grid_x(x + SAMPLE_OFFSET_X), grid_y(y + SAMPLE_OFFSET_Y), grid_x(z + SAMPLE_OFFSET_Z)];
-        if anchor != self.candidates.anchor {
-            let mut next = 0;
-            let mut max_cy = i32::MIN;
-            for offset_x in 0..=1 {
-                for offset_y in -1..=1 {
-                    for offset_z in 0..=1 {
-                        let grid = [anchor[0] + offset_x, anchor[1] + offset_y, anchor[2] + offset_z];
-                        let index = self.index(grid[0], grid[1], grid[2]);
-                        let location = self.location(index, grid);
-                        let cy = block_key_y(location);
-                        self.candidates.index[next] = index;
-                        self.candidates.loc_x[next] = block_key_x(location);
-                        self.candidates.loc_z[next] = block_key_z(location);
-                        self.candidates.y[next] = cy;
-                        max_cy = max_cy.max(cy);
-                        next += 1;
-                    }
-                }
-            }
-            self.candidates.anchor = anchor;
-            self.candidates.max_y = max_cy;
-            self.candidates.anchor_hits = 0;
-            self.candidates.anchor_probed = false;
-            self.candidates.y_min = anchor[1].wrapping_mul(Y_SPACING).wrapping_sub(SAMPLE_OFFSET_Y);
-            self.candidates.y_max = self.candidates.y_min.wrapping_add(Y_SPACING - 1);
-        }
-        for i in 0..CANDIDATES {
-            let dx = self.candidates.loc_x[i].wrapping_sub(x);
-            let dz = self.candidates.loc_z[i].wrapping_sub(z);
-            self.candidates.horiz[i] = dx.wrapping_mul(dx).wrapping_add(dz.wrapping_mul(dz));
-        }
-        let mut uniform: Option<FluidStatus> = None;
-        let mut all_uniform = true;
-        for &index in &self.candidates.index {
-            match (uniform, self.statuses[index]) {
-                (_, None) => {
-                    all_uniform = false;
-                    break;
-                }
-                (None, Some(s)) => uniform = Some(s),
-                (Some(u), Some(s)) if u != s => {
-                    all_uniform = false;
-                    break;
-                }
-                _ => {}
-            }
-        }
-        self.candidates.x = x;
-        self.candidates.z = z;
-        self.candidates.uniform = if all_uniform { uniform } else { None };
+        self.cells.cell().air_from.max(self.cells.lowest_y()).max(self.picker.lava_below_y()).min(y)
     }
 
-    fn probe_uniform_anchor(&mut self, samplers: &mut Samplers) {
-        self.candidates.anchor_probed = true;
-        let mut uniform: Option<FluidStatus> = None;
-        for &index in &self.candidates.index {
-            if let Some(s) = self.statuses[index] {
-                match uniform {
-                    None => uniform = Some(s),
-                    Some(u) if u != s => return,
-                    _ => {}
-                }
-            }
+    #[inline(always)]
+    fn enter(&mut self, position: [i32; 3]) {
+        if !self.cells.is_in(position) {
+            self.enter_cell(position);
         }
-        for i in 0..CANDIDATES {
-            let index = self.candidates.index[i];
-            if self.statuses[index].is_some() {
-                continue;
-            }
-            let s = self.status(samplers, index);
-            match uniform {
-                None => uniform = Some(s),
-                Some(u) if u != s => return,
-                _ => {}
-            }
+    }
+
+    fn enter_cell(&mut self, [x, y, z]: [i32; 3]) {
+        let anchor = [grid_x(x + SAMPLE_OFFSET_X), grid_y(y + SAMPLE_OFFSET_Y), grid_x(z + SAMPLE_OFFSET_Z)];
+        let index = self.index(anchor[0], anchor[1], anchor[2]);
+        if !self.cells.has(index) {
+            let grids: [[i32; 3]; CANDIDATES] =
+                std::array::from_fn(|order| [anchor[0] + order as i32 / 6, anchor[1] + order as i32 / 2 % 3 - 1, anchor[2] + order as i32 % 2]);
+            let sources = grids.map(|[x, y, z]| self.index(x, y, z));
+            let locations = std::array::from_fn(|order| self.location(sources[order], grids[order]));
+            self.cells.add(index, Cell::new(sources, locations));
         }
-        self.candidates.uniform = uniform;
+        self.cells.enter(index, [x, z], anchor[1].wrapping_mul(Y_SPACING).wrapping_sub(SAMPLE_OFFSET_Y));
+    }
+
+    fn settle(&mut self, samplers: &mut Samplers) {
+        let statuses = self.cells.cell().sources.map(|source| self.status(samplers, source));
+        let highest = statuses.iter().map(|status| status.level).fold(i32::MIN, i32::max);
+        let uniform = statuses.iter().all(|&status| status == statuses[0]);
+        let cell = self.cells.cell_mut();
+        cell.settled = true;
+        cell.uniform = uniform.then_some(statuses[0]);
+        cell.air_from = if uniform { highest } else { highest.saturating_add(DRY_ABOVE_LEVEL) };
+    }
+
+    #[inline(always)]
+    fn uniform_fluid(&self, position: [i32; 3]) -> Option<BlockState> {
+        self.cells.cell().uniform.and_then(|status| self.uniform_block(position, status))
     }
 
     #[inline(never)]
@@ -384,48 +247,40 @@ impl NoiseBasedAquifer {
         [x, y, z]: [i32; 3],
         density: f64,
     ) -> (Option<BlockState>, i32, FluidStatus) {
-        const EMPTY_STATUS: FluidStatus = FluidStatus { level: i32::MIN, fluid: BlockState::AIR };
-        self.prepare_candidates(x, y, z);
-        if self.candidates.uniform.is_none() && !self.candidates.anchor_probed {
-            self.candidates.anchor_hits += 1;
-            if self.candidates.anchor_hits >= UNIFORM_PROBE_HITS {
-                self.probe_uniform_anchor(samplers);
+        let cell = self.cells.cell_mut();
+        if !cell.settled {
+            cell.visits += 1;
+            if cell.visits >= VISITS_BEFORE_SETTLING {
+                self.settle(samplers);
             }
         }
-        if let Some(status) = self.candidates.uniform
-            && let Some(fluid_state) = self.uniform_block([x, y, z], status)
-        {
-            self.should_schedule_fluid_update = false;
-            return (Some(fluid_state), i32::MIN, EMPTY_STATUS);
-        }
-        let (keys12, k0, k1) = self.candidates.rank_keys(y);
+        let [k0, k1] = self.cells.nearest_two(y);
         let d0 = (k0 >> 4) as i32;
         let d1 = (k1 >> 4) as i32;
-        let best_order = CandidateCache::order_of(k0);
-        let c0 = self.candidates.index[best_order];
-        let c1 = self.candidates.index_of(k1);
+        let c0 = self.cells.source_of(k0);
+        let c1 = self.cells.source_of(k1);
         let status1 = self.status(samplers, c0);
         let diff12 = d1.wrapping_sub(d0);
         let fluid_state = status1.at(y);
         if diff12 >= SIMILARITY_ZERO_DIFF {
             if diff12 > FLOWING_UPDATE_DIFF {
                 self.should_schedule_fluid_update = false;
-                let dy_up = self.candidates.max_y - self.candidates.y[best_order];
+                let dy_up = self.cells.highest_above(order_of(k0));
                 let run_end = if dy_up <= 0 {
-                    self.candidates.y_max
+                    self.cells.highest_y()
                 } else {
-                    y.saturating_add((diff12 - (FLOWING_UPDATE_DIFF + 1)) / (2 * dy_up)).min(self.candidates.y_max)
+                    y.saturating_add((diff12 - (FLOWING_UPDATE_DIFF + 1)) / (2 * dy_up)).min(self.cells.highest_y())
                 };
                 return (Some(fluid_state), run_end, status1);
             }
             self.should_schedule_fluid_update = status1 != self.status(samplers, c1);
-            return (Some(fluid_state), i32::MIN, EMPTY_STATUS);
+            return (Some(fluid_state), i32::MIN, NOWHERE);
         }
         if fluid_state.block() == self.picker.water
             && self.picker.compute_fluid(x, y - 1, z).at(y - 1).block() == self.picker.lava
         {
             self.should_schedule_fluid_update = true;
-            return (Some(fluid_state), i32::MIN, EMPTY_STATUS);
+            return (Some(fluid_state), i32::MIN, NOWHERE);
         }
         let similarity12 = similarity(d0, d1);
         let mut barrier = f64::NAN;
@@ -433,11 +288,11 @@ impl NoiseBasedAquifer {
         let barrier12 = similarity12 * self.pressure(samplers, [x, y, z], &mut barrier, status1, status2);
         if density + barrier12 > 0.0 {
             self.should_schedule_fluid_update = false;
-            return (None, i32::MIN, EMPTY_STATUS);
+            return (None, i32::MIN, NOWHERE);
         }
-        let k2 = CandidateCache::next_key(&keys12, k1);
+        let k2 = self.cells.next_after(k1, y);
         let d2 = (k2 >> 4) as i32;
-        let c2 = self.candidates.index_of(k2);
+        let c2 = self.cells.source_of(k2);
         let status3 = self.status(samplers, c2);
         let diff13 = d2.wrapping_sub(d0);
         if diff13 < SIMILARITY_ZERO_DIFF {
@@ -446,7 +301,7 @@ impl NoiseBasedAquifer {
                 similarity12 * similarity13 * self.pressure(samplers, [x, y, z], &mut barrier, status1, status3);
             if density + barrier13 > 0.0 {
                 self.should_schedule_fluid_update = false;
-                return (None, i32::MIN, EMPTY_STATUS);
+                return (None, i32::MIN, NOWHERE);
             }
         }
         let diff23 = d2.wrapping_sub(d1);
@@ -456,7 +311,7 @@ impl NoiseBasedAquifer {
                 similarity12 * similarity23 * self.pressure(samplers, [x, y, z], &mut barrier, status2, status3);
             if density + barrier23 > 0.0 {
                 self.should_schedule_fluid_update = false;
-                return (None, i32::MIN, EMPTY_STATUS);
+                return (None, i32::MIN, NOWHERE);
             }
         }
         let may_flow12 = status1 != status2;
@@ -466,12 +321,12 @@ impl NoiseBasedAquifer {
             || may_flow23
             || may_flow13
             || (diff13 <= FLOWING_UPDATE_DIFF && {
-                let k3 = CandidateCache::next_key(&keys12, k2);
+                let k3 = self.cells.next_after(k2, y);
                 let d3 = (k3 >> 4) as i32;
-                let c3 = self.candidates.index_of(k3);
+                let c3 = self.cells.source_of(k3);
                 d3.wrapping_sub(d0) <= FLOWING_UPDATE_DIFF && status1 != self.status(samplers, c3)
             });
-        (Some(fluid_state), i32::MIN, EMPTY_STATUS)
+        (Some(fluid_state), i32::MIN, NOWHERE)
     }
 
     fn location(&mut self, index: usize, [x, y, z]: [i32; 3]) -> i64 {
@@ -540,18 +395,6 @@ impl NoiseBasedAquifer {
         };
         2.0 * (noise + gradient)
     }
-}
-
-#[inline(always)]
-fn top2_4(a: u32, b: u32, c: u32, d: u32) -> (u32, u32) {
-    let (ab0, ab1) = (a.min(b), a.max(b));
-    let (cd0, cd1) = (c.min(d), c.max(d));
-    (ab0.min(cd0), ab0.max(cd0).min(ab1).min(cd1))
-}
-
-#[inline(always)]
-fn merge2((a0, a1): (u32, u32), (b0, b1): (u32, u32)) -> (u32, u32) {
-    (a0.min(b0), a0.max(b0).min(a1).min(b1))
 }
 
 fn pick_location(random: &mut impl RandomSource, [x, y, z]: [i32; 3]) -> i64 {

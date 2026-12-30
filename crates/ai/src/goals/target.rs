@@ -5,6 +5,7 @@ use crate::goals::tamable::TamableView;
 use crate::controls::Controlled;
 use crate::flags::{Flag, Flags};
 use crate::goals::random_pos::within_home;
+use crate::opening::{Bystander, Fact, Opening};
 use crate::selector::{Goal, reduced_tick_delay};
 use crate::targeting::eye_origin;
 
@@ -210,6 +211,15 @@ impl<C: CombatView> Goal<C> for NearestAttackableTargetGoal {
         self.target.is_some()
     }
 
+    fn opening(&self) -> Opening {
+        Opening::roll(self.random_interval)
+    }
+
+    fn misses(&self, around: &dyn Bystander) -> bool {
+        let range = around.follow_range() * self.tracking.follow_scale;
+        range > 0.0 && !around.prey_within(self.prey, range)
+    }
+
     fn can_continue_to_use(&mut self, mob: &mut C) -> bool {
         self.tracking.can_continue_to_use(mob)
     }
@@ -331,6 +341,10 @@ impl<C: CombatView> Goal<C> for HurtByTargetGoal {
         }
         let conditions = CombatTargeting::new().ignore_line_of_sight().ignore_invisibility_testing();
         self.tracking.can_attack(mob, &attacker, conditions)
+    }
+
+    fn opening(&self) -> Opening {
+        Opening::When(Fact::Hurt)
     }
 
     fn can_continue_to_use(&mut self, mob: &mut C) -> bool {

@@ -9,10 +9,6 @@ impl Subject for Entity {
         super::mob::aether::boss::spawn_data(self)
     }
 
-    fn position(&self) -> [f64; 3] {
-        self.body.position
-    }
-
     fn take_cart_steps(&mut self) -> Option<Vec<CartStep>> {
         let cart = super::minecart::state_mut(self)?;
         let steps = std::mem::take(&mut cart.lerp_steps);

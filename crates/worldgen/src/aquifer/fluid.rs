@@ -54,6 +54,11 @@ impl FluidPicker {
     }
 
     #[inline]
+    pub fn lava_below_y(&self) -> i32 {
+        LAVA_LEVEL.min(self.sea_status.level)
+    }
+
+    #[inline]
     pub fn lava_state(&self) -> BlockState {
         self.lava_status.fluid
     }

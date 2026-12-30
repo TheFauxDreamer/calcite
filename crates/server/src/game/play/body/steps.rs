@@ -56,6 +56,7 @@ pub enum StepSound {
     Block,
     Player,
     Fixed { sound: calcite_data::SoundEvent, volume: f32, pitch: f32 },
+    Named { name: &'static str, volume: f32, pitch: f32 },
     Deferred,
     Silent,
 }
@@ -187,6 +188,7 @@ impl Body {
                 StepSound::Block => self.block_step_sound(state),
                 StepSound::Player => self.player_step_sound(place, physique, pos, state),
                 StepSound::Fixed { sound, volume, pitch } => self.play_step(sound, volume, pitch),
+                StepSound::Named { name, volume, pitch } => self.play_step(crate::game::sounds::sound_id(name), volume, pitch),
                 StepSound::Deferred => {
                     let above = place.block([pos[0], pos[1] + 1, pos[2]]);
                     self.motions.push(Motion::SteppedOn { state, above, position: self.position });

@@ -5,6 +5,7 @@ use super::target::NearestAttackableTargetGoal;
 use crate::combat::CombatView;
 use crate::controls::Controlled;
 use crate::flags::{Flag, Flags};
+use crate::opening::{Bystander, Fact, Opening};
 use crate::selector::{Goal, reduced_tick_delay};
 
 const BRIGHT: f32 = 0.5;
@@ -60,6 +61,10 @@ impl<C: LeaperView> Goal<C> for LeapAtTargetGoal {
         mob.random().next_int_bounded(reduced_tick_delay(LEAP_INTERVAL)) == 0
     }
 
+    fn opening(&self) -> Opening {
+        Opening::When(Fact::Target)
+    }
+
     fn can_continue_to_use(&mut self, mob: &mut C) -> bool {
         !mob.body().on_ground()
     }
@@ -97,6 +102,14 @@ impl<C: SpiderView> Goal<C> for SpiderAttackGoal {
 
     fn can_use(&mut self, mob: &mut C) -> bool {
         self.melee.can_use(mob) && !mob.is_vehicle()
+    }
+
+    fn opening(&self) -> Opening {
+        Goal::<C>::opening(&self.melee)
+    }
+
+    fn reclaim(&mut self, opening: Opening) {
+        Goal::<C>::reclaim(&mut self.melee, opening);
     }
 
     fn can_continue_to_use(&mut self, mob: &mut C) -> bool {
@@ -141,6 +154,17 @@ impl<C: SpiderView> Goal<C> for SpiderTargetGoal {
 
     fn can_use(&mut self, mob: &mut C) -> bool {
         mob.light_magic_value() < BRIGHT && self.nearest.can_use(mob)
+    }
+
+    fn opening(&self) -> Opening {
+        match Goal::<C>::opening(&self.nearest) {
+            Opening::Roll { adult, .. } => Opening::ShadedRoll(adult),
+            other => other,
+        }
+    }
+
+    fn misses(&self, around: &dyn Bystander) -> bool {
+        Goal::<C>::misses(&self.nearest, around)
     }
 
     fn can_continue_to_use(&mut self, mob: &mut C) -> bool {

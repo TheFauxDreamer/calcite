@@ -9,9 +9,10 @@ use calcite_world::Chunk;
 
 use super::Dimensions;
 use super::level::LevelView;
+use crate::world::block_reader::BlockReader;
 use crate::world::portal_kind::resets_player_fall;
 use crate::world::recall::Recall;
-use crate::world::{BlockIntersection, ChunkState, World};
+use crate::world::{BlockIntersection, ChunkState, Level, World};
 
 const MAX_ITERATIONS: i32 = 16;
 const DEFLATE: f32 = 1.0e-5;
@@ -21,6 +22,7 @@ const SAME_END: f32 = 9.999_999_4e-11;
 const CURSOR_CAPACITY: usize = 8;
 const LEGACY_OFFSET: f32 = 0.2;
 const REACH: f64 = 1.0e-4;
+const PRECISE: f64 = 8_388_608.0;
 
 static WATER_SOURCE: LazyLock<BlockState> = LazyLock::new(|| Block::from_name("minecraft:water").expect("water is a vanilla block").default_state());
 
@@ -44,7 +46,7 @@ pub struct Intersection {
 }
 
 impl Intersection {
-    fn inert(&self) -> bool {
+    pub fn inert(&self) -> bool {
         !self.fluid && !self.centered && self.state.block().inside_rule() == InsideRule::None
     }
 }
@@ -117,10 +119,28 @@ impl Swept {
         }))
     }
 
-    fn chunk(&self) -> Option<(i32, i32)> {
+    fn chunks(&self) -> [(i32, i32); 2] {
         let chunk = |corner: [f64; 3], margin: i32| ((corner[0].floor() as i32 + margin) >> 4, (corner[2].floor() as i32 + margin) >> 4);
-        let low = chunk(self.min, -1);
-        (low == chunk(self.max, 1)).then_some(low)
+        [chunk(self.min, -1), chunk(self.max, 1)]
+    }
+
+    fn unnoticed(&self, level: &Level, [low, high]: [(i32, i32); 2]) -> bool {
+        !level.chunk_reads.is_tracing()
+            && (low.0..=high.0).all(|x| (low.1..=high.1).all(|z| level.chunk_reads.knows((x, z)) && level.loaded_chunk(x, z).is_some_and(|chunk| self.is_quiet(chunk))))
+    }
+
+    fn cells(&self, movements: &[Movement]) -> Option<([i32; 3], [i32; 3])> {
+        let corners = [self.min, self.max];
+        if corners.iter().flatten().any(|value| value.abs() >= PRECISE) {
+            return None;
+        }
+        let mut low = self.min.map(|value| (value - REACH).floor() as i32);
+        let high = self.max.map(|value| (value + REACH).floor() as i32);
+        let level = movements.iter().flat_map(|movement| [movement.from[1], movement.to[1]]).all(|y| y == movements[0].from[1]);
+        if level && (REACH..1.0 - REACH).contains(&(self.max[1] - self.max[1].floor())) {
+            low[1] = self.min[1].floor() as i32;
+        }
+        Some((low, high))
     }
 
     fn is_quiet(&self, chunk: &Chunk) -> bool {
@@ -135,7 +155,10 @@ impl Swept {
         let low = self.min.map(|value| (value - REACH).floor() as i32);
         let high = self.max.map(|value| (value + REACH).floor() as i32);
         (low[1]..=high[1] + 1).all(|y| {
-            (low[2]..=high[2]).all(|z| (low[0]..=high[0]).all(|x| chunk.block((x & 15) as usize, y, (z & 15) as usize) == *WATER_SOURCE))
+            (low[2]..=high[2]).all(|z| {
+                let row = chunk.row(y, (z & 15) as usize);
+                (low[0]..=high[0]).all(|x| row.block((x & 15) as usize) == *WATER_SOURCE)
+            })
         })
     }
 
@@ -147,20 +170,25 @@ impl Swept {
 
 impl Walker<'_> {
     pub fn footing(&self, (position, support): ([f64; 3], Option<[i32; 3]>), movements: &[Movement]) -> Footing {
-        self.footing_with((position, support), || self.intersections(movements))
+        self.footing_with((position, support), || if self.crosses_only_air(movements) { Vec::new() } else { self.intersections(movements) })
     }
 
     fn footing_with(&self, (position, support): ([f64; 3], Option<[i32; 3]>), intersections: impl FnOnce() -> Vec<Intersection>) -> Footing {
-        let block = |pos: [i32; 3]| self.world.block_state(self.level, pos);
+        let blocks = BlockReader::new(&self.world.levels[self.level]);
+        let block = |pos: [i32; 3]| blocks.block(pos);
         let pos = on_pos_below(position, support, LEGACY_OFFSET, block);
         Footing { pos, state: block(pos), intersections: intersections() }
+    }
+
+    pub fn fresh_footing(&self, standing: ([f64; 3], Option<[i32; 3]>), movements: &[Movement]) -> Footing {
+        self.footing_with(standing, || self.lively_intersections(movements))
     }
 
     pub fn remembered_footing(&self, (position, support): ([f64; 3], Option<[i32; 3]>), movements: &[Movement], memo: &mut InsideMemo) -> Footing {
         let level = &self.world.levels[self.level];
         let still = movements.iter().all(|movement| movement.from == movement.to);
         if !still || level.watches_block_intersections() {
-            return self.footing_with((position, support), || self.lively_intersections(movements));
+            return self.fresh_footing((position, support), movements);
         }
         let known = |key: &StillKey| key.position == position && key.support == support && key.movements == movements && key.size == self.size && key.context.same(self.context);
         let key = || StillKey { position, support, movements: movements.to_vec(), size: self.size, context: self.context.clone() };
@@ -177,15 +205,39 @@ impl Walker<'_> {
         let Some(swept) = Swept::of(self.size, movements).filter(|_| !level.watches_block_intersections()) else {
             return self.intersections(movements);
         };
-        let Some(key) = swept.chunk() else {
-            return self.intersections(movements);
-        };
+        let [key, last] = swept.chunks();
+        if key != last {
+            return if swept.unnoticed(level, [key, last]) { Vec::new() } else { self.intersections(movements) };
+        }
         let ChunkState::Loaded(chunk) = self.world.chunk(self.level, key.0, key.1) else {
             return self.intersections(movements);
         };
         let found = if swept.is_quiet(chunk) { Vec::new() } else if swept.is_submerged(chunk) { vec![swept.in_water()] } else { return self.intersections(movements) };
         level.touch_chunk(key);
         found
+    }
+
+    fn crosses_only_air(&self, movements: &[Movement]) -> bool {
+        let level = &self.world.levels[self.level];
+        let Some((low, high)) = Swept::of(self.size, movements).and_then(|swept| swept.cells(movements)) else {
+            return false;
+        };
+        let key = (low[0] >> 4, low[2] >> 4);
+        if key != (high[0] >> 4, high[2] >> 4) || level.watches_block_intersections() {
+            return false;
+        }
+        let ChunkState::Loaded(chunk) = self.world.chunk(self.level, key.0, key.1) else {
+            return false;
+        };
+        let is_open = |y: i32, z: i32| {
+            let row = chunk.row(y, (z & 15) as usize);
+            (low[0]..=high[0]).all(|x| row.block((x & 15) as usize).is_air())
+        };
+        let open = (low[1]..=high[1]).all(|y| (low[2]..=high[2]).all(|z| is_open(y, z)));
+        if open {
+            level.touch_chunk(key);
+        }
+        open
     }
 
     pub fn intersections(&self, movements: &[Movement]) -> Vec<Intersection> {
@@ -227,13 +279,14 @@ impl Walker<'_> {
         let found = inside.len();
         let mut loops = Vec::new();
         let level = &self.world.levels[self.level];
+        let blocks = BlockReader::new(level);
         let debug = level.watches_block_intersections();
         blocks_intersected_between(from, to, &at_target, &mut |pos, step, cursor| {
             if step >= max {
                 return false;
             }
             iterations = step;
-            let state = view.world.block_state(view.level, pos);
+            let state = blocks.block(pos);
             if state.is_air() {
                 if debug {
                     level.note_block_intersection(pos, BlockIntersection::InAir);
@@ -280,12 +333,13 @@ impl Walker<'_> {
 
     pub fn crossing(&self, (from, to): ([f64; 3], [f64; 3]), instant_nether_portals: bool) -> Crossing {
         let view = LevelView { world: self.world, level: self.level };
+        let blocks = BlockReader::new(&self.world.levels[self.level]);
         let start = self.size.area(from);
         let travel = [0, 1, 2].map(|axis| to[axis] - from[axis]);
         let mut crossing = Crossing::default();
         let mut cursors = Vec::with_capacity(CURSOR_CAPACITY);
         blocks_intersected_between(from, to, &self.size.area(to), &mut |pos, _, _| {
-            let state = view.world.block_state(view.level, pos);
+            let state = blocks.block(pos);
             if resets_player_fall(state, instant_nether_portals) || state.resets_fall_damage() && self.inside_shape(&view, state, pos).clip(from, to, pos).is_some() {
                 crossing.resets_fall = true;
             }

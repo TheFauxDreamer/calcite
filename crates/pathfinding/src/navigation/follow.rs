@@ -315,6 +315,14 @@ impl PathNavigation {
         self.should_recompute_path_from(mob.path_body().position, position)
     }
 
+    pub fn is_idle(&self) -> bool {
+        self.is_done() && if self.kind == NavigationKind::WallClimber { self.path_to_position.is_none() } else { !self.has_delayed_recomputation }
+    }
+
+    pub fn tick_idle(&mut self) {
+        self.tick += i32::from(self.kind != NavigationKind::WallClimber);
+    }
+
     pub fn has_open_path(&self) -> bool {
         self.path.as_ref().is_some_and(|path| path.end_node().is_some() && !path.is_done())
     }

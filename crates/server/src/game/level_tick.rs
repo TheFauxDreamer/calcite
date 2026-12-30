@@ -1,5 +1,5 @@
-use super::entities::{boat, mob};
-use super::play::{Attackers, Broadcast, Culprit, Scores, StoreFacts};
+use super::entities::boat;
+use super::play::{Broadcast, Scores, StoreFacts};
 use super::commands::selector::PLAYER_TYPE;
 use super::{Game, Listener};
 use crate::messages::ConnectionId;
@@ -175,28 +175,5 @@ impl Game {
             self.follow_up(id, followup);
         }
         packets
-    }
-
-    pub(super) fn attackers(&self, id: ConnectionId) -> Attackers {
-        let Some(player) = self.player(id) else {
-            return Attackers::default();
-        };
-        Attackers {
-            mob: player.last_attacker().and_then(|uuid| self.found_attacker(uuid)),
-            player: player.last_player_attacker().and_then(|uuid| self.found_attacker(uuid)).map(|(culprit, _)| culprit).filter(|culprit| culprit.player),
-            tracked: player.tracked_attackers().into_iter().filter_map(|uuid| self.found_attacker(uuid)).map(|(culprit, _)| culprit).collect(),
-        }
-    }
-
-    pub(in crate::game) fn found_attacker(&self, uuid: u128) -> Option<(Culprit, bool)> {
-        if let Some((_, attacker)) = self.in_game().find(|(_, other)| other.uuid() == uuid && !other.is_removed()) {
-            return Some((attacker.culprit(&self.scoreboard).aimed(attacker.aim(&self.shared)), attacker.is_alive()));
-        }
-        self.entities.iter().enumerate().find_map(|(level, store)| {
-            let id = store.entity_with_uuid(uuid)?;
-            let attacker = store.get(id)?;
-            let alive = mob::state(attacker).is_none_or(|_| mob::health(&attacker.data) > 0.0);
-            Some((self.mob_culprit(level, id)?, alive))
-        })
     }
 }

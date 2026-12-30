@@ -76,6 +76,7 @@ fn push_tree(out: &mut Vec<String>, label: &str, tag: &Compound) -> usize {
 
 impl Scenario {
     fn spawn(&mut self, label: &str, act: impl FnOnce(&mut Spawning)) {
+        self.shell.level.survey_spawn_chunks();
         let players = NearPlayers::only(self.players.clone());
         let clocks = Clocks::load(None, registry_entries(WORLD_CLOCKS).expect("world clocks are synchronized")).value;
         let mut spawning = Spawning {

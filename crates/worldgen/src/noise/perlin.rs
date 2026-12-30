@@ -1,7 +1,7 @@
 use crate::mth::{floor, lerp3, smoothstep};
 use crate::noise::gradient::{GradientNoise, grad_dot, wrap};
 
-const SMEAR_EPSILON: f64 = 1.0e-7f32 as f64;
+pub(super) const SMEAR_EPSILON: f64 = 1.0e-7f32 as f64;
 
 impl GradientNoise {
     #[inline]

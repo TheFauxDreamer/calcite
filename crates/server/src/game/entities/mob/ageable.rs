@@ -121,6 +121,15 @@ impl Ageable {
         }
     }
 
+    fn pass_tick(&mut self, data: &mut SynchedData) {
+        let age = self.age;
+        if age < 0 && self.grows() && !Ageable::age_locked(data) {
+            self.set_age(data, age + 1);
+        } else if age > 0 {
+            self.set_age(data, age - 1);
+        }
+    }
+
     pub fn ai_step(&mut self, data: &mut SynchedData, random: &mut LegacyRandom, alive: bool, spot: &Spot) -> Vec<(&'static str, [f64; 3])> {
         let mut particles = Vec::new();
         let height = f64::from(spot.height);
@@ -132,12 +141,7 @@ impl Ageable {
             self.forced_age_timer -= 1;
         }
         if alive {
-            let age = self.age;
-            if age < 0 && self.grows() && !Ageable::age_locked(data) {
-                self.set_age(data, age + 1);
-            } else if age > 0 {
-                self.set_age(data, age - 1);
-            }
+            self.pass_tick(data);
         }
         particles.extend(age_lock_particle(&mut self.age_lock_particle_timer, Ageable::age_locked(data), random, spot));
         particles
@@ -204,6 +208,16 @@ pub struct Animal {
 impl Animal {
     pub fn is_in_love(&self) -> bool {
         self.in_love > 0
+    }
+
+    pub fn ages_quietly(&self) -> bool {
+        let Ageable { age, forced_age_timer, age_lock_particle_timer, .. } = self.ageable;
+        self.in_love <= 0 && forced_age_timer <= 0 && age_lock_particle_timer <= 0 && age != -1
+    }
+
+    pub fn age_quietly(&mut self, data: &mut SynchedData) {
+        self.ageable.pass_tick(data);
+        self.custom_server_ai_step();
     }
 
     pub fn ai_step(&mut self, data: &mut SynchedData, random: &mut LegacyRandom, alive: bool, spot: &Spot) -> Vec<(&'static str, [f64; 3])> {

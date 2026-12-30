@@ -86,6 +86,10 @@ impl ChunkSlots {
         self.stamps.quiet_since(pos, writes)
     }
 
+    pub fn stamps(&self) -> &ChunkStamps {
+        &self.stamps
+    }
+
     pub fn relight(&mut self, pos: &ChunkPos) -> Option<&mut Slot> {
         self.map.get_mut(pos)
     }
@@ -96,10 +100,14 @@ impl ChunkSlots {
         }
     }
 
-    pub fn inhabit(&mut self, pos: &ChunkPos) {
+    pub fn inhabit(&mut self, pos: &ChunkPos, ticks: u32) {
         if let Some(Slot { inhabited_time, .. }) = self.map.get_mut(pos) {
-            *inhabited_time += 1;
+            *inhabited_time += i64::from(ticks);
         }
+    }
+
+    pub fn note_rewrite(&mut self, pos: ChunkPos) {
+        self.written(pos);
     }
 
     pub fn kept_mut(&mut self, pos: &ChunkPos) -> Option<Kept<'_>> {

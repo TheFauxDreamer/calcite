@@ -26,10 +26,10 @@ const FILTER: &str = "filter";
 const UNLOADED: &str = "argument.pos.unloaded";
 const OUT_OF_WORLD: &str = "argument.pos.outofworld";
 
-pub fn loaded_block_pos(game: &Game, context: &Ctx, level: usize, name: &str) -> Result<Pos, CommandError> {
+pub fn loaded_block_pos(game: &mut Game, context: &Ctx, level: usize, name: &str) -> Result<Pos, CommandError> {
     let pos = position(context, name).block_pos(&context.source);
-    let level = &game.shared.world.levels[level];
-    if !level.has_chunk_at(pos) {
+    let level = &mut game.shared.world.levels[level];
+    if !level.bring_in((pos[0] >> 4, pos[2] >> 4)) {
         return Err(unloaded());
     }
     if !level.is_in_world_bounds(pos) {

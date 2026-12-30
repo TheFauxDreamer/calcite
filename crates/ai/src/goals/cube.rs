@@ -2,7 +2,7 @@ use calcite_random::RandomSource;
 
 use super::archery::look_at_rotation;
 use crate::combat::{CombatView, can_attack};
-use crate::controls::{Controlled, CubeSteering, LookStyle, MoveStyle, Operation};
+use crate::controls::{Controlled, Controls, CubeSteering, LookStyle, MoveStyle, Operation};
 use crate::flags::{Flag, Flags};
 use crate::mob::{Glimpse, MobView};
 use crate::rotation::rotlerp;
@@ -86,6 +86,25 @@ pub fn square_look<C: CubeView>(mob: &mut C) {
     }
 }
 
+fn turn_cube(body: &mut (impl Controlled + ?Sized), steering: &CubeSteering) {
+    let y_rot = rotlerp(body.y_rot(), steering.y_rot, MAX_TURN);
+    body.set_y_rot(y_rot);
+    let y_rot = body.y_rot();
+    body.set_y_head_rot(y_rot);
+    body.set_y_body_rot(y_rot);
+}
+
+pub fn hold_cube(body: &mut (impl Controlled + ?Sized), controls: &Controls) {
+    let MoveStyle::Cube(steering) = &controls.movement.style else {
+        return;
+    };
+    if controls.held || controls.move_paused {
+        return;
+    }
+    turn_cube(body, steering);
+    body.set_zza(0.0);
+}
+
 pub fn cube_steer<C: CubeView>(mob: &mut C) {
     let MoveStyle::Cube(mut steering) = mob.controls().movement.style else {
         return;
@@ -94,11 +113,7 @@ pub fn cube_steer<C: CubeView>(mob: &mut C) {
         return;
     }
     let (body, controls) = mob.parts();
-    let y_rot = rotlerp(body.y_rot(), steering.y_rot, MAX_TURN);
-    body.set_y_rot(y_rot);
-    let y_rot = body.y_rot();
-    body.set_y_head_rot(y_rot);
-    body.set_y_body_rot(y_rot);
+    turn_cube(body, &steering);
     if controls.movement.operation() != Operation::MoveTo {
         body.set_zza(0.0);
         return;

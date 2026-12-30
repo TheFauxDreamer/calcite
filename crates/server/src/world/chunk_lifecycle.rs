@@ -3,7 +3,7 @@ use std::time::Duration;
 use calcite_data::game_rule_ids::SPAWN_MOBS;
 
 use super::chunk_io::{EntityRead, Payload, SaveJob};
-use super::chunk_map::{ChunkStatus, KINDS, RULES, Step};
+use super::chunk_map::{ChunkStatus, Step};
 use super::generation::OriginalMobs;
 use calcite_nbt::Compound;
 
@@ -66,7 +66,7 @@ impl World {
         while let Some(result) = self.workers.try_next(crashes) {
             self.apply_background(result);
         }
-        self.update_light();
+        self.start_waiting_light();
         self.update_chunk_maps();
     }
 
@@ -110,7 +110,7 @@ impl World {
     pub fn tick_chunk_map(&mut self, index: usize, purge: bool) {
         let level = &mut self.levels[index];
         for pos in level.chunk_reads.take() {
-            level.chunk_map.add_ticket(pos, KINDS.unknown, RULES.levels.full);
+            level.chunk_map.touch(pos);
         }
         if purge {
             level.chunk_map.purge_tickets();
@@ -152,6 +152,7 @@ impl World {
     pub fn save_protos(&mut self) {
         let game_time = self.data.game_time;
         for index in 0..self.levels.len() {
+            self.levels[index].finish_light_runs();
             let drafts: Vec<(i32, i32)> = self.levels[index].drafts.keys().copied().collect();
             for pos in drafts {
                 self.levels[index].settle(pos);
@@ -182,6 +183,7 @@ impl Level {
 
     fn unload(&mut self, index: usize, pos: (i32, i32), game_time: i64) -> Option<SaveJob> {
         self.settle(pos);
+        self.settle_inhabited(pos);
         self.lent_noise.returned(pos);
         self.blending.forget(pos);
         self.sync_column_light(pos);

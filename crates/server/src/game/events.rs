@@ -6,7 +6,7 @@ use super::configuration::{ConfigurationListener, Reply};
 use super::login::LoginListener;
 use super::play::{self, Handled, PlayListener, StoreFacts, packet_report};
 use super::{Game, Listener, Peer};
-use crate::messages::{Event, packet_error};
+use crate::messages::{ConnectionId, Event, packet_error};
 use crate::uncaught::suppressing;
 use calcite_loot::Escaped;
 
@@ -51,6 +51,19 @@ impl Game {
             )
     }
 
+    fn end_quiet_client_tick(&mut self, id: ConnectionId) -> bool {
+        let Some(Peer { listener: Listener::Play(player), closing: None, .. }) = self.peers.get_mut(&id) else {
+            return false;
+        };
+        if calcite_loot::loot_reads().looking_at || !player.stands_alone() {
+            return false;
+        }
+        player.set_vehicle_movement(None);
+        player.end_client_tick();
+        self.flush_signals(id);
+        true
+    }
+
     fn handle(&mut self, event: Event) {
         let now = self.shared.millis(Moment::now());
         match event {
@@ -72,6 +85,7 @@ impl Game {
                         listener: Listener::Login(LoginListener::default()),
                         closing: None,
                         stamp: 0,
+                        seating: Default::default(),
                     },
                 );
             }
@@ -122,6 +136,7 @@ impl Game {
                     Reply::Join(joining) => self.join(id, *joining, now),
                 }
             }
+            Event::Play { id, packet: Serverbound::ClientTickEnd } if self.end_quiet_client_tick(id) => {}
             Event::Play { id, packet } => {
                 let Some(packet) = self.mods_rewrite(id, packet) else {
                     return;

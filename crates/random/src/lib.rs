@@ -1,11 +1,13 @@
+mod bound;
 mod int_provider;
 mod legacy;
 mod seed;
 mod unique;
 mod xoroshiro;
 
+pub use bound::Bound;
 pub use int_provider::{IntProvider, pick_weighted};
-pub use legacy::{LegacyPositionalRandomFactory, LegacyRandom};
+pub use legacy::{Leap, LegacyPositionalRandomFactory, LegacyRandom};
 pub use seed::{
     GOLDEN_RATIO_64, SILVER_RATIO_64, Seed128, mix_stafford13, position_seed, seed_from_hash_of,
     upgrade_seed_to_128bit, upgrade_seed_to_128bit_unmixed,

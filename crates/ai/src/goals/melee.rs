@@ -4,9 +4,9 @@ use crate::combat::CombatView;
 use crate::flags::{Flag, Flags};
 use crate::mob::Glimpse;
 use crate::goals::random_pos::within_home;
+use crate::opening::{Opening, STRIKE_COOLDOWN};
 use crate::selector::{Goal, adjusted_tick_delay};
 
-const CAN_USE_COOLDOWN: i64 = 20;
 const LOOK_SPEED: f32 = 30.0;
 const ATTACK_INTERVAL: i32 = 20;
 const REPATH_MIN: i32 = 4;
@@ -187,7 +187,7 @@ impl<C: CombatView> Goal<C> for MeleeAttackGoal {
 
     fn can_use(&mut self, mob: &mut C) -> bool {
         let time = mob.game_time();
-        if time - self.last_can_use_check < CAN_USE_COOLDOWN {
+        if time - self.last_can_use_check < STRIKE_COOLDOWN {
             return false;
         }
         self.last_can_use_check = time;
@@ -198,6 +198,16 @@ impl<C: CombatView> Goal<C> for MeleeAttackGoal {
             return false;
         }
         mob.create_path_to(id) || mob.within_melee_range(id)
+    }
+
+    fn opening(&self) -> Opening {
+        Opening::Strike { last: self.last_can_use_check }
+    }
+
+    fn reclaim(&mut self, opening: Opening) {
+        if let Opening::Strike { last } = opening {
+            self.last_can_use_check = last;
+        }
     }
 
     fn can_continue_to_use(&mut self, mob: &mut C) -> bool {

@@ -5,6 +5,7 @@ use super::stroll::RandomStrollGoal;
 use crate::controls::Controlled;
 use crate::flags::{Flag, Flags};
 use crate::mob::MobView;
+use crate::opening::{Bystander, Opening};
 use crate::selector::{Goal, reduced_tick_delay};
 
 const SECTION_SHIFT: i32 = 4;
@@ -383,6 +384,14 @@ impl<C: VillageWalkerView> Goal<C> for MoveThroughVillageGoal {
             }
         }
         true
+    }
+
+    fn opening(&self) -> Opening {
+        if self.visited.len() > VISITED_LIMIT { Opening::Ask } else { Opening::Look }
+    }
+
+    fn misses(&self, around: &dyn Bystander) -> bool {
+        self.only_at_night && around.bright_outside() || around.sections_to_village() > NEAR_VILLAGE_SECTIONS
     }
 
     fn can_continue_to_use(&mut self, mob: &mut C) -> bool {

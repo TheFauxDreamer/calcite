@@ -220,7 +220,10 @@ impl Program {
             Node::WarpXz { input, offset_x, offset_z } => self.sample_warped_xz(ctx, [*input, *offset_x, *offset_z], [x, y, z]),
             Node::Warp { input, offsets } => self.sample_warped(ctx, *input, *offsets, [x, y, z]),
             Node::SliceX(input, slice) => self.sample(ctx, *input, *slice, y, z),
-            Node::SliceY(input, slice) => self.sample(ctx, *input, x, *slice, z),
+            Node::SliceY(input, slice) => match self.sample_tile_point(ctx, id, [x, z]) {
+                Some(value) => value,
+                None => self.sample(ctx, *input, x, *slice, z),
+            },
             Node::SliceZ(input, slice) => self.sample(ctx, *input, x, y, *slice),
             Node::SliceXz(input, slice_x, slice_z) => self.sample(ctx, *input, *slice_x, y, *slice_z),
             Node::FindTopSurface {

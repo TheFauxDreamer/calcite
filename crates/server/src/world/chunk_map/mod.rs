@@ -1,4 +1,5 @@
 mod generation;
+mod grid;
 mod holders;
 mod players;
 mod propagation;
@@ -9,13 +10,16 @@ mod saved;
 mod simulation;
 #[cfg(test)]
 mod simulation_parity;
+mod spawnable;
 #[cfg(test)]
 mod spawn_counter_parity;
 
 pub use saved::{SavedTickets, TICKETS_FILE, load_tickets};
 mod status;
+mod step_queue;
 mod throttle;
 mod tickets;
+mod touches;
 
 use std::cell::{Cell, RefCell, RefMut};
 use std::collections::BTreeSet;
@@ -26,10 +30,13 @@ use players::{PlayerTickets, TicketChange};
 use propagation::{LevelChange, LevelGraph};
 use reports::Reports;
 use simulation::SimulationTracker;
+use spawnable::News;
+use step_queue::StepQueue;
 use throttle::{Throttle, Throttled};
 use tickets::{Ticket, Tickets};
 
 pub use generation::Step;
+pub use spawnable::SpawnNews;
 pub use holders::{FullStatus, Statuses, Stored};
 pub use players::PlayerId;
 pub use rules::{ChunkRules, KINDS, RULES, TicketKind};
@@ -62,11 +69,11 @@ pub struct ChunkMap {
     task_order: crate::world::pos_hash::PosMap<ChunkPos, u64>,
     next_task: u64,
     demand: crate::world::pos_hash::PosMap<ChunkPos, generation::Demand>,
-    sorted_demand: Vec<(u8, ChunkPos, ChunkStatus, Option<ChunkStatus>)>,
+    queue: StepQueue,
+    decidable: Vec<ChunkPos>,
     requests: crate::world::pos_hash::PosMap<ChunkPos, ChunkStatus>,
     demand_stale: bool,
     needs_generation: crate::world::pos_hash::PosMap<(ChunkPos, ChunkStatus), bool>,
-    far_ready: RefCell<crate::world::pos_hash::PosSet<(ChunkPos, ChunkStatus)>>,
     drops: BTreeSet<ChunkPos>,
     reads: Vec<ChunkPos>,
     steps: Vec<Step>,
@@ -79,13 +86,14 @@ pub struct ChunkMap {
     revision: u64,
     stamps: ChunkStamps,
     ticking_changes: u64,
+    news: News,
 }
 
 impl ChunkMap {
     pub fn new(view_distance: i32, simulation_distance: i32, can_generate: bool) -> ChunkMap {
         ChunkMap {
             tickets: Tickets::default(),
-            loading: LevelGraph::new(RULES.max_level + 1),
+            loading: LevelGraph::new(RULES.max_level + 1, RULES.levels.full, RULES.ticket_type(KINDS.unknown).timeout),
             simulation: SimulationTracker::new(RULES.levels.full),
             spawn_counter: RefCell::new(SimulationTracker::new(RULES.view.spawn_distance + 1)),
             players: PlayerTickets::new(view_distance, simulation_distance),
@@ -97,11 +105,11 @@ impl ChunkMap {
             task_order: Default::default(),
             next_task: 0,
             demand: Default::default(),
-            sorted_demand: Vec::new(),
+            queue: StepQueue::default(),
+            decidable: Vec::new(),
             requests: Default::default(),
             demand_stale: false,
             needs_generation: Default::default(),
-            far_ready: RefCell::default(),
             drops: BTreeSet::new(),
             reads: Vec::new(),
             steps: Vec::new(),
@@ -114,11 +122,17 @@ impl ChunkMap {
             revision: 1,
             stamps: ChunkStamps::default(),
             ticking_changes: 0,
+            news: News::default(),
         }
     }
 
     pub fn add_ticket(&mut self, pos: ChunkPos, kind: TicketKind, level: u8) {
         self.add_now(pos, Ticket::new(kind, level));
+    }
+
+    pub fn touch(&mut self, pos: ChunkPos) {
+        self.tickets.dirty = true;
+        self.loading.touch(pos);
     }
 
     pub fn set_forced(&mut self, pos: ChunkPos, forced: bool) -> bool {
@@ -182,8 +196,13 @@ impl ChunkMap {
         counter
     }
 
+    #[cfg(test)]
     pub fn spawn_candidates(&self) -> Vec<ChunkPos> {
         self.updated_spawn_counter().chunks().map(|(pos, _)| pos).collect()
+    }
+
+    pub fn spawn_candidate_count(&self) -> usize {
+        self.updated_spawn_counter().len()
     }
 
     pub fn is_spawn_candidate(&self, pos: ChunkPos) -> bool {
@@ -275,7 +294,7 @@ impl ChunkMap {
         self.update_simulation(pos, left, false);
     }
 
-    fn run_simulation(&mut self) {
+    pub fn run_simulation(&mut self) {
         let tickets = &self.tickets;
         self.simulation.run_all_updates(&|pos| tickets.lowest_simulating(pos).map_or(no_ticket_level(), i32::from));
     }
@@ -286,6 +305,7 @@ impl ChunkMap {
     }
 
     pub fn purge_tickets(&mut self) {
+        self.loading.purge_touches();
         let mut tickets = std::mem::take(&mut self.tickets);
         let changed = tickets.purge(|pos| self.holders.get(&pos).is_none_or(|holder| self.is_settled(pos, holder)));
         self.tickets = tickets;
@@ -331,6 +351,8 @@ impl ChunkMap {
         if !self.dirty.is_empty() {
             let dirty = std::mem::take(&mut self.dirty);
             self.refresh(dirty);
+            self.plan();
+        } else if self.queue.has_woken() || !self.decidable.is_empty() {
             self.plan();
         }
         self.schedule_confirmations(queued);
@@ -418,15 +440,12 @@ impl ChunkMap {
             Stored::Unread | Stored::Reading | Stored::Missing => None,
         };
         holder.persisted = holder.reached;
-        let load_radius = RULES.loading.step_to(ChunkStatus::Full).accumulated.radius();
-        if !self.requests.is_empty()
-            || around(pos, load_radius).any(|other| {
-                self.pending_full.contains(&other) && !self.needs_generation.contains_key(&(other, ChunkStatus::Full))
-            })
-        {
-            self.demand_stale = true;
+        self.demand_stale |= !self.requests.is_empty();
+        self.note_decidable(pos);
+        self.queue.changed(pos);
+        if let Stored::Saved(status) = stored {
+            self.note_reached(pos, status);
         }
-        self.dirty.extend(around(pos, 1));
         true
     }
 
@@ -445,7 +464,7 @@ impl ChunkMap {
         self.drops.extend(busy);
         for pos in &idle {
             if self.holders.remove(pos).is_some_and(|holder| holder.promoted >= FullStatus::BlockTicking) {
-                self.ticking_changes += 1;
+                self.ticking_changed(*pos);
             }
             self.forget_recent(*pos);
             self.pending_full.remove(pos);
@@ -453,7 +472,7 @@ impl ChunkMap {
             self.demand_stale = true;
         }
         if !idle.is_empty() {
-            self.far_ready.get_mut().clear();
+            self.queue.forget_checked();
         }
         idle
     }

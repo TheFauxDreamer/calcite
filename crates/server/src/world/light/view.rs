@@ -1,10 +1,18 @@
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use calcite_data::BlockState;
-use calcite_lighting::ChunkBlocks;
+use calcite_lighting::{ChunkBlocks, Passage, Passages, passage};
+use calcite_rows::blocks_with;
 use calcite_world::{Chunk, Container, Palette, Section};
+
+const WIDEST_BYTE: u8 = 8;
+
+static REVISIONS: AtomicU64 = AtomicU64::new(0);
 
 pub struct LightBlocks {
     min_section_y: i32,
+    revision: u64,
     sections: Vec<Option<Container>>,
 }
 
@@ -12,6 +20,7 @@ impl LightBlocks {
     pub fn from_chunk(chunk: &Chunk) -> LightBlocks {
         LightBlocks {
             min_section_y: chunk.min_y >> 4,
+            revision: next_revision(),
             sections: chunk
                 .sections
                 .iter()
@@ -23,6 +32,7 @@ impl LightBlocks {
     pub(super) fn set_section(&mut self, index: usize, blocks: Option<Container>) {
         if let Some(slot) = self.sections.get_mut(index) {
             *slot = blocks;
+            self.revision = next_revision();
         }
     }
 }
@@ -93,6 +103,41 @@ impl ChunkBlocks for LightBlocks {
         blocks.unpack_into(out);
         None
     }
+
+    fn revision(&self) -> Option<u64> {
+        Some(self.revision)
+    }
+
+    fn passages(&self, section: usize) -> Passages {
+        self.sections[section].as_ref().map_or_else(|| Passages::all(Passage::Open), passages_of)
+    }
+}
+
+fn next_revision() -> u64 {
+    REVISIONS.fetch_add(1, Ordering::Relaxed)
+}
+
+fn passages_of(blocks: &Container) -> Passages {
+    match blocks.palette() {
+        Palette::Single(id) => Passages::all(passage(state(id))),
+        Palette::Indirect(_) if blocks.bits() == 0 => Passages::all(passage(state(blocks.get(0)))),
+        Palette::Indirect(entries) if blocks.bits() <= WIDEST_BYTE => {
+            let (mut open, mut partial) = (Vec::new(), Vec::new());
+            for (slot, id) in entries.iter().enumerate() {
+                match passage(state(id)) {
+                    Passage::Closed => {}
+                    Passage::Open => open.push(slot as u16),
+                    Passage::Partial => partial.push(slot as u16),
+                }
+            }
+            blocks.with_words(|words| Passages { open: blocks_with(words, blocks.bits(), &open), partial: blocks_with(words, blocks.bits(), &partial) })
+        }
+        Palette::Indirect(_) | Palette::Global => {
+            let mut found = Passages::all(Passage::Closed);
+            for_each_in_container(blocks, |index, state| found.set(index, passage(state)));
+            found
+        }
+    }
 }
 
 fn for_each_light_emitter_in(blocks: &Container, mut visit: impl FnMut(usize, BlockState)) {
@@ -105,42 +150,19 @@ fn for_each_light_emitter_in(blocks: &Container, mut visit: impl FnMut(usize, Bl
                 }
             }
         }
-        Palette::Indirect(entries) if entries.len() <= 256 => {
-            let mut emitters = [None::<BlockState>; 256];
-            let mut any = false;
-            for (slot, id) in entries.iter().enumerate() {
-                let block = state(id);
-                if block.light().emission() != 0 {
-                    emitters[slot] = Some(block);
-                    any = true;
-                }
-            }
-            if !any {
+        Palette::Indirect(entries) if blocks.bits() <= WIDEST_BYTE => {
+            let emitters: Vec<u16> = entries.iter().enumerate().filter(|&(_, id)| emits_light(id)).map(|(slot, _)| slot as u16).collect();
+            if emitters.is_empty() || blocks.bits() == 0 {
                 return;
             }
-            let bits = usize::from(blocks.bits());
-            if bits == 0 {
-                return;
-            }
-            let mask = (1u64 << bits) - 1;
-            let per_long = 64 / bits;
-            let mut index = 0usize;
-            blocks.with_words(|words| {
-                for &long in words {
-                    let count = per_long.min(4096 - index);
-                    let mut word = long;
-                    for _ in 0..count {
-                        let pid = (word & mask) as usize;
-                        word >>= bits;
-                        if pid < entries.len()
-                            && let Some(block) = emitters[pid]
-                        {
-                            visit(index, block);
-                        }
-                        index += 1;
-                    }
+            let found = blocks.with_words(|words| blocks_with(words, blocks.bits(), &emitters));
+            for (at, mut bits) in found.into_iter().enumerate() {
+                while bits != 0 {
+                    let index = at << 6 | bits.trailing_zeros() as usize;
+                    bits &= bits - 1;
+                    visit(index, state(blocks.get(index)));
                 }
-            });
+            }
         }
         _ => {
             let mut ids = [0u32; 4096];

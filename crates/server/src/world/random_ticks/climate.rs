@@ -7,9 +7,8 @@ use calcite_worldgen::temperature::warm_enough_to_rain;
 use super::super::Level;
 use super::super::blocks::Pos;
 use super::super::interaction::can_survive;
-use super::known;
+use super::{WORLD_BOUND, known};
 
-const WORLD_BOUND: i32 = 30_000_000;
 const FREEZE_LIGHT: i32 = 10;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

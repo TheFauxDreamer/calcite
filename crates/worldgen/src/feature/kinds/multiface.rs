@@ -1,11 +1,12 @@
 use std::sync::LazyLock;
 
 use calcite_data::{Block, BlockState, Direction};
-use calcite_physics::SupportType;
 use calcite_random::RandomSource;
 
-use crate::feature::blocks::{HORIZONTAL, block, dist_manhattan, flag, shuffle, tag, with_flag};
+use crate::feature::blocks::{HORIZONTAL, block, shuffle, tag, with_flag};
 use crate::feature::defs::MultifaceDef;
+use crate::feature::faces::has_face;
+use crate::feature::kinds::around::{Around, CENTER, Cell};
 use crate::feature::level::{FeatureLevel, LevelReader, PosKind};
 use crate::feature::survive::can_attach_to;
 use crate::feature::traits::{FluidKind, can_be_replaced, fluid};
@@ -20,6 +21,13 @@ pub struct Spreader {
     pub block: Block,
     pub sculk: bool,
     pub same_space: bool,
+}
+
+struct Target {
+    cell: usize,
+    position: [i32; 3],
+    face: Direction,
+    existing: BlockState,
 }
 
 static WATER: LazyLock<Block> = LazyLock::new(|| block("minecraft:water"));
@@ -117,15 +125,12 @@ fn place_growth<L: FeatureLevel>(
 }
 
 impl Spreader {
-    fn is_valid_for_placement<L: LevelReader + ?Sized>(&self, region: &L, old: BlockState, position: [i32; 3], face: Direction) -> bool {
-        if old.block() == self.block && flag(old, face.name()) {
-            return false;
-        }
-        can_attach_to(region, face, position)
+    fn has_own_face(&self, old: BlockState, face: Direction) -> bool {
+        old.block() == self.block && has_face(old, face)
     }
 
     pub fn state_for_placement<L: LevelReader + ?Sized>(&self, region: &L, old: BlockState, position: [i32; 3], face: Direction) -> Option<BlockState> {
-        if !self.is_valid_for_placement(region, old, position, face) {
+        if self.has_own_face(old, face) || !can_attach_to(region, face, position) {
             return None;
         }
         Some(self.placed_state(old, face))
@@ -142,83 +147,91 @@ impl Spreader {
         with_flag(state, face.name(), true)
     }
 
-    fn can_be_replaced<L: LevelReader + ?Sized>(&self, region: &L, source: [i32; 3], position: [i32; 3], face: Direction, existing: BlockState) -> bool {
-        let default = |existing: BlockState| {
-            existing.is_air() || existing.block() == self.block || existing.block() == *WATER && fluid(existing).is_source()
-        };
+    fn is_open(&self, existing: BlockState) -> bool {
+        let default = existing.is_air() || existing.block() == self.block || existing.block() == *WATER && fluid(existing).is_source();
         if !self.sculk {
-            return default(existing);
-        }
-        let against = region.block(face.relative(position)).block();
-        if SCULK_BLOCKERS.contains(&against) {
-            return false;
-        }
-        let behind = face.opposite().relative(source);
-        if dist_manhattan(source, position) == 2 && region.face_sturdy(region.block(behind), behind, face, SupportType::Full) {
-            return false;
+            return default;
         }
         let existing_fluid = fluid(existing);
-        if !existing_fluid.is_empty() && !existing_fluid.is_source_of(FluidKind::Water) || FIRE_TAG.contains(existing.block()) {
-            return false;
-        }
-        can_be_replaced(existing) || default(existing)
+        (default || can_be_replaced(existing))
+            && (existing_fluid.is_empty() || existing_fluid.is_source_of(FluidKind::Water))
+            && !FIRE_TAG.contains(existing.block())
     }
 
-    fn spread_target_with_state<L: LevelReader + ?Sized>(&self, region: &L, state: BlockState, position: [i32; 3], from: Direction, toward: Direction) -> Option<([i32; 3], Direction, BlockState)> {
+    fn cell<L: LevelReader + ?Sized>(&self, region: &L, around: &mut Around, index: usize) -> Cell {
+        around.cell(region, index, |state| self.is_open(state))
+    }
+
+    fn spread_target_around<L: LevelReader + ?Sized>(&self, region: &L, around: &mut Around, state: BlockState, from: Direction, toward: Direction) -> Option<Target> {
         if toward.axis() == from.axis() {
             return None;
         }
-        if !self.other_source(state) && !(flag(state, from.name()) && !flag(state, toward.name())) {
+        if !self.other_source(state) && !(has_face(state, from) && !has_face(state, toward)) {
             return None;
         }
-        let candidates = [
-            (position, toward),
-            (toward.relative(position), from),
-            (from.relative(toward.relative(position)), toward.opposite()),
-        ];
+        let ahead = Around::beside(CENTER, toward);
+        let [under_ahead, under] = [ahead, CENTER].map(|cell| Around::beside(cell, from));
+        if around.all_closed([CENTER, ahead, under_ahead]) {
+            return None;
+        }
+        let candidates = [(CENTER, toward, ahead), (ahead, from, under_ahead), (under_ahead, toward.opposite(), under)];
         let types = if self.same_space { 1 } else { 3 };
-        candidates.into_iter().take(types).find_map(|(target, face)| {
-            let existing = region.block(target);
-            (self.can_be_replaced(region, position, target, face, existing) && self.is_valid_for_placement(region, existing, target, face))
-                .then_some((target, face, existing))
+        candidates.into_iter().take(types).find_map(|(target, face, support)| {
+            let existing = self.cell(region, around, target);
+            if !existing.open {
+                return None;
+            }
+            if self.sculk {
+                let against = self.cell(region, around, support).state.block();
+                if SCULK_BLOCKERS.contains(&against) || target == under_ahead && self.cell(region, around, ahead).is_sturdy(face) {
+                    return None;
+                }
+            }
+            (!self.has_own_face(existing.state, face) && self.cell(region, around, support).holds(face.opposite()))
+                .then(|| Target { cell: target, position: around.position(target), face, existing: existing.state })
         })
     }
 
     pub fn spread_target<L: LevelReader + ?Sized>(&self, region: &L, state: BlockState, position: [i32; 3], from: Direction, toward: Direction) -> Option<([i32; 3], Direction)> {
-        self.spread_target_with_state(region, state, position, from, toward).map(|(target, face, _)| (target, face))
+        self.spread_target_around(region, &mut Around::new(position), state, from, toward).map(|target| (target.position, target.face))
     }
 
     fn other_source(&self, state: BlockState) -> bool {
         self.sculk && state.block() != self.block
     }
 
+    fn spreads_from(&self, state: BlockState, from: Direction) -> bool {
+        self.other_source(state) || has_face(state, from)
+    }
+
     fn spread_toward<L: FeatureLevel>(
         &self,
         region: &mut L,
         random: &mut L::Random,
+        around: &mut Around,
         state: BlockState,
-        position: [i32; 3],
         [from, toward]: [Direction; 2],
         post: Option<PosKind>,
     ) -> bool {
-        let Some((target, face, old)) = self.spread_target_with_state(region, state, position, from, toward) else {
+        let Some(Target { cell, position, face, existing }) = self.spread_target_around(region, around, state, from, toward) else {
             return false;
         };
-        let spread = self.placed_state(old, face);
         if let Some(kind) = post {
-            region.mark_for_post_processing(target, if target == position { kind } else { PosKind::Fixed });
+            region.mark_for_post_processing(position, if position == around.position(CENTER) { kind } else { PosKind::Fixed });
         }
-        region.set_block(random, target, spread, UPDATE_CLIENTS)
+        around.forget(cell);
+        region.set_block(random, position, self.placed_state(existing, face), UPDATE_CLIENTS)
     }
 
     pub fn spread_all<L: FeatureLevel>(&self, region: &mut L, random: &mut L::Random, state: BlockState, position: [i32; 3], post: Option<PosKind>) -> usize {
+        let mut around = Around::gathered(&*region, position, |state| self.is_open(state));
         let mut count = 0;
         for from in Direction::ALL {
-            if !self.other_source(state) && !flag(state, from.name()) {
+            if !self.spreads_from(state, from) {
                 continue;
             }
             for toward in Direction::ALL {
-                count += usize::from(self.spread_toward(region, random, state, position, [from, toward], post));
+                count += usize::from(self.spread_toward(region, random, &mut around, state, [from, toward], post));
             }
         }
         count
@@ -233,22 +246,21 @@ impl Spreader {
         from: Direction,
         post: Option<PosKind>,
     ) -> bool {
+        let mut around = Around::new(position);
         let mut directions = Direction::ALL;
         shuffle(&mut directions, random);
-        directions.into_iter().any(|toward| self.spread_toward(region, random, state, position, [from, toward], post))
+        directions.into_iter().any(|toward| self.spread_toward(region, random, &mut around, state, [from, toward], post))
     }
 
     pub fn spread_from_random_face<L: FeatureLevel>(&self, region: &mut L, random: &mut L::Random, state: BlockState, position: [i32; 3]) -> bool {
         let mut faces = Direction::ALL;
         shuffle(&mut faces, random);
-        faces.into_iter().any(|from| {
-            (self.other_source(state) || flag(state, from.name()))
-                && self.spread_toward_random_direction(region, random, state, position, from, None)
-        })
+        faces.into_iter().any(|from| self.spreads_from(state, from) && self.spread_toward_random_direction(region, random, state, position, from, None))
     }
 
     pub fn can_spread_from<L: LevelReader + ?Sized>(&self, region: &L, state: BlockState, position: [i32; 3], from: Direction) -> bool {
-        Direction::ALL.into_iter().any(|toward| self.spread_target(region, state, position, from, toward).is_some())
+        let mut around = Around::new(position);
+        Direction::ALL.into_iter().any(|toward| self.spread_target_around(region, &mut around, state, from, toward).is_some())
     }
 }
 

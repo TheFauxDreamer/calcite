@@ -29,6 +29,10 @@ pub enum PosKind {
 
 pub trait LevelReader {
     fn block(&self, position: [i32; 3]) -> BlockState;
+    fn blocks_around(&self, _center: [i32; 3]) -> Option<[BlockState; 27]> {
+        None
+    }
+
     fn min_y(&self) -> i32;
     fn max_y(&self) -> i32;
     fn raw_brightness(&self, position: [i32; 3]) -> i32;
@@ -306,6 +310,11 @@ impl LevelReader for Region<'_> {
     #[inline]
     fn section_block(&self, position: [i32; 3]) -> BlockState {
         Region::section_block(self, position)
+    }
+
+    #[inline]
+    fn blocks_around(&self, center: [i32; 3]) -> Option<[BlockState; 27]> {
+        Some(Region::blocks_around(self, center))
     }
 
     #[inline(always)]

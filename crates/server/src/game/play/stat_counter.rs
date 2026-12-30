@@ -1,3 +1,5 @@
+use std::sync::OnceLock;
+
 use calcite_java::{JavaHash, JavaHashSet, OpenHashMap, copied_capacity, hash_map_order, hash_map_order_in};
 use calcite_protocol::play::StatValue;
 use calcite_world::{StatKey, stat_types, stat_values};
@@ -20,6 +22,13 @@ impl StatId {
 }
 
 fn stat_hash(key: StatKey) -> i32 {
+    static KINDS: OnceLock<Vec<OnceLock<Vec<i32>>>> = OnceLock::new();
+    let kinds = KINDS.get_or_init(|| (0..stat_types().entries.len()).map(|_| OnceLock::new()).collect());
+    let values = || (0..stat_values(key.kind).entries.len()).map(|value| name_hash(StatKey { value, ..key })).collect();
+    kinds.get(key.kind).and_then(|kind| kind.get_or_init(values).get(key.value).copied()).unwrap_or_else(|| name_hash(key))
+}
+
+fn name_hash(key: StatKey) -> i32 {
     let kind = stat_types().name_of(key.kind).unwrap_or_default();
     let value = stat_values(key.kind).name_of(key.value).unwrap_or_default();
     let dotted = |name: &'static str| name.encode_utf16().map(|unit| if unit == u16::from(b':') { u16::from(b'.') } else { unit });
@@ -35,9 +44,14 @@ impl JavaHash for StatId {
     }
 }
 
+struct Counted {
+    count: i32,
+    dirty: bool,
+}
+
 #[derive(Default)]
 pub struct StatCounter {
-    values: OpenHashMap<StatId, i32>,
+    values: OpenHashMap<StatId, Counted>,
     dirty: JavaHashSet<StatId>,
 }
 
@@ -49,22 +63,41 @@ impl StatCounter {
         self.values.try_capacity(self.values.len() + ids.len());
         for index in hash_map_order_in(&hashes, table.max(1)) {
             let (id, count) = ids[index];
-            self.values.insert(id, count);
+            let dirty = self.values.get(&id).is_some_and(|counted| counted.dirty);
+            self.values.insert(id, Counted { count, dirty });
         }
     }
 
     pub fn get(&self, key: StatKey) -> i32 {
-        self.values.get(&StatId::new(key)).copied().unwrap_or(0)
+        self.count(&StatId::new(key))
+    }
+
+    fn count(&self, id: &StatId) -> i32 {
+        self.values.get(id).map_or(0, |counted| counted.count)
     }
 
     pub fn set(&mut self, key: StatKey, count: i32) {
+        self.change(key, |_| count);
+    }
+
+    pub fn change(&mut self, key: StatKey, change: impl FnOnce(i32) -> i32) {
         let id = StatId::new(key);
-        self.values.insert(id, count);
+        match self.values.get_mut(&id) {
+            Some(counted) => {
+                counted.count = change(counted.count);
+                if std::mem::replace(&mut counted.dirty, true) {
+                    return;
+                }
+            }
+            None => {
+                self.values.insert(id, Counted { count: change(0), dirty: true });
+            }
+        }
         self.dirty.insert(id);
     }
 
     pub fn entries(&self) -> Vec<(StatKey, i32)> {
-        let all: Vec<(StatId, i32)> = self.values.iter().map(|(id, count)| (*id, *count)).collect();
+        let all: Vec<(StatId, i32)> = self.values.iter().map(|(id, counted)| (*id, counted.count)).collect();
         let mut kinds: Vec<usize> = Vec::new();
         for (id, _) in &all {
             if !kinds.contains(&id.key.kind) {
@@ -83,6 +116,9 @@ impl StatCounter {
     pub fn mark_all_dirty(&mut self) {
         let ids: Vec<StatId> = self.values.keys().copied().collect();
         for id in ids {
+            if let Some(counted) = self.values.get_mut(&id) {
+                counted.dirty = true;
+            }
             self.dirty.insert(id);
         }
     }
@@ -92,10 +128,15 @@ impl StatCounter {
         for id in self.dirty.iter() {
             copy.insert(*id);
         }
+        for id in copy.iter() {
+            if let Some(counted) = self.values.get_mut(id) {
+                counted.dirty = false;
+            }
+        }
         self.dirty.clear();
         let mut sent: OpenHashMap<StatId, i32> = OpenHashMap::default();
         for id in copy.iter() {
-            sent.insert(*id, self.values.get(id).copied().unwrap_or(0));
+            sent.insert(*id, self.count(id));
         }
         sent.iter()
             .map(|(id, count)| StatValue { kind: id.key.kind as i32, value: id.key.value as i32, count: *count })

@@ -12,9 +12,6 @@ pub struct Occlusion {
 
 impl Occlusion {
     pub fn can_pass_through_wall(&mut self, direction: Direction, (source, source_shape): (BlockState, VoxelShape), (target, target_shape): (BlockState, VoxelShape)) -> bool {
-        if target.has_cube_collision() || source.has_cube_collision() {
-            return false;
-        }
         if source_shape.is_empty() && target_shape.is_empty() {
             return true;
         }

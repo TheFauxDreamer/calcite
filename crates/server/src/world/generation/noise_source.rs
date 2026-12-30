@@ -1,5 +1,8 @@
+use std::sync::Arc;
+
 use calcite_world::{Chunk, Container};
-use calcite_worldgen::{Biome, ChunkBiomes, ProtoChunk};
+use calcite_worldgen::chunk::ChunkBiomeView;
+use calcite_worldgen::{Biome, ChunkBiomes, NoiseGrid};
 
 use crate::world::chunk_map::{ChunkPos, ChunkStatus};
 use crate::world::pos_hash::PosMap;
@@ -7,92 +10,92 @@ use crate::world::proto::{Draft, Proto};
 
 pub enum NoiseSource<'a> {
     Grid(&'a ChunkBiomes),
-    Raw(&'a ProtoChunk),
     Sections(&'a [Container], i32),
-    Chunk(&'a Chunk),
-    Sampled(&'a Sampled),
 }
 
 impl NoiseSource<'_> {
     pub fn noise_biome(&self, [x, y, z]: [i32; 3]) -> Biome {
         match self {
             NoiseSource::Grid(grid) => grid.noise_biome([x, y, z]),
-            NoiseSource::Raw(raw) => raw.biome(x << 2, y << 2, z << 2),
             NoiseSource::Sections(sections, min_y) => {
                 let quart_y = (y - (min_y >> 2)).clamp(0, sections.len() as i32 * 4 - 1);
                 let slot = ((quart_y & 3) << 4) | ((z & 3) << 2) | (x & 3);
                 sections[(quart_y >> 2) as usize].get(slot as usize) as Biome
             }
-            NoiseSource::Chunk(chunk) => chunk.biome([x << 2, y << 2, z << 2]) as Biome,
-            NoiseSource::Sampled(sampled) => sampled.noise_biome([x, y, z]),
         }
     }
 }
 
-enum Lent {
-    Grid(ChunkBiomes),
-    Sections(Vec<Container>, i32),
-    Sampled(Sampled),
+#[derive(Clone)]
+pub enum SharedNoise {
+    Grid(Arc<ChunkBiomes>),
+    Sections(Arc<[Container]>, i32),
+    Drafted(ChunkBiomeView),
+    Stored(Arc<[Container]>, i32),
 }
 
-pub struct Sampled {
-    min_quart_y: i32,
-    layers: i32,
-    biomes: Vec<Biome>,
-}
+impl SharedNoise {
+    pub fn of_draft(draft: &Draft) -> SharedNoise {
+        match draft.raw.shared_noise_biomes() {
+            Some(grid) => SharedNoise::Grid(grid),
+            None => SharedNoise::Drafted(draft.raw.biome_view()),
+        }
+    }
 
-impl Sampled {
-    fn of(source: &NoiseSource<'_>, (x, z): ChunkPos, min_y: i32, section_count: usize) -> Sampled {
-        let min_quart_y = min_y >> 2;
-        let layers = section_count as i32 * 4;
-        let biomes = (0..layers)
-            .flat_map(|y| (0..16).map(move |column| [(x << 2) + (column & 3), min_quart_y + y, (z << 2) + (column >> 2)]))
-            .map(|quart| source.noise_biome(quart))
-            .collect();
-        Sampled { min_quart_y, layers, biomes }
+    pub fn of_proto(proto: &Proto) -> SharedNoise {
+        match proto.noise_biomes() {
+            Some(sections) => SharedNoise::Sections(sections.into(), proto.chunk.min_y),
+            None => SharedNoise::of_chunk(&proto.chunk),
+        }
+    }
+
+    pub fn of_chunk(chunk: &Chunk) -> SharedNoise {
+        SharedNoise::Stored(chunk.sections.iter().map(|section| section.biomes.clone()).collect(), chunk.min_y)
     }
 
     fn noise_biome(&self, [x, y, z]: [i32; 3]) -> Biome {
-        let layer = (y - self.min_quart_y).clamp(0, self.layers - 1);
-        self.biomes[(layer * 16 + ((z & 3) << 2) + (x & 3)) as usize]
+        match self {
+            SharedNoise::Grid(grid) => grid.noise_biome([x, y, z]),
+            SharedNoise::Sections(sections, min_y) => NoiseSource::Sections(sections, *min_y).noise_biome([x, y, z]),
+            SharedNoise::Drafted(view) => view.biome(x << 2, y << 2, z << 2),
+            SharedNoise::Stored(sections, min_y) => {
+                let above_bottom = ((y << 2) - min_y).clamp(0, sections.len() as i32 * 16 - 1);
+                let slot = ((above_bottom & 15) << 8) | ((z & 3) << 6) | ((x & 3) << 2);
+                sections[(above_bottom >> 4) as usize].get(slot as usize) as Biome
+            }
+        }
     }
 }
 
+pub fn noise_grid(pos: ChunkPos, min_section_y: i32, section_count: usize, around: &[SharedNoise; 9]) -> NoiseGrid {
+    NoiseGrid::gather([pos.0, pos.1], min_section_y, section_count, |quart| {
+        let [x, _, z] = quart;
+        let slot = ((z >> 2) - pos.1 + 1) * 3 + (x >> 2) - pos.0 + 1;
+        around[slot as usize].noise_biome(quart)
+    })
+}
+
 #[derive(Default)]
-pub struct LentNoise(PosMap<ChunkPos, Lent>);
+pub struct LentNoise(PosMap<ChunkPos, SharedNoise>);
 
 impl LentNoise {
-    pub fn lend_draft(&mut self, pos: ChunkPos, draft: &Draft, min_y: i32, section_count: usize) {
-        if draft.proto.status < ChunkStatus::NoiseBiomes {
-            return;
+    pub fn lend_draft(&mut self, pos: ChunkPos, draft: &Draft) {
+        if draft.proto.status >= ChunkStatus::NoiseBiomes {
+            self.0.insert(pos, SharedNoise::of_draft(draft));
         }
-        let lent = match draft.raw.noise_biomes() {
-            Some(grid) => Lent::Grid(grid.clone()),
-            None => Lent::Sampled(Sampled::of(&NoiseSource::Raw(&draft.raw), pos, min_y, section_count)),
-        };
-        self.0.insert(pos, lent);
     }
 
     pub fn lend_proto(&mut self, pos: ChunkPos, proto: &Proto) {
-        if proto.status < ChunkStatus::NoiseBiomes {
-            return;
+        if proto.status >= ChunkStatus::NoiseBiomes {
+            self.0.insert(pos, SharedNoise::of_proto(proto));
         }
-        let lent = match proto.noise_biomes() {
-            Some(sections) => Lent::Sections(sections.to_vec(), proto.chunk.min_y),
-            None => Lent::Sections(proto.chunk.sections.iter().map(|section| section.biomes.clone()).collect(), proto.chunk.min_y),
-        };
-        self.0.insert(pos, lent);
     }
 
     pub fn returned(&mut self, pos: ChunkPos) {
         self.0.remove(&pos);
     }
 
-    pub fn source(&self, pos: ChunkPos) -> Option<NoiseSource<'_>> {
-        self.0.get(&pos).map(|lent| match lent {
-            Lent::Grid(grid) => NoiseSource::Grid(grid),
-            Lent::Sections(sections, min_y) => NoiseSource::Sections(sections, *min_y),
-            Lent::Sampled(sampled) => NoiseSource::Sampled(sampled),
-        })
+    pub fn source(&self, pos: ChunkPos) -> Option<&SharedNoise> {
+        self.0.get(&pos)
     }
 }

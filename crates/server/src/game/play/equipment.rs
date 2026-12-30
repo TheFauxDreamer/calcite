@@ -25,6 +25,7 @@ impl Worn for Inventory {
 #[repr(C)]
 pub struct Equipment {
     filled: u16,
+    settled: u32,
     last: Vec<Option<ItemStack>>,
 }
 
@@ -38,11 +39,20 @@ impl Equipment {
         Equipment {
             last: vec![None; EquipmentSlot::VALUES.len()],
             filled: 0,
+            settled: 0,
         }
     }
 
     pub fn is_blank(&self) -> bool {
         self.filled == 0
+    }
+
+    pub fn detect_worn(&mut self, entity_id: i32, inventory: &Inventory, attributes: &mut Attributes) -> Option<Detected> {
+        if self.settled == inventory.changes() {
+            return None;
+        }
+        self.settled = inventory.changes();
+        Some(self.detect_changes(entity_id, inventory, attributes))
     }
 
     fn remember(&mut self, slot: EquipmentSlot, stack: Option<ItemStack>) {

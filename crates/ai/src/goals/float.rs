@@ -3,6 +3,7 @@ use calcite_random::RandomSource;
 use crate::flags::{Flag, Flags};
 use crate::controls::MoveStyle;
 use crate::mob::{Fluid, MobView};
+use crate::opening::{Fact, Opening};
 use crate::selector::Goal;
 
 const JUMP_CHANCE: f32 = 0.8;
@@ -46,6 +47,10 @@ impl<C: MobView> Goal<C> for FloatGoal {
             return false;
         }
         mob.fluid_height(self.fluid) > mob.fluid_jump_threshold() || mob.in_lava()
+    }
+
+    fn opening(&self) -> Opening {
+        Opening::When(Fact::Afloat)
     }
 
     fn requires_update_every_tick(&self) -> bool {

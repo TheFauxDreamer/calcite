@@ -34,7 +34,7 @@ use crate::physics::Dimensions;
 use crate::world::World;
 
 const AMBIENT_CHANCE: i32 = 1000;
-const BELOW_WORLD_DAMAGE: f32 = 4.0;
+pub(super) const BELOW_WORLD_DAMAGE: f32 = 4.0;
 const SCREECH_RANGE: f64 = 16.0;
 const PEACEFUL: u8 = 0;
 const ARROW_COUNT: u8 = LIVING_ENTITY_DATA_ARROW_COUNT_ID;
@@ -69,12 +69,18 @@ struct Controller {
     drives_forward: bool,
 }
 
-struct Thought {
+pub(super) struct Thought {
     bred: Option<Breeding>,
     controller: Option<Controller>,
     travels: bool,
     dead: bool,
     halted: bool,
+}
+
+impl Thought {
+    pub(super) fn unridden(bred: Option<Breeding>, halted: bool) -> Thought {
+        Thought { bred, controller: None, travels: true, dead: false, halted }
+    }
 }
 
 impl Paused {
@@ -87,6 +93,9 @@ impl Paused {
 }
 
 pub fn tick(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[PlayerGlimpse], &[Keeper], &[PlayerGlimpse]), level_random: &mut LegacyRandom) -> (Vec<Effect>, Option<Paused>) {
+    if let Some(ticked) = super::plain::tick(entity, crowd, (players, keepers, strays), level_random) {
+        return ticked;
+    }
     let (store, world, level) = (crowd.store, crowd.world, crowd.level);
     let mut effects = Vec::new();
     let around = super::hostile::WardenSurroundings { store, players, world, level, warden: entity.uuid };
@@ -174,6 +183,10 @@ fn after_portal(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): 
     super::leashed::tick(entity, &around, &mut effects);
     let air = entity.data.air();
     track_place(entity, (&place, &mut *level_random), &mut effects);
+    settled(entity, crowd, (players, keepers, strays), level_random, (was_baby, air, effects))
+}
+
+pub(super) fn settled(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[PlayerGlimpse], &[Keeper], &[PlayerGlimpse]), level_random: &mut LegacyRandom, (was_baby, air, effects): (bool, i32, Vec<Effect>)) -> (Vec<Effect>, Option<Paused>) {
     if enchanted(&effects) || effects.iter().any(|effect| matches!(effect, Effect::Alight)) {
         return (effects, Some(Paused::Enchanted(Enchanted::Placed { was_baby, air })));
     }
@@ -239,8 +252,12 @@ fn finish_equipped(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays
     }
 }
 
-fn after_thought(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[PlayerGlimpse], &[Keeper], &[PlayerGlimpse]), level_random: &mut LegacyRandom, (was_baby, thought): (bool, Thought), effects: Vec<Effect>) -> (Vec<Effect>, Option<Paused>) {
-    if thought.halted || effects.iter().any(|effect| matches!(effect, Effect::Attack(_) | Effect::WitherBreak(_) | Effect::WitherBlast(_) | Effect::WitherSkull(_) | Effect::Board(_) | Effect::Alight | Effect::WitchThrow(_) | Effect::SpringTrap(_)) || super::aether::halts_turn(effect)) {
+pub(super) fn strikes(effects: &[Effect]) -> bool {
+    effects.iter().any(|effect| matches!(effect, Effect::Attack(_) | Effect::WitherBreak(_) | Effect::WitherBlast(_) | Effect::WitherSkull(_) | Effect::Board(_) | Effect::Alight | Effect::WitchThrow(_) | Effect::SpringTrap(_)) || super::aether::halts_turn(effect))
+}
+
+pub(super) fn after_thought(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&[PlayerGlimpse], &[Keeper], &[PlayerGlimpse]), level_random: &mut LegacyRandom, (was_baby, thought): (bool, Thought), effects: Vec<Effect>) -> (Vec<Effect>, Option<Paused>) {
+    if thought.halted || strikes(&effects) {
         return (effects, Some(Paused::Striking(Box::new(Struck { was_baby, thought }))));
     }
     (finish_after_thought(entity, crowd, (players, keepers, strays), level_random, (was_baby, Some(thought)), effects), None)
@@ -311,8 +328,9 @@ fn finish_after_thought(
     effects
 }
 
-fn track_drowning(entity: &mut Entity, effects: &mut Vec<Effect>) {
-    if !alive(entity) || !super::is_mob(entity) || no_ai(&entity.data) {
+pub(super) fn track_drowning(entity: &mut Entity, effects: &mut Vec<Effect>) {
+    let zombie = super::state(entity).is_some_and(|mob| matches!(mob.kind, MobKind::Zombie(_)));
+    if !zombie || !alive(entity) || no_ai(&entity.data) {
         return;
     }
     let eyes_in_water = entity.eye_in_water();
@@ -342,20 +360,15 @@ pub(in crate::game) fn alive(entity: &Entity) -> bool {
     !entity.removed && health(&entity.data) > 0.0
 }
 
-fn track_place(entity: &mut Entity, (place, level_random): (&HurtPlace, &mut LegacyRandom), effects: &mut Vec<Effect>) {
-    super::breath::suffocate(entity, place, effects);
+pub(super) fn track_place(entity: &mut Entity, (place, level_random): (&HurtPlace, &mut LegacyRandom), effects: &mut Vec<Effect>) -> bool {
+    let stuck = super::breath::suffocate(entity, place, effects);
     breathe(entity, place, effects);
     super::enchanted_location::track_block_position(entity, (place.world, place.level), level_random, effects);
+    stuck
 }
 
-fn living_base_tick(entity: &mut Entity, (store, players): (&Entities, &[PlayerGlimpse]), place: &HurtPlace, effects: &mut Vec<Effect>) {
-    let mob = mob_mut(&mut entity.behavior);
-    if mob.living.hurt_time > 0 {
-        mob.living.hurt_time -= 1;
-    }
-    if mob.combat.damage_cooldown > 0 {
-        mob.combat.damage_cooldown -= 1;
-    }
+pub(super) fn living_base_tick(entity: &mut Entity, (store, players): (&Entities, &[PlayerGlimpse]), place: &HurtPlace, effects: &mut Vec<Effect>) {
+    count_down(mob_mut(&mut entity.behavior));
     if dead_or_dying(entity) {
         tick_death(entity, place, effects);
     }
@@ -369,9 +382,35 @@ fn living_base_tick(entity: &mut Entity, (store, players): (&Entities, &[PlayerG
         store.get(id).map(|other| !other.removed && super::state(other).is_none_or(|_| health(&other.data) > 0.0))
     });
     tick_effects(entity, place, effects);
+    keep_rotation(entity);
+}
+
+pub(super) fn count_down(mob: &mut MobState) {
+    if mob.living.hurt_time > 0 {
+        mob.living.hurt_time -= 1;
+    }
+    if mob.combat.damage_cooldown > 0 {
+        mob.combat.damage_cooldown -= 1;
+    }
+}
+
+pub(super) fn keep_rotation(entity: &mut Entity) {
     let living = &mut mob_mut(&mut entity.behavior).living;
     living.y_body_rot_o = living.y_body_rot;
     living.y_head_rot_o = entity.body.head;
+}
+
+pub(super) fn would_sound(random: &mut LegacyRandom, ambient_sound_time: i32) -> bool {
+    random.next_int_bounded(AMBIENT_CHANCE) < ambient_sound_time
+}
+
+pub(super) fn take_input(entity: &mut Entity) {
+    let living = &mut mob_mut(&mut entity.behavior).living;
+    if living.no_jump_delay > 0 {
+        living.no_jump_delay -= 1;
+    }
+    entity.body.delta = entity.body.delta.map(settle);
+    living.apply_input();
 }
 
 pub fn reset_ambient_sound_time(entity: &mut Entity) {
@@ -380,14 +419,14 @@ pub fn reset_ambient_sound_time(entity: &mut Entity) {
     mob.ambient_sound_time = -super::happy_ghast::ambient_interval(mob.kind.ambient_interval(), carrying);
 }
 
-fn ambient_sound(entity: &mut Entity, (world, level): (&World, usize), (level_random, players): (&mut LegacyRandom, &[PlayerGlimpse]), effects: &mut Vec<Effect>) {
+pub(super) fn ambient_sound(entity: &mut Entity, (world, level): (&World, usize), (level_random, players): (&mut LegacyRandom, &[PlayerGlimpse]), effects: &mut Vec<Effect>) {
     if !alive(entity) || !super::is_mob(entity) {
         return;
     }
     let mob = mob_mut(&mut entity.behavior);
     let time = mob.ambient_sound_time;
     mob.ambient_sound_time += 1;
-    if entity.random.next_int_bounded(AMBIENT_CHANCE) >= time {
+    if !would_sound(&mut entity.random, time) {
         return;
     }
     reset_ambient_sound_time(entity);
@@ -446,7 +485,7 @@ fn detect_equipment_updates(entity: &mut Entity, around: (&World, usize), level_
     super::enchanted_location::relocate_equipment(entity, &detected.changed, around, level_random, effects);
 }
 
-fn settle(value: f64) -> f64 {
+pub(super) fn settle(value: f64) -> f64 {
     if value.abs() < IDLE_MOTION { 0.0 } else { value }
 }
 
@@ -484,24 +523,19 @@ fn think_step(entity: &mut Entity, crowd: &Crowd, (players, keepers, strays): (&
         super::fauna::update_persistent_anger(entity, &temperament);
     }
     if mob_mut(&mut entity.behavior).kind.monster() {
-        update_no_action_time(entity, world, level);
+        let eye_height = entity.size().eye_height;
+        update_no_action_time(entity, (world, level), eye_height);
     }
-    {
-        let mob = mob_mut(&mut entity.behavior);
-        if mob.living.no_jump_delay > 0 {
-            mob.living.no_jump_delay -= 1;
-        }
-        if controller.is_some() {
-            entity.body.delta = entity.body.delta.map(|value| value * CLIENT_DRAG);
-        }
-        mob.equipment.tick(&world.levels[level]);
-        entity.body.delta = entity.body.delta.map(settle);
-        mob.living.apply_input();
-        if immobile {
-            mob.living.jumping = false;
-            mob.living.xxa = 0.0;
-            mob.living.zza = 0.0;
-        }
+    if controller.is_some() {
+        entity.body.delta = entity.body.delta.map(|value| value * CLIENT_DRAG);
+    }
+    mob_mut(&mut entity.behavior).equipment.tick(&world.levels[level]);
+    take_input(entity);
+    if immobile {
+        let living = &mut mob_mut(&mut entity.behavior).living;
+        living.jumping = false;
+        living.xxa = 0.0;
+        living.zza = 0.0;
     }
     let thought = Thought { bred: None, controller, travels, dead, halted: false };
     if !immobile && thinking {

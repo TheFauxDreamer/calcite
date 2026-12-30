@@ -280,10 +280,7 @@ impl Game {
         let obstacles = self.disk_obstacles(id);
         let rivals = self.spin_rivals(id);
         let pickables = self.brush_pickables(id);
-        let attackers = self.attackers(id);
-        if let Some(player) = self.player_mut(id) {
-            player.set_attackers(attackers);
-        }
+        self.refresh_attackers(id);
         let pushees = self.cached_player_pushees(level);
         let colliders = self.player_colliders(id, None);
         let brushing = self.player(id).is_some_and(|player| player.is_using_item() && player.holds_brush());

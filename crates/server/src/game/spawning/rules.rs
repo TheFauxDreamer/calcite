@@ -302,6 +302,10 @@ fn apply<S: SpawnSpace>(rule: &Rule, context: &mut RuleContext<S>, kind: usize, 
     })
 }
 
+pub fn keeps_under_surface(kind: usize) -> bool {
+    tuning().rule(kind).is_some_and(|rule| rule.kind == RuleKind::Bat)
+}
+
 pub fn check_spawn_rules<S: SpawnSpace>(context: &mut RuleContext<S>, kind: usize, pos: [i32; 3]) -> Option<bool> {
     if !entity_types()[kind].peaceful && context.peaceful {
         return Some(false);

@@ -96,6 +96,10 @@ pub fn slow_fall(on_ground: bool, delta: &mut [f64; 3]) {
 }
 
 impl Chicken {
+    pub fn lays_next_tick(&self) -> bool {
+        self.animal.ageable.age >= 0 && !self.jockey && self.egg_time <= 1
+    }
+
     pub fn ready_to_lay(&mut self, alive: bool) -> bool {
         if !alive || self.animal.ageable.age < 0 || self.jockey {
             return false;

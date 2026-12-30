@@ -20,7 +20,7 @@ pub struct View {
 }
 
 impl View {
-    fn contains(self, chunk: (i32, i32)) -> bool {
+    pub fn contains(self, chunk: (i32, i32)) -> bool {
         self.within(chunk, NEIGHBOR_BUFFER)
     }
 
@@ -60,6 +60,7 @@ pub fn view_distance(requested: i8, server_distance: i32) -> i32 {
 
 pub struct ChunkView {
     view: Option<View>,
+    changes: u32,
     pending: crate::world::pos_hash::PosSet<(i32, i32)>,
     desired: f32,
     quota: f32,
@@ -71,6 +72,7 @@ impl ChunkView {
     pub fn new(settings: &Play) -> ChunkView {
         ChunkView {
             view: None,
+            changes: 0,
             pending: Default::default(),
             desired: settings.start_chunks_per_tick,
             quota: 0.0,
@@ -118,18 +120,29 @@ impl ChunkView {
             }
         }
         self.view = Some(next);
+        self.changes = self.changes.wrapping_add(1);
         true
     }
 
     pub fn chunk_ready(&mut self, chunk: (i32, i32)) {
         if self.view.is_some_and(|view| view.contains(chunk)) {
             self.pending.insert(chunk);
+            self.changes = self.changes.wrapping_add(1);
         }
     }
 
     pub fn forget_all(&mut self) {
         self.view = None;
         self.pending.clear();
+        self.changes = self.changes.wrapping_add(1);
+    }
+
+    pub fn changes(&self) -> u32 {
+        self.changes
+    }
+
+    pub fn awaits_any(&self) -> bool {
+        !self.pending.is_empty()
     }
 
     pub fn view(&self) -> Option<View> {

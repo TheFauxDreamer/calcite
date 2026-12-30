@@ -61,6 +61,7 @@ mod hatchlings;
 pub mod hanging;
 mod hurt;
 pub mod interaction;
+mod id_map;
 mod inside;
 mod item;
 mod slot_writes;
@@ -111,6 +112,7 @@ pub mod pick_result;
 mod picking;
 pub use picking::{attackable, collidable, pickable};
 pub mod pushing;
+mod resting;
 mod pistoned;
 mod puffer_stings;
 pub mod resize;
@@ -162,7 +164,7 @@ mod worldgen;
 
 use std::collections::HashMap;
 
-use crate::world::pos_hash::{PosMap, PosSet};
+use crate::world::pos_hash::PosSet;
 
 use calcite_data::{entity_type_id, entity_types};
 use calcite_random::RandomSource;
@@ -230,11 +232,11 @@ const FORGOTTEN_SLACK: usize = 32;
 pub struct Entities {
     order: Vec<members::Listed>,
     player_order: Vec<i32>,
-    members: PosMap<i32, Box<Entity>>,
+    members: id_map::IdMap<Box<Entity>>,
     by_uuid: HashMap<u128, Vec<i32>>,
     sections: Sections,
     residence: storage::Residence,
-    players: PosMap<i32, members::Present>,
+    players: id_map::IdMap<members::Present>,
     tick_list: ticking::TickList,
     ticking_chunks: crate::world::pos_hash::PosSet<(i32, i32)>,
     visibility: visibility::Visibility,
@@ -420,7 +422,7 @@ impl Entities {
     pub fn search_with_players(&self, area: &Aabb) -> Vec<i32> {
         let mut found = Vec::new();
         self.sections.visit(area, |section, group, ids, slots, index| {
-            let accessible = self.accessible_section(section) && self.section_reaches(group, ids, slots, area);
+            let accessible = self.section_reaches(group, ids, slots, area) && self.accessible_section(section);
             self.each_candidate((section, group), (ids, slots), index, area, |at| {
                 if slots[at] == NO_SLOT || accessible && self.reaches(ids[at], slots[at], area) {
                     found.push(ids[at]);
@@ -433,7 +435,7 @@ impl Entities {
     pub fn search_kinds(&self, area: &Aabb, wanted: KindSet) -> Vec<i32> {
         let mut found = Vec::new();
         self.sections.visit_wanted(area, &wanted, |section, group, ids, slots, kinds| {
-            let accessible = self.accessible_section(section) && self.section_reaches(group, ids, slots, area);
+            let accessible = self.section_reaches(group, ids, slots, area) && self.accessible_section(section);
             for ((&id, &slot), &kind) in ids.iter().zip(slots).zip(kinds) {
                 if wanted.contains(usize::from(kind)) && (slot == NO_SLOT || accessible && self.reaches(id, slot, area)) {
                     found.push(id);
@@ -446,7 +448,7 @@ impl Entities {
     pub fn search_touching(&self, area: &Aabb, rivals: &[Rival]) -> Vec<Member> {
         let mut found = Vec::new();
         self.sections.visit(area, |section, group, ids, slots, _| {
-            let accessible = self.accessible_section(section) && self.section_reaches(group, ids, slots, area);
+            let accessible = self.section_reaches(group, ids, slots, area) && self.accessible_section(section);
             found.extend(ids.iter().zip(slots).filter_map(|(&id, &slot)| {
                 if slot == NO_SLOT {
                     rivals
@@ -464,7 +466,7 @@ impl Entities {
     pub fn search(&self, area: &Aabb) -> Vec<i32> {
         let mut found = Vec::new();
         self.sections.visit(area, |section, group, ids, slots, index| {
-            if self.accessible_section(section) && self.section_reaches(group, ids, slots, area) {
+            if self.section_reaches(group, ids, slots, area) && self.accessible_section(section) {
                 self.each_candidate((section, group), (ids, slots), index, area, |at| {
                     if self.reaches(ids[at], slots[at], area) {
                         found.push(ids[at]);
@@ -478,7 +480,7 @@ impl Entities {
     pub fn search_around(&self, area: &Aabb, me: i32) -> Vec<i32> {
         let mut found = Vec::new();
         self.sections.visit(area, |section, group, ids, slots, _| {
-            let accessible = self.accessible_section(section) && self.section_reaches(group, ids, slots, area);
+            let accessible = self.section_reaches(group, ids, slots, area) && self.accessible_section(section);
             found.extend(
                 ids.iter()
                     .zip(slots)

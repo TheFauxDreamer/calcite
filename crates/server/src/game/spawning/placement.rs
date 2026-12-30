@@ -18,6 +18,24 @@ const DEFAULT_IMMUNE: u8 = 1 << 3;
 
 thread_local! {
     static SPAWN_FACTS: RefCell<(u64, Vec<u8>)> = const { RefCell::new((0, Vec::new())) };
+    static FOOTHOLDS: RefCell<Footholds> = const { RefCell::new(Footholds { tags: 0, floor: None, verdicts: Vec::new() }) };
+}
+
+struct Footholds {
+    tags: u64,
+    floor: Option<BlockState>,
+    verdicts: Vec<Option<bool>>,
+}
+
+pub fn remembered_foothold(floor: BlockState, kind: usize, decide: impl FnOnce() -> bool) -> bool {
+    FOOTHOLDS.with(|cell| {
+        let mut known = cell.borrow_mut();
+        let tags = tag_generation();
+        if known.floor != Some(floor) || known.tags != tags {
+            *known = Footholds { tags, floor: Some(floor), verdicts: vec![None; entity_types().len()] };
+        }
+        *known.verdicts[kind].get_or_insert_with(decide)
+    })
 }
 
 fn spawn_facts(state: BlockState) -> u8 {

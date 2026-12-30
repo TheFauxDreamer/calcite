@@ -128,6 +128,9 @@ impl Game {
     }
 
     pub(in crate::game) fn broadcast_from(&self, origin: ConnectionId, packets: &[Vec<u8>]) {
+        if packets.is_empty() {
+            return;
+        }
         for (id, _) in self.in_game() {
             if id != origin {
                 for packet in packets {

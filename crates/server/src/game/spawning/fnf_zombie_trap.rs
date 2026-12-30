@@ -22,12 +22,18 @@ const THUNDER_ONE_IN: i32 = 100_000;
 const TRAP_SCALE: f64 = 0.01;
 const ZOMBIE_HORSE: &str = "minecraft:zombie_horse";
 
+fn storms(level: &Level) -> bool {
+    level.weather.is_raining() && is_thundering(level)
+}
+
 impl Game {
     /// The level's block-ticking chunks, with F&F's roll after each where it is on.
     pub(in crate::game) fn tick_ticking_chunks(&mut self, level: usize, rules: &ChunkTickRules) {
         let trapping = crate::modded::friendsandfoes::present() && crate::modded::friendsandfoes::config::config().enable_zombie_horse_trap;
-        if !trapping {
-            self.shared.world.levels[level].tick_random_chunks(rules, None);
+        let here = &mut self.shared.world.levels[level];
+        // The roll waits for a thunderstorm; without one the chunks can be passed many at a time.
+        if !(trapping && storms(here)) {
+            here.tick_random_chunks(rules, None);
             return;
         }
         let players = NearPlayers::new(&self.shared.world.levels[level], &self.spawn_players(level));
@@ -54,7 +60,7 @@ impl Game {
 impl Spawning<'_> {
     fn tick_fnf_zombie_trap(&mut self, (chunk_x, chunk_z): (i32, i32), rules: &ThunderRules) {
         let level = &mut *self.level;
-        if !(level.weather.is_raining() && is_thundering(level) && level.random.next_int_bounded(THUNDER_ONE_IN) == 0) {
+        if !(storms(level) && level.random.next_int_bounded(THUNDER_ONE_IN) == 0) {
             return;
         }
         let start = level.block_random_pos([chunk_x << 4, 0, chunk_z << 4]);

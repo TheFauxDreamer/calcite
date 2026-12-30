@@ -6,6 +6,7 @@ use crate::config::Tracking;
 use crate::game::play::{DirtyData, Live};
 
 const NO_UPDATE_INTERVAL: i32 = i32::MAX;
+const MOST_PASSES: u32 = 1 << 20;
 const TRUNCATION_STEPS: f64 = 4096.0;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -31,7 +32,6 @@ pub struct Riding {
 
 pub trait Subject {
     fn live(&self) -> Live;
-    fn position(&self) -> [f64; 3];
     fn update_data_before_sync(&mut self);
     fn data_dirty(&self) -> bool;
     fn take_dirty_data(&mut self) -> Option<DirtyData>;
@@ -147,6 +147,22 @@ impl Synced {
         self.ticks_since_last_step += 1;
         self.tick_count += 1;
         true
+    }
+
+    pub fn catch_up(&mut self, passed: u32) {
+        self.ticks_since_last_step = self.ticks_since_last_step.wrapping_add(passed as i32);
+        self.tick_count = self.tick_count.wrapping_add(passed as i32);
+    }
+
+    pub fn steady_passes(&self, interval: i32) -> u32 {
+        if !self.last_passengers.is_empty() {
+            return 0;
+        }
+        if interval == NO_UPDATE_INTERVAL {
+            return MOST_PASSES;
+        }
+        let left = (i64::from(interval) - i64::from(self.tick_count) % i64::from(interval)) % i64::from(interval);
+        (left as u32).min(MOST_PASSES)
     }
 
     pub fn send_changes(&mut self, subject: &mut dyn Subject, pace: &Pace, riding: Riding) -> Vec<(Audience, Vec<u8>)> {

@@ -288,6 +288,8 @@ pub fn place_new_player(
         menus,
         random,
         equipment: Equipment::new(),
+        idle_items: 0,
+        belongings: Default::default(),
         sight: Sight::default(),
         food,
         stats,

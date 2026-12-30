@@ -20,7 +20,7 @@ const GENERIC_SWIM: &str = "minecraft:entity.generic.swim";
 const SWIM_PITCH_SPREAD: f32 = 0.4;
 
 #[derive(Default)]
-struct Sighting {
+pub(super) struct Sighting {
     onlookers: Onlookers,
     pulse: u64,
     joined_len: usize,
@@ -138,7 +138,7 @@ impl Game {
         self.shared.world.levels[level].sitting_cats = cats;
     }
 
-    fn sight<'s>(&mut self, level: usize, sighting: &'s mut Sighting) -> &'s Onlookers {
+    pub(super) fn sight<'s>(&mut self, level: usize, sighting: &'s mut Sighting) -> &'s Onlookers {
         let pulse = crate::game::play::player_pulse();
         if !sighting.valid || sighting.pulse != pulse || sighting.joined_len != self.joined.len() {
             self.place_players();
@@ -300,23 +300,26 @@ impl Game {
 
     fn tick_one(&mut self, level: usize, id: i32, sighting: &mut Sighting, riding: bool) {
         self.recompute_reshaped_paths(level);
-        if !riding && self.tick_item_in_place(level, id) {
+        if !riding && (self.tick_item_in_place(level, id) || self.tick_mob_in_place(level, id, sighting)) {
             return;
         }
-        self.restore_leash(level, id);
-        self.begin_boat_tick(level, id);
-        self.begin_aircraft_tick(level, id);
-        self.begin_parachute_tick(level, id);
-        self.begin_mount_tick(level, id);
+        let loose = !riding && self.entities[level].get(id).is_some_and(roams_alone);
+        if !loose {
+            self.restore_leash(level, id);
+            self.begin_boat_tick(level, id);
+            self.begin_aircraft_tick(level, id);
+            self.begin_parachute_tick(level, id);
+            self.begin_mount_tick(level, id);
+        }
         let colliders = if self.entities[level].collidables() { self.entity_colliders(level, id) } else { Vec::new() };
-        let own_texts = match self.entities[level].get(id) {
+        let own_texts = match self.entities[level].get(id).filter(|_| !loose) {
             Some(entity) if mob::sheds_soon(entity) => self.own_texts(crate::game::commands::Target::Entity(level, id)),
             _ => Vec::new(),
         };
         if riding {
             self.entities[level].lend_reins(id);
         }
-        let controller_motion = self.controller_motion(level, id);
+        let controller_motion = if loose { None } else { self.controller_motion(level, id) };
         let Some(mut entity) = self.take_related(level, id) else {
             return;
         };
@@ -327,7 +330,7 @@ impl Game {
         if riding {
             entity.body.delta = [0.0; 3];
         }
-        entity.riders = self.portal_riders(level, &entity);
+        entity.riders = if loose { Riders::default() } else { self.portal_riders(level, &entity) };
         let entity_drops = self.shared.world.rules.boolean(ENTITY_DROPS);
         if self.pearl_vanishes(&entity) {
             self.entities[level].restore(entity);
@@ -338,7 +341,7 @@ impl Game {
         let rider = self.cart_rider(level, &entity);
         let marks = if matches!(entity.behavior, Behavior::Projectile(_) | Behavior::Arrow(_) | Behavior::Hook(_)) { self.player_marks(level) } else { Vec::new() };
         let shooter = self.arrow_shooter(&entity);
-        let experimental_carts = self.experimental_carts();
+        let experimental_carts = !loose && self.experimental_carts();
         let onlookers = self.sight(level, sighting);
         let Game { entities, shared, scoreboard, .. } = self;
         let around = Around { onlookers, marks: &marks, shooter: shooter.as_ref(), board: scoreboard, rider, experimental_carts };
@@ -349,7 +352,9 @@ impl Game {
             .flatten()
             .map(|spawner| crate::game::spawning::DepartedCart::new(level, id, position, spawner));
         self.entities[level].restore(entity);
-        self.entities[level].return_reins(id);
+        if !loose {
+            self.entities[level].return_reins(id);
+        }
         self.apply_tracking_changes(level);
         if position != before {
             self.update_entity_waypoint(level, id);
@@ -373,13 +378,17 @@ impl Game {
             };
             (discarded, removed, paused) = finished;
         }
-        if self.entities[level].get(id).is_some_and(|entity| mob::villager_of(entity).is_some())
+        if !loose
+            && self.entities[level].get(id).is_some_and(|entity| mob::villager_of(entity).is_some())
             && let Some(villager) = self.entities[level].unmoved_mut(id).and_then(mob::villager_of_mut)
         {
             villager.trade_facts = None;
         }
         if removed && !discarded {
             self.discard_entity(level, id);
+        }
+        if loose {
+            return;
         }
         if let Some(departed) = departed {
             self.tick_departed_spawner(departed);
@@ -682,6 +691,20 @@ pub(super) fn begin_tick(entity: &mut Entity) {
 enum Rest {
     Outside,
     Rested,
+}
+
+fn roams_alone(entity: &Entity) -> bool {
+    let Behavior::Mob(mob) = &entity.behavior else {
+        return false;
+    };
+    entity.vehicle.is_none()
+        && entity.passengers.is_empty()
+        && entity.leash.is_none()
+        && mob.reins.is_none()
+        && mob::villager_of(entity).is_none()
+        && !mob::sheds_soon(entity)
+        // Riders, minions and their masters are looked after around these mobs' turns.
+        && !matches!(mob.kind, mob::MobKind::Aether(_))
 }
 
 fn rests_in_place(entity: &Entity) -> bool {

@@ -4,8 +4,9 @@ use super::cube::{halt_hopping, hop_towards};
 use crate::controls::Controlled;
 use crate::flags::{Flag, Flags};
 use crate::mob::{Glimpse, MobView};
+use crate::opening::{Bystander, Opening};
 use crate::selector::{Goal, reduced_tick_delay};
-use crate::targeting::{Targeting, origin};
+use crate::targeting::{Targeting, origin, within};
 
 const DEFAULT_STOP_DISTANCE: f64 = 2.5;
 const CALM_DOWN_TICKS: i32 = 100;
@@ -242,6 +243,24 @@ impl<C: MobView> Goal<C> for TemptGoal {
         self.last_seen = player.map(|player| player.glimpse);
         // `TemptGoalMixin.canStart`: with no player to follow, a tuff golem will do.
         self.player.is_some() || self.find_golem(mob)
+    }
+
+    fn opening(&self) -> Opening {
+        Opening::Tempted { calm_down: self.calm_down }
+    }
+
+    fn reclaim(&mut self, opening: Opening) {
+        if let Opening::Tempted { calm_down } = opening {
+            self.calm_down = calm_down;
+        }
+    }
+
+    fn misses(&self, around: &dyn Bystander) -> bool {
+        let (Lure::Items(items), None) = (&self.items, &self.baby_items) else {
+            return false;
+        };
+        let (range, position) = (around.tempt_range(), around.position());
+        !around.players().iter().any(|player| within(range, player.glimpse.distance_to_sqr(position)) && player.hands.iter().any(|&item| items(item)))
     }
 
     fn can_continue_to_use(&mut self, mob: &mut C) -> bool {
