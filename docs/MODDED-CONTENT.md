@@ -609,6 +609,8 @@ places again whenever upstream changes them:
   counts before the tick is over.
 - **Mobs on their own** (`roams_alone` in `entities/tick.rs`) skip what looks after riders and vehicles. The Aether's mobs
   never count as such.
+- **Navigation at rest** (`is_idle` and `tick_idle` in `navigation/follow.rs`). A climber without a path still heads for its
+  target, so this must go by `kind.base()`: Friends & Foes' crab has a climbing navigation of its own.
 - **Random ticks for many chunks at once** (`random_ticks/plans.rs`). While Friends & Foes' zombie horse trap may roll,
   each chunk gets its turn in order (`tick_planned_chunks_one_by_one`). The quiet turf of `surface.rs` goes by the
   `Spreading` rule alone, so a mod's grass needs a rule of its own if it does anything but spread.

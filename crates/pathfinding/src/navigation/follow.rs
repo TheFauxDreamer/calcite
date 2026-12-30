@@ -316,11 +316,11 @@ impl PathNavigation {
     }
 
     pub fn is_idle(&self) -> bool {
-        self.is_done() && if self.kind == NavigationKind::WallClimber { self.path_to_position.is_none() } else { !self.has_delayed_recomputation }
+        self.is_done() && if self.kind.base() == NavigationKind::WallClimber { self.path_to_position.is_none() } else { !self.has_delayed_recomputation }
     }
 
     pub fn tick_idle(&mut self) {
-        self.tick += i32::from(self.kind != NavigationKind::WallClimber);
+        self.tick += i32::from(self.kind.base() != NavigationKind::WallClimber);
     }
 
     pub fn has_open_path(&self) -> bool {
