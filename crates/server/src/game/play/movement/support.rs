@@ -15,7 +15,6 @@ impl Movement {
             return;
         }
         self.last_support_send = self.tick_count;
-        situation.journal.info(format!("Player {} standing on air - force-sending blocks below", situation.name));
         let place = &situation.place;
         let area = self.body.area(place.size);
         let below = (area.min[Y] - f64::from(SUPPORT_PROBE)).floor() as i32;

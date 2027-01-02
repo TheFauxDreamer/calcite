@@ -82,10 +82,6 @@ pub fn error_from(thread: &str, message: &str) {
 pub struct Journal(RefCell<Vec<(&'static str, String)>>);
 
 impl Journal {
-    pub fn info(&self, message: String) {
-        self.0.borrow_mut().push(("INFO", message));
-    }
-
     pub fn warn(&self, message: String) {
         self.0.borrow_mut().push(("WARN", message));
     }

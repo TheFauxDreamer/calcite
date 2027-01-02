@@ -18,7 +18,7 @@ const TIMING_DEPENDENT: [&str; 7] = [
 ];
 /// `Added 9 recipes in 1ms`, from the recipe part of Better End's libraries.
 const ADDED_RECIPES: [&str; 2] = ["]: Added ", " recipes in "];
-const NOT_PORTED: [&str; 12] = [
+const NOT_PORTED: [&str; 13] = [
     "Error sending packet clientbound/minecraft:disconnect",
     "Flushed metrics to ",
     "Negative index in crash report handler",
@@ -33,6 +33,8 @@ const NOT_PORTED: [&str; 12] = [
     "]: Portal index: ",
     "recipe id in data/bclib/config/recipes.json matches no recipe",
     "recipe ids in data/bclib/config/recipes.json match no recipe",
+    // Vanilla says this at ordinary landings too, every 10 seconds at most. Calcite sends the blocks without a word.
+    " standing on air - force-sending blocks below",
 ];
 /// Distant Horizons' own threads, named `DH-…`, which log while the server thread runs.
 const DH_PREFIX: &str = "[DH-";
